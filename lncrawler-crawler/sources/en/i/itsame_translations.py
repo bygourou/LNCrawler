@@ -11,6 +11,9 @@ import math
 import re
 from collections import Counter
 from html import unescape
+from typing import Any, ClassVar
+
+from bs4 import BeautifulSoup
 
 from lncrawl.models import Chapter, NovelStatus, Volume
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -60,7 +63,7 @@ def _words(text: str) -> set[str]:
 
 
 class ItsameTranslationsCrawler(WPCategoryTemplate):
-    base_url = ["https://itsame-translations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://itsame-translations.com/"]
     language = "en"
     has_mtl = False
 
@@ -69,10 +72,10 @@ class ItsameTranslationsCrawler(WPCategoryTemplate):
         for pattern in _PROMO:
             self.cleaner.bad_text_regex.add(pattern)
 
-    def _categories(self, query: str, pages: int) -> list[dict]:
+    def _categories(self, query: str, pages: int) -> list[dict[str, Any]]:
         cats = super()._categories(query, pages)
 
-        def announcement_only(cat: dict) -> bool:
+        def announcement_only(cat: dict[str, Any]) -> bool:
             posts = self.get_json(
                 f"{self.api}posts?categories={cat['id']}&per_page=5&_fields=title"
             )
@@ -127,7 +130,7 @@ class ItsameTranslationsCrawler(WPCategoryTemplate):
         if not self.chapters:
             return None
         n = len(self.chapters)
-        votes: Counter = Counter()
+        votes: Counter[Any] = Counter()
         for i in sorted({0, n // 3, n // 2, (2 * n) // 3, n - 1}):
             post_id = (getattr(self.chapters[i], "extra", None) or {}).get("post_id")
             if not post_id:
@@ -139,10 +142,10 @@ class ItsameTranslationsCrawler(WPCategoryTemplate):
                     votes[a["href"]] += 1
         return votes.most_common(1)[0][0] if votes else None
 
-    def _read_landing(self, soup) -> None:
+    def _read_landing(self, soup: BeautifulSoup) -> None:
         og = soup.find("meta", property="og:image")
         if og and og.get("content"):
-            self.novel_cover = og["content"]
+            self.novel_cover = str(og["content"] or "")
         body = soup.select_one(".entry-content") or soup.body
         lines = body.get_text("\n", strip=True).split("\n") if body else []
         start = next(
@@ -160,7 +163,9 @@ class ItsameTranslationsCrawler(WPCategoryTemplate):
         parts = [_TAG_RE.sub("", unescape(p)).strip() for p in parts]
         self.novel_synopsis = "\n".join(p for p in parts if p)
 
-    def _toc_volumes(self, soup) -> tuple[dict[str, int], dict[int, int]]:
+    def _toc_volumes(
+        self, soup: BeautifulSoup
+    ) -> tuple[dict[str, int], dict[int, int]]:
         """Volume of each chapter link of the landing page's "Vol N" table of contents.
 
         Returns (chapter URL -> volume, chapter number -> volume). The number map covers links whose
@@ -173,7 +178,7 @@ class ItsameTranslationsCrawler(WPCategoryTemplate):
         for el in body.find_all(True) if body else []:
             if el.name == "a" and el.get("href"):
                 if current:
-                    href = el["href"]
+                    href = str(el["href"])
                     by_url.setdefault(_norm_url(href), current)
                     ch = _CH_RE.search(
                         href.rstrip("/").split("/")[-1].replace("-", " ")
@@ -189,13 +194,15 @@ class ItsameTranslationsCrawler(WPCategoryTemplate):
 
     def _is_ongoing(self, landing: str) -> bool:
         soup = self.get_soup(f"{self.home_url}ongoing-projects/")
-        listed = {_norm_url(a["href"]) for a in soup.select("a[href]") if a.get("href")}
+        listed = {
+            _norm_url(str(a["href"])) for a in soup.select("a[href]") if a.get("href")
+        }
         return _norm_url(landing) in listed
 
     def _arrange_chapters(self, by_url: dict[str, int], by_num: dict[int, int]) -> None:
         """Clean titles, order chapters by volume and number, and split them into volumes."""
         name_words = _words(self.novel_title)
-        rows = []
+        rows: list[Any] = []
         raw_vols: list[int | None] = []
         for idx, chap in enumerate(self.chapters):
             title = self._clean_title(chap.title, name_words)

@@ -11,7 +11,10 @@
 import logging
 import re
 from html import escape
+from typing import Any, ClassVar
 from urllib.parse import quote
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
@@ -31,17 +34,17 @@ def _clean_title(raw: str) -> str:
 
 
 class TrxsCrawler(Crawler):
-    base_url = ["https://www.trxs.cc/"]
+    base_url: ClassVar[str | list[str]] = ["https://www.trxs.cc/"]
     language = "zh"
     is_adult = False
     version = 2
 
-    def _parse_listing(self, soup) -> list[SearchResult]:
-        results = []
+    def _parse_listing(self, soup: BeautifulSoup) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href]"):
             href = a.get("href") or ""
-            if not _NOVEL_HREF.search(href) or href in seen:
+            if not _NOVEL_HREF.search(str(href)) or href in seen:
                 continue
             text = a.get_text(" ", strip=True)
             if not text:
@@ -140,9 +143,9 @@ class TrxsCrawler(Crawler):
         novel_id_m = _NOVEL_HREF.search(self.novel_url or "")
         novel_id = novel_id_m.group(1) if novel_id_m else None
 
-        chapters = {}
+        chapters: dict[Any, Any] = {}
         for a in soup.select("a[href]"):
-            m = _CHAPTER_HREF.search(a.get("href") or "")
+            m = _CHAPTER_HREF.search(str(a.get("href") or ""))
             if not m or (novel_id and m.group(1) != novel_id):
                 continue
             num = int(m.group(2))
@@ -161,7 +164,7 @@ class TrxsCrawler(Crawler):
             )
         logger.info("Found %d chapters", len(self.chapters))
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url, encoding="gbk")
         container = soup.select_one("div.read_chapterDetail")
         if not container:

@@ -8,9 +8,10 @@ original works (not machine or fan translations), so no translator is set.
 
 import logging
 import re
+from typing import Any
 from urllib.parse import quote
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
@@ -39,18 +40,18 @@ class TheBukuzCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _series_links(self, soup) -> list[SearchResult]:
+    def _series_links(self, soup: BeautifulSoup) -> list[SearchResult]:
         results: list[SearchResult] = []
         seen = set()
         for a in soup.select('a[href*="/series/"]'):
-            href = a.get("href") or ""
+            href = str(a.get("href") or "")
             # Skip the listing/filter links; keep only single-series URLs.
             if "?" in href or href.rstrip("/").endswith("/series"):
                 continue
             url = self.absolute_url(href)
             if url in seen:
                 continue
-            title = (a.get("title") or a.get_text(" ", strip=True) or "").strip()
+            title = (str(a.get("title") or a.get_text(" ", strip=True) or "")).strip()
             if not title:
                 continue
             seen.add(url)
@@ -94,7 +95,7 @@ class TheBukuzCrawler(Crawler):
         soup = self.get_soup(self.novel_url)
 
         title = soup.select_one("h1.entry-title")
-        assert isinstance(title, Tag), "No novel title found"
+        assert isinstance(title, Tag), "No novel title found"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         self.novel_title = title.get_text(" ", strip=True)
 
         authors: list[str] = []
@@ -116,7 +117,7 @@ class TheBukuzCrawler(Crawler):
 
         og_image = soup.select_one('meta[property="og:image"]')
         if og_image and og_image.get("content"):
-            self.novel_cover = og_image["content"]
+            self.novel_cover = str(og_image["content"] or "")
 
         synopsis = soup.select_one(".sersys.entry-content") or soup.select_one(
             '[itemprop="description"]'
@@ -129,13 +130,13 @@ class TheBukuzCrawler(Crawler):
 
         self._read_chapters(soup)
 
-    def _read_chapters(self, soup) -> None:
+    def _read_chapters(self, soup: BeautifulSoup) -> None:
         volumes: dict[int, Volume] = {}
-        entries = []
+        entries: list[Any] = []
         seen = set()
         for a in soup.select(".eplister li a[href], .eplister a[href]"):
             href = a.get("href") or ""
-            match = _CHAPTER_RE.search(href)
+            match = _CHAPTER_RE.search(str(href))
             if not match:
                 continue
             url = self.absolute_url(href)

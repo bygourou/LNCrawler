@@ -1,8 +1,9 @@
 import logging
 import re
+from typing import ClassVar
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -15,7 +16,7 @@ _STATUSES = {
 
 
 class WuxiaDreamsCrawler(Crawler):
-    base_url = ["https://wuxiadreams.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://wuxiadreams.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -26,13 +27,13 @@ class WuxiaDreamsCrawler(Crawler):
             }
         )
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}novels", params={"q": query})
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href]"):
             href = a.get("href", "")
-            if not re.match(r"^/novel/[^/]+$", href):
+            if not re.match(r"^/novel/[^/]+$", str(href or "")):
                 continue
             url = self.absolute_url(href)
             title = a.get_text(" ", strip=True)
@@ -40,22 +41,18 @@ class WuxiaDreamsCrawler(Crawler):
                 continue
             seen.add(url)
             results.append(
-                {
-                    "title": title,
-                    "url": url,
-                    "cover": self.image_url(a.select_one("img")),
-                }
+                SearchResult(
+                    title=title, url=url, cover=self.image_url(a.select_one("img"))
+                )
             )
         return results[:20]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         page = 1
         while len(results) < offset + limit:
-            soup = self.get_soup(
-                "{}novels".format(self.home_url), params={"page": page}
-            )
+            soup = self.get_soup(f"{self.home_url}novels", params={"page": page})
             items = soup.select('a[href^="/novel/"]')
             if not items:
                 break
@@ -126,7 +123,7 @@ class WuxiaDreamsCrawler(Crawler):
 
         last_page = 1
         for a in soup.select('a[href*="page="]'):
-            match = re.search(r"page=(\d+)", a.get("href", ""))
+            match = re.search(r"page=(\d+)", str(a.get("href", "") or ""))
             if match:
                 last_page = max(last_page, int(match.group(1)))
 
@@ -137,18 +134,18 @@ class WuxiaDreamsCrawler(Crawler):
                 else self.get_soup(self.novel_url, params={"page": page, "sort": "asc"})
             )
             for a in page_soup.select('a[href*="/chapter-"]'):
-                match = re.search(r"/chapter-(\d+)", a.get("href", ""))
+                match = re.search(r"/chapter-(\d+)", str(a.get("href", "") or ""))
                 if not match:
                     continue
                 self.chapters.append(
-                    {
-                        "id": len(self.chapters) + 1,
-                        "title": "Chapter {}".format(match.group(1)),
-                        "url": self.absolute_url(a["href"]),
-                    }
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        title=f"Chapter {match.group(1)}",
+                        url=self.absolute_url(a["href"]),
+                    )
                 )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         contents = soup.select_one(
             "article.chapter-content-container"

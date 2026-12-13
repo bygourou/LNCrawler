@@ -9,6 +9,7 @@ translations" and rejects pure MTL, so MTL is not flagged per novel.
 
 import copy
 import logging
+from typing import Any, ClassVar
 
 from bs4 import BeautifulSoup, Tag
 
@@ -26,8 +27,8 @@ class KnoxT(MangaStreamTemplate):
     has_mtl = False
     has_manga = False
     version = 2
-    body_migrations = {2: "_migrate_v2"}
-    base_url = ["https://knoxt.space/"]
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
+    base_url: ClassVar[str | list[str]] = ["https://knoxt.space/"]
 
     def initialize(self) -> None:
         super().initialize()
@@ -48,11 +49,11 @@ class KnoxT(MangaStreamTemplate):
                 wrapper.append(copy.copy(p))
         return self.cleaner.extract_contents(wrapper)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         # Stored images are renamed images/<md5>.jpg: the URL is in the chapter's map.
         images = chapter.get("images") or {}
 
-        def is_ad(src):
+        def is_ad(src: Any) -> bool:
             return _AD_IMAGE in images.get(src.removeprefix("images/"), src)
 
         soup = body_migrations.parse(body)
@@ -67,7 +68,7 @@ class KnoxT(MangaStreamTemplate):
                 tag.decompose()
         return str(soup)
 
-    def parse_chapter_item(self, tag: Tag, id: int, vol: Volume) -> Chapter:
+    def parse_chapter_item(self, tag: Tag, id: int, vol: Volume | None) -> Chapter:
         chapter = super().parse_chapter_item(tag, id, vol)
         # Site titles read "<novel title> chapter N"; keep only the chapter part.
         name = (self.novel_title or "").strip()
@@ -78,10 +79,11 @@ class KnoxT(MangaStreamTemplate):
                 chapter.title = rest[0].upper() + rest[1:]
         return chapter
 
-    def parse_search_item(self, tag):
+    def parse_search_item(self, tag: Tag) -> SearchResult:
         # The title link in search results holds only an image, so take the
         # title from the link attribute or the headline.
-        a = tag.select_one("h2 a[href]") or tag.select_one("a.tip[href]")
+        a = str(tag.select_one("h2 a[href]") or tag.select_one("a.tip[href]"))
+        assert a is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         title = (a.get("title") or a.get_text()).strip()
         return SearchResult(
             title=title,
@@ -89,7 +91,7 @@ class KnoxT(MangaStreamTemplate):
             cover=self.image_url(tag.select_one("img")),
         )
 
-    def get_novel_soup(self):
+    def get_novel_soup(self) -> BeautifulSoup:
         # Keep the novel page soup so read_novel_info can read the status from it.
         self._novel_soup = super().get_novel_soup()
         return self._novel_soup
@@ -113,8 +115,8 @@ class KnoxT(MangaStreamTemplate):
                 self.status = NovelStatus.hiatus
             break
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         page = 1
         while len(results) < offset + limit and page <= 200:
@@ -124,7 +126,7 @@ class KnoxT(MangaStreamTemplate):
                 break
             fresh = 0
             for item in items:
-                a = item.select_one("a.tip[href]")
+                a = str(item.select_one("a.tip[href]"))
                 if not a:
                     continue
                 title = (a.get("title") or a.get_text()).strip()

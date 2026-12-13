@@ -18,6 +18,7 @@
 import html
 import logging
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup
@@ -38,21 +39,21 @@ _STATUS_MAP = {
 
 
 class MochistarCrawler(WPWebnovelTemplate):
-    base_url = ["https://mochistar.org/"]
+    base_url: ClassVar[str | list[str]] = ["https://mochistar.org/"]
     language = "en"
     catalog_embed = "_embed"
     catalog_max_pages = None
 
     def initialize(self) -> None:
         super().initialize()
-        self._chapter_index: dict[int, list[dict]] | None = None
+        self._chapter_index: dict[int, list[dict[str, Any]]] | None = None
         self._body_ids: dict[str, int] = {}
         self._skipped_locked = 0
 
     # -- catalog ------------------------------------------------------- #
 
     @staticmethod
-    def _term_names(w: dict, taxonomy: str) -> list[str]:
+    def _term_names(w: dict[str, Any], taxonomy: str) -> list[str]:
         names: list[str] = []
         for group in (w.get("_embedded") or {}).get("wp:term") or []:
             for term in group or []:
@@ -61,13 +62,13 @@ class MochistarCrawler(WPWebnovelTemplate):
         return [n for n in names if n]
 
     @staticmethod
-    def _embedded_cover(w: dict) -> str | None:
+    def _embedded_cover(w: dict[str, Any]) -> str | None:
         try:
             return w["_embedded"]["wp:featuredmedia"][0]["source_url"] or None
         except KeyError, IndexError, TypeError:
             return None
 
-    def _result(self, w: dict) -> SearchResult:
+    def _result(self, w: dict[str, Any]) -> SearchResult:
         status = self._term_names(w, "novel_status")
         return SearchResult(
             title=unescape(w.get("title", {}).get("rendered", "")).strip(),
@@ -122,13 +123,13 @@ class MochistarCrawler(WPWebnovelTemplate):
                 self.novel_url,
             )
 
-    def _index_for(self, novel_id: int) -> list[dict]:
+    def _index_for(self, novel_id: int) -> list[dict[str, Any]]:
         if self._chapter_index is None:
             self._chapter_index = self._load_chapter_index()
         return self._chapter_index.get(novel_id, [])
 
-    def _load_chapter_index(self) -> dict[int, list[dict]]:
-        index: dict[int, list[dict]] = {}
+    def _load_chapter_index(self) -> dict[int, list[dict[str, Any]]]:
+        index: dict[int, list[dict[str, Any]]] = {}
         fields = "id,link,novel_id,chapter_number,title,content"
         page, total = 1, 1
         while page <= total:

@@ -8,7 +8,10 @@ Paywall is per novel: premium chapters are skipped and counted; most novels are 
 import json
 import logging
 import re
+from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus, urljoin
+
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -31,7 +34,7 @@ def _status(text: str) -> NovelStatus:
 
 
 class NHVNovelsCrawler(Crawler):
-    base_url = ["https://nhvnovels.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://nhvnovels.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -40,18 +43,20 @@ class NHVNovelsCrawler(Crawler):
 
     # -- listing ------------------------------------------------------- #
 
-    def _novel_cards(self, soup) -> list[SearchResult]:
-        out = []
+    def _novel_cards(self, soup: BeautifulSoup) -> list[SearchResult]:
+        out: list[SearchResult] = []
         for a in soup.select('a[href*="/novels/"]'):
             url = urljoin(self.home_url, a.get("href", ""))
             if not re.fullmatch(re.escape(self.home_url) + r"novels/[^/?#]+/", url):
                 continue
             img = a.find("img", alt=True)
-            title = (img["alt"] if img else "").strip() or a.get_text(" ", strip=True)
+            title = (str(img["alt"] if img else "")).strip() or a.get_text(
+                " ", strip=True
+            )
             if not title:
                 node = a
                 for _ in range(3):
-                    node = node.parent
+                    node = cast(Tag, node.parent)
                     if (
                         node is None
                         or len(
@@ -64,13 +69,13 @@ class NHVNovelsCrawler(Crawler):
                     if h and h.get_text(strip=True):
                         title = h.get_text(" ", strip=True)
                         break
-            out.append(SearchResult(title=title or url, url=url))
+            out.append(str(SearchResult(title=title or url, url=url)))
         return out
 
     def _catalog(self) -> list[SearchResult]:
         if self._catalog_cache:
             return self._catalog_cache
-        seen = {}
+        seen: dict[str, Any] = {}
         for page in range(1, _MAX_PAGES + 1):
             url = f"{self.home_url}novels/" + (f"page/{page}/" if page > 1 else "")
             new = 0
@@ -95,7 +100,7 @@ class NHVNovelsCrawler(Crawler):
 
     def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}?s={quote_plus(query)}&post_type=novel")
-        seen = {}
+        seen: dict[str, Any] = {}
         for r in self._novel_cards(soup):
             seen.setdefault(r.url, r)
         return list(seen.values())[:50]
@@ -106,7 +111,8 @@ class NHVNovelsCrawler(Crawler):
     # -- novel --------------------------------------------------------- #
 
     def read_novel_info(self) -> None:
-        soup = self.get_soup(self.novel_url)
+        soup = cast(Tag, self.get_soup(self.novel_url))
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         title = soup.select_one("h1.novel-title")
         if title is None:
             raise LNException(f"Novel title not found: {self.novel_url}")
@@ -127,7 +133,7 @@ class NHVNovelsCrawler(Crawler):
             self.translators = [translator.get_text(" ", strip=True)]
 
         self.status = _status(
-            soup.select_one(".novel-details .badges > span.badge").get_text()
+            cast(Tag, soup.select_one(".novel-details .badges > span.badge")).get_text()
             if soup.select_one(".novel-details .badges > span.badge")
             else ""
         )
@@ -157,17 +163,19 @@ class NHVNovelsCrawler(Crawler):
                 continue
             t = item.select_one(".chapter-title")
             self.chapters.append(
-                Chapter(
-                    id=len(self.chapters) + 1,
-                    title=t.get_text(" ", strip=True) if t else "",
-                    url=url,
-                    volume=1,
+                str(
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        title=t.get_text(" ", strip=True) if t else "",
+                        url=url,
+                        volume=1,
+                    )
                 )
             )
         if locked:
             logger.info("Skipped %d locked chapter(s) of %s", locked, self.novel_url)
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         slug = chapter.url.rstrip("/").split("/")[-1]
         data = self.get_json(
             f"{self.home_url}wp-json/wp/v2/chapter?slug={quote_plus(slug)}&_fields=content"

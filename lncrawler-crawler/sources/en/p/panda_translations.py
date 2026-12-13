@@ -12,6 +12,8 @@ Some unlocked chapters, typically the last free one before a paywall, carry a
 "Dear Panda Reader" notice; those paragraphs are removed from the body.
 """
 
+from typing import ClassVar
+
 from bs4 import BeautifulSoup, Tag
 
 from lncrawl.templates.browser.challenge import PassiveChallengeMixin
@@ -21,7 +23,7 @@ from lncrawl.templates.mangastream import MangaStreamTLTemplate
 class PandaTranslations(PassiveChallengeMixin, MangaStreamTLTemplate):
     has_mtl = False
     has_manga = False
-    base_url = ["https://panda-translations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://panda-translations.com/"]
     language = "en"
 
     def initialize(self) -> None:

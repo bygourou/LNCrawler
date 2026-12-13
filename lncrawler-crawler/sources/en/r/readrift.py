@@ -10,6 +10,7 @@
 """
 
 import logging
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup
@@ -29,7 +30,7 @@ _STATUS = {
 }
 
 
-def _resolve_chapter(arr: list) -> dict:
+def _resolve_chapter(arr: list[Any]) -> dict[str, Any]:
     """Decode the devalue array: a chapter object whose values are indexes into ``arr``."""
     for item in arr:
         if isinstance(item, dict) and "content" in item and "is_paid" in item:
@@ -43,14 +44,17 @@ def _resolve_chapter(arr: list) -> dict:
 
 
 class ReadRiftCrawler(Crawler):
-    base_url = ["https://readrift.net/", "https://www.readrift.net/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://readrift.net/",
+        "https://www.readrift.net/",
+    ]
     language = "en"
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._catalog_cache: list[dict] = []
+        self._catalog_cache: list[dict[str, Any]] = []
 
-    def _catalog(self) -> list[dict]:
+    def _catalog(self) -> list[dict[str, Any]]:
         if not self._catalog_cache:
             for page in range(1, 11):
                 data = self.get_json(f"{_API}/?format=json&limit=100&page={page}")
@@ -61,7 +65,7 @@ class ReadRiftCrawler(Crawler):
             raise LNException("ReadRift catalog is empty")
         return self._catalog_cache
 
-    def _result(self, book: dict) -> SearchResult:
+    def _result(self, book: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=book["title"].strip(),
             url=f"{_SITE}/book/{book['slug']}",
@@ -110,7 +114,7 @@ class ReadRiftCrawler(Crawler):
         ]
         self.novel_tags = list(dict.fromkeys(names))
 
-        rows: list[dict] = []
+        rows: list[dict[str, Any]] = []
         for page in range(1, 401):
             data = self.get_json(f"{_API}/{book_id}/chapters/?format=json&page={page}")
             rows += data.get("results", [])

@@ -10,6 +10,7 @@ publication date, since the titles are not numbered consistently.
 import html
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import unquote, urlparse
 
 from bs4 import BeautifulSoup
@@ -95,8 +96,8 @@ def _is_unnamed(key: str) -> bool:
     return not words or all(w.startswith(_ORDINAL_STEMS) for w in words)
 
 
-def _group(posts: list[dict]) -> dict[str, list[dict]]:
-    groups: dict[str, list[dict]] = {}
+def _group(posts: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    groups: dict[str, list[dict[str, Any]]] = {}
     for post in posts:
         groups.setdefault(_series_key(post["title"]["rendered"]), []).append(post)
     return groups
@@ -119,24 +120,27 @@ def _same_slug(a: str, b: str) -> bool:
 
 
 class XahityaCrawler(Crawler):
-    base_url = ["https://www.xahitya.org/", "https://xahitya.org/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://www.xahitya.org/",
+        "https://xahitya.org/",
+    ]
     language = "as"
     has_manga = False
     has_mtl = False
 
     # -- REST helpers -------------------------------------------------- #
 
-    def _api(self, path: str, **params):
+    def _api(self, path: str, **params: Any) -> Any:
         return self.get_json(f"{API}{path}", params=params)
 
     @staticmethod
     def _slug_from_url(url: str) -> str:
         return unquote(urlparse(url or "").path.strip("/").rsplit("/", 1)[-1])
 
-    def _serial_posts(self) -> list[dict]:
+    def _serial_posts(self) -> list[dict[str, Any]]:
         """Every serial instalment, oldest first (cached per crawler instance)."""
         if getattr(self, "_serial_cache", None) is None:
-            posts: list[dict] = []
+            posts: list[dict[str, Any]] = []
             for page in range(1, 21):
                 try:
                     batch = self._api(
@@ -148,7 +152,7 @@ class XahityaCrawler(Crawler):
                         order="asc",
                         _fields=_POST_FIELDS,
                     )
-                except Exception:
+                except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                     # WordPress answers 400 past the last page.
                     break
                 if not batch:
@@ -169,7 +173,7 @@ class XahityaCrawler(Crawler):
                 per_page=100,
                 _fields="name,slug",
             )
-        except Exception:
+        except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             return []
         names: list[str] = []
         for term in terms:
@@ -190,12 +194,12 @@ class XahityaCrawler(Crawler):
         ):
             tag = soup.select_one(selector)
             if tag and tag.get("content"):
-                return _clean(tag["content"])
+                return _clean(str(tag["content"]))
         return ""
 
     # -- search / browse ----------------------------------------------- #
 
-    def _novels(self) -> list[dict]:
+    def _novels(self) -> list[dict[str, Any]]:
         """Serial groups with at least two instalments, in site order."""
         groups = _group(self._serial_posts())
         return [
@@ -281,7 +285,7 @@ class XahityaCrawler(Crawler):
             )
         logger.info("Found %d chapters for %s", len(self.chapters), self.novel_title)
 
-    def _cover(self, post: dict) -> str | None:
+    def _cover(self, post: dict[str, Any]) -> str | None:
         media_id = post.get("featured_media")
         if not media_id:
             return None
@@ -289,7 +293,7 @@ class XahityaCrawler(Crawler):
             media = self.get_json(
                 f"{API}/media/{media_id}", params={"_fields": "source_url"}
             )
-        except Exception:
+        except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             return None
         return media.get("source_url") or None
 

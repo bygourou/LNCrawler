@@ -23,6 +23,7 @@
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
 
 from lncrawl.core.exeptions import LNException
@@ -35,7 +36,7 @@ _PLACEHOLDER_RE = re.compile(r"placeholder|default|no-?image", re.IGNORECASE)
 
 
 class BailiantalesCrawler(WPWebnovelTemplate):
-    base_url = ["https://bailiantales.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://bailiantales.com/"]
     language = "en"
     credit_site = "bailiantales"
 
@@ -60,10 +61,10 @@ class BailiantalesCrawler(WPWebnovelTemplate):
             raise LNException("No free chapters are available for this novel")
 
     @staticmethod
-    def _title_of(rec: dict) -> str:
+    def _title_of(rec: dict[str, Any]) -> str:
         return unescape(rec.get("title", {}).get("rendered", "")).strip()
 
-    def _page_meta(self):
+    def _page_meta(self) -> tuple[Any, ...]:
         """Author and cover from the novel page, read in a browser.
 
         The novel page is behind a Cloudflare managed challenge that the scraper
@@ -80,7 +81,7 @@ class BailiantalesCrawler(WPWebnovelTemplate):
                 html = browser.html()
             finally:
                 browser.close()
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.debug(
                 "Novel page unavailable in browser for %s: %s", self.novel_url, e
             )
@@ -95,7 +96,7 @@ class BailiantalesCrawler(WPWebnovelTemplate):
         if isinstance(auth, list):
             names = [a.get("name", "").strip() for a in auth if isinstance(a, dict)]
             author = ", ".join(n for n in names if n)
-        meta = soup.select_one('meta[property="og:image"]')
+        meta = str(soup.select_one('meta[property="og:image"]') or "")
         cover = meta.get("content", "").strip() if meta is not None else ""
         if not cover or _PLACEHOLDER_RE.search(cover):
             cover = None
@@ -103,7 +104,7 @@ class BailiantalesCrawler(WPWebnovelTemplate):
 
     # -- chapter list -------------------------------------------------- #
 
-    def _row_chapter(self, row, href: str) -> Chapter | None:
+    def _row_chapter(self, row: Any, href: str) -> Chapter | None:
         chapter_id = row.get("data-chapter")
         if self._is_locked(row) or self._is_protected(chapter_id):
             return None
@@ -111,7 +112,7 @@ class BailiantalesCrawler(WPWebnovelTemplate):
         chapter.extra = {"chapter_id": chapter_id}
         return chapter
 
-    def _is_protected(self, chapter_id) -> bool:
+    def _is_protected(self, chapter_id: int) -> bool:
         """True when the chapter record is password-protected (no public body)."""
         if not chapter_id:
             return False

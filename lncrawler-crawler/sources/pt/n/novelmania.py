@@ -13,6 +13,7 @@ Chapter bodies are server-rendered HTML on the reader page
 """
 
 import logging
+from typing import Any, ClassVar
 from urllib.parse import quote, urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -45,17 +46,17 @@ _EDITIONS = {
 
 
 class NovelManiaCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://novelmania.com.br/",
         "https://www.novelmania.com.br/",
     ]
     language = "pt"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     # -- helpers ------------------------------------------------------- #
 
-    def _api(self, path: str, **params):
+    def _api(self, path: str, **params: Any) -> Any:
         query = "&".join(f"{k}={quote(str(v), safe='')}" for k, v in params.items())
         url = f"{self.home_url.rstrip('/')}{path}"
         if query:
@@ -76,14 +77,14 @@ class NovelManiaCrawler(Crawler):
         return _STATUS_MAP.get((value or "").strip().lower(), NovelStatus.unknown)
 
     @staticmethod
-    def _first(data: dict, *keys):
+    def _first(data: dict[str, Any], *keys: Any) -> None:
         for key in keys:
             value = data.get(key)
             if value:
                 return value
         return None
 
-    def _search_result(self, item: dict) -> SearchResult:
+    def _search_result(self, item: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=(item.get("title") or "").strip(),
             url=f"{self.home_url}novels/{item['slug']}",
@@ -165,7 +166,7 @@ class NovelManiaCrawler(Crawler):
         self._read_chapter_list(slug)
 
     def _read_chapter_list(self, slug: str) -> None:
-        volume_ids: dict = {}
+        volume_ids: dict[str, Any] = {}
         editors: list[str] = []
         translators: list[str] = []
         page = 1
@@ -233,6 +234,6 @@ class NovelManiaCrawler(Crawler):
             promo.decompose()
         return self.cleaner.extract_contents(body)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         # The link paragraph after the promo looks like story text once stored: refetch.
         return None if _PROMO_TEXT in body else body

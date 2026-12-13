@@ -10,7 +10,10 @@ so ``search_novel`` filters that list.
 
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import unquote, urlparse
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -176,7 +179,7 @@ _NOT_NAME_RE = re.compile(
 _MAX_SITEMAPS = 10
 
 
-def _is_name_list(value) -> bool:
+def _is_name_list(value: Any) -> bool:
     """True when a credit value is a short list of names (no sentence words)."""
     tokens = re.findall(r"[^\s,&()]+", value)
     if not tokens or len(tokens) > 8 or not all(t[0].isalpha() for t in tokens):
@@ -186,7 +189,7 @@ def _is_name_list(value) -> bool:
     return not any(t.lower().rstrip(".") in _FUNC_WORDS for t in tokens)
 
 
-def _is_noise(text):
+def _is_noise(text: str) -> bool:
     """True when one line is a credit, greeting, sign-off, share widget or chapter-nav line."""
     text = re.sub(r"^[\s\-—–=~*_·•|]+", "", " ".join(text.split()))
     if not text:
@@ -208,7 +211,7 @@ def _is_noise(text):
     return len(text) < 400 and bool(words & _NAV_ANCHOR) and words <= _NAV_WORDS
 
 
-def _line_groups(el):
+def _line_groups(el: Any) -> list[Any]:
     """Nodes of a leaf block, split into lines at <br> (a line keeps its <br>).
 
     Inline wrappers that hold a <br> (a <span> around the whole chapter head, as on
@@ -216,7 +219,7 @@ def _line_groups(el):
     """
     groups = [[]]
 
-    def walk(node) -> None:
+    def walk(node: Any) -> None:
         for child in list(node.children):
             if getattr(child, "name", None) == "br":
                 groups[-1].append(child)
@@ -230,20 +233,20 @@ def _line_groups(el):
     return [g for g in groups if g]
 
 
-def _group_text(group):
+def _group_text(group: Any) -> str:
     parts = [
         n.get_text(" ", strip=True) if hasattr(n, "get_text") else str(n) for n in group
     ]
     return " ".join(" ".join(parts).split())
 
 
-def _is_leading_heading(text):
+def _is_leading_heading(text: str) -> bool:
     """A chapter heading such as "Chapter 32: ...", after an optional 《Novel》 prefix."""
     core = re.sub(r"^《[^》]*》\s*", "", text)
     return len(text) < 100 and bool(re.match(r"(?i)^(chapter|prologue|volume)\b", core))
 
 
-def _names(raw):
+def _names(raw: Any) -> Any:
     """Names from a credit value: drops "(notes)", the TLC/editor tail and non-names."""
     raw = re.sub(r"\([^)]*\)?", "", raw)
     raw = re.split(
@@ -252,7 +255,7 @@ def _names(raw):
         maxsplit=1,
         flags=re.IGNORECASE,
     )[0]
-    names = []
+    names: list[Any] = []
     for part in re.split(r",|&|\band\b|\bby\b", raw, flags=re.IGNORECASE):
         name = " ".join(part.split()).strip(" .-—–")
         if (
@@ -265,10 +268,10 @@ def _names(raw):
     return names
 
 
-def _blurb(lines):
+def _blurb(lines: Any) -> str:
     """Lead lines of a page before its first volume or chapter heading: the synopsis of a
     page that has no "Synopsis:" label. Bylines, notes and widgets are left out."""
-    out = []
+    out: list[Any] = []
     for line in lines:
         if _SYN_STOP_RE.match(line) or re.match(r"(?i)share\b", line):
             break
@@ -282,7 +285,7 @@ def _blurb(lines):
     return "\n".join(out)
 
 
-def _page_info(lines):
+def _page_info(lines: Any) -> tuple[Any, ...]:
     """Author, alternative titles and synopsis from a page's text lines."""
     author, alt_titles, synopsis = "", [], []
     syn_started = syn_done = False
@@ -305,12 +308,12 @@ def _page_info(lines):
     return author, alt_titles, "\n".join(s for s in synopsis if s)
 
 
-def _clean_segment(seg):
+def _clean_segment(seg: Any) -> str:
     """A URL path segment with %20 and whitespace removed (for matching only)."""
     return re.sub(r"%20|\s", "", unquote(seg))
 
 
-def _leaf_key(url):
+def _leaf_key(url: str) -> Any:
     """(volume, number, suffix) for a chapter URL, or None for other pages."""
     parts = [_clean_segment(p) for p in urlparse(url).path.strip("/").split("/")]
     m = _LEAF_RE.match(parts[-1]) if len(parts) >= 2 else None
@@ -327,14 +330,14 @@ def _leaf_key(url):
 
 
 class DarkTranslationsCrawler(Crawler):
-    base_url = ["https://darktranslations.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://darktranslations.wordpress.com/"]
     language = "en"
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
         self._top_cache = None
 
-    def _top_pages(self):
+    def _top_pages(self) -> Any:
         """Top-level pages linked from the home page: (url, link text, soup). Read once."""
         if self._top_cache is None:
             soup = self.get_soup(self.base_url[0])
@@ -354,11 +357,13 @@ class DarkTranslationsCrawler(Crawler):
             self._top_cache = [(url, title, self.get_soup(url)) for url, title in links]
         return self._top_cache
 
-    def _home_novels(self):
+    def _home_novels(self) -> list[Any]:
         """Top-level pages that carry chapter links of their own: a page with none (a hub,
         a placeholder) is not a novel to read. Editions of one novel (titles equal but for
         a trailing language tag) make one entry: the edition with the most chapter links."""
-        best = {}  # title stem -> (chapter count, result); a stem keeps its first position
+        best: dict[
+            str, Any
+        ] = {}  # title stem -> (chapter count, result); a stem keeps its first position
         for url, title, soup in self._top_pages():
             slug = urlparse(url).path.strip("/")
             keys = {
@@ -371,7 +376,7 @@ class DarkTranslationsCrawler(Crawler):
                 best[stem] = (len(keys), SearchResult(title=title, url=url))
         return [result for _, result in best.values()]
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = query.lower()
         return [
             r
@@ -379,10 +384,10 @@ class DarkTranslationsCrawler(Crawler):
             if query in r.title.lower() or query in r.url.lower()
         ][:50]
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._home_novels()[offset : offset + limit]
 
-    def _hub_info(self):
+    def _hub_info(self) -> tuple[Any, ...]:
         """Author and synopsis from a top-level page that links to this novel's page (a hub
         or series index). Empty strings when no such page carries them."""
         target = self.novel_url.rstrip("/")
@@ -402,9 +407,9 @@ class DarkTranslationsCrawler(Crawler):
                 return author, synopsis
         return "", ""
 
-    def _page_chapter_urls(self, soup, slug):
+    def _page_chapter_urls(self, soup: BeautifulSoup, slug: str) -> Any:
         entry = soup.select_one("div.entry-content") or soup
-        urls = []
+        urls: list[Any] = []
         for a in entry.select("a[href]"):
             url = (
                 self.absolute_url(a["href"]).split("?")[0].split("#")[0].rstrip("/")
@@ -414,7 +419,7 @@ class DarkTranslationsCrawler(Crawler):
                 urls.append(url)
         return urls
 
-    def _sitemap_chapter_urls(self, slug):
+    def _sitemap_chapter_urls(self, slug: str) -> list[Any]:
         soup = self.get_soup(f"{_SITE}/sitemap.xml")
         sitemaps = [soup]
         if soup.find("sitemapindex"):
@@ -431,10 +436,10 @@ class DarkTranslationsCrawler(Crawler):
         prefix = f"{_SITE}/{slug}/"
         return [u.rstrip("/") + "/" for u in locs if u.startswith(prefix)]
 
-    def _volume_names(self, lines):
+    def _volume_names(self, lines: Any) -> Any:
         """Map volume number -> name. Accepts "Volume N <<Name>>" on one line, or
         "Volume N" followed by a name line; anything else keeps "Volume N"."""
-        names = {}
+        names: dict[str, Any] = {}
         for i, line in enumerate(lines):
             m = re.fullmatch(
                 r"Volume\s+(\d+)(?:\s*<<\s*(.+?)\s*>>)?",
@@ -467,7 +472,7 @@ class DarkTranslationsCrawler(Crawler):
 
         og_image = soup.select_one("meta[property='og:image']")
         if og_image and og_image.get("content"):
-            self.novel_cover = og_image["content"].split("?")[0]
+            self.novel_cover = str(og_image["content"]).split("?")[0]
 
         entry = soup.select_one("div.entry-content")
         lines = (
@@ -491,8 +496,8 @@ class DarkTranslationsCrawler(Crawler):
         # Union of the sitemap's and the page's chapter links, one URL per chapter
         # key. Sitemap first, so its URL wins a key both lists share: a page may link one
         # volume's chapters under another volume's path, and that link must not take the key.
-        by_key = {}
-        no_volume = []
+        by_key: dict[str, Any] = {}
+        no_volume: list[Any] = []
         for url in self._sitemap_chapter_urls(slug) + self._page_chapter_urls(
             soup, slug
         ):
@@ -513,7 +518,7 @@ class DarkTranslationsCrawler(Crawler):
 
         keyed = sorted(by_key.values(), key=lambda x: x[0][:3])
         names = self._volume_names(lines)
-        vol_ids = {}
+        vol_ids: dict[str, Any] = {}
         for (vnum, *_), _ in keyed:
             vol_ids.setdefault(vnum, len(vol_ids) + 1)
         self.volumes = [
@@ -532,7 +537,7 @@ class DarkTranslationsCrawler(Crawler):
             # copy that page's meta description (the chapter-1 opening) as the synopsis.
             self.last_soup = None
 
-    def _credits(self, chapters):
+    def _credits(self, chapters: Any) -> tuple[Any, ...]:
         """Translators and editors, from the first chapters that print them.
 
         A chapter that names a teaser project gives no translators: its "Translated By"
@@ -559,7 +564,7 @@ class DarkTranslationsCrawler(Crawler):
                     editors = _names(m.group(1))
         return translators, editors
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
         body = soup.select_one("div.entry-content")
         if body is None:

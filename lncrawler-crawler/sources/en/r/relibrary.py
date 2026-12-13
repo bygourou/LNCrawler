@@ -2,6 +2,7 @@ import logging
 import re
 from collections.abc import Generator
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import urlencode
 
 from bs4 import BeautifulSoup, Tag
@@ -17,13 +18,13 @@ _VOLUME_PREFIX_RE = re.compile(r"^\[Vol \d+\]\s*")
 
 
 class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://re-library.com/",
     ]
 
     language = "en"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         self.cleaner.bad_css.update(
@@ -42,7 +43,7 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
             }
         )
 
-    def _search_cover(self, item: dict) -> str | None:
+    def _search_cover(self, item: dict[str, Any]) -> str | None:
         page = BeautifulSoup(
             item.get("content", {}).get("rendered") or "", "html.parser"
         )
@@ -75,7 +76,7 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
         ]
         return results[offset : offset + limit]
 
-    def get_novel_soup(self):
+    def get_novel_soup(self) -> BeautifulSoup:
         self._novel_soup = super().get_novel_soup()
         return self._novel_soup
 
@@ -102,7 +103,7 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
             dict.fromkeys(n for n in names if n and n != self.novel_title)
         )
 
-        fields = {}
+        fields: dict[str, Any] = {}
         table = info.find("table", recursive=False)
         for tr in table.find_all("tr") if table else []:
             tds = tr.find_all("td")
@@ -120,12 +121,12 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
 
     def parse_title(self, soup: BeautifulSoup) -> str:
         tag = soup.select_one(".entry-title")
-        assert isinstance(tag, Tag)
+        assert isinstance(tag, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         return tag.text.strip()
 
     def parse_cover(self, soup: BeautifulSoup) -> str:
         tag = soup.select_one(".entry-content table img")
-        assert isinstance(tag, Tag)
+        assert isinstance(tag, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         src = tag.get("data-src") or tag.get("src")
         return self.absolute_url(src)
 
@@ -161,7 +162,7 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
         chap_id = 0
         locked = 0
         for vol_id, section in enumerate(sections, 1):
-            chapters = []
+            chapters: list[Any] = []
             for tag in self.select_chapter_tags(section):
                 if tag.select_one(".rl-unlock-text"):
                     locked += 1
@@ -194,7 +195,7 @@ class ReLibraryCrawler(ChapterOnlyBrowserTemplate):
     def select_chapter_body(self, soup: BeautifulSoup) -> Tag:
         return soup.select_one(".entry-content")
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return body_migrations.drop_matching(
             body, r"^Views:\s*[\d,.]+[KkMm]?$", max_length=40
         )

@@ -9,8 +9,9 @@ not mark its content as adult, so is_adult stays False.
 
 import logging
 import re
+from typing import Any, ClassVar
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -26,7 +27,7 @@ _STRAY_AMP = re.compile(r"(?<=[一-鿿])&(?:amp;)?(?=[一-鿿])")
 
 
 class XbanxiaCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://www.xbanxia.cc/",
         "https://xbanxia.cc/",
         "https://www.banxia.cc/",
@@ -35,7 +36,7 @@ class XbanxiaCrawler(Crawler):
 
     language = "zh"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     @staticmethod
     def _novel_id(url: str) -> str:
@@ -44,8 +45,8 @@ class XbanxiaCrawler(Crawler):
             raise LNException(f"No novel id in URL: {url}")
         return match.group(1)
 
-    def _parse_listing(self, soup) -> list[SearchResult]:
-        results = []
+    def _parse_listing(self, soup: BeautifulSoup) -> list[SearchResult]:
+        results: list[SearchResult] = []
         for li in soup.select("li.pop-book2"):
             a = li.select_one("a[href*='/books/'] h2.pop-tit")
             link = li.select_one("a[href*='/books/']")
@@ -122,7 +123,7 @@ class XbanxiaCrawler(Crawler):
             if src and "nocover" not in src:
                 self.novel_cover = self.absolute_url(src)
 
-        synopsis_parts = []
+        synopsis_parts: list[Any] = []
         for p in soup.select(".describe-html p"):
             text = p.get_text("\n", strip=True)
             if text:
@@ -130,7 +131,7 @@ class XbanxiaCrawler(Crawler):
         if synopsis_parts:
             self.novel_synopsis = "\n".join(synopsis_parts)
 
-        tags = []
+        tags: list[Any] = []
         for p in soup.select(".book-describe > p"):
             text = p.get_text(strip=True)
             if text.startswith("類型︰"):
@@ -156,12 +157,14 @@ class XbanxiaCrawler(Crawler):
             seen.add(url)
             index = len(self.chapters) + 1
             self.chapters.append(
-                Chapter(
-                    id=index,
-                    title=a.get("title")
-                    or a.get_text(strip=True)
-                    or f"Chapter {index}",
-                    url=url,
+                str(
+                    Chapter(
+                        id=index,
+                        title=a.get("title")
+                        or a.get_text(strip=True)
+                        or f"Chapter {index}",
+                        url=url,
+                    )
                 )
             )
         logger.info("Found %d chapters", len(self.chapters))
@@ -181,5 +184,5 @@ class XbanxiaCrawler(Crawler):
         # Some chapters have a stray "&" inside words ("沖&動", "壓&制").
         return _STRAY_AMP.sub("", self.cleaner.extract_contents(container))
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> str:
         return _STRAY_AMP.sub("", body)

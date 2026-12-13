@@ -8,9 +8,11 @@ category with no readable post is not listed.
 
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
 from lncrawl.core import body_migrations
+from lncrawl.models import Chapter
 from lncrawl.templates.wpcom_api import (
     WordPressComBlogTemplate,
     WordPressComCatalogMixin,
@@ -35,38 +37,40 @@ _CREDIT_MAX = 120
 
 
 class MWMTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
-    base_url = ["https://mwmtranslations.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://mwmtranslations.wordpress.com/"]
     language = "en"
     non_novel_re = _NON_NOVEL_RE
     category_fallback = True
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         super().initialize()
         self._all = None
 
-    def _all_posts(self) -> list:
+    def _all_posts(self) -> list[Any]:
         if self._all is None:
             self._all = self._posts()
         return self._all
 
-    def _is_locked(self, post) -> bool:
+    def _is_locked(self, post: dict[str, Any]) -> bool:
         if super()._is_locked(post) or _MANGA_RE.search(
             unescape(post.get("title") or "")
         ):
             return True
         soup = self.make_soup(post.get("content") or "")
         offsite = any(
-            urlparse(a.get("href", "")).netloc
-            and not urlparse(a.get("href", "")).netloc.lower().endswith("wordpress.com")
+            urlparse(str(a.get("href") or "")).netloc
+            and not urlparse(str(a.get("href") or ""))
+            .netloc.lower()
+            .endswith("wordpress.com")
             for a in soup.select("a[href]")
         )
         for a in soup.select("a"):
             a.decompose()
         return offsite and len(soup.get_text(" ", strip=True).split()) < _POINTER_WORDS
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         """The chapter body without its navigation paragraphs and credit-only lines."""
         return self._clean(super().download_chapter_body(chapter))
 
@@ -79,10 +83,10 @@ class MWMTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate)
         )
         return body_migrations.drop_matching(body, _CREDIT_RE, max_length=_CREDIT_MAX)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return self._clean(body)
 
-    def _categories(self) -> list:
+    def _categories(self) -> list[Any]:
         readable = set()
         for post in self._all_posts():
             if not self._is_locked(post):
@@ -91,10 +95,10 @@ class MWMTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate)
                 )
         return [c for c in super()._categories() if c["slug"] in readable]
 
-    def _page_for(self, cat: dict, pages: dict) -> str:
+    def _page_for(self, cat: dict[str, Any], pages: dict[str, Any]) -> str:
         return f"{self.home_url}category/{cat['slug']}/"
 
-    def novel_key(self, post):
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         for c in (post.get("categories") or {}).values():
             if not self.non_novel_re.match(c["slug"]):
                 return unescape(c["name"]).strip()

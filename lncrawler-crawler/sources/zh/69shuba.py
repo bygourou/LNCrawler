@@ -1,16 +1,17 @@
 import logging
 import re
+from typing import ClassVar, cast
 
 from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
 
 
 class sixnineshu(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://www.69shuba.com/",
         "https://www.69shu.com/",
         "https://www.69xinshu.com/",
@@ -23,14 +24,14 @@ class sixnineshu(Crawler):
         self.init_parser("html.parser")
         self.init_executor(ratelimit=20)
 
-    def search_novel(self, query):
+    def search_novel(self, query: str):
         # The real search.php endpoint is gated by a Cloudflare Turnstile
         # challenge that curl_cffi cannot solve. `/all.html` is the complete
-        # novel index (unchallenged) so filter it locally instead.
+        # novel index (unchallenged) -> list[SearchResult] -> list[SearchResult] so filter it locally instead.
         soup = self.get_soup(self.base_url[0] + "all.html", encoding="gbk")
 
         query = query.lower()
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href*='/book/']"):
             title = a.text.strip()
@@ -44,7 +45,7 @@ class sixnineshu(Crawler):
                 SearchResult(
                     title=title,
                     url=self.absolute_url(href),
-                    info="Latest: {}".format(title),
+                    info=f"Latest: {title}",
                 )
             )
             if len(results) >= 10:
@@ -52,9 +53,9 @@ class sixnineshu(Crawler):
 
         return results
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}novels/hot", encoding="gbk")
-        results = []
+        results: list[SearchResult] = []
         for a in soup.select("div.newnav h3 a[href]"):
             results.append(
                 SearchResult(
@@ -69,7 +70,7 @@ class sixnineshu(Crawler):
         soup = self.get_soup(self.novel_url, encoding="gbk")
 
         possible_title = soup.select_one("div.booknav2 h1")
-        assert possible_title, "No novel title"
+        assert possible_title, "No novel title"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         self.novel_title = possible_title.text.strip()
         logger.info("Novel title: %s", self.novel_title)
 
@@ -131,22 +132,21 @@ class sixnineshu(Crawler):
 
         for li in soup.select("div#catalog ul li"):
             a = li.select_one("a")
-            assert isinstance(a, Tag)
+            assert isinstance(a, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
             ch_id = len(self.chapters) + 1
             self.chapters.append(
-                {
-                    "id": ch_id,
-                    "title": a.text.strip(),
-                    "url": self.absolute_url(a["href"]),
-                }
+                Chapter(
+                    id=ch_id, title=a.text.strip(), url=self.absolute_url(a["href"])
+                )
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url, encoding="gbk")
 
-        contents = soup.select_one("div.txtnav")
-        contents.select_one("h1").decompose()
-        contents.select_one("div.txtinfo").decompose()
-        contents.select_one("div#txtright").decompose()
+        contents = cast(Tag, soup.select_one("div.txtnav"))
+        assert contents is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        cast(Tag, contents.select_one("h1")).decompose()
+        cast(Tag, contents.select_one("div.txtinfo")).decompose()
+        cast(Tag, contents.select_one("div#txtright")).decompose()
 
         return self.cleaner.extract_contents(contents)

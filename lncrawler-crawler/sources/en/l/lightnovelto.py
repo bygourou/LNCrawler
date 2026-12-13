@@ -12,9 +12,10 @@ Human fan translations (TL notes, "poor translation" reports), not MTL.
 import json
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
@@ -30,7 +31,7 @@ _PAGE_SIZE = 24
 
 
 class LightNovelToCrawler(Crawler):
-    base_url = ["https://lightnovel.to/"]
+    base_url: ClassVar[str | list[str]] = ["https://lightnovel.to/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -41,17 +42,19 @@ class LightNovelToCrawler(Crawler):
     def _novel_url(self, slug: str) -> str:
         return self.absolute_url(f"/novel/{slug}")
 
-    def _cards(self, soup):
-        results = []
+    def _cards(self, soup: BeautifulSoup) -> Any:
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select('a.ln-ncard[href^="/novel/"]'):
-            match = _CARD_RE.match(a.get("href", "").split("?")[0])
+            match = _CARD_RE.match(str(a.get("href", "") or "").split("?")[0])
             if not match or match.group(1) in seen:
                 continue
             seen.add(match.group(1))
             img = a.select_one("img[alt]")
             title = (
-                img["alt"].strip() if img else match.group(1).replace("-", " ").title()
+                str(img["alt"]).strip()
+                if img
+                else match.group(1).replace("-", " ").title()
             )
             results.append(
                 SearchResult(
@@ -62,14 +65,14 @@ class LightNovelToCrawler(Crawler):
             )
         return results
 
-    def search_novel(self, query):
-        # /search renders at most one page (24 cards); the search endpoint
+    def search_novel(self, query: str):
+        # /search renders at most one page (24 cards) -> list[SearchResult] -> list[SearchResult]; the search endpoint
         # behind it is not usable from outside the page.
         soup = self.get_soup(self.absolute_url("/search?q=" + quote_plus(query)))
         return self._cards(soup)[:_PAGE_SIZE]
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         page = 1
         needed = offset + limit
@@ -101,10 +104,10 @@ class LightNovelToCrawler(Crawler):
             try:
                 book = json.loads(match.group(0))
             except ValueError:
-                book = {}
+                book: dict[str, Any] = {}
             break
         else:
-            book = {}
+            book: dict[str, Any] = {}
 
         if not book:
             # Fallback: the JSON-LD block is sometimes inlined in RSC pushes.
@@ -114,7 +117,7 @@ class LightNovelToCrawler(Crawler):
                 try:
                     book = json.loads(match.group(0))
                 except ValueError:
-                    book = {}
+                    book: dict[str, Any] = {}
 
         self.novel_title = (book.get("name") or "").strip()
         if not self.novel_title:
@@ -172,7 +175,7 @@ class LightNovelToCrawler(Crawler):
                 total = int(m.group(1))
                 break
         if total <= 0:
-            raise Exception("Could not find the chapter count on the novel page")
+            raise Exception("Could not find the chapter count on the novel page")  # noqa: TRY002 -- site/login failure surfaced as a plain Exception; callers catch Exception
 
         self.volumes = [Volume(id=1, title="Volume 1")]
         self.chapters = [
@@ -186,7 +189,7 @@ class LightNovelToCrawler(Crawler):
         ]
         logger.info("%s: %d chapters", self.novel_title, len(self.chapters))
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
         contents = soup.select_one("div.ln-prose")
         if not isinstance(contents, Tag):

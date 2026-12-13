@@ -19,6 +19,7 @@ Each novel's page gives the author and synopsis.
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import unquote, urlparse
 
 from lncrawl.core.exeptions import LNException
@@ -74,7 +75,7 @@ def _number(rest: str) -> int | None:
 
 
 class MothmantlCrawler(WordPressComBlogTemplate):
-    base_url = ["https://mothmantl.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://mothmantl.wordpress.com/"]
     language = "en"
     _archive_cache = None
 
@@ -87,6 +88,7 @@ class MothmantlCrawler(WordPressComBlogTemplate):
     def _read_archive(self) -> list[tuple[str, str, NovelStatus]]:
         soup = self.get_soup(_ARCHIVE)
         main = soup.select_one("div.entry-content") or soup.body
+        assert main is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         out, seen = [], set()
         status = NovelStatus.unknown
         for el in main.find_all(["h1", "h2", "h3", "h4", "a"]):
@@ -98,7 +100,7 @@ class MothmantlCrawler(WordPressComBlogTemplate):
                 continue
             if el.find_parent(_HEADINGS):
                 continue
-            href = el.get("href", "").split("?")[0]
+            href = str(el.get("href", "") or "").split("?")[0]
             path = [s for s in urlparse(href).path.split("/") if s]
             if _SITE not in href or len(path) != 1:
                 continue
@@ -110,7 +112,7 @@ class MothmantlCrawler(WordPressComBlogTemplate):
             out.append((slug, title, status))
         return out
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [
             SearchResult(title=title, url=f"https://{_SITE}/{slug}/", info=status.value)
             for slug, title, status in self._archive()[offset : offset + limit]
@@ -126,6 +128,7 @@ class MothmantlCrawler(WordPressComBlogTemplate):
 
         soup = self.get_soup(self.novel_url)
         main = soup.select_one("div.entry-content") or soup.body
+        assert main is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         text = " ".join(main.get_text(" ", strip=True).split())
         m = _AUTHOR.search(text)
         if m:
@@ -134,15 +137,15 @@ class MothmantlCrawler(WordPressComBlogTemplate):
             self.novel_synopsis = rest.split("Chapter List:")[0].strip()
         og = soup.select_one("meta[property='og:image']")
         if og and og.get("content"):
-            self.novel_cover = og["content"]
+            self.novel_cover = str(og["content"] or "")
 
         # The chapter posts this page links; their prefixes name the novel's posts.
         linked = {
-            _norm(a["href"])
+            _norm(str(a["href"]))
             for a in main.select("a[href]")
-            if _DATED.search(a.get("href", ""))
+            if _DATED.search(str(a.get("href", "") or ""))
         }
-        parsed = []
+        parsed: list[Any] = []
         for post in self._posts():
             parts = _parse(post.get("title") or "")
             if parts is None:
@@ -182,6 +185,6 @@ class MothmantlCrawler(WordPressComBlogTemplate):
             raise LNException(f"No unlocked chapters for {self.novel_url}")
         self.volumes = [Volume(id=1)]
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         body = _NAV_P.sub("", super().download_chapter_body(chapter))
         return _KOFI_TAIL.sub("", body)

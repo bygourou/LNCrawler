@@ -1,5 +1,7 @@
 import re
 import unicodedata
+from collections.abc import Iterable
+from typing import Any, ClassVar, cast
 
 from bs4 import BeautifulSoup, Tag
 
@@ -14,7 +16,7 @@ _CHAPTERS_PER_REQUEST = 200
 
 
 class FreeWebNovelCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://freewebnovel.com/",
         "https://bednovel.com/",
         "https://innread.com/",
@@ -58,7 +60,7 @@ class FreeWebNovelCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
             }
         )
 
-    def select_search_items(self, query: str):
+    def select_search_items(self, query: str | BeautifulSoup) -> Iterable[Tag]:
         data = {"keyword": query}
         soup = self.post_soup(f"{self.home_url}search/", data=data)
         yield from soup.select(".col-content .con .txt h3 a")
@@ -67,11 +69,13 @@ class FreeWebNovelCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
         return SearchResult(
             title=tag.text.strip(),
             url=self.absolute_url(tag["href"]),
-            cover=self.image_url(tag.find_parent(class_="con").select_one(".pic img")),
+            cover=self.image_url(
+                cast(Tag, tag.find_parent(class_="con")).select_one(".pic img")
+            ),
         )
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             url = f"{self.home_url}sort/most-popular"
@@ -95,22 +99,22 @@ class FreeWebNovelCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
 
     def parse_title(self, soup: BeautifulSoup) -> str:
         tag = soup.select_one(".m-desc h1.tit")
-        assert isinstance(tag, Tag)
+        assert isinstance(tag, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         return tag.text.strip()
 
     def parse_cover(self, soup: BeautifulSoup) -> str:
         tag = soup.select_one(".m-imgtxt img")
-        assert isinstance(tag, Tag)
+        assert isinstance(tag, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         if tag.has_attr("data-src"):
             return self.absolute_url(tag["data-src"])
         if tag.has_attr("src"):
             return self.absolute_url(tag["src"])
 
-    def parse_authors(self, soup: BeautifulSoup):
+    def parse_authors(self, soup: BeautifulSoup) -> Iterable[str]:
         for a in soup.select(".m-imgtxt .txt a[href*='/author/']"):
             yield a.text.strip()
 
-    def parse_genres(self, soup: BeautifulSoup):
+    def parse_genres(self, soup: BeautifulSoup) -> Iterable[str]:
         for a in soup.select(".m-imgtxt .txt a[href*='/genre/']"):
             yield a.text.strip()
 
@@ -118,7 +122,7 @@ class FreeWebNovelCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
         tag = soup.select_one(".m-desc .inner")
         if not isinstance(tag, Tag):
             return ""
-        lines = []
+        lines: list[Any] = []
         for p in tag.select("p"):
             text = p.get_text(" ", strip=True)
             if not text:
@@ -153,14 +157,14 @@ class FreeWebNovelCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
         self.status = parse_status(status.lower()) or NovelStatus.unknown
 
     @staticmethod
-    def _parse_total_pages(value) -> int:
+    def _parse_total_pages(value: Any) -> int:
         try:
             return max(1, int(value or 1))
         except TypeError, ValueError:
             return 1
 
-    def _more_chapter_tags(self) -> list:
-        tags = []
+    def _more_chapter_tags(self) -> list[Any]:
+        tags: list[Any] = []
         seen = set()
         page, total_pages = 1, 1
         while page <= total_pages and page <= 100:
@@ -185,7 +189,7 @@ class FreeWebNovelCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
             page += 1
         return tags
 
-    def select_chapter_tags(self, soup: BeautifulSoup):
+    def select_chapter_tags(self, soup: BeautifulSoup) -> Iterable[Tag]:
         listed = [
             a for chapter in soup.select("#idData") for a in chapter.select("li > a")
         ]

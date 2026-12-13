@@ -18,7 +18,7 @@ import base64
 import json
 import logging
 import re
-from typing import Any
+from typing import Any, ClassVar
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -52,7 +52,9 @@ def _nuxt_payload(html: str) -> Any:
     return devalue_loads(json.loads(match.group(1)))
 
 
-def _find_dicts(node: Any, pred, acc: list[dict]) -> list[dict]:
+def _find_dicts(
+    node: Any, pred: Any, acc: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
     if isinstance(node, dict):
         if pred(node):
             acc.append(node)
@@ -87,21 +89,24 @@ def _as_int(value: Any) -> int:
 
 
 class KonkonCrawler(Crawler):
-    base_url = ["https://konkon.ink/", "https://api-k.konkon.ink/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://konkon.ink/",
+        "https://api-k.konkon.ink/",
+    ]
     language = "en"
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._catalog_cache: list[dict] | None = None
+        self._catalog_cache: list[dict[str, Any]] | None = None
 
-    def _api(self, path: str, params: dict | None = None) -> Any:
+    def _api(self, path: str, params: dict[str, Any] | None = None) -> Any:
         return self.get_json(
             f"{_API}{path}",
             headers={"Accept": "application/json", "Referer": f"{_SITE}/"},
             params=params,
         )
 
-    def _catalog(self) -> list[dict]:
+    def _catalog(self) -> list[dict[str, Any]]:
         if self._catalog_cache is None:
             data = self._api("/api/public/novels", params={"limit": 80}) or {}
             items = data.get("data") if isinstance(data, dict) else data
@@ -109,7 +114,7 @@ class KonkonCrawler(Crawler):
             self._catalog_cache = [n for n in items if n.get("slug")]
         return self._catalog_cache
 
-    def _result(self, n: dict) -> SearchResult:
+    def _result(self, n: dict[str, Any]) -> SearchResult:
         info = ", ".join(_names(n.get("genres"))[:4]) or None
         return SearchResult(
             title=(n.get("title") or "").strip(),
@@ -155,7 +160,9 @@ class KonkonCrawler(Crawler):
         )
         self.novel_tags = _names(novel.get("genres")) + _names(novel.get("tags"))
         self.is_adult = any(t.lower() in _ADULT_TAGS for t in self.novel_tags)
-        self.status = _STATUS.get(novel.get("novel_status"), NovelStatus.unknown)
+        self.status = _STATUS.get(
+            str(novel.get("novel_status") or ""), NovelStatus.unknown
+        )
 
         volumes = _find_dicts(
             novel.get("volumes") or [],
@@ -187,7 +194,7 @@ class KonkonCrawler(Crawler):
                 "%s: skipped %d locked/scheduled chapter(s)", self.novel_url, locked
             )
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         m = _CHAPTER_ID.search(chapter.url or "")
         if not m:
             raise LNException(f"No chapter id in {chapter.url}")

@@ -21,6 +21,7 @@ paragraphs are dropped. The synopsis is only the series page's blurb, never a ch
 import re
 from collections import Counter
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
 from lncrawl.models import Chapter, NovelStatus, Volume
@@ -117,7 +118,7 @@ def _status(text: str) -> NovelStatus:
     return NovelStatus.unknown
 
 
-def _key(text: str) -> tuple:
+def _key(text: str) -> tuple[Any, ...]:
     """Words of a title, lower case, without articles: 'The Return of Former Hero' -> (return, former, hero)."""
     return tuple(
         w
@@ -126,7 +127,7 @@ def _key(text: str) -> tuple:
     )
 
 
-def _kind(rest: str) -> tuple:
+def _kind(rest: str) -> tuple[Any, ...]:
     """'' or '(Edited vers.)' is the main text of a chapter; '– Side Story' or 'Epilogue 1' is another work."""
     if _SIDE_RE.search(rest):
         return ("side", " ".join(re.findall(r"[a-z0-9]+", rest.lower())))
@@ -147,9 +148,9 @@ _NAME_CUT_RE = re.compile(
 )
 
 
-def _split_names(raw: str) -> list:
+def _split_names(raw: str) -> list[Any]:
     """'Ashenwind & Raizu' -> ['Ashenwind', 'Raizu']; 'Mirp Episode 11' -> ['Mirp']."""
-    out = []
+    out: list[Any] = []
     for part in re.split(r"\s*(?:&|/|\band\b)\s*", raw):
         name = _NAME_CUT_RE.sub("", part).strip(" ,.:;-_")
         key = re.sub(r"\s+", "", name).lower()
@@ -163,7 +164,7 @@ def _split_names(raw: str) -> list:
 
 
 class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
-    base_url = ["https://negaraizu.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://negaraizu.wordpress.com/"]
     language = "en"
     non_novel_re = _NON_NOVEL_RE
     # Category names do not match the series-page slugs, so every category is listed at its own URL.
@@ -171,17 +172,17 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
 
     def initialize(self) -> None:
         super().initialize()
-        self._translators: dict = {}
-        self._editors: dict = {}
-        self._labels: dict = {}
+        self._translators: dict[str, Any] = {}
+        self._editors: dict[str, Any] = {}
+        self._labels: dict[str, Any] = {}
 
-    def novel_key(self, post):
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         for c in (post.get("categories") or {}).values():
             if not self.non_novel_re.match(c["slug"]):
                 return unescape(c["name"]).strip()
         return None
 
-    def _is_locked(self, post) -> bool:
+    def _is_locked(self, post: dict[str, Any]) -> bool:
         """Password-protected, notices, off-site pointers and non-chapter posts are not read."""
         content = post.get("content") or ""
         if "post-password-form" in content:
@@ -218,14 +219,16 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         self.status = _status(info.get("status", ""))
         if page:
             og = self.get_soup(page).select_one("meta[property='og:image']")
-            self.novel_cover = og["content"] if og and og.get("content") else None
+            self.novel_cover = str(
+                og["content"] if og and og.get("content") else None or ""
+            )
         self.translators = list(self._translators)
         self.editors = list(self._editors)
         # The core falls back to the og:description of the last page when the synopsis is empty;
         # that page can be a chapter with a translator note, so the fallback is switched off here.
         self.last_soup = None
 
-    def _body_number(self, i: int):
+    def _body_number(self, i: int) -> Any:
         """The chapter number named in the body of chapter i, or None."""
         html = self._bodies.get(self.chapters[i].url, "")
         text = " ".join(self.make_soup(html).get_text(" ", strip=True).split())
@@ -235,7 +238,7 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
     def _drop_repeats(self) -> None:
         """Parts and side works are all kept. A repost (same number and kind) keeps the post whose body
         names that number, else the newest."""
-        groups: dict = {}
+        groups: dict[str, Any] = {}
         for i, ch in enumerate(self.chapters):
             m = _CHAPTER_RE.search(ch.title)
             if m and not _PART_RE.match(m.group(2)):
@@ -283,9 +286,9 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             Volume(id=i) for i in sorted({ch.volume for ch in self.chapters})
         ]
 
-    def _series_name(self) -> tuple:
+    def _series_name(self) -> tuple[Any, ...]:
         """The series name most chapter titles start with ('The Return of the former hero ch.5' -> ...)."""
-        counts: Counter = Counter()
+        counts: Counter[Any] = Counter()
         for ch in self.chapters:
             m = _SERIES_CUT_RE.search(ch.title)
             counts[_key(ch.title[: m.start()] if m else ch.title)] += 1
@@ -298,7 +301,7 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             self._labels[url] = ""
             try:
                 body = self.get_soup(url).select_one("div.entry-content")
-            except Exception:
+            except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 # A menu page the site refuses is not a series page; it is skipped, not fatal.
                 body = None
             text = " ".join(body.get_text(" ", strip=True).split()) if body else ""
@@ -308,7 +311,7 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             )
         return self._labels[url]
 
-    def _series_page(self):
+    def _series_page(self) -> Any:
         """The series page (menu link) of this novel: its slug, then its title or Full Title label
         matching the category name or the series name in the chapter titles."""
         slug = self.novel_url.rstrip("/").split("/")[-1]
@@ -317,7 +320,7 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             return pages[slug]
         names = {n for n in (_key(self.novel_title), self._series_name()) if n}
 
-        def matches(page_key: tuple) -> bool:
+        def matches(page_key: tuple[Any, ...]) -> bool:
             return bool(page_key) and any(
                 page_key == n or (len(n) >= 2 and page_key[: len(n)] == n)
                 for n in names
@@ -333,14 +336,14 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                 return url
         return None
 
-    def _parse_page(self, url):
+    def _parse_page(self, url: str) -> tuple[Any, ...]:
         """Labelled values and the blurb (the text after 'Synopsis' or 'Description')."""
         soup = self.get_soup(url)
         body = soup.select_one("div.entry-content")
         if body is None:
             return {}, ""
         text = " ".join(body.get_text(" ", strip=True).split())
-        info = {}
+        info: dict[str, Any] = {}
         for key, value in _PAIR.findall(text):
             info.setdefault(key.lower(), value.strip())
         blurb = (
@@ -370,7 +373,7 @@ class NegaraizuCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                         self._add_name(self._editors, name)
 
     @staticmethod
-    def _add_name(names: dict, name: str) -> None:
+    def _add_name(names: dict[str, Any], name: str) -> None:
         """Keeps the first spelling; 'Saint Devil' and 'SaintDevil' are one person."""
         key = re.sub(r"\s+", "", name).lower()
         if key not in {re.sub(r"\s+", "", n).lower() for n in names}:

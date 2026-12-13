@@ -9,9 +9,11 @@ per page (``<novel>/trang-N/#chapter-list``). Chapter text lives in
 import logging
 import re
 import unicodedata
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
 
-from bs4 import Comment, NavigableString, Tag
+from bs4 import Comment, Tag
+from bs4.element import NavigableString
 
 from lncrawl.core import body_migrations
 from lncrawl.core.crawler import Crawler
@@ -37,7 +39,7 @@ def _clean(text: str) -> str:
 
 
 class WeTruyenCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://wetruyen.com/",
         "https://truyencom.com/",
         "https://dtruyen.com/",
@@ -45,11 +47,11 @@ class WeTruyenCrawler(Crawler):
     language = "vi"
     has_mtl = False
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}tim-kiem/?tukhoa={quote_plus(query)}")
-        results = []
+        results: list[SearchResult] = []
         for row in soup.select("div.list-truyen div.row[itemscope]"):
             a = row.select_one("h3 a")
             if not isinstance(a, Tag) or not a.get("href"):
@@ -65,7 +67,7 @@ class WeTruyenCrawler(Crawler):
         return results
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
-        results = []
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             url = f"{self.home_url}truyen-hot/"
@@ -115,7 +117,7 @@ class WeTruyenCrawler(Crawler):
     def __page_count(soup: Tag) -> int:
         pages = [1]
         for a in soup.select("ul.pagination a[href]"):
-            match = _TRANG_RE.search(a["href"])
+            match = _TRANG_RE.search(str(a["href"]))
             if match:
                 pages.append(int(match.group(1)))
         return max(pages)
@@ -222,5 +224,5 @@ class WeTruyenCrawler(Crawler):
                 text.extract()
         return self.cleaner.extract_contents(body)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return body_migrations.sub_text(body, _WATERMARK_RE, "")

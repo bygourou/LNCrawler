@@ -3,7 +3,7 @@ import logging
 import re
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import SearchResult
+from lncrawl.models import Chapter, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 
@@ -14,23 +14,23 @@ class NovelismCrawler(Crawler):
     base_url = "https://novelism.jp/"
     has_mtl = False
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup("https://novelism.jp/search", params={"search": query})
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href]"):
             href = a.get("href", "")
-            if not re.match(r"^/novel/[A-Za-z0-9_-]{10,}/?$", href):
+            if not re.match(r"^/novel/[A-Za-z0-9_-]{10,}/?$", str(href or "")):
                 continue
             title = a.get_text(" ", strip=True)
             if not title or href in seen:
                 continue
             seen.add(href)
-            results.append({"title": title, "url": self.absolute_url(href)})
+            results.append(SearchResult(title=title, url=self.absolute_url(href)))
         return results
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         page = 1
         while len(results) < offset + limit:
@@ -58,7 +58,7 @@ class NovelismCrawler(Crawler):
         if title:
             self.novel_title = title.get_text(" ", strip=True)
 
-        synopsis = soup.select_one('meta[name="description"]')
+        synopsis = str(soup.select_one('meta[name="description"]') or "")
         if synopsis:
             self.novel_synopsis = synopsis.get("content", "").strip()
 
@@ -70,7 +70,7 @@ class NovelismCrawler(Crawler):
 
         cover = soup.select_one('meta[property="og:image"], meta[name="og:image"]')
         if cover and cover.get("content"):
-            self.novel_cover = cover["content"]
+            self.novel_cover = str(cover["content"] or "")
 
         genres = [
             a.get_text(strip=True) for a in soup.select("a[href*='/novel/genre/']")
@@ -81,7 +81,7 @@ class NovelismCrawler(Crawler):
         ]
         self.novel_tags = list(dict.fromkeys(genres + tags))
 
-        self.volumes.append({"id": 1, "title": "Volume 1"})
+        self.volumes.append(Volume(id=1, title="Volume 1"))
         seen = set()
         for a in soup.select("a[href*='/article/']"):
             url = self.absolute_url(a["href"])
@@ -89,15 +89,15 @@ class NovelismCrawler(Crawler):
                 continue
             seen.add(url)
             self.chapters.append(
-                {
-                    "id": len(self.chapters) + 1,
-                    "volume": 1,
-                    "title": a.get_text(" ", strip=True),
-                    "url": url,
-                }
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    volume=1,
+                    title=a.get_text(" ", strip=True),
+                    url=url,
+                )
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         response = self.get_response(chapter["url"])
         matches = CONTENT_RE.findall(response.text)
         if not matches:
@@ -114,7 +114,5 @@ class NovelismCrawler(Crawler):
         )
         text = text.replace("\r\n", "\n").replace("\r", "\n").strip()
         return "".join(
-            "<p>{}</p>".format(line.strip())
-            for line in text.split("\n")
-            if line.strip()
+            f"<p>{line.strip()}</p>" for line in text.split("\n") if line.strip()
         )

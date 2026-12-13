@@ -13,7 +13,7 @@
 import datetime
 import logging
 import re
-from typing import Any
+from typing import Any, ClassVar
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -29,13 +29,16 @@ _LISTING_HOSTS = [_SITE, "https://lewd.zirusmusings.net"]
 def _released(stamp: str | None) -> datetime.date | None:
     """Release date of a 'MM/DD/YYYY HH:MM:SS' stamp, None when missing or unparsable."""
     try:
-        return datetime.datetime.strptime(stamp[:10], "%m/%d/%Y").date()
+        return datetime.datetime.strptime(stamp[:10], "%m/%d/%Y").date()  # noqa: DTZ007 -- the site's stamps are naive local dates; no timezone to preserve
     except TypeError, ValueError:
         return None
 
 
 class ZirusMusingsCrawler(Crawler):
-    base_url = ["https://zirusmusings.net/", "https://lewd.zirusmusings.net/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://zirusmusings.net/",
+        "https://lewd.zirusmusings.net/",
+    ]
     language = "en"
 
     def initialize(self) -> None:
@@ -50,15 +53,15 @@ class ZirusMusingsCrawler(Crawler):
             raise LNException(f"Page data not found: {url}")
         return page
 
-    def _catalog(self) -> list[dict]:
+    def _catalog(self) -> list[dict[str, Any]]:
         """Series with at least one free chapter, in listing order, deduplicated by id."""
-        seen: dict[str, dict] = {}
+        seen: dict[str, dict[str, Any]] = {}
         for host in _LISTING_HOSTS:
             for s in self._page_data(f"{host}/series").get("seriesData") or []:
                 seen.setdefault(s["seriesID"], s)
         return [s for s in seen.values() if s.get("publishedChapters")]
 
-    def _result(self, s: dict) -> SearchResult:
+    def _result(self, s: dict[str, Any]) -> SearchResult:
         info = f"{s['publishedChapters']} chapters"
         if s.get("ongoing"):
             info = "Ongoing, " + info
@@ -113,7 +116,7 @@ class ZirusMusingsCrawler(Crawler):
         else:
             self.status = NovelStatus.unknown
 
-        today = datetime.date.today()
+        today = datetime.date.today()  # noqa: DTZ011 -- the site's stamps are naive local dates; no timezone to preserve
         translators: list[str] = []
         locked = unreleased = 0
         for vi, vol in enumerate(d.get("volumes") or [], 1):
@@ -159,7 +162,7 @@ class ZirusMusingsCrawler(Crawler):
                 unreleased,
             )
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         page = self._page_data(chapter.url)
         if page.get("kind") != "published" or not page.get("content"):
             raise LNException(f"Chapter is not free: {chapter.url}")

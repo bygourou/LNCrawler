@@ -18,6 +18,7 @@ import time
 from collections import Counter
 from datetime import timedelta
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import quote, unquote, urlparse
 
 from slugify import slugify
@@ -69,22 +70,22 @@ def _title_volume(title: str) -> int | None:
 
 
 class ItoshiikotoCrawler(WordPressComBlogTemplate):
-    base_url = ["https://itoshiikoto.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://itoshiikoto.wordpress.com/"]
     language = "en"
 
     def initialize(self) -> None:
         super().initialize()
-        self._rows_cache: list[dict] | None = None
-        self._posts_cache: list[dict] | None = None
+        self._rows_cache: list[dict[str, Any]] | None = None
+        self._posts_cache: list[dict[str, Any]] | None = None
         self._toc_cache: dict[str, int] | None = None
 
     # ---- posts ---------------------------------------------------------
 
-    def _all_posts(self) -> list[dict]:
+    def _all_posts(self) -> list[dict[str, Any]]:
         """Every post, oldest first. Raises rather than return part of them: a catalog built on
         part of the list would be cached as complete."""
         host = urlparse(self.home_url).netloc
-        posts: list[dict] = []
+        posts: list[dict[str, Any]] = []
         handle = None
         seen: set[str] = set()
         for _ in range(_MAX_PAGES):
@@ -103,23 +104,23 @@ class ItoshiikotoCrawler(WordPressComBlogTemplate):
                     f"Post list of {host} ends early after {len(posts)} posts"
                 )
             seen.add(handle)
-            time.sleep(random.uniform(1.0, 2.5))
+            time.sleep(random.uniform(1.0, 2.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
         raise LNException(
             f"More than {_MAX_PAGES} pages of posts on {host}: not read in full"
         )
 
-    def _posts(self) -> list[dict]:
+    def _posts(self) -> list[dict[str, Any]]:
         if self._posts_cache is None:
             self._posts_cache = self._all_posts()
         return self._posts_cache
 
     # ---- catalog -------------------------------------------------------
 
-    def _build_rows(self) -> list[dict]:
-        counts: Counter = Counter()
+    def _build_rows(self) -> list[dict[str, Any]]:
+        counts: Counter[Any] = Counter()
         shown: dict[str, str] = {}
         for post in self._posts():
-            base = _novel_base(post.get("title"))
+            base = _novel_base(str(post.get("title") or ""))
             if not base:
                 continue
             counts[base.lower()] += 1
@@ -133,7 +134,7 @@ class ItoshiikotoCrawler(WordPressComBlogTemplate):
             raise LNException(f"Only {len(rows)} novels on {self.home_url}")
         return rows
 
-    def _rows(self, build: bool = False) -> list[dict]:
+    def _rows(self, build: bool = False) -> list[dict[str, Any]]:
         if self._rows_cache is None:
             self._rows_cache = cached_catalog(
                 f"wpcom_titles:v{_CATALOG_VERSION}:{self.home_url}",
@@ -155,8 +156,8 @@ class ItoshiikotoCrawler(WordPressComBlogTemplate):
 
     # ---- template hooks ------------------------------------------------
 
-    def novel_key(self, post: dict) -> str | None:
-        return _novel_base(post.get("title"))
+    def novel_key(self, post: dict[str, Any]) -> str | None:
+        return _novel_base(str(post.get("title") or ""))
 
     def read_novel_info(self) -> None:
         super().read_novel_info()
@@ -185,7 +186,7 @@ class ItoshiikotoCrawler(WordPressComBlogTemplate):
     def _info_text(self, title: str) -> str:
         """Plain text of the first post of the novel that carries an "Author:" block."""
         for post in self._posts():
-            if _novel_base(post.get("title")) != title:
+            if _novel_base(str(post.get("title") or "")) != title:
                 continue
             text = " ".join(
                 re.sub(r"<[^>]+>", " ", unescape(post.get("content") or "")).split()
@@ -217,7 +218,7 @@ class ItoshiikotoCrawler(WordPressComBlogTemplate):
                         if not m:
                             continue
                         for a in li.find_all("a", href=True):
-                            out[_slug_of(a["href"])] = int(m.group(1))
+                            out[_slug_of(str(a["href"]))] = int(m.group(1))
                     break
             self._toc_cache = out
         return self._toc_cache

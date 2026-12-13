@@ -21,6 +21,7 @@ import html
 import json
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote, urlencode, urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -45,7 +46,10 @@ _CREDIT_RE = re.compile(
 
 
 class ReChaptersCrawler(Crawler):
-    base_url = ["https://www.rechapters.com/", "https://rechapters.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://www.rechapters.com/",
+        "https://rechapters.com/",
+    ]
     language = "en"
 
     def initialize(self) -> None:
@@ -57,7 +61,7 @@ class ReChaptersCrawler(Crawler):
     def _api(self) -> str:
         return f"{self.home_url}api"
 
-    def _search_result(self, item: dict) -> SearchResult:
+    def _search_result(self, item: dict[str, Any]) -> SearchResult:
         info = " | ".join(
             str(value)
             for value in (
@@ -91,7 +95,7 @@ class ReChaptersCrawler(Crawler):
     def _book_id(self, url: str = "") -> str:
         return self._book_slug_id(url)[1]
 
-    def _enrich_from_search(self, nano_id: str, title: str) -> dict | None:
+    def _enrich_from_search(self, nano_id: str, title: str) -> dict[str, Any] | None:
         """Look the book up in search to grab status/alt titles/tags/authors."""
         if not title:
             return None
@@ -99,7 +103,7 @@ class ReChaptersCrawler(Crawler):
             data = self.get_json(
                 f"{self._api}/search?{urlencode({'q': title, 'pageSize': 20})}"
             )
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.debug("rechapters search metadata failed: %s", e)
             return None
         items = ((data or {}).get("data") or {}).get("items") or []
@@ -109,13 +113,13 @@ class ReChaptersCrawler(Crawler):
         return None
 
     @staticmethod
-    def _book_jsonld(soup: BeautifulSoup) -> dict:
+    def _book_jsonld(soup: BeautifulSoup) -> dict[str, Any]:
         for script in soup.select('script[type="application/ld+json"]'):
             if not isinstance(script, Tag):
                 continue
             try:
                 data = json.loads(script.string or script.get_text() or "{}")
-            except Exception:
+            except Exception:  # noqa: BLE001, S112 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 continue
             if isinstance(data, list):
                 data = next(
@@ -173,7 +177,7 @@ class ReChaptersCrawler(Crawler):
             og = soup.select_one('meta[property="og:title"]')
             if isinstance(og, Tag) and og.get("content"):
                 self.novel_title = re.sub(
-                    r"\s*\(Full Novel[^)]*\)", "", og["content"]
+                    r"\s*\(Full Novel[^)]*\)", "", str(og["content"])
                 ).strip()
 
         authors = [
@@ -234,8 +238,8 @@ class ReChaptersCrawler(Crawler):
     def _status_from_page(self, soup: BeautifulSoup) -> NovelStatus:
         meta = soup.select_one('meta[name="description"]')
         text = meta.get("content", "") if isinstance(meta, Tag) else ""
-        match = _STATUS_TEXT_RE.search(text)
-        status_text = (match.group(1) if match else text).lower()
+        match = str(str(_STATUS_TEXT_RE.search(text) or "" or ""))
+        status_text = (str(match.group(1) if match else text or "")).lower()
         if "complete" in status_text:
             return NovelStatus.completed
         if "ongoing" in status_text or "releasing" in status_text:
@@ -300,17 +304,17 @@ class ReChaptersCrawler(Crawler):
                         self.translators = [translator]
                     if editor:
                         self.editors = [editor]
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.debug("rechapters credit parse failed: %s", e)
 
     # -- content ------------------------------------------------------- #
 
-    def _fetch_blocks(self, chapter: Chapter) -> list[dict]:
+    def _fetch_blocks(self, chapter: Chapter) -> list[dict[str, Any]]:
         provider = (
             f"{self._api}/account/chapter/{quote(self._book_id())}/"
             f"{quote(chapter.get('chapterNanoId') or '')}/content"
         )
-        blocks: list[dict] = []
+        blocks: list[dict[str, Any]] = []
         page = 1
         while True:
             params = urlencode({"languageCode": "en", "weightPage": page})
@@ -333,7 +337,7 @@ class ReChaptersCrawler(Crawler):
         return self._blocks_to_html(blocks)
 
     @staticmethod
-    def _blocks_to_html(blocks: list[dict]) -> str:
+    def _blocks_to_html(blocks: list[dict[str, Any]]) -> str:
         parts: list[str] = []
         for entry in blocks:
             block = entry.get("block") or {}

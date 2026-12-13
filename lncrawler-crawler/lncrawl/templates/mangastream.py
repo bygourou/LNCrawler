@@ -29,10 +29,11 @@ translation-group source changes nothing but its import line.
 
 import logging
 import re
-from collections.abc import Generator
+from collections.abc import Generator, Iterable
+from typing import Any, cast
 from urllib.parse import urlencode
 
-from bs4 import BeautifulSoup, Tag
+from bs4 import BeautifulSoup, ResultSet, Tag
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
@@ -92,7 +93,7 @@ def _cell_values(tag: Tag) -> list[str]:
     return [v for v in dict.fromkeys(values) if v]
 
 
-def _rows_matching(rows: dict[str, list[str]], prefixes) -> list[str]:
+def _rows_matching(rows: dict[str, list[str]], prefixes: Iterable[str]) -> list[str]:
     out: list[str] = []
     for key, values in rows.items():
         if key.startswith(tuple(prefixes)):
@@ -105,10 +106,10 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
 
     #: translation-group flavour (see module docstring); sources opt in via
     #: ``MangaStreamTLTemplate``.
-    tl_mode = False
+    tl_mode: bool = False
 
     #: listing path for browse (tl_mode only: popular order, ``&page=N``)
-    browse_path = "series/"
+    browse_path: str = "series/"
 
     def initialize(self) -> None:
         self.cleaner.bad_tags.update(["h3"])
@@ -121,25 +122,27 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
         return f"{self.home_url}?{urlencode({'s': query})}"
 
     @staticmethod
-    def _cards(soup: BeautifulSoup):
+    def _cards(soup: BeautifulSoup) -> ResultSet[Tag]:
         return soup.select(".listupd article")
 
-    def select_search_items(self, query: str):
+    def select_search_items(self, query: str | BeautifulSoup) -> Iterable[Tag]:
         if self.tl_mode:
             # Cards sit under .listupd, sometimes one wrapper deeper than the
             # plain default (.listupd > article).
-            yield from self._cards(self.get_soup(self._search_url(query)))
+            yield from self._cards(self.get_soup(self._search_url(cast(str, query))))
             return
-        params = {"s": query}
+        params = {"s": cast(str, query)}
         soup = self.get_soup(f"{self.home_url}?{urlencode(params)}")
         yield from soup.select(".listupd > article")
 
-    def select_search_items_in_browser(self, query: str):
+    def select_search_items_in_browser(
+        self, query: str | BeautifulSoup
+    ) -> Generator[Tag]:
         if self.tl_mode:
-            self.visit(self._search_url(query))
+            self.visit(self._search_url(cast(str, query)))
             yield from self._cards(self.browser.soup)
             return
-        params = {"s": query}
+        params = {"s": cast(str, query)}
         self.visit(f"{self.home_url}?{urlencode(params)}")
         yield from self.browser.soup.select(".listupd > article")
 
@@ -152,7 +155,7 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
             title_tag = tag.select_one(".ntitle") or tag.select_one("h2")
             title = title_tag.get_text(" ", strip=True) if title_tag else ""
             if not title and link is not None:
-                title = (link.get("title") or "").strip()
+                title = str(link.get("title") or "").strip()
             info = tag.select_one("span.nchapter")
             img = tag.select_one("img")
             return SearchResult(
@@ -162,10 +165,11 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
                 cover=self.image_url(img) if img is not None else None,
             )
         a = tag.select_one("a.tip")
-        title = tag.select_one("span.ntitle")
+        assert a is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        title_el = tag.select_one("span.ntitle")
         info = tag.select_one("span.nchapter")
         return SearchResult(
-            title=title.text.strip() if title else a.text.strip(),
+            title=title_el.text.strip() if title_el else a.text.strip(),
             url=self.absolute_url(a["href"]),
             info=info.text.strip() if isinstance(info, Tag) else "",
             cover=self.image_url(tag.select_one("img")),
@@ -185,7 +189,7 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
         self.browser.wait("h1.entry-title")
         return self.parse_title(self.browser.soup)
 
-    def parse_cover(self, soup: BeautifulSoup) -> str:
+    def parse_cover(self, soup: BeautifulSoup) -> str | None:
         if self.tl_mode:
             img = soup.select_one(".thumbook img, .sertothumb img")
             url = self.image_url(img) if img is not None else None
@@ -199,6 +203,8 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
         tag = soup.select_one(
             ".thumbook img, meta[property='og:image'],.sertothumb img"
         )
+        if tag is None:
+            return None
         if tag.has_attr("data-src"):
             return self.absolute_url(tag["data-src"])
 
@@ -207,8 +213,9 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
 
         if tag.has_attr("content"):
             return self.absolute_url(tag["content"])
+        return None
 
-    def parse_authors(self, soup: BeautifulSoup) -> Generator[str]:
+    def parse_authors(self, soup: BeautifulSoup) -> Iterable[str]:
         if self.tl_mode:
             links = soup.select(".spe a[href*='/writer/']")
             if not links:
@@ -223,7 +230,7 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
         for a in soup.select(".spe a[href*='/writer/']"):
             yield a.text.strip()
 
-    def parse_genres(self, soup: BeautifulSoup) -> Generator[str]:
+    def parse_genres(self, soup: BeautifulSoup) -> Iterable[str]:
         if self.tl_mode:
             yield from self._info_terms(soup)
             return
@@ -241,7 +248,9 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
                 if _DONE_BY_RE.search(p.get_text(" ", strip=True)):
                     p.decompose()
             return self.cleaner.extract_contents(tag)
-        return self.cleaner.extract_contents(soup.select_one(".entry-content"))
+        body_tag = soup.select_one(".entry-content")
+        assert body_tag is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        return self.cleaner.extract_contents(body_tag)
 
     # -- tl_mode: info block --------------------------------------------- #
 
@@ -343,7 +352,7 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
             return
         try:
             self.parse_novel_extras(soup)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- best-effort fallback: any failure degrades to the documented default instead of failing the crawl
             logger.warning("Failed to parse novel info rows | %s", e)
 
     # The novel page is read once: the shared reader fetches it through
@@ -367,21 +376,21 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
 
     # -- volumes and chapters -------------------------------------------- #
 
-    def select_volume_tags(self, soup: BeautifulSoup):
+    def select_volume_tags(self, soup: BeautifulSoup) -> Iterable[Tag]:
         return []
 
     def parse_volume_item(self, tag: Tag, id: int) -> Volume:
         return Volume(id=id)
 
-    def select_chapter_tags(self, tag: Tag) -> Generator[Tag]:
+    def select_chapter_tags(self, parent: Tag) -> Generator[Tag]:
         if self.tl_mode:
-            items = tag.select(".eplister li")
+            items = parent.select(".eplister li")
             if not items:
                 return
             first_li = items[0]
-            li_class = first_li.get("class") or []
+            li_class: Iterable[str] = first_li.get("class") or []
             newest_first = (
-                first_li.get("data-num", 0) == 1 or "tseplsfrst" not in li_class
+                cast(Any, first_li.get("data-num")) == 1 or "tseplsfrst" not in li_class
             )
             ordered = reversed(items) if newest_first else items
 
@@ -399,15 +408,19 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
                     "Skipped %d locked chapter(s) of %s", locked, self.novel_url
                 )
             return
-        chapters = tag.select(".eplister li a")
-        first_li = tag.select_one(".eplister li")
-        li_class = first_li.get("class", "") if first_li else ""
-        if first_li.get("data-num", 0) == 1 or "tseplsfrst" not in li_class:
+        chapters = parent.select(".eplister li a")
+        first_li2 = parent.select_one(".eplister li")
+        li_class2: Iterable[str] = (first_li2.get("class") or "") if first_li2 else ""
+        if (
+            first_li2 is not None and cast(Any, first_li2.get("data-num")) == 1
+        ) or "tseplsfrst" not in li_class2:
             yield from reversed(chapters)
         else:
             yield from chapters
 
-    def _parse_chapter_item_plain(self, tag: Tag, id: int, vol: Volume) -> Chapter:
+    def _parse_chapter_item_plain(
+        self, tag: Tag, id: int, vol: Volume | None
+    ) -> Chapter:
         # Not every entry in .eplister is a chapter (some sites mix in PDF/extra
         # links with no title node); fall back to the link text defensively.
         title = tag.select_one(".epl-title") or tag.select_one("span")
@@ -417,7 +430,7 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
             url=self.absolute_url(tag["href"]),
         )
 
-    def parse_chapter_item(self, tag: Tag, id: int, vol: Volume) -> Chapter:
+    def parse_chapter_item(self, tag: Tag, id: int, vol: Volume | None) -> Chapter:
         chapter = self._parse_chapter_item_plain(tag, id, vol)
         if self.tl_mode:
             # Site titles read "<novel title> Chapter N"; keep the chapter part.
@@ -430,7 +443,9 @@ class MangaStreamTemplate(SearchableBrowserTemplate, OptionalVolumeBrowserTempla
         return chapter
 
     def select_chapter_body(self, soup: BeautifulSoup) -> Tag:
-        return soup.select_one("#readernovel, #readerarea, .entry-content")
+        body = soup.select_one("#readernovel, #readerarea, .entry-content")
+        assert body is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        return body
 
     def visit_chapter_page_in_browser(self, chapter: Chapter) -> None:
         self.visit(chapter.url)

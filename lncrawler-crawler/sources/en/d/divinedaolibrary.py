@@ -1,10 +1,13 @@
 import logging
 import re
+from typing import Any, cast
 from urllib.parse import quote_plus
+
+from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.statuses import parse_status
-from lncrawl.models import NovelStatus, SearchResult, Volume
+from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 
@@ -12,14 +15,14 @@ logger = logging.getLogger(__name__)
 class DivineDaoLibraryCrawler(Crawler):
     base_url = "https://www.divinedaolibrary.com/"
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(self.absolute_url("/?s=" + quote_plus(query)))
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href]"):
             href = a.get("href", "")
             if not re.match(
-                r"^https?://www\.divinedaolibrary\.com/story/[^/]+/$", href
+                r"^https?://www\.divinedaolibrary\.com/story/[^/]+/$", str(href or "")
             ):
                 continue
             if href in seen:
@@ -28,13 +31,16 @@ class DivineDaoLibraryCrawler(Crawler):
             card = a.find_parent("li", class_="card")
             cover = self.image_url(card.select_one("img") if card else None)
             results.append(
-                {"title": a.get_text(strip=True), "url": href, "cover": cover}
+                str(
+                    SearchResult(title=a.get_text(strip=True), url=href, cover=cover)
+                    or ""
+                )
             )
         return results
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         soup = self.get_soup(self.absolute_url("/novels/"))
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href*='/story/']"):
             url = self.absolute_url(a["href"]).split("#")[0]
@@ -47,14 +53,14 @@ class DivineDaoLibraryCrawler(Crawler):
             results.append(SearchResult(title=title, url=url))
         return results[offset : offset + limit]
 
-    def _parse_summary(self, summary) -> None:
+    def _parse_summary(self, summary: Any) -> None:
         # The summary holds "Author:", "Raws:", "Other Names" and "Description"
         # blocks in that order. The "by" link under the title is the uploader
         # account (the translator team), not the author.
         if summary is None:
             return
-        alt_titles = []
-        paragraphs = []
+        alt_titles: list[Any] = []
+        paragraphs: list[Any] = []
         section = ""
         for el in summary.find_all(recursive=False):
             if el.name == "h3":
@@ -115,7 +121,7 @@ class DivineDaoLibraryCrawler(Crawler):
         if not self.novel_synopsis:
             desc = soup.select_one('meta[property="og:description"]')
             if desc:
-                self.novel_synopsis = desc.get("content", "")
+                self.novel_synopsis = str(desc.get("content", "") or "")
         logger.info("Novel synopsis: %s", self.novel_synopsis)
 
         # Chapters are listed in volume groups; the last group, "unassigned",
@@ -130,7 +136,7 @@ class DivineDaoLibraryCrawler(Crawler):
                 volume_id += 1
                 vol = volume_id
                 name = group.select_one("button.chapter-group__name span")
-                title = name.get_text(" ", strip=True) if name else ""
+                title = cast(Tag, name.get_text(" ", strip=True) if name else "")
                 title = re.sub(
                     r"\s*\((?:complete|completed|ongoing|hiatus)\)$",
                     "",
@@ -146,19 +152,21 @@ class DivineDaoLibraryCrawler(Crawler):
                 }
                 if vol is not None:
                     chapter["volume"] = vol
-                self.chapters.append(chapter)
+                self.chapters.append(str(Chapter(**chapter)))
 
         if not self.chapters:
             for a in soup.select("section.story__chapters a[href]"):
                 self.chapters.append(
-                    {
-                        "id": len(self.chapters) + 1,
-                        "title": a.get_text(strip=True),
-                        "url": a["href"],
-                    }
+                    str(
+                        Chapter(
+                            id=len(self.chapters) + 1,
+                            title=a.get_text(strip=True),
+                            url=a["href"],
+                        )
+                    )
                 )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         contents = soup.select_one(".chapter__content") or soup.select_one(
             "article.chapter__article"

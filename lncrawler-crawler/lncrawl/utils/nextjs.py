@@ -45,7 +45,7 @@ def next_data(page: str | BeautifulSoup | Tag | None) -> Any | None:
     its text is not valid JSON.
     """
     if isinstance(page, (BeautifulSoup, Tag)):
-        tag = page
+        tag: BeautifulSoup | Tag | None = page
         if not (
             isinstance(tag, Tag)
             and tag.name == "script"
@@ -81,13 +81,13 @@ def rsc_payload(html: str, *, rsc_push: bool = False) -> str:
     return "".join(parts)
 
 
-def rsc_objects(payload: str, start: re.Pattern) -> list[dict]:
+def rsc_objects(payload: str, start: re.Pattern[str]) -> list[dict[str, Any]]:
     """Every JSON object in ``payload`` whose opening brace matches ``start``.
 
     Matches whose object is unbalanced or not valid JSON are skipped, and so
     are values that are not objects.
     """
-    found: list[dict] = []
+    found: list[dict[str, Any]] = []
     for match in start.finditer(payload):
         end = balanced_end(payload, match.start())
         if end < 0:

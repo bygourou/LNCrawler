@@ -1,9 +1,11 @@
 import logging
 import re
+from collections.abc import Iterable
+from typing import Any, ClassVar
 
 from bs4 import BeautifulSoup, Tag
 
-from lncrawl.models import NovelStatus
+from lncrawl.models import NovelStatus, SearchResult
 from lncrawl.templates.novelfull import NovelFullTemplate
 
 logger = logging.getLogger(__name__)
@@ -20,7 +22,7 @@ _STATUSES = {
 
 
 class NovelFullCrawler(NovelFullTemplate):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "http://novelfull.com/",
         "https://novelfull.com/",
         "https://novelfull.net/",
@@ -34,8 +36,8 @@ class NovelFullCrawler(NovelFullTemplate):
             ]
         )
 
-    def browse_novels(self, offset: int = 0, limit: int = 50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[Any] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(f"{self.home_url}most-popular?page={page}")
@@ -47,11 +49,11 @@ class NovelFullCrawler(NovelFullTemplate):
             page += 1
         return results[offset : offset + limit]
 
-    def get_novel_soup(self):
+    def get_novel_soup(self) -> BeautifulSoup:
         self._novel_soup = super().get_novel_soup()
         return self._novel_soup
 
-    def parse_genres(self, soup):
+    def parse_genres(self, soup: BeautifulSoup) -> Iterable[str]:
         for a in soup.select(".info a[href*='/genre/']"):
             text = a.text.strip()
             if text:

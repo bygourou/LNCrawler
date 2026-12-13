@@ -8,9 +8,10 @@ Image-only chapters are kept. The repost reminder, the Ko-fi shop note, the
 """
 
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote, unquote, urlparse
 
-from lncrawl.models import SearchResult
+from lncrawl.models import Chapter, SearchResult
 from lncrawl.templates.wpcom_api import WordPressComBlogTemplate
 
 _SITE = "pinkmuffinyum.wordpress.com"
@@ -40,7 +41,7 @@ def _cut(html: str) -> str:
     return html[: m.start()] if m else (html or "")
 
 
-def _words(s: str) -> list:
+def _words(s: str) -> list[Any]:
     return re.findall(r"[a-z0-9]+", s.lower())
 
 
@@ -58,17 +59,17 @@ def _label_in_title(label: str, title: str) -> bool:
 
 
 class PinkMuffinYumCrawler(WordPressComBlogTemplate):
-    base_url = ["https://pinkmuffinyum.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://pinkmuffinyum.wordpress.com/"]
     language = "en"
     _novel_cache = None
     _term = None
 
-    def _categories(self):
+    def _categories(self) -> Any:
         url = f"https://public-api.wordpress.com/rest/v1.1/sites/{_SITE}/categories?number=100"
         return self.get_json(url).get("categories") or []
 
     def _novel_term(self):
-        # Query part set by _posts() for the query it is running.
+        # Query part set by _posts() -> Any -> Any for the query it is running.
         return self._term
 
     def _all_slug(self) -> str | None:
@@ -77,7 +78,7 @@ class PinkMuffinYumCrawler(WordPressComBlogTemplate):
                 return unquote(c["slug"])
         return None
 
-    def _posts(self):
+    def _posts(self) -> Any:
         """Posts of the novel's category and of "All", oldest first (one term query each).
 
         Posts filed only under "All" are attached by title in novel_key, so "All" is read too.
@@ -102,7 +103,7 @@ class PinkMuffinYumCrawler(WordPressComBlogTemplate):
         return posts
 
     @staticmethod
-    def _is_novel(cat: dict) -> bool:
+    def _is_novel(cat: dict[str, Any]) -> bool:
         name = (cat.get("name") or "").strip()
         return bool(name) and not _NON_NOVEL.match(name)
 
@@ -115,7 +116,7 @@ class PinkMuffinYumCrawler(WordPressComBlogTemplate):
         ]
         return unquote(segs[-1]) if len(segs) >= 2 and segs[-2] == "category" else None
 
-    def novel_key(self, post):
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         if _NON_CHAPTER.search((post.get("title") or "").strip()):
             return None
         # The category slug: the base class matches it against the novel URL.
@@ -129,14 +130,14 @@ class PinkMuffinYumCrawler(WordPressComBlogTemplate):
         return unquote(cats[0]["slug"])
 
     @staticmethod
-    def _only_all(post) -> bool:
+    def _only_all(post: dict[str, Any]) -> bool:
         names = {
             (c.get("name") or "").strip().lower()
             for c in (post.get("categories") or {}).values()
         }
         return names == {"all"}
 
-    def _novels(self) -> list:
+    def _novels(self) -> list[Any]:
         """(slug, title) of each novel category that has posts."""
         if self._novel_cache is None:
             self._novel_cache = [
@@ -146,7 +147,7 @@ class PinkMuffinYumCrawler(WordPressComBlogTemplate):
             ]
         return self._novel_cache
 
-    def _title_match(self, post):
+    def _title_match(self, post: dict[str, Any]) -> None:
         m = _LABEL.match((post.get("title") or "").strip())
         if not m:
             return None
@@ -155,7 +156,7 @@ class PinkMuffinYumCrawler(WordPressComBlogTemplate):
         ]
         return hits[0] if len(hits) == 1 else None
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         body = super().download_chapter_body(chapter)
         root = self.make_soup(_cut(body)).body if body else None
         if root is None:
@@ -166,7 +167,7 @@ class PinkMuffinYumCrawler(WordPressComBlogTemplate):
                 el.decompose()
         return "".join(str(el) for el in root.contents)
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         rows = [
             c
             for c in self._categories()

@@ -23,9 +23,10 @@ import json
 import logging
 import re
 from html import escape
+from typing import Any, ClassVar
 from urllib.parse import quote, urlencode
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.statuses import parse_status
@@ -43,7 +44,7 @@ _CHAPTER_START = re.compile(r'\{"id":"[0-9a-f-]{36}","title":')
 # -- helpers --------------------------------------------------------------- #
 
 
-def _names(value) -> list[str]:
+def _names(value: Any) -> list[str]:
     """Names from an LD+JSON value: a dict, a list of dicts, or plain strings."""
     items = value if isinstance(value, list) else [value]
     names: list[str] = []
@@ -54,7 +55,7 @@ def _names(value) -> list[str]:
     return names
 
 
-def _unique(values) -> list[str]:
+def _unique(values: Any) -> list[str]:
     out: list[str] = []
     for value in values:
         value = (value or "").strip()
@@ -64,7 +65,7 @@ def _unique(values) -> list[str]:
 
 
 class PenguinSquadCrawler(Crawler):
-    base_url = ["https://penguin-squad.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://penguin-squad.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -74,11 +75,11 @@ class PenguinSquadCrawler(Crawler):
         match = re.search(r"/novels/([^/?#]+)", url or self.novel_url)
         return match.group(1) if match else ""
 
-    def _cards(self, soup) -> list[SearchResult]:
+    def _cards(self, soup: BeautifulSoup) -> list[SearchResult]:
         results: list[SearchResult] = []
         seen = set()
         for link in soup.select('a[href^="/novels/"]'):
-            href = (link.get("href") or "").split("?")[0]
+            href = (str(link.get("href") or "")).split("?")[0]
             slug = href[len("/novels/") :]
             title_tag = link.select_one("h3")
             if (
@@ -135,7 +136,7 @@ class PenguinSquadCrawler(Crawler):
         html = self.get_response(url).text
         soup = self.make_soup(html)
 
-        book: dict = {}
+        book: dict[str, Any] = {}
         for script in soup.select('script[type="application/ld+json"]'):
             try:
                 data = json.loads(script.string or script.get_text() or "")
@@ -166,9 +167,9 @@ class PenguinSquadCrawler(Crawler):
             image = meta.get("content") if isinstance(meta, Tag) else None
         self.novel_cover = self.absolute_url(image) if image else None
 
-        meta = soup.select_one('meta[name="description"]')
+        meta = str(soup.select_one('meta[name="description"]'))
         self.novel_synopsis = (
-            (meta.get("content") or "").strip() if isinstance(meta, Tag) else ""
+            (str(meta.get("content") or "")).strip() if isinstance(meta, Tag) else ""
         )
 
         self.status = NovelStatus.unknown
@@ -188,7 +189,7 @@ class PenguinSquadCrawler(Crawler):
         )
         self.novel_tags = self.genres + self.tags
 
-        rows: dict = {}
+        rows: dict[str, Any] = {}
         for obj in rsc_objects(rsc_payload(html), _CHAPTER_START):
             number = obj.get("chapter_number")
             if isinstance(number, int) and obj.get("slug"):
@@ -225,7 +226,7 @@ class PenguinSquadCrawler(Crawler):
             return ""
         if "Unlock this chapter" in reader.get_text(" "):
             return ""
-        paragraphs = []
+        paragraphs: list[Any] = []
         for para in reader.find_all("p"):
             if "sr-only" in (para.get("class") or []):
                 continue

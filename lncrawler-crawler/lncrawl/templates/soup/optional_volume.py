@@ -1,5 +1,5 @@
 from abc import abstractmethod
-from collections.abc import Generator
+from collections.abc import Generator, Iterable
 
 from bs4 import BeautifulSoup, Tag
 
@@ -30,6 +30,7 @@ class OptionalVolumeSoupTemplate(GeneralSoupTemplate):
 
         chap_id = 0
         parent = soup.select_one("html")
+        assert parent is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         for tag in self.select_chapter_tags(parent):
             if not isinstance(tag, Tag):
                 continue
@@ -37,16 +38,16 @@ class OptionalVolumeSoupTemplate(GeneralSoupTemplate):
             item = self.parse_chapter_item(tag, chap_id, None)
             yield item
 
-    def select_volume_tags(self, soup: BeautifulSoup):
+    def select_volume_tags(self, soup: BeautifulSoup) -> Iterable[Tag]:
         return []
 
     def parse_volume_item(self, tag: Tag, id: int) -> Volume:
         return Volume(id=id)
 
     @abstractmethod
-    def select_chapter_tags(self, parent: Tag) -> Generator[Tag]:
+    def select_chapter_tags(self, parent: Tag) -> Iterable[Tag]:
         raise NotImplementedError()
 
     @abstractmethod
-    def parse_chapter_item(self, tag: Tag, id: int, vol: Volume) -> Chapter:
+    def parse_chapter_item(self, tag: Tag, id: int, vol: Volume | None) -> Chapter:
         raise NotImplementedError()

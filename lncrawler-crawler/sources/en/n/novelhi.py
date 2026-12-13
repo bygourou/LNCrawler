@@ -1,6 +1,7 @@
 import codecs
 import logging
 import re
+from typing import ClassVar
 from urllib.parse import quote
 
 from lncrawl.core.crawler import Crawler
@@ -10,7 +11,7 @@ logger = logging.getLogger(__name__)
 
 
 class NovelHiCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://www.novelhi.com/",
         "https://novelhi.com/",
     ]
@@ -48,11 +49,11 @@ class NovelHiCrawler(Crawler):
         soup = self.get_soup(self.novel_url)
 
         book_id_tag = soup.select_one("input#bookId")
-        assert book_id_tag, "No book id"
+        assert book_id_tag, "No book id"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         book_id = book_id_tag["value"]
 
         title_tag = soup.select_one(".book_info h1")
-        assert title_tag, "No novel title"
+        assert title_tag, "No novel title"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         self.novel_title = title_tag.text.strip()
         logger.info("Novel title: %s", self.novel_title)
 
@@ -93,12 +94,12 @@ class NovelHiCrawler(Crawler):
             self.novel_tags = ", ".join(
                 item["genreName"] for item in (genres.get("data") or [])
             )
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.warning("Failed to parse novel tags | %s", e)
         logger.info("Novel tags: %s", self.novel_tags)
 
         canonical_tag = soup.select_one("input#canonicalNovelPath")
-        novel_path = canonical_tag["value"] if canonical_tag else self.novel_url
+        novel_path = str(canonical_tag["value"] if canonical_tag else self.novel_url)
         novel_path = novel_path.rstrip("/")
 
         data = self.get_json(
@@ -151,4 +152,4 @@ class NovelHiCrawler(Crawler):
         paragraphs = body.select("sent")
         if not paragraphs:
             return self.cleaner.extract_contents(body)
-        return "".join("<p>{}</p>".format(p.get_text(strip=True)) for p in paragraphs)
+        return "".join(f"<p>{p.get_text(strip=True)}</p>" for p in paragraphs)

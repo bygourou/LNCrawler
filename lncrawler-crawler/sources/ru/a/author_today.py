@@ -23,9 +23,9 @@ class AuthorTodayCrawler(Crawler):
     def initialize(self) -> None:
         self.set_cookie("AdultUser", "true")
 
-    def search_novel(self, query: str):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}search?q={quote_plus(query)}")
-        results = []
+        results: list[SearchResult] = []
         for card in soup.select(".bookcard")[:10]:
             a = card.select_one(".bookcard-title a[href^='/work/']")
             if not a:
@@ -41,8 +41,8 @@ class AuthorTodayCrawler(Crawler):
             )
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(
@@ -79,7 +79,7 @@ class AuthorTodayCrawler(Crawler):
 
         cover = soup.select_one('meta[property="og:image"]')
         if cover and cover.get("content"):
-            self.novel_cover = cover["content"]
+            self.novel_cover = str(cover["content"] or "")
 
         synopsis = soup.select_one(".annotation")
         if synopsis:
@@ -126,7 +126,7 @@ class AuthorTodayCrawler(Crawler):
                     page = self.get_soup(url)
                     canonical = page.select_one('link[rel="canonical"]')
                     if canonical:
-                        url = canonical["href"]
+                        url = str(canonical["href"])
                 if re.search(r"/reader/\d+/\d+", url):
                     self.chapters.append(Chapter(id=1, title=self.novel_title, url=url))
 

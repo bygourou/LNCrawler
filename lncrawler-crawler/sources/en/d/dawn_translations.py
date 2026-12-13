@@ -23,7 +23,7 @@ Not on the site: translators, alternative titles, original publisher, adult flag
 
 import logging
 import re
-from typing import Any
+from typing import Any, ClassVar
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -54,10 +54,10 @@ def _devalue_chapter(payload: dict[str, Any]) -> dict[str, Any] | None:
 
 
 class DawnTranslationsCrawler(Crawler):
-    base_url = ["https://dawn-translations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://dawn-translations.com/"]
     language = "en"
 
-    _catalog_cache: list[dict] | None = None
+    _catalog_cache: list[dict[str, Any]] | None = None
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
@@ -69,7 +69,7 @@ class DawnTranslationsCrawler(Crawler):
             self.absolute_url(path), headers={"Referer": self.home_url}
         )
 
-    def _catalog(self) -> list[dict]:
+    def _catalog(self) -> list[dict[str, Any]]:
         if self._catalog_cache is None:
             data = self._api("/api/novels/catalog")
             self._catalog_cache = [
@@ -83,7 +83,7 @@ class DawnTranslationsCrawler(Crawler):
             return parts[parts.index("novel") + 1]
         raise LNException(f"No novel slug in {self.novel_url}")
 
-    def _result(self, p: dict) -> SearchResult:
+    def _result(self, p: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=p.get("title", "").strip(),
             url=self.absolute_url(f"/novel/{p['slug']}"),

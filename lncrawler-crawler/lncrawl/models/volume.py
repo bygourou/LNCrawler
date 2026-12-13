@@ -1,3 +1,5 @@
+from typing import Any
+
 from .base import Model
 
 
@@ -10,7 +12,7 @@ class Volume(Model):
         final_chapter: int | None = None,
         chapter_count: int | None = None,
         cover_url: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         self.id = id
         self.title = title

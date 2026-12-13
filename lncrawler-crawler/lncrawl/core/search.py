@@ -12,13 +12,16 @@ import time
 from collections.abc import Callable
 from concurrent.futures import (
     FIRST_COMPLETED,
+    Future,
     ThreadPoolExecutor,
     wait,
 )
 from difflib import SequenceMatcher
+from typing import Any, cast
 
 from ..constants import _env_int
 from ..models import SearchResult
+from .crawler import Crawler
 from .sources import get_search_crawlers
 
 logger = logging.getLogger(__name__)
@@ -41,20 +44,20 @@ def _normalize(text: str) -> str:
     return re.sub(r"\W+", " ", str(text or "")).strip().lower()
 
 
-def _source_label(crawler_type) -> str:
+def _source_label(crawler_type: type[Crawler]) -> str:
     return getattr(crawler_type, "source_name", "") or crawler_type.__name__
 
 
-def _clean_cover(cover) -> str | None:
+def _clean_cover(cover: str | None) -> str | None:
     cover = str(cover or "").strip()
     return cover if cover.startswith(("http://", "https://")) else None
 
 
 def _search_one(
-    crawler_type,
+    crawler_type: type[Crawler],
     query: str,
-    timings: dict[type, float],
-) -> list[dict]:
+    timings: dict[type[Crawler], float],
+) -> list[dict[str, Any]]:
     started = time.monotonic()
     crawler = None
     try:
@@ -65,9 +68,13 @@ def _search_one(
         crawler.initialize()
         results = crawler.search_novel(query) or []
         # Many sources (especially ports) return plain dicts; normalize.
-        out: list[dict] = []
+        out: list[dict[str, Any]] = []
         for item in results:
-            r = item if isinstance(item, SearchResult) else SearchResult(**item)
+            r = (
+                item
+                if isinstance(item, SearchResult)
+                else SearchResult(**cast(dict[str, Any], item))
+            )
             if r.url:
                 out.append(
                     {
@@ -80,7 +87,7 @@ def _search_one(
                 if len(out) >= MAX_RESULTS_PER_SOURCE:
                     break
         return out
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 -- one source/future failing must not fail the whole batch
         logger.debug("Search failed on %s: %s", crawler_type.__name__, e)
         return []
     finally:
@@ -88,13 +95,13 @@ def _search_one(
         if crawler is not None:
             try:
                 crawler.close()
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 -- one source/future failing must not fail the whole batch
                 pass
 
 
-def rank_results(query: str, raw: list[dict]) -> list[dict]:
+def rank_results(query: str, raw: list[dict[str, Any]]) -> list[dict[str, Any]]:
     # Group by normalized title, rank against the query.
-    groups: dict[str, dict] = {}
+    groups: dict[str, dict[str, Any]] = {}
     for item in raw:
         key = _normalize(item["title"])
         if not key:
@@ -123,16 +130,16 @@ def rank_results(query: str, raw: list[dict]) -> list[dict]:
 def run_search(
     query: str,
     on_progress: Callable[[int, int], None] | None = None,
-    on_results: Callable[[list[dict]], None] | None = None,
+    on_results: Callable[[list[dict[str, Any]]], None] | None = None,
     should_stop: Callable[[], bool] | None = None,
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     started = time.monotonic()
     deadline = started + SEARCH_TIMEOUT
     crawlers = get_search_crawlers()
     total = len(crawlers)
     quorum_count = math.ceil(QUORUM * total)
-    raw: list[dict] = []
-    timings: dict[type, float] = {}
+    raw: list[dict[str, Any]] = []
+    timings: dict[type[Crawler], float] = {}
     done = 0
     with_results = 0
     grace_end: float | None = None
@@ -142,8 +149,8 @@ def run_search(
         max_workers=max(1, min(total, MAX_CONCURRENCY)),
         thread_name_prefix="lncrawl_search",
     )
-    futures = {}
-    pending = set()
+    futures: dict[Future[list[dict[str, Any]]], type[Crawler]] = {}
+    pending: set[Future[list[dict[str, Any]]]] = set()
     try:
         futures = {
             executor.submit(_search_one, cls, query, timings): cls for cls in crawlers
@@ -175,7 +182,7 @@ def run_search(
             for future in finished:
                 try:
                     items = future.result()
-                except Exception:
+                except Exception:  # noqa: BLE001 -- one source/future failing must not fail the whole batch
                     items = []
                 if items:
                     raw.extend(items)

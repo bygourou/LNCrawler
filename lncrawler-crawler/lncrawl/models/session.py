@@ -1,3 +1,5 @@
+from typing import Any
+
 from .base import Model
 
 
@@ -9,7 +11,7 @@ class Session(Model):
         completed: bool = False,
         download_chapters: list[int] | None = None,
         good_file_name: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         self.user_input = user_input
         self.output_path = output_path

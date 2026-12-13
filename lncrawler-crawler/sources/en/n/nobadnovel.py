@@ -8,12 +8,14 @@
   bodies, all sampled bodies full. Locked rows (if any) are skipped and counted.
 """
 
-import logging
+import logging  # noqa: I001 -- see code
 import re
 import time
+from typing import ClassVar, cast
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult
+from bs4 import Tag
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +30,10 @@ _STATUS = {
 
 
 class NobadNovelCrawler(Crawler):
-    base_url = ["https://www.nobadnovel.com/", "https://nobadnovel.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://www.nobadnovel.com/",
+        "https://nobadnovel.com/",
+    ]
     language = "en"
 
     def initialize(self) -> None:
@@ -39,8 +44,8 @@ class NobadNovelCrawler(Crawler):
         out: list[SearchResult] = []
         seen = set()
         for card in soup.select("h4"):
-            a = card.find("a", href=True)
-            m = _SLUG.search(a["href"].split("?")[0]) if a else None
+            a = cast(Tag, card.find("a", href=True))
+            m = _SLUG.search(str(a["href"]).split("?")[0]) if a else None
             if not m or m.group(1) in seen:
                 continue
             seen.add(m.group(1))
@@ -97,7 +102,9 @@ class NobadNovelCrawler(Crawler):
         locked = 0
         for vol_index, block in enumerate(soup.select("#chapter-list #table > div"), 1):
             vol_title = (
-                block.find("h4").get_text(" ", strip=True) if block.find("h4") else ""
+                cast(Tag, block.find("h4")).get_text(" ", strip=True)
+                if block.find("h4")
+                else ""
             )
             for li in block.select("li"):
                 if li.select_one("svg, [class~=lock], [class*=locked]"):
@@ -118,7 +125,7 @@ class NobadNovelCrawler(Crawler):
         if locked:
             logger.info("%s: skipped %d locked chapter(s)", self.novel_url, locked)
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
         paras = soup.select("p.para")
         return "".join(str(p) for p in paras)

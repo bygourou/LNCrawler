@@ -4,11 +4,12 @@ novel pages are server-rendered, chapter lists come from a theme AJAX endpoint,
 and search uses a theme JSON endpoint. Bodies are free without login."""
 
 import logging
+from typing import ClassVar
 
 from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
 chapter_ajax_url = "https://ranobe-novels.ru/wp-content/themes/ranobe-novels/template-parts/category/chapters-query.php"
@@ -16,10 +17,13 @@ search_url = "https://ranobe-novels.ru/wp-content/themes/ranobe-novels/template-
 
 
 class RanobeNovel(Crawler):
-    base_url = ["https://ranobe-novels.ru/", "https://www.ranobe-novels.ru/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://ranobe-novels.ru/",
+        "https://www.ranobe-novels.ru/",
+    ]
     language = "ru"
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         logger.debug("Searching for %s", query)
 
         data = {"search_query": query, "sort": "new", "completed": "false"}
@@ -28,7 +32,7 @@ class RanobeNovel(Crawler):
             logger.error("Failed to get search results: %s", response.text)
             return []
 
-        results = []
+        results: list[SearchResult] = []
         data = response.json()
 
         if not data or "data" not in data:
@@ -41,18 +45,18 @@ class RanobeNovel(Crawler):
                 f"/ranobe/{novel['cat_link'].split('/')[-2]}/"
             )
             results.append(
-                {
-                    "title": novel["cat_title"],
-                    "url": novel_url,
-                    "info": f"Chapters: {novel['chapters']} | Author: {novel.get('author', 'Unknown')}",
-                    "cover": self.absolute_url(novel.get("cat_img")),
-                }
+                SearchResult(
+                    title=novel["cat_title"],
+                    url=novel_url,
+                    info=f"Chapters: {novel['chapters']} | Author: {novel.get('author', 'Unknown')}",
+                    cover=self.absolute_url(novel.get("cat_img")),
+                )
             )
 
         return results
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(f"{self.home_url}poisk/?sort=like&paged={page}")
@@ -76,7 +80,7 @@ class RanobeNovel(Crawler):
         soup = self.get_soup(self.novel_url)
 
         possible_title = soup.select_one("h2.category-title a")
-        assert possible_title, "No novel title"
+        assert possible_title, "No novel title"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         self.novel_title = possible_title.text.strip()
         logger.info("Novel title: %s", self.novel_title)
 
@@ -116,7 +120,7 @@ class RanobeNovel(Crawler):
         if not alternate:
             logger.error("No category ID found in the novel page")
             return
-        cat_id = alternate["href"].split("/")[-1]
+        cat_id = str(alternate["href"]).split("/")[-1]
         limit = 9999
         offset = 0
 
@@ -147,15 +151,11 @@ class RanobeNovel(Crawler):
             seen.add(url)
             chap_id = len(self.chapters) + 1
             self.chapters.append(
-                {
-                    "id": chap_id,
-                    "title": item["post_title"].strip(),
-                    "url": url,
-                }
+                Chapter(id=chap_id, title=item["post_title"].strip(), url=url)
             )
         logger.info("Found %d chapters", len(self.chapters))
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         contents = soup.select_one("#js-full-content")
         if not isinstance(contents, Tag):

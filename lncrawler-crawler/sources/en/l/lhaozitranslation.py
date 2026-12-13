@@ -22,6 +22,7 @@ the translation account, so it is not used as the author.
 
 import html
 import re
+from typing import Any, ClassVar
 
 from bs4 import BeautifulSoup
 
@@ -43,7 +44,7 @@ _ADULT_TAGS = {"adult", "smut", "18+"}
 
 
 class LhaoziTranslationCrawler(PassiveChallengeMixin, FictioneerTemplate):
-    base_url = ["https://lhaozitranslation.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://lhaozitranslation.com/"]
     language = "en"
     stories_path = "stories/"
 
@@ -67,7 +68,7 @@ class LhaoziTranslationCrawler(PassiveChallengeMixin, FictioneerTemplate):
         sec = BeautifulSoup(raw, "lxml").select_one("section") or BeautifulSoup(
             raw, "lxml"
         )
-        paragraphs = []
+        paragraphs: list[Any] = []
         for el in sec.find_all(["p", "div"]):
             if el.find(["p", "div"]) is not None:
                 continue  # container; its leaf children are handled

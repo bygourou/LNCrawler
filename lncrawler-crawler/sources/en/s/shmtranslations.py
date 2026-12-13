@@ -11,6 +11,7 @@ here. Chapter titles are kept as published.
 
 import logging
 import re
+from typing import Any, ClassVar
 
 from lncrawl.models import NovelStatus
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -35,7 +36,7 @@ def _norm(text: str) -> str:
 
 
 class ShmTranslationsCrawler(WPCategoryTemplate):
-    base_url = ["https://www.shmtranslations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://www.shmtranslations.com/"]
     language = "en"
     has_mtl = False
 
@@ -45,7 +46,7 @@ class ShmTranslationsCrawler(WPCategoryTemplate):
 
     # -- novel page ---------------------------------------------------- #
 
-    def _find_novel_page(self, cat: dict) -> tuple | None:
+    def _find_novel_page(self, cat: dict[str, Any]) -> tuple[Any, ...] | None:
         want = _norm(cat.get("name", ""))
         if not want:
             return None
@@ -53,7 +54,7 @@ class ShmTranslationsCrawler(WPCategoryTemplate):
             url = f"{self.home_url}{folder}/{cat['slug']}/"
             try:
                 soup = self.get_soup(url)
-            except Exception as e:  # 404 for the other status folders
+            except Exception as e:  # 404 for the other status folders  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.debug("No novel page at %s: %s", url, e)
                 continue
             h1 = soup.select_one("h1")
@@ -61,7 +62,7 @@ class ShmTranslationsCrawler(WPCategoryTemplate):
                 return url, status, soup
         return None
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         found = self._find_novel_page(cat)
         if found is None:
             logger.info("No novel page for category %s", cat.get("slug"))
@@ -80,7 +81,7 @@ class ShmTranslationsCrawler(WPCategoryTemplate):
 
         # Collect "Label: value" blocks; a line starting with a known label
         # opens a block, any other field-like line closes it.
-        fields = {}
+        fields: dict[str, Any] = {}
         current = None
         for line in lines:
             m = _FIELD_RE.match(line)

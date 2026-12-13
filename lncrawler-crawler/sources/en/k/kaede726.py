@@ -7,6 +7,7 @@ shared page) is dropped. Labels are not used: a novel is spread over several lab
 """
 
 import re
+from typing import Any, ClassVar, cast
 from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -27,10 +28,12 @@ _LABEL_RE = re.compile(
     re.IGNORECASE,
 )
 _VOLUME_RE = re.compile(r"^Volume (\d+)$")
+assert _VOLUME_RE is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+assert _VOLUME_RE is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
 
 class KaedeCrawler(Crawler):
-    base_url = ["https://kaede726.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://kaede726.blogspot.com/"]
     language = "en"
     has_mtl = False
     body_selector = "div.post-body.entry-content, div.post-body, .entry-content"
@@ -45,7 +48,7 @@ class KaedeCrawler(Crawler):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _post_re(self) -> re.Pattern:
+    def _post_re(self) -> re.Pattern[str][str]:
         # the blog's own post permalinks, http or https (both occur in the page HTML)
         host = urlparse(self.home_url).netloc
         return re.compile(r"^https?://" + re.escape(host) + r"/\d{4}/\d{2}/")
@@ -59,7 +62,9 @@ class KaedeCrawler(Crawler):
         vol, headed = 1, False
         for el in root.find_all(True):
             if el.name == "img" and headed and el.get("src"):
-                covers.setdefault(vol, re.sub(r"/s\d+(?:-c)?/", "/s1600/", el["src"]))
+                covers.setdefault(
+                    vol, str(re.sub(r"/s\d+(?:-c)?/", "/s1600/", el["src"]))
+                )
             elif el.name == "a":
                 url = urljoin(self.home_url, el.get("href", "")).split("#")[0]
                 text = el.get_text(" ", strip=True)
@@ -67,16 +72,23 @@ class KaedeCrawler(Crawler):
                     seen.add(url)
                     out.append((vol, text, url))
             elif el.string and _VOLUME_RE.match(el.string.strip()):
-                vol, headed = int(_VOLUME_RE.match(el.string.strip()).group(1)), True
+                vol, headed = (
+                    int(
+                        cast(
+                            "re.Match[str]", _VOLUME_RE.match(el.string.strip())
+                        ).group(1)
+                    ),
+                    True,
+                )
         return out, covers
 
-    def _novels(self) -> list[dict]:
+    def _novels(self) -> list[dict[str, Any]]:
         """Pages that link to chapter posts, in feed order. Largest page first claims its posts;
         a smaller page sharing any of them is dropped."""
         data = self.get_json(
             f"{self.home_url}feeds/pages/default?alt=json&max-results=500"
         )
-        pages = []
+        pages: list[Any] = []
         for e in data.get("feed", {}).get("entry") or []:
             link = next(
                 (x["href"] for x in e.get("link", []) if x.get("rel") == "alternate"),

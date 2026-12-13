@@ -14,6 +14,7 @@ answer "The feed ... is not enabled", so this source works on the HTML instead:
 
 import logging
 import re
+from typing import ClassVar
 from urllib.parse import quote, unquote, urlparse
 
 from bs4 import BeautifulSoup, Tag
@@ -31,7 +32,7 @@ MAX_PAGES = 500
 
 
 class XbookcnCrawler(Crawler):
-    base_url = ["https://book.xbookcn.net/"]
+    base_url: ClassVar[str | list[str]] = ["https://book.xbookcn.net/"]
     language = "zh"
     is_adult = True
 
@@ -49,12 +50,12 @@ class XbookcnCrawler(Crawler):
         seen = set()
         try:
             soup = self.get_soup(f"{self.home_url.rstrip('/')}{LABEL_INDEX_PATH}")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.warning("Could not read the label directory: %s", e)
             # Not cached: the next call retries the fetch.
             return names
         for a in soup.select("a[href]"):
-            path = urlparse(a["href"]).path
+            path = urlparse(str(a["href"])).path
             if not path.startswith(LABEL_PATH):
                 continue
             name = unquote(path[len(LABEL_PATH) :]).strip().strip("/")
@@ -129,7 +130,7 @@ class XbookcnCrawler(Crawler):
         # Posts matching the query; map each post title to its longest label.
         try:
             soup = self.get_soup(f"{self.home_url.rstrip('/')}/search?q={quote(query)}")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.warning("Search failed: %s", e)
             return results
         for title, _ in self._posts(soup):
@@ -179,7 +180,7 @@ class XbookcnCrawler(Crawler):
                         self.novel_author = m.group(1)
                         synopsis = synopsis[m.end() :]
                     self.novel_synopsis = synopsis
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.warning("Synopsis failed: %s", e)
 
         chapter_posts.sort(key=lambda p: self._sort_key(p[1], p[0]))

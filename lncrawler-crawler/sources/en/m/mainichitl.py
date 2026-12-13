@@ -20,6 +20,7 @@ title, the "PREV TOC Next" button row, and any donation lines. Protected or
 
 import logging
 import re
+from typing import Any, ClassVar
 
 from bs4 import Tag
 
@@ -47,17 +48,17 @@ _EDGE_JUNK_RE = re.compile(
 )  # "Maiban" is the site sign-off, on every chapter
 
 
-def _text(tag) -> str:
+def _text(tag: Tag) -> str:
     return " ".join(tag.get_text(" ", strip=True).split())
 
 
 class MainichiTLCrawler(PassiveChallengeMixin, WPCategoryTemplate):
-    base_url = ["https://mainichitl.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://mainichitl.com/"]
     language = "en"
 
     # -- novel page metadata ------------------------------------------- #
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         page_url = f"{self.home_url}{cat['slug']}/"
         soup = self.get_soup(page_url)
         ec = soup.select_one("div.entry-content")
@@ -115,7 +116,7 @@ class MainichiTLCrawler(PassiveChallengeMixin, WPCategoryTemplate):
             return html
         title = " ".join((getattr(self, "novel_title", "") or "").split()).lower()
 
-        drop = []
+        drop: list[Any] = []
         for el in soup.body.find_all(["p", "div", "h2", "h3", "h4"]):
             t = _text(el)
             if not t:

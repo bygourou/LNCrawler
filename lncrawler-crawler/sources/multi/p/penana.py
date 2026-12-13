@@ -1,5 +1,6 @@
 import logging
 import re
+from typing import Any
 from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
@@ -14,15 +15,15 @@ class PenanaCrawler(Crawler):
     base_url = "https://www.penana.com/"
     language = "multi"
 
-    def _cover(self, a):
+    def _cover(self, a: Any) -> Any:
         card = a.find_parent(class_="storydata")
         box = card.select_one(".newBookCover") if card else None
         match = _COVER_RE.search((box or {}).get("style") or "")
         return self.absolute_url(match.group(1)) if match else None
 
-    def search_novel(self, query: str):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}search?q={quote_plus(query)}")
-        results = []
+        results: list[SearchResult] = []
         for a in soup.select("a.newBookTitle"):
             href = a.get("href")
             if not href:
@@ -36,8 +37,8 @@ class PenanaCrawler(Crawler):
             )
         return results
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(f"{self.home_url}stories?order=trending&page={page}")
@@ -73,7 +74,7 @@ class PenanaCrawler(Crawler):
 
         cover = soup.select_one('meta[property="og:image"]')
         if cover and cover.get("content"):
-            self.novel_cover = cover["content"]
+            self.novel_cover = str(cover["content"] or "")
 
         synopsis = soup.select_one(".storyintro")
         if synopsis:

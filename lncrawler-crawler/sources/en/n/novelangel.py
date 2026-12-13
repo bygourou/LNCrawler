@@ -17,7 +17,7 @@ and sampled chapter bodies read as human-written prose, so no MTL stub.
 
 import html
 import logging
-from typing import Any
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -70,7 +70,7 @@ def _paragraphs(text: str) -> str:
 
 
 class NovelAngelCrawler(Crawler):
-    base_url = [_SITE + "/", "https://api.novelangel.com/"]
+    base_url: ClassVar[str | list[str]] = [_SITE + "/", "https://api.novelangel.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -79,7 +79,7 @@ class NovelAngelCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _api(self, path: str, params: dict | None = None) -> Any:
+    def _api(self, path: str, params: dict[str, Any] | None = None) -> Any:
         return self.get_json(f"{_API}{path}", headers=_HEADERS, params=params)
 
     def _catalog(self) -> list[dict[str, Any]]:
@@ -115,7 +115,7 @@ class NovelAngelCrawler(Crawler):
         return f"{_SITE}/book/{slug}"
 
     def _result(self, b: dict[str, Any]) -> SearchResult:
-        info_parts = []
+        info_parts: list[Any] = []
         if b.get("status"):
             info_parts.append(str(b["status"]).capitalize())
         info_parts.extend(_tags(b.get("tags"))[:4])
@@ -183,7 +183,7 @@ class NovelAngelCrawler(Crawler):
 
     # -- body ---------------------------------------------------------- #
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         url = chapter.url or ""
         parts = [p for p in urlparse(url).path.split("/") if p]
         if "chapter" not in parts or parts.index("chapter") < 2:

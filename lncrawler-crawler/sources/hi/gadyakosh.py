@@ -10,6 +10,7 @@ single chapter. All the MediaWiki logic lives in the generic crawler in
 
 import importlib.util
 import os
+from typing import ClassVar
 
 from lncrawl.models import Chapter
 
@@ -17,12 +18,14 @@ _BASE_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "multi", "wikisource.py"
 )
 _spec = importlib.util.spec_from_file_location("lncrawl_wikisource_base", _BASE_PATH)
+assert _spec is not None  # noqa: S101 -- import-time invariant: the sibling wikisource.py exists in this repo
 _base = importlib.util.module_from_spec(_spec)
+assert _spec.loader is not None  # noqa: S101 -- import-time invariant: spec_from_file_location on an existing file
 _spec.loader.exec_module(_base)
 
 
 class GadyaKoshCrawler(_base.WikisourceCrawler):
-    base_url = ["https://www.gadyakosh.org/gk/"]
+    base_url: ClassVar[str | list[str]] = ["https://www.gadyakosh.org/gk/"]
     language = "hi"
     version = 2
 
@@ -36,7 +39,7 @@ class GadyaKoshCrawler(_base.WikisourceCrawler):
         "#gk-article-cust-heading-div",
     ]
     # Type label set by the {{GKCatLekh}} template ("article"), not a genre.
-    type_tags = {"लेख"}
+    type_tags: ClassVar[set[str]] = {"लेख"}
 
     def _site(self) -> str:
         # Fixed root: prepare_crawler() overwrites home_url with the bare host,

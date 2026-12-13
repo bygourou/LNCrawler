@@ -1,10 +1,11 @@
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
 
 from lncrawl.core import body_migrations
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import SearchResult
+from lncrawl.models import Chapter, SearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -33,11 +34,11 @@ _WATERMARK_RE = re.compile(
 
 
 class NovelPhoenixCrawler(Crawler):
-    base_url = ["https://novelphoenix.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://novelphoenix.com/"]
     language = "en"
     # v2: drop the injected watermark paragraphs.
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         self.cleaner.bad_css.update(
@@ -48,9 +49,9 @@ class NovelPhoenixCrawler(Crawler):
             }
         )
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}search?keyword={quote_plus(query)}")
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("li.novel-item a[href*='/novel/']"):
             href = a.get("href", "")
@@ -62,12 +63,12 @@ class NovelPhoenixCrawler(Crawler):
                 continue
             seen.add(url)
             cover = self.image_url(a.select_one(".novel-cover img"))
-            results.append({"title": title, "url": url, "cover": cover})
+            results.append(str(SearchResult(title=title, url=url, cover=cover)))
         return results[:20]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}ranking")
-        results = []
+        results: list[SearchResult] = []
         for item in soup.select("li.novel-item"):
             a = item.select_one(".title a") or item.select_one("h2 a")
             if not a:
@@ -122,31 +123,31 @@ class NovelPhoenixCrawler(Crawler):
 
         last_page = 1
         for a in first.select('a[href*="chapters?page="]'):
-            match = re.search(r"page=(\d+)", a.get("href", ""))
+            match = re.search(r"page=(\d+)", str(a.get("href", "") or ""))
             if match:
                 last_page = max(last_page, int(match.group(1)))
 
-        found = {}
+        found: dict[Any, Any] = {}
         for page in range(1, last_page + 1):
             page_soup = (
                 first if page == 1 else self.get_soup(f"{slug}/chapters?page={page}")
             )
             for a in page_soup.select("#chapter-list-page a[href*='/chapter-']"):
-                match = re.search(r"/chapter-(\d+)", a.get("href", ""))
+                match = re.search(r"/chapter-(\d+)", str(a.get("href", "") or ""))
                 if not match:
                     continue
                 number = int(match.group(1))
                 label = a.select_one(".chapter-title")
                 found[number] = (
-                    (label or a).get_text(" ", strip=True) or "Chapter %d" % number,
+                    (label or a).get_text(" ", strip=True) or f"Chapter {number}",
                     self.absolute_url(a["href"]),
                 )
 
         for index, number in enumerate(sorted(found)):
             title, url = found[number]
-            self.chapters.append({"id": index + 1, "title": title, "url": url})
+            self.chapters.append(Chapter(id=index + 1, title=title, url=url))
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         contents = soup.select_one("#content")
         if contents:
@@ -156,5 +157,5 @@ class NovelPhoenixCrawler(Crawler):
                     node.extract()
         return self.cleaner.extract_contents(contents)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return body_migrations.drop_matching(body, _WATERMARK_RE, max_length=159)

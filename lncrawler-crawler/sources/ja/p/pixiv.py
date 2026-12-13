@@ -17,7 +17,10 @@ import html
 import logging
 import re
 import time
+from typing import Any
 from urllib.parse import quote
+
+from PIL import Image
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -63,7 +66,7 @@ def _body_to_html(content: str) -> str:
         text = new_text
     text = _SINGLE_RE.sub(lambda m: m.group(1), text)
 
-    paragraphs = []
+    paragraphs: list[Any] = []
     for line in text.split("\n"):
         line = line.strip()
         if not line:
@@ -88,7 +91,7 @@ def _strip_series_prefix(title: str, series: str) -> str:
     return title
 
 
-def _pixiv_tags(tags_obj) -> list[str]:
+def _pixiv_tags(tags_obj: Any) -> list[str]:
     items = tags_obj.get("tags") if isinstance(tags_obj, dict) else tags_obj
     out: list[str] = []
     for item in items or []:
@@ -107,11 +110,11 @@ class PixivCrawler(Crawler):
 
     # -- API helpers ----------------------------------------------------- #
 
-    def _api(self, path: str, params: dict | None = None):
+    def _api(self, path: str, params: dict[str, Any] | None = None) -> None:
         time.sleep(REQUEST_DELAY)
         try:
             payload = self.get_json(f"{API}/{path}", headers=HEADERS, params=params)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.warning("Pixiv request failed (%s): %s", path, e)
             return None
         if not isinstance(payload, dict) or payload.get("error"):
@@ -126,7 +129,7 @@ class PixivCrawler(Crawler):
             params={"word": word, "order": order, "mode": "safe", "p": page},
         )
         data = ((body or {}).get("novel") or {}).get("data") or []
-        results = []
+        results: list[SearchResult] = []
         for item in data:
             novel_id = str(item.get("id") or "")
             if not novel_id:
@@ -164,7 +167,9 @@ class PixivCrawler(Crawler):
             page += 1
         return results[offset : offset + limit]
 
-    def download_image(self, url: str, **kwargs):
+    def download_image(
+        self, url: str, headers: Any = None, **kwargs: Any
+    ) -> Image.Image:
         # i.pximg.net answers 403 unless the request names pixiv.
         return super().download_image(url, headers={"Referer": SITE + "/"}, **kwargs)
 
@@ -209,7 +214,7 @@ class PixivCrawler(Crawler):
         match = _NOVEL_RE.search(url or "")
         return match.group(1) if match else None
 
-    def _read_standalone(self, body: dict, novel_id: str) -> None:
+    def _read_standalone(self, body: dict[str, Any], novel_id: str) -> None:
         self.novel_title = (body.get("title") or "").strip()
         self.novel_author = body.get("userName") or ""
         self.novel_cover = body.get("coverUrl") or None

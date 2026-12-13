@@ -10,6 +10,7 @@ novel name is dropped. Patreon and Ko-fi links are supporter links, not a gate.
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, SearchResult, Volume
@@ -28,21 +29,21 @@ _NAV_P = re.compile(
 
 
 class HeadcanonTLCrawler(WordPressComBlogTemplate):
-    base_url = ["https://headcanontl.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://headcanontl.wordpress.com/"]
     language = "en"
 
-    def _categories(self) -> list[dict]:
+    def _categories(self) -> list[dict[str, Any]]:
         url = f"https://public-api.wordpress.com/rest/v1.1/sites/{_SITE}/categories/?number=100"
         cats = self.get_json(url).get("categories") or []
         return [c for c in cats if c.get("slug") not in _NOT_NOVELS]
 
-    def novel_key(self, post):
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         for c in (post.get("categories") or {}).values():
             if c["slug"] not in _NOT_NOVELS:
                 return c["name"]
         return None
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [
             SearchResult(
                 title=unescape(c["name"]).strip(),
@@ -93,5 +94,5 @@ class HeadcanonTLCrawler(WordPressComBlogTemplate):
             volumes.add(ch.volume)
         self.volumes = [Volume(id=v) for v in sorted(volumes)]
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         return _NAV_P.sub("", super().download_chapter_body(chapter))

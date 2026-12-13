@@ -27,6 +27,7 @@ and editors. Translator notes are kept.
 import logging
 import re
 from html import escape
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -89,7 +90,7 @@ _STATUS = {
 
 
 class AkuTranslationsCrawler(Crawler):
-    base_url = ["https://akutranslations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://akutranslations.com/"]
     language = "en"
     has_mtl = False
 
@@ -107,8 +108,8 @@ class AkuTranslationsCrawler(Crawler):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _catalog(self) -> list[dict]:
-        items: list[dict] = []
+    def _catalog(self) -> list[dict[str, Any]]:
+        items: list[dict[str, Any]] = []
         for page in range(1, _MAX_PAGES + 1):
             data = self.get_json(f"{self.api}?page={page}&limit=100&includeCount=1")
             if not isinstance(data, dict):
@@ -120,7 +121,7 @@ class AkuTranslationsCrawler(Crawler):
             raise LNException("AkuTranslations catalog is empty")
         return items
 
-    def _novel_result(self, n: dict) -> SearchResult:
+    def _novel_result(self, n: dict[str, Any]) -> SearchResult:
         href = n.get("href") or f"/novel/{n['id']}"
         return SearchResult(
             title=(n.get("title") or "").strip(),
@@ -133,7 +134,7 @@ class AkuTranslationsCrawler(Crawler):
         needle = " ".join((query or "").lower().split())
         if not needle:
             return []
-        hits = []
+        hits: list[Any] = []
         for n in self._catalog():
             fields = [n.get("title"), n.get("original"), n.get("author")]
             if any(needle in " ".join(str(f or "").lower().split()) for f in fields):
@@ -185,7 +186,7 @@ class AkuTranslationsCrawler(Crawler):
             )
 
     def _read_chapters(self, nid: str) -> None:
-        raw: list[dict] = []
+        raw: list[dict[str, Any]] = []
         for page in range(1, _MAX_PAGES + 1):
             data = self.get_json(
                 f"{self.api}/{nid}/chapters?page={page}&limit=100&order=asc&sort=chapterNumber"
@@ -255,7 +256,7 @@ class AkuTranslationsCrawler(Crawler):
         self._clean_body(root)
         return self.cleaner.extract_contents(root)
 
-    def _clean_body(self, root) -> None:
+    def _clean_body(self, root: Any) -> None:
         for img in root.find_all("img"):
             if _DATA_IMG_RE.match(str(img.get("src") or "")):
                 img.decompose()
@@ -312,7 +313,7 @@ class AkuTranslationsCrawler(Crawler):
         attr = "editors" if _EDITOR_ROLE_RE.search(role) else "translators"
         names = getattr(self, attr, None)
         if names is None:
-            names = []
+            names: list[Any] = []
             setattr(self, attr, names)
         if name not in names:
             names.append(name)

@@ -12,6 +12,7 @@
 import html
 import logging
 import re
+from typing import Any, ClassVar
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -34,13 +35,13 @@ _STATUS = {
 }
 
 
-def _num(value) -> str:
+def _num(value: Any) -> str:
     value = float(value)
     return str(int(value)) if value.is_integer() else str(value)
 
 
 class NovelShavenCrawler(Crawler):
-    base_url = ["https://novelshaven.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://novelshaven.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -73,7 +74,7 @@ class NovelShavenCrawler(Crawler):
         return out
 
     def _catalog(self, limit: int = 0) -> list[SearchResult]:
-        seen = {}
+        seen: dict[str, Any] = {}
         for page in range(1, _MAX_CATALOG_PAGES + 1):
             fresh = [r for r in self._cards(page) if r.url not in seen]
             if not fresh:
@@ -143,7 +144,7 @@ class NovelShavenCrawler(Crawler):
         self.is_adult = rating not in ("", "SAFE")
         self.volumes = [Volume(id=1)]
 
-        rows = []
+        rows: list[Any] = []
         seen = set()
         for c in rsc_objects(payload, _CHAPTER_START):
             if "chapter_num" not in c or c.get("id") in seen:

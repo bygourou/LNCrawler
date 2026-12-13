@@ -12,6 +12,7 @@ backend (Playwright clears the challenge).  Chapters are either ``novel``
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from bs4 import Tag
@@ -26,7 +27,7 @@ COVER_RE = re.compile(r"https://i\.joylada\.net/[^\s\"'()]*/cover-[^\s\"'()]*")
 
 
 class JoyLadaCrawler(BasicBrowserTemplate):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://www.joylada.com/",
         "https://joylada.com/",
     ]
@@ -41,7 +42,7 @@ class JoyLadaCrawler(BasicBrowserTemplate):
         match = re.search(r"([0-9a-f]{24})", url or "")
         return match.group(1) if match else ""
 
-    def _chapter_list(self, story_id: str):
+    def _chapter_list(self, story_id: str) -> Any:
         data = self.get_json(
             f"{self.home_url}story/{story_id}/chapterList",
             headers={
@@ -57,7 +58,7 @@ class JoyLadaCrawler(BasicBrowserTemplate):
 
     # -- search -------------------------------------------------------- #
 
-    def search_novel_in_soup(self, query: str):
+    def search_novel_in_soup(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(
             f"{self.home_url}search/keyword?keywords={quote(query)}&take=18",
             headers={"X-Requested-With": "XMLHttpRequest"},
@@ -79,12 +80,12 @@ class JoyLadaCrawler(BasicBrowserTemplate):
 
     def read_novel_info_in_soup(self) -> None:
         story_id = self._story_id(self.novel_url)
-        assert story_id, "Could not find a story id in the URL"
+        assert story_id, "Could not find a story id in the URL"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         soup = self.get_soup(self.novel_url)
 
         tag = soup.select_one('meta[property="og:title"]')
         if isinstance(tag, Tag) and tag.get("content"):
-            self.novel_title = unescape(tag["content"]).strip()
+            self.novel_title = unescape(str(tag["content"])).strip()
 
         # og:image is a branded "share" card (joylada.com logo + author line)
         # when the story has no cover of its own; the real cover is then the
@@ -99,7 +100,7 @@ class JoyLadaCrawler(BasicBrowserTemplate):
 
         tag = soup.select_one('meta[property="og:description"]')
         if isinstance(tag, Tag) and tag.get("content"):
-            self.novel_synopsis = unescape(tag["content"]).strip()
+            self.novel_synopsis = unescape(str(tag["content"])).strip()
 
         author_name = ""
         author = soup.select_one(
@@ -110,9 +111,9 @@ class JoyLadaCrawler(BasicBrowserTemplate):
             self.novel_author = author_name
 
         # The article:tag keywords also carry the author's name: not a tag.
-        tags = []
+        tags: list[Any] = []
         for meta in soup.select('meta[property="article:tag"]'):
-            for name in (meta.get("content") or "").split(","):
+            for name in (str(meta.get("content") or "")).split(","):
                 name = unescape(name).strip()
                 if name and name != author_name and name not in tags:
                     tags.append(name)

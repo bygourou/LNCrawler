@@ -34,7 +34,7 @@ class NovelFireCrawler(Crawler):
         soup = self.get_soup(f"{self.home_url}search?keyword={quote_plus(query)}")
         return [
             SearchResult(
-                title=a.get("title") or a.get_text(strip=True),
+                title=str(a.get("title") or a.get_text(strip=True)),
                 url=self.absolute_url(a["href"]),
                 cover=self.image_url(a.select_one(".novel-cover img")),
             )
@@ -43,7 +43,7 @@ class NovelFireCrawler(Crawler):
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}ranking")
-        results = []
+        results: list[SearchResult] = []
         for item in soup.select("li.novel-item"):
             a = item.select_one(".title a") or item.select_one("h2 a")
             if not a:

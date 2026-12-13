@@ -13,6 +13,7 @@
 
 import logging
 import re
+from typing import Any, ClassVar
 
 from bs4 import BeautifulSoup
 
@@ -33,7 +34,7 @@ def _norm(text: str) -> str:
 
 
 class SkyworldTLCrawler(BloggerLabelTemplate):
-    base_url = ["https://en.skyworldtl.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://en.skyworldtl.com/"]
     language = "en"
     has_mtl = False
     body_selector = "div.post-body"
@@ -46,17 +47,17 @@ class SkyworldTLCrawler(BloggerLabelTemplate):
                 r"VIP membership ad-free",
             }
         )
-        self._library: list[dict] | None = None
+        self._library: list[dict[str, Any]] | None = None
 
     # -- catalog ------------------------------------------------------- #
 
-    def _library_entries(self) -> list[dict]:
+    def _library_entries(self) -> list[dict[str, Any]]:
         if self._library is None:
             try:
                 data = self.get_json(f"{self.home_url}series/api/library")
-            except Exception as e:  # the blog labels still work without it
+            except Exception as e:  # the blog labels still work without it  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.warning("skyworld library unavailable: %s", e)
-                data = []
+                data: list[Any] = []
             self._library = (
                 [x for x in data if isinstance(x, dict)]
                 if isinstance(data, list)
@@ -64,7 +65,7 @@ class SkyworldTLCrawler(BloggerLabelTemplate):
             )
         return self._library
 
-    def _library_for(self, label: str) -> dict | None:
+    def _library_for(self, label: str) -> dict[str, Any] | None:
         target = _norm(label)
         if not target:
             return None
@@ -118,7 +119,7 @@ class SkyworldTLCrawler(BloggerLabelTemplate):
 
         og = soup.select_one('meta[property="og:image"]')
         if og and "googleusercontent.com" in (og.get("content") or ""):
-            self.novel_cover = re.sub(r"/s\d+/", "/s0/", og["content"], count=1)
+            self.novel_cover = re.sub(r"/s\d+/", "/s0/", str(og["content"]), count=1)
 
         badge = soup.select_one(".nsw-badge-status")
         if badge:

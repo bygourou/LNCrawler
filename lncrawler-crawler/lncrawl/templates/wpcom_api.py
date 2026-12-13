@@ -24,6 +24,7 @@ Sites whose novels are categories can opt in to search and browse with
 import logging
 import re
 from html import unescape
+from typing import Any, cast
 from urllib.parse import quote, unquote, urlparse
 
 from slugify import slugify
@@ -39,7 +40,7 @@ _MAX_PAGES = 50
 _FIELDS = "ID,title,URL,content,categories,tags,date"
 
 
-def _name_slugs(post: dict, name: str) -> set[str]:
+def _name_slugs(post: dict[str, Any], name: str) -> set[str]:
     """Slugs for a novel name: its slugify() and the WordPress slug of a term with that name
     (WordPress slugs "Boss's" as "bosss", slugify as "boss-s")."""
     want = slugify(name)
@@ -51,7 +52,7 @@ def _name_slugs(post: dict, name: str) -> set[str]:
     return slugs
 
 
-def _term_names(post: dict) -> list[str]:
+def _term_names(post: dict[str, Any]) -> list[str]:
     """Category and tag names of a post."""
     return [
         t["name"]
@@ -65,13 +66,14 @@ class WordPressComBlogTemplate(Crawler):
     is_template = True
     # Subclass hooks: locked_re matches a post's text (Patreon, Ko-fi, early access);
     # adult_re matches the category and tag names of the novel.
-    locked_re: re.Pattern | None = None
-    adult_re: re.Pattern | None = None
+    locked_re: re.Pattern[str] | None = None
+    adult_re: re.Pattern[str] | None = None
+    _bodies: dict[str, str]
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def novel_key(self, post: dict) -> str | None:
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         """Hook: novel name of a post, or None if the post is not a chapter."""
         raise NotImplementedError()
 
@@ -86,7 +88,7 @@ class WordPressComBlogTemplate(Crawler):
             return f"{segs[0]}={quote(unquote(segs[-1]), safe='')}"
         return None
 
-    def _is_locked(self, post: dict) -> bool:
+    def _is_locked(self, post: dict[str, Any]) -> bool:
         """Password-protected, or its text matches ``locked_re``."""
         content = post.get("content") or ""
         if "post-password-form" in content:
@@ -97,12 +99,12 @@ class WordPressComBlogTemplate(Crawler):
             self.locked_re.search(self.make_soup(content).get_text(" ", strip=True))
         )
 
-    def _posts(self) -> list[dict]:
+    def _posts(self) -> list[dict[str, Any]]:
         """Posts of the blog, or of the novel's category/tag, oldest first."""
         host = urlparse(self.home_url).netloc
         term = self._novel_term()
         query = f"&{term}" if term else ""
-        posts: list[dict] = []
+        posts: list[dict[str, Any]] = []
         handle = None
         seen: set[str] = set()
         for _ in range(_MAX_PAGES):
@@ -126,7 +128,7 @@ class WordPressComBlogTemplate(Crawler):
 
     def read_novel_info(self) -> None:
         want = slugify(unquote(self.novel_url.rstrip("/").split("/")[-1]))
-        matches = []
+        matches: list[tuple[str, dict[str, Any]]] = []
         for post in self._posts():
             name = self.novel_key(post)
             if name and want in _name_slugs(post, name):
@@ -169,7 +171,8 @@ class WordPressComBlogTemplate(Crawler):
     def download_chapter_body(self, chapter: Chapter) -> str:
         html = getattr(self, "_bodies", {}).pop(chapter.url, "")
         if html:
-            return self.cleaner.extract_contents(self.make_soup(html).body)
+            soup2 = self.make_soup(html)
+            return self.cleaner.extract_contents(soup2.body or soup2)
         soup = self.get_soup(chapter.url)
         if soup.select_one("form.post-password-form"):
             raise LockedChapter(f"Password-protected chapter: {chapter.url}")
@@ -190,7 +193,7 @@ _NON_NOVEL_RE = re.compile(r"^(no-category|uncategorized)$")
 _MENU_SKIP_RE = re.compile(r"/(category|tag)/")
 
 
-class WordPressComCatalogMixin:
+class WordPressComCatalogMixin(Crawler):
     """Opt-in search and browse for a WordPress.com blog whose novels are its categories.
 
     Mix it in ahead of the crawler base: ``class X(WordPressComCatalogMixin, Crawler)``.
@@ -200,11 +203,12 @@ class WordPressComCatalogMixin:
     then it is listed at ``<home>category/<slug>/``. Results carry ``catalog_info`` as ``info``.
     """
 
-    non_novel_re: re.Pattern = _NON_NOVEL_RE
+    non_novel_re: re.Pattern[str] = _NON_NOVEL_RE
+    _catalog_cache: list[SearchResult]
     category_fallback: bool = False
     catalog_info: str | None = None
 
-    def _categories(self) -> list[dict]:
+    def _categories(self) -> list[dict[str, Any]]:
         host = urlparse(self.home_url).netloc
         data = self.get_json(f"{_API}{host}/categories?number=100") or {}
         return [
@@ -219,7 +223,7 @@ class WordPressComCatalogMixin:
         pages: dict[str, str] = {}
         base = self.home_url.rstrip("/")
         for a in self.get_soup(self.home_url).select("a[href]"):
-            href = a["href"].split("?")[0].split("#")[0].rstrip("/")
+            href = str(a["href"]).split("?")[0].split("#")[0].rstrip("/")
             if not href.startswith(base + "/") or _MENU_SKIP_RE.search(href):
                 continue
             pages.setdefault(href.rsplit("/", 1)[-1], href + "/")
@@ -228,7 +232,7 @@ class WordPressComCatalogMixin:
                 pages.setdefault(text, href + "/")
         return pages
 
-    def _page_for(self, cat: dict, pages: dict[str, str]) -> str | None:
+    def _page_for(self, cat: dict[str, Any], pages: dict[str, str]) -> str | None:
         url = pages.get(cat.get("slug", "")) or pages.get(slugify(cat.get("name", "")))
         if not url and self.category_fallback:
             url = f"{self.home_url}category/{cat['slug']}/"
@@ -237,7 +241,7 @@ class WordPressComCatalogMixin:
     def _catalog(self) -> list[SearchResult]:
         cached = getattr(self, "_catalog_cache", None)
         if cached is not None:
-            return cached
+            return cast(list[SearchResult], cached)
         pages = self._menu_pages()
         out: list[SearchResult] = []
         for c in self._categories():

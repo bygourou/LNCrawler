@@ -1,3 +1,5 @@
+from typing import Any
+
 from .base import Model
 
 
@@ -8,7 +10,7 @@ class SearchResult(Model):
         url: str,
         info: str | None = None,
         cover: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         self.title = title
         self.url = url

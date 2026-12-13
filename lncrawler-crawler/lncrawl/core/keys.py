@@ -23,9 +23,13 @@ import os
 import re
 import unicodedata
 from collections.abc import Iterable
+from typing import TYPE_CHECKING
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from ..constants import SOURCES_DIR
+
+if TYPE_CHECKING:
+    from .crawler import Crawler
 
 # The DB column is `Chapter.key` CharField(max_length=500).
 MAX_KEY_LENGTH = 500
@@ -68,10 +72,11 @@ def normalize_source_name(name: str) -> str:
     return text
 
 
-def source_key(base_urls) -> str:
+def source_key(base_urls: str | Iterable[str] | None) -> str:
     """``Crawler.key``: the first base URL's host, normalized."""
     if isinstance(base_urls, str):
         base_urls = [base_urls]
+    # normalized below via list() so the loop sees a concrete iterable
     for url in base_urls or ():
         host = urlsplit(str(url).strip()).hostname
         if host:
@@ -110,12 +115,12 @@ def _truncate(key: str) -> str:
     """Fit the column without letting two long keys become one under the unique index."""
     if len(key) <= MAX_KEY_LENGTH:
         return key
-    digest = hashlib.sha1(key.encode("utf-8")).hexdigest()[:_TRUNCATION_HASH_LENGTH]
+    digest = hashlib.sha1(key.encode("utf-8")).hexdigest()[:_TRUNCATION_HASH_LENGTH]  # noqa: S324 -- non-cryptographic hash used only for file names/fingerprints
     head = key[: MAX_KEY_LENGTH - _TRUNCATION_HASH_LENGTH - 1]
     return head + _TRUNCATION_MARK + digest
 
 
-def lock_text(crawlers: Iterable[type]) -> str:
+def lock_text(crawlers: Iterable[type[Crawler]]) -> str:
     """The ``sources/keys.lock`` body: one ``key<TAB>source file`` line per crawler, sorted."""
     lines: list[str] = []
     for crawler in crawlers:

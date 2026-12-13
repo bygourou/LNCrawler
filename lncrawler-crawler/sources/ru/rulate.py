@@ -1,10 +1,12 @@
-import logging
+import logging  # noqa: I001 -- see code
 import re
+from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus
 
 from lncrawl.core import body_migrations
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
+from bs4 import Tag
 
 logger = logging.getLogger(__name__)
 
@@ -13,14 +15,14 @@ _SITE_URL_LINE_RE = re.compile(r"\s*(https?://)?(tl\.)?rulate\.ru/\S*\s*")
 
 
 class RulateCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://tl.rulate.ru/",
     ]
 
     language = "ru"
     # v2: the site's own URL line is no longer kept at the end of bodies.
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         self.cleaner.bad_css.update([".thumbnail"])
@@ -30,7 +32,7 @@ class RulateCrawler(Crawler):
         login_data = {"login[login]": email, "login[pass]": password}
         self.post_response(login_url, data=login_data)
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.base_url[0]}/search?t={quote_plus(query)}")
         return [
             {
@@ -44,8 +46,8 @@ class RulateCrawler(Crawler):
             if a.text.strip()
         ][:10]
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(f"{self.home_url}site/top?Book_page={page}")
@@ -93,7 +95,8 @@ class RulateCrawler(Crawler):
                 self.novel_cover = self.absolute_url(possible_image["src"])
         logger.info("Novel cover: %s", self.novel_cover)
 
-        possible_author = soup.find("strong", text="Автор:")
+        possible_author = cast(Tag, soup.find("strong", text="Автор:"))
+        assert possible_author is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         if possible_author:
             possible_author = possible_author.parent.find("a")
             if possible_author:
@@ -176,7 +179,7 @@ class RulateCrawler(Crawler):
 
         chap_id = 0
         vol_id = 1
-        self.volumes.append({"id": vol_id})
+        self.volumes.append(Volume(id=vol_id))
         for row in rows:
             if not row.has_attr("class"):
                 continue
@@ -187,7 +190,7 @@ class RulateCrawler(Crawler):
                 else:
                     self.volumes.pop()
 
-                self.volumes.append({"id": vol_id, "title": row.text})
+                self.volumes.append(Volume(id=vol_id, title=row.text))
                 continue
 
             if row.find("span", {"class": "disabled"}):
@@ -197,17 +200,17 @@ class RulateCrawler(Crawler):
             if possible_chapter_ref:
                 chap_id = chap_id + 1
                 self.chapters.append(
-                    {
-                        "id": chap_id,
-                        "volume": vol_id,
-                        "url": self.absolute_url(possible_chapter_ref["href"]),
-                        "title": possible_chapter_ref.text,
-                    }
+                    Chapter(
+                        id=chap_id,
+                        volume=vol_id,
+                        url=self.absolute_url(possible_chapter_ref["href"]),
+                        title=possible_chapter_ref.text,
+                    )
                 )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
-        contents = soup.select_one(".content-text")
+        contents = cast(Tag, soup.select_one(".content-text"))
         # The site appends a paragraph with the chapter's own URL.
         for p in contents.find_all("p"):
             if _SITE_URL_LINE_RE.fullmatch(p.get_text()):
@@ -215,7 +218,7 @@ class RulateCrawler(Crawler):
         self.cleaner.clean_contents(contents)
         return str(contents)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> str:
         soup = body_migrations.parse(body)
         for p in soup.find_all("p"):
             if _SITE_URL_LINE_RE.fullmatch(p.get_text()):

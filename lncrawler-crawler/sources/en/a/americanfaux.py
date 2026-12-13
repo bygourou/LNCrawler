@@ -11,8 +11,9 @@ or are not translations and are not listed.
 import re
 from functools import cached_property
 from html import unescape
+from typing import Any, ClassVar
 
-from lncrawl.models import SearchResult
+from lncrawl.models import Chapter, SearchResult
 from lncrawl.templates.wp_categories import WPCategoryTemplate
 
 _GROUP_ROOTS = {"translation", "zcompleted translations"}
@@ -22,7 +23,7 @@ _GROUP_ROOTS = {"translation", "zcompleted translations"}
 _NAV_LINE_RE = re.compile(r"^(<[^<>]{1,80}>?|[^<>]{1,80}>)$")
 
 
-def _chapter_no(title: str):
+def _chapter_no(title: str) -> int:
     m = re.search(r"\[(\d+)\]\s*$|Chapter\s*(\d+)\b", title)
     if not m:
         return None
@@ -30,7 +31,7 @@ def _chapter_no(title: str):
 
 
 class AmericanFauxCrawler(WPCategoryTemplate):
-    base_url = ["https://americanfaux.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://americanfaux.com/"]
     language = "en"
     has_mtl = False
 
@@ -56,7 +57,7 @@ class AmericanFauxCrawler(WPCategoryTemplate):
                 title = f"Chapter {m.group(1)}"
             chapter.title = title
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.make_soup(super().download_chapter_body(chapter))
         for p in soup.select("p"):
             if _NAV_LINE_RE.match(p.get_text(strip=True)):
@@ -72,13 +73,13 @@ class AmericanFauxCrawler(WPCategoryTemplate):
         ]
         return [self._cat_result(c) for c in cats][:50]
 
-    def _categories(self, query: str, pages: int) -> list[dict]:
+    def _categories(self, query: str, pages: int) -> list[dict[str, Any]]:
         return list(self._novel_categories)
 
     @cached_property
-    def _novel_categories(self) -> list[dict]:
+    def _novel_categories(self) -> list[dict[str, Any]]:
         # Fetch the full category tree once per run, then keep only leaf novels under a group root.
-        all_cats: list[dict] = []
+        all_cats: list[dict[str, Any]] = []
         for page in range(1, 10):
             data = self.get_json(
                 f"{self.api}categories?per_page=100&page={page}&hide_empty=true"
@@ -91,7 +92,7 @@ class AmericanFauxCrawler(WPCategoryTemplate):
                 break
         names = {c["id"]: c.get("name", "").strip().lower() for c in all_cats}
         parents = {c.get("parent") for c in all_cats if c.get("parent")}
-        out = []
+        out: list[Any] = []
         for c in all_cats:
             if c["id"] in parents or c.get("count", 0) <= 0:
                 continue

@@ -12,6 +12,7 @@
 """
 
 import logging
+from typing import Any, ClassVar
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -34,7 +35,7 @@ def _slug(url: str) -> str:
 
 
 class WhimsicalStargazersCrawler(Crawler):
-    base_url = ["https://www.whimsical-stargazers.net/"]
+    base_url: ClassVar[str | list[str]] = ["https://www.whimsical-stargazers.net/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -42,7 +43,7 @@ class WhimsicalStargazersCrawler(Crawler):
 
     # ---- catalog -----------------------------------------------------
 
-    def _novels(self) -> list[dict]:
+    def _novels(self) -> list[dict[str, Any]]:
         page = self.get_response(f"{_SITE}/novels").text
         novels = rsc_value(rsc_payload(page), '"novels":[')
         if not isinstance(novels, list):
@@ -52,11 +53,11 @@ class WhimsicalStargazersCrawler(Crawler):
     def _novel_url(self, slug: str) -> str:
         return f"{_SITE}/novels/{slug}"
 
-    def _cover(self, novel: dict) -> str | None:
+    def _cover(self, novel: dict[str, Any]) -> str | None:
         path = novel.get("coverImage")
         return self.absolute_url(path, _SITE + "/") if path else None
 
-    def _search_result(self, novel: dict) -> SearchResult:
+    def _search_result(self, novel: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=(novel.get("title") or "").strip(),
             url=self._novel_url(novel["slug"]),
@@ -165,7 +166,7 @@ class WhimsicalStargazersCrawler(Crawler):
 
     # ---- chapter body ------------------------------------------------
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
         article = soup.find("article")
         if article is None:

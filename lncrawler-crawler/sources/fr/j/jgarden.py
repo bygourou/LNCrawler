@@ -13,7 +13,10 @@ Meta categories (Actualité, Non classé) are skipped.
 import logging
 import re
 from html import unescape
+from typing import Any
 from urllib.parse import quote_plus, unquote, urlparse
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -127,7 +130,7 @@ class JgardenCrawler(Crawler):
     def _novel_url(self, slug: str) -> str:
         return f"{self.home_url}category/{slug}/"
 
-    def _api(self, path: str, **params) -> dict:
+    def _api(self, path: str, **params: Any) -> dict[str, Any]:
         query = "&".join(f"{k}={quote_plus(str(v))}" for k, v in params.items())
         return self.get_json(f"{self.home_url}wp-json/wp/v2/{path}?{query}")
 
@@ -209,7 +212,7 @@ class JgardenCrawler(Crawler):
             logger.info("No series page found for category '%s'", cat["slug"])
 
         # Chapters: posts of the category, oldest first.
-        posts: list[dict] = []
+        posts: list[dict[str, Any]] = []
         page = 1
         while True:
             resp = self.get_response(
@@ -258,7 +261,7 @@ class JgardenCrawler(Crawler):
                 )
             )
 
-    def _read_series_page(self, soup) -> None:
+    def _read_series_page(self, soup: BeautifulSoup) -> None:
         lines = [
             ln.strip()
             for ln in soup.get_text("\n", strip=True).split("\n")
@@ -290,7 +293,7 @@ class JgardenCrawler(Crawler):
         else:
             self.status = NovelStatus.ongoing
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         slug = unquote(urlparse(chapter.url).path.rstrip("/").split("/")[-1])
         posts = self._api("posts", slug=slug, _fields="content")
         if not posts:

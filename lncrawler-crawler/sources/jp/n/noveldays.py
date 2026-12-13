@@ -8,8 +8,9 @@ browser needed.
 """
 
 import logging
+from typing import ClassVar
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, Volume
@@ -28,14 +29,14 @@ _STATUSES = {
 
 
 class NovelDaysCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://novel.daysneo.com/",
         "https://noveldays.com/",
     ]
     language = "ja"
 
     @staticmethod
-    def _info_map(soup) -> dict[str, str]:
+    def _info_map(soup: BeautifulSoup) -> dict[str, str]:
         """Flatten the ``<dl class="dl03"><dt>label</dt><dd>value</dd>`` rows."""
         info: dict[str, str] = {}
         for dl in soup.select("dl.dl03"):
@@ -57,7 +58,7 @@ class NovelDaysCrawler(Crawler):
         if not isinstance(cover, Tag):
             cover = soup.select_one('meta[property="og:image"]')
             if isinstance(cover, Tag) and cover.get("content"):
-                self.novel_cover = cover["content"]
+                self.novel_cover = str(cover["content"] or "")
         elif cover.get("src"):
             self.novel_cover = self.absolute_url(cover["src"])
 

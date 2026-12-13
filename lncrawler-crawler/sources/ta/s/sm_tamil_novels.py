@@ -10,6 +10,7 @@ sharing one slug base, and a chapter URL maps to the post with that slug.
 import html
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import unquote, urlparse
 
 from bs4 import Tag
@@ -43,7 +44,7 @@ def _chapter_no(slug: str) -> int:
     return int(match.group(1)) if match else 0
 
 
-def _chapter_key(post: dict) -> tuple[int, int]:
+def _chapter_key(post: dict[str, Any]) -> tuple[int, int]:
     """Reading order from the title: 'ஆட்டம்-45(2)' -> (45, 2).
 
     Slugs are not reliable for split chapters ('ஆட்டம்-8(1)' is slug -71),
@@ -57,27 +58,30 @@ def _chapter_key(post: dict) -> tuple[int, int]:
 
 
 class SmTamilNovelsCrawler(Crawler):
-    base_url = ["https://www.smtamilnovels.com/", "https://smtamilnovels.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://www.smtamilnovels.com/",
+        "https://smtamilnovels.com/",
+    ]
     language = "ta"
     has_manga = False
     has_mtl = False
 
     # -- REST helpers -------------------------------------------------- #
 
-    def _api(self, path: str, **params):
+    def _api(self, path: str, **params: Any) -> Any:
         return self.get_json(f"{API}{path}", params=params)
 
     @staticmethod
     def _slug_from_url(url: str) -> str:
         return unquote(urlparse(url or "").path.strip("/").rsplit("/", 1)[-1])
 
-    def _post(self, slug: str) -> dict:
+    def _post(self, slug: str) -> dict[str, Any]:
         posts = self._api("/posts", slug=slug, per_page=1, _fields=_POST_FIELDS)
         if not posts:
             raise LNException(f"No WordPress post found for slug: {slug}")
         return posts[0]
 
-    def _series(self, post: dict) -> list[dict]:
+    def _series(self, post: dict[str, Any]) -> list[dict[str, Any]]:
         """All posts sharing this post's slug base, oldest chapter first."""
         base = _strip_chapter(_unescape(post["title"]["rendered"]))
         found = self._api(
@@ -91,7 +95,7 @@ class SmTamilNovelsCrawler(Crawler):
         siblings.sort(key=_chapter_key)
         return siblings
 
-    def _terms(self, post: dict) -> list[str]:
+    def _terms(self, post: dict[str, Any]) -> list[str]:
         names: list[str] = []
         for taxonomy in ("tags", "categories"):
             ids = [str(i) for i in post.get(taxonomy) or []]
@@ -104,7 +108,7 @@ class SmTamilNovelsCrawler(Crawler):
                     per_page=100,
                     _fields="name",
                 )
-            except Exception:
+            except Exception:  # noqa: BLE001, S112 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 continue
             for term in terms:
                 name = _unescape(term.get("name", ""))
@@ -114,7 +118,7 @@ class SmTamilNovelsCrawler(Crawler):
 
     # -- search / browse ----------------------------------------------- #
 
-    def _dedupe(self, posts: list[dict]) -> list[SearchResult]:
+    def _dedupe(self, posts: list[dict[str, Any]]) -> list[SearchResult]:
         results: list[SearchResult] = []
         seen = set()
         for post in posts:

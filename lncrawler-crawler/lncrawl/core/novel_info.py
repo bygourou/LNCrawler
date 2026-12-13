@@ -1,5 +1,7 @@
 import re
+from collections.abc import Iterable
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from ..constants import META_FILE_NAME
 from ..models import Chapter, Novel, NovelStatus, Volume
@@ -7,6 +9,9 @@ from ..utils.atomic import atomic_write
 from ..utils.language import guess_language
 from .crawler import Crawler
 from .exeptions import LNException
+
+if TYPE_CHECKING:
+    from .app import App
 
 # Volume/part numbers such as II or XIV; L/C/D/M are left out so words like MIX or DID are not kept upper.
 ROMAN_NUMERAL_RE = re.compile(r"[IVX]+")
@@ -61,7 +66,7 @@ def __title_word(word: str) -> str:
     return "".join(__title_segment(seg) for seg in TITLE_SEGMENT_RE.split(word) if seg)
 
 
-def __format_title(text) -> str:
+def __format_title(text: str | None) -> str:
     text = re.sub(r"\s+", " ", str(text or "")).strip()
     has_upper = any(ch.isupper() for ch in text)
     has_lower = any(ch.islower() for ch in text)
@@ -111,7 +116,7 @@ def __synopsis_fallback(crawler: Crawler) -> str:
         tag = soup.select_one(selector)
         if not (tag and tag.get("content")):
             continue
-        text = tag["content"].strip()
+        text = str(tag.get("content") or "").strip()
         if not __is_junk_synopsis(text, title):
             return text
     return ""
@@ -155,7 +160,7 @@ def __format_chapters(crawler: Crawler, vol_id_map: dict[int, int]) -> None:
         if not isinstance(item.id, int) or item.id < 0:
             raise LNException(f"Unknown item id at index {index}")
 
-        if isinstance(item.get("volume"), int):
+        if isinstance(item.volume, int):
             vol_index = vol_id_map.get(item.volume, -1)
         else:
             vol_index = -1
@@ -164,6 +169,9 @@ def __format_chapters(crawler: Crawler, vol_id_map: dict[int, int]) -> None:
             volume = crawler.volumes[vol_index]
             item.volume = volume.id
             item.volume_title = volume.title
+            assert volume.start_chapter is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+            assert volume.final_chapter is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+            assert volume.chapter_count is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
             volume.start_chapter = min(volume.start_chapter, item.id)
             volume.final_chapter = max(volume.final_chapter, item.id)
             volume.chapter_count += 1
@@ -174,12 +182,12 @@ def __format_chapters(crawler: Crawler, vol_id_map: dict[int, int]) -> None:
         item.title = re.sub(r"\s+", " ", str(item.title or f"#{item.id}")).strip()
 
 
-def __split_values(value, separators: str) -> list:
+def __split_values(value: str | Iterable[Any] | None, separators: str) -> list[str]:
     """Normalize a str-or-list field into a de-duplicated list of strings."""
     if not value:
         return []
     parts = value if not isinstance(value, str) else re.split(separators, value)
-    result = []
+    result: list[str] = []
     for item in parts:
         text = str(item).strip()
         if text and text not in result:
@@ -218,7 +226,7 @@ def __resolve_language(crawler: Crawler) -> None:
         try:
             body = crawler.download_chapter_body(crawler.chapters[0])
             lang = guess_language(_HTML_TAG_RE.sub(" ", body or "")[:3000])
-        except Exception:
+        except Exception:  # noqa: BLE001 -- best-effort fallback: any failure degrades to the documented default instead of failing the crawl
             lang = ""
     if lang:
         crawler.language = lang
@@ -287,7 +295,7 @@ def novel_from_crawler(crawler: Crawler) -> Novel:
     )
 
 
-def _body_files(app) -> dict[int, str]:
+def _body_files(app: App) -> dict[int, str]:
     """The body file of each chapter this crawl named, by position.
 
     The downloader sets it on the chapter objects; passing it explicitly keeps the record
@@ -300,7 +308,7 @@ def _body_files(app) -> dict[int, str]:
     }
 
 
-def save_metadata(app, completed: bool = False) -> None:
+def save_metadata(app: App, completed: bool = False) -> None:
     """Write the crawl record: the only writer of ``meta.json``.
 
     The record (``lncrawl/core/record.py``) replaces the v2 ``MetaInfo`` as what goes to disk,

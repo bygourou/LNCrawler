@@ -14,7 +14,10 @@ import logging
 import re
 from collections import Counter
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
+
+from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -39,11 +42,11 @@ _REST_MAX_PAGES = 50
 _CH_RE = re.compile(r"^(.+?)-(?:ch(?:apter)?-?)?(\d+)(?:-(\d+))?$", re.IGNORECASE)
 
 
-def _text(tag) -> str:
+def _text(tag: Tag) -> str:
     return " ".join(tag.get_text(" ", strip=True).split()) if tag is not None else ""
 
 
-def _chapter_key(slug: str):
+def _chapter_key(slug: str) -> Any:
     """(chapter, part) of a chapter slug, None when the slug has no chapter number."""
     m = _CH_RE.match(slug)
     return (int(m.group(2)), int(m.group(3) or 0)) if m else None
@@ -55,7 +58,7 @@ def _date(url: str) -> str:
 
 
 class AwanderingPotatoCrawler(Crawler):
-    base_url = ["https://awanderingpotato.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://awanderingpotato.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -65,14 +68,14 @@ class AwanderingPotatoCrawler(Crawler):
     def api(self) -> str:
         return f"{self.home_url}wp-json/wp/v2/"
 
-    def _post_re(self) -> re.Pattern:
+    def _post_re(self) -> re.Pattern[str][str]:
         return re.compile(r"^https://awanderingpotato\.com/\d{4}/\d{2}/\d{2}/[^/]+/$")
 
-    def _genre_pages(self) -> list[tuple]:
+    def _genre_pages(self) -> list[tuple[Any, ...]]:
         """(url, label) of the site-menu pages: one-segment paths linked from the nav."""
-        out: list[tuple] = []
+        out: list[tuple[Any, ...]] = []
         for a in self.get_soup(self.home_url).select("nav a[href], header a[href]"):
-            url = a["href"].split("#")[0].split("?")[0]
+            url = str(a["href"]).split("#")[0].split("?")[0]
             if not url.startswith(self.home_url):
                 continue
             path = url[len(self.home_url) :].strip("/")
@@ -86,9 +89,9 @@ class AwanderingPotatoCrawler(Crawler):
                 out.append((url.rstrip("/") + "/", label))
         return out
 
-    def _catalog(self) -> list[dict]:
+    def _catalog(self) -> list[dict[str, Any]]:
         if getattr(self, "_novels", None) is None:
-            seen: dict[str, dict] = {}
+            seen: dict[str, dict[str, Any]] = {}
             for genre, label in self._genre_pages():
                 ec = self.get_soup(genre).select_one(".entry-content")
                 if ec is None:
@@ -106,7 +109,7 @@ class AwanderingPotatoCrawler(Crawler):
                     if re.match(r"^(Chapter|Arc)\b", text) or "|" in text:
                         continue  # chapter rows of a novel page, not catalog entries
                     for a in p.select("a[href]"):
-                        url = a["href"].split("#")[0]
+                        url = str(a["href"]).split("#")[0]
                         if (
                             url.startswith(self.home_url)
                             and url not in seen
@@ -123,7 +126,7 @@ class AwanderingPotatoCrawler(Crawler):
             self._novels = list(seen.values())
         return self._novels
 
-    def _result(self, n: dict) -> SearchResult:
+    def _result(self, n: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=n["title"], url=n["url"], info=n["status"] or n["genre"]
         )
@@ -160,7 +163,7 @@ class AwanderingPotatoCrawler(Crawler):
             (
                 i
                 for i in ec.select("img")
-                if not re.search(r"kofi|button", i.get("src", ""))
+                if not re.search(r"kofi|button", str(i.get("src") or ""))
             ),
             None,
         )
@@ -187,11 +190,11 @@ class AwanderingPotatoCrawler(Crawler):
 
         # The novel page only lists some chapters (often 4 of 56), so the REST
         # posts that share the chapter slug prefix are added as well.
-        found: dict[str, tuple] = {}
+        found: dict[str, tuple[Any, ...]] = {}
         post_re = self._post_re()
-        prefixes: Counter = Counter()
+        prefixes: Counter[Any] = Counter()
         for a in ec.select("a[href]"):
-            url = a["href"].split("#")[0]
+            url = str(a["href"]).split("#")[0]
             if not post_re.match(url) or url == self.novel_url:
                 continue
             slug = url.rstrip("/").split("/")[-1]

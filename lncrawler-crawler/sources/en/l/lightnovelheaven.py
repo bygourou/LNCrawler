@@ -1,8 +1,11 @@
 import logging
+from typing import Any, cast
 from urllib.parse import quote_plus
 
+from bs4 import Tag
+
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
 search_url = (
@@ -23,28 +26,28 @@ _STATUSES = {
 class LightNovelHeaven(Crawler):
     base_url = "https://lightnovelheaven.com/"
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = quote_plus(query.lower())
         soup = self.get_soup(search_url % query)
 
-        results = []
+        results: list[SearchResult] = []
         for tab in soup.select(".c-tabs-item__content"):
-            a = tab.select_one(".post-title a")
-            latest = tab.select_one(".latest-chap a").text
-            votes = tab.select_one(".rating .total_votes").text
+            a = cast(Tag, tab.select_one(".post-title a"))
+            latest = cast(Tag, tab.select_one(".latest-chap a")).text
+            votes = cast(Tag, tab.select_one(".rating .total_votes")).text
             results.append(
-                {
-                    "title": a.text.strip(),
-                    "url": self.absolute_url(a["href"]),
-                    "info": "{} | Rating: {}".format(latest, votes),
-                    "cover": self.image_url(tab.select_one("img")),
-                }
+                SearchResult(
+                    title=a.text.strip(),
+                    url=self.absolute_url(a["href"]),
+                    info=f"{latest} | Rating: {votes}",
+                    cover=self.image_url(tab.select_one("img")),
+                )
             )
 
         return results
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(
@@ -67,10 +70,15 @@ class LightNovelHeaven(Crawler):
 
     def read_novel_info(self) -> None:
         logger.debug("Visiting %s", self.novel_url)
-        soup = self.get_soup(self.novel_url)
+        soup = cast(Tag, self.get_soup(self.novel_url))
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
         self.novel_title = " ".join(
-            [str(x) for x in soup.select_one(".post-title h1").contents if not x.name]
+            [
+                str(x)
+                for x in cast(Tag, soup.select_one(".post-title h1")).contents
+                if not x.name
+            ]
         ).strip()
         logger.info("Novel title: %s", self.novel_title)
 
@@ -90,7 +98,7 @@ class LightNovelHeaven(Crawler):
         logger.info("Novel tags: %s", self.novel_tags)
         self.is_adult = any(tag.lower() == "adult" for tag in self.novel_tags)
 
-        details = {}
+        details: dict[str, Any] = {}
         for item in soup.select(".post-content_item"):
             heading = item.select_one(".summary-heading")
             content = item.select_one(".summary-content")
@@ -116,7 +124,7 @@ class LightNovelHeaven(Crawler):
             self.novel_synopsis = self.cleaner.extract_contents(synopsis)
         logger.info("Novel synopsis: %s", self.novel_synopsis)
 
-        self.novel_id = soup.select_one("#manga-chapters-holder")["data-id"]
+        self.novel_id = cast(Tag, soup.select_one("#manga-chapters-holder"))["data-id"]
         logger.info("Novel id: %s", self.novel_id)
 
         response = self.submit_form(self.novel_url.strip("/") + "/ajax/chapters")
@@ -124,14 +132,12 @@ class LightNovelHeaven(Crawler):
         for a in reversed(soup.select(".wp-manga-chapter a")):
             chap_id = len(self.chapters) + 1
             self.chapters.append(
-                {
-                    "id": chap_id,
-                    "title": a.text.strip(),
-                    "url": self.absolute_url(a["href"]),
-                }
+                Chapter(
+                    id=chap_id, title=a.text.strip(), url=self.absolute_url(a["href"])
+                )
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         contents = soup.select(".reading-content p")
         return "".join([str(p) for p in contents])

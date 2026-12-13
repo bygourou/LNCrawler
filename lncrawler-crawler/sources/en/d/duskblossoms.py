@@ -29,6 +29,8 @@ placeholder family, so it is dropped too).
 
 import logging
 import re
+from collections.abc import Sequence
+from typing import Any, ClassVar
 
 from bs4 import BeautifulSoup, Tag
 
@@ -66,7 +68,7 @@ _AD_CSS = [
 
 
 class DuskBlossomsCrawler(PassiveChallengeMixin, MadaraTLTemplate):
-    base_url = ["https://duskblossoms.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://duskblossoms.com/"]
     language = "en"
 
     _listing = "novel/"
@@ -89,7 +91,9 @@ class DuskBlossomsCrawler(PassiveChallengeMixin, MadaraTLTemplate):
                 node.replace_with(_SHORTCODE_RE.sub("", str(node)))
         return body
 
-    def get_soup(self, url, *args, **kwargs):
+    def get_soup(
+        self, url: str | Sequence[str] | None, *args: Any, **kwargs: Any
+    ) -> BeautifulSoup:
         soup = super().get_soup(url, *args, **kwargs)
         if url == getattr(self, "novel_url", None):
             self._novel_soup = soup
@@ -141,7 +145,7 @@ class DuskBlossomsCrawler(PassiveChallengeMixin, MadaraTLTemplate):
             path = self._listing if page == 1 else f"{self._listing}page/{page}/"
             try:
                 soup = self.get_soup(f"{self.home_url}{path}?m_orderby=views")
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.warning("Browse page %d failed: %s", page, e)
                 break
             fresh = [c for c in self._parse_cards(soup) if c.url not in seen]
@@ -153,7 +157,7 @@ class DuskBlossomsCrawler(PassiveChallengeMixin, MadaraTLTemplate):
         return results[offset:wanted]
 
     def _parse_cards(self, soup: BeautifulSoup) -> list[SearchResult]:
-        out = []
+        out: list[SearchResult] = []
         for card in soup.select(".page-item-detail"):
             a = card.select_one(".post-title h3 a, .post-title h2 a, .post-title a")
             if not a or not a.get("href"):

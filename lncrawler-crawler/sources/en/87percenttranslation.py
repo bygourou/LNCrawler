@@ -9,6 +9,7 @@ Pages under ``/dropped/`` are dropped series, so their status is cancelled.
 
 import re
 from html import unescape
+from typing import Any, ClassVar, cast
 from urllib.parse import quote, urlsplit
 
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -20,6 +21,8 @@ from lncrawl.templates.wpcom_api import (
 
 _API = "https://public-api.wordpress.com/rest/v1.1/sites/87percenttranslation.wordpress.com/"
 _CHAPTER_RE = re.compile(r"/20\d\d/\d\d/\d\d/")
+assert _CHAPTER_RE is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+assert _CHAPTER_RE is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 _MAX_PAGES = 50
 _AUTHOR_RE = re.compile(r"^Author\s*:\s*(.+)$", re.IGNORECASE)
 _NAME_RE = re.compile(r"^(?=.{2,60}$)[^\W\d_]+(?:[ .'\-]+[^\W\d_]+)*\.?$")
@@ -44,7 +47,7 @@ def _is_title(text: str) -> bool:
     return len(text) <= 120 and bool(_TITLE_LINE_RE.match(text))
 
 
-def _strip_title_line(body) -> None:
+def _strip_title_line(body: str) -> None:
     """Drop the heading that opens the post: a leading bold line, or a plain first block that is only the title."""
     p = next((p for p in body.find_all("p") if p.get_text(" ", strip=True)), None)
     if p is None:
@@ -82,7 +85,9 @@ def _href_on_site(href: str, home_url: str) -> bool:
 
 
 class EightySevenPercentCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
-    base_url = ["https://87percenttranslation.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://87percenttranslation.wordpress.com/"
+    ]
     language = "en"
     non_novel_re = re.compile(r"^(no-category|uncategorized|ramblings)$")
 
@@ -98,7 +103,7 @@ class EightySevenPercentCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
 
     # -- novel --------------------------------------------------------- #
 
-    def novel_key(self, post: dict):
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         """Category route: the name of the category this novel's posts are filed under."""
         slug = self.novel_url.rstrip("/").rsplit("/", 1)[-1]
         return next(
@@ -130,14 +135,14 @@ class EightySevenPercentCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
         self.chapters = []
         super().read_novel_info()
 
-    def _category_of(self, url: str):
+    def _category_of(self, url: str) -> Any:
         pages = self._menu_pages()
         return next(
             (c for c in self._categories() if self._page_for(c, pages) == url), None
         )
 
-    def _category_posts(self, slug: str) -> list[dict]:
-        posts: list[dict] = []
+    def _category_posts(self, slug: str) -> list[dict[str, Any]]:
+        posts: list[dict[str, Any]] = []
         handle = None
         for _ in range(_MAX_PAGES):
             url = f"{_API}posts/?number=100&order=ASC&fields=ID,title,URL,date&category={quote(slug, safe='')}"
@@ -151,7 +156,7 @@ class EightySevenPercentCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
                 break
         return posts
 
-    def _add_category_posts(self, cat: dict) -> None:
+    def _add_category_posts(self, cat: dict[str, Any]) -> None:
         """Category posts the series page does not link. Only those titled with the series name:
         the category also files other novels' chapters, and a note post, under the wrong slug."""
         name = unescape(cat["name"]).strip().lower()
@@ -169,7 +174,9 @@ class EightySevenPercentCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
     def _order_chapters(self) -> None:
         """Oldest first by the date in each chapter URL, when every URL carries one."""
         if self.chapters and all(_CHAPTER_RE.search(c.url) for c in self.chapters):
-            self.chapters.sort(key=lambda c: _CHAPTER_RE.search(c.url).group(0))
+            self.chapters.sort(
+                key=lambda c: cast("re.Match[str]", _CHAPTER_RE.search(c.url)).group(0)
+            )
         for i, c in enumerate(self.chapters, 1):
             c.id = i
         self.volumes = [Volume(id=1)]
@@ -193,7 +200,7 @@ class EightySevenPercentCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
             self.novel_cover = self.absolute_url(og["content"])
 
         # Synopsis: paragraphs above the chapter list.
-        blurb = []
+        blurb: list[Any] = []
         for p in content.find_all("p"):
             if p.find("a", href=_CHAPTER_RE) or re.match(
                 r"^\s*Chapter\s+\d", p.get_text(" ", strip=True)
@@ -211,7 +218,7 @@ class EightySevenPercentCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
                     len(links) == 1 and links[0].get_text(" ", strip=True) == value
                 )
                 on_site = not links or _href_on_site(
-                    links[0].get("href"), self.home_url
+                    str(links[0].get("href") or ""), self.home_url
                 )
                 if (
                     (not links or linked_name)
@@ -227,7 +234,7 @@ class EightySevenPercentCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
 
         seen = set()
         for a in content.select("a[href]"):
-            href = a["href"].split("?")[0].split("#")[0]
+            href = str(a["href"]).split("?")[0].split("#")[0]
             text = a.get_text(" ", strip=True)
             if not _CHAPTER_RE.search(href) or href == self.novel_url or not text:
                 continue
@@ -262,6 +269,6 @@ class EightySevenPercentCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
             text = p.get_text(" ", strip=True)
             if len(text) <= 60 and _NAV_RE.match(text):
                 p.extract()
-        _strip_title_line(body)
+        _strip_title_line(str(body))
 
         return self.cleaner.extract_contents(body)

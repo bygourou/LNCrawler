@@ -18,6 +18,7 @@ setting it in ``read_novel_info()`` works; the host subdomain is mapped here.
 
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote, unquote, urlencode, urlparse
 
 from bs4 import Tag
@@ -63,7 +64,7 @@ _HTML_RE = re.compile(r"<[^>]+>")
 
 
 class WikisourceCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://ml.wikisource.org/",
         "https://mr.wikisource.org/",
         "https://te.wikisource.org/",
@@ -88,7 +89,7 @@ class WikisourceCrawler(Crawler):
     # Template parameters carrying the same meaning across editions. Matching
     # is exact (case-insensitive), so an edition whose template uses a key not
     # listed here simply leaves that field empty rather than picking a wrong one.
-    FIELD_ALIASES: dict[str, list[str]] = {
+    FIELD_ALIASES: ClassVar[dict[str, Any]] = {
         "title": [
             "title",
             "नाम",
@@ -124,7 +125,7 @@ class WikisourceCrawler(Crawler):
 
     # Stripped before reading the work page's chapter links, so navigation
     # templates and the duplicate sidebar TOC cannot reorder the chapters.
-    _toc_bad_css = [
+    _toc_bad_css: ClassVar[list[str]] = [
         ".headertemplate",
         ".header_notes",
         ".toccolours",
@@ -133,7 +134,7 @@ class WikisourceCrawler(Crawler):
         ".catlinks",
     ]
     # Stripped from a chapter body before extraction.
-    body_bad_css = [
+    body_bad_css: ClassVar[list[str]] = [
         ".headertemplate",
         ".header_notes",
         ".toccolours",
@@ -163,7 +164,7 @@ class WikisourceCrawler(Crawler):
     def _site(self) -> str:
         return f"{self.origin.scheme}://{self.origin.netloc}/"
 
-    def _api(self, params: dict[str, str]) -> dict:
+    def _api(self, params: dict[str, str]) -> dict[str, Any]:
         query = dict(params)
         query["format"] = "json"
         url = self._site() + self.api_path + "?" + urlencode(query)
@@ -225,7 +226,7 @@ class WikisourceCrawler(Crawler):
         for anchor in body.select("a[title]"):
             if "index.php" in (anchor.get("href") or ""):
                 continue  # red link / edit link
-            title = (anchor.get("title") or "").strip().replace("_", " ")
+            title = (str(anchor.get("title") or "")).strip().replace("_", " ")
             if not title or ":" in title or title == page:
                 continue
             if self._is_chapter(title, page) and title not in found:
@@ -373,7 +374,7 @@ class WikisourceCrawler(Crawler):
 
         try:
             self.alternative_titles = self._redirects(page)
-        except Exception as error:  # redirects are a nicety, never fatal
+        except Exception as error:  # redirects are a nicety, never fatal  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.debug("Could not read redirects for %s: %s", page, error)
 
         soup = self.make_soup(html) if html else self.make_soup("<div></div>")
@@ -466,7 +467,7 @@ if __name__ == "__main__":
         "{{header\n| title = Test\n| author = [[Someone]] (अनुवाद: Other)\n| notes =}}\n"
     )
     parsed = WikisourceCrawler._parse_params(sample)
-    assert parsed["title"] == "Test", parsed
-    assert parsed["author"] == "[[Someone]] (अनुवाद: Other)", parsed
-    assert WikisourceCrawler._plain(parsed["author"]) == "Someone (अनुवाद: Other)"
-    print("self-check OK")
+    assert parsed["title"] == "Test", parsed  # noqa: S101 -- module self-check, run as python -m <module>
+    assert parsed["author"] == "[[Someone]] (अनुवाद: Other)", parsed  # noqa: S101 -- module self-check, run as python -m <module>
+    assert WikisourceCrawler._plain(parsed["author"]) == "Someone (अनुवाद: Other)"  # noqa: S101 -- module self-check, run as python -m <module>
+    print("self-check OK")  # noqa: T201 -- self-check output

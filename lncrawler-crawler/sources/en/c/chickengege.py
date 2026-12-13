@@ -1,12 +1,13 @@
 import logging
 import re
+from typing import Any, ClassVar
 
 from bs4 import Tag
 
 from lncrawl.core import body_migrations
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
-from lncrawl.models import SearchResult
+from lncrawl.models import Chapter, SearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -16,7 +17,7 @@ _BOILERPLATE_RE = re.compile(
 )
 
 
-def _drop_boilerplate(root) -> None:
+def _drop_boilerplate(root: Any) -> None:
     for tag in root.find_all("i"):
         if _BOILERPLATE_RE.match(tag.get_text(" ", strip=True)):
             tag.decompose()
@@ -26,15 +27,15 @@ def _drop_boilerplate(root) -> None:
 
 
 class ChickenGegeCrawler(Crawler):
-    base_url = ["https://www.chickengege.org/"]
+    base_url: ClassVar[str | list[str]] = ["https://www.chickengege.org/"]
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
         self.cleaner.bad_css.update([".m-a-box", ".m-a-box-container"])
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = query.lower()
         url = f"{self.base_url[0]}/wp-json/wp/v2/novels?per_page=100"
         response = self.get_response(url)
@@ -46,9 +47,9 @@ class ChickenGegeCrawler(Crawler):
             if query in item["name"].lower() and item.get("count", 0) > 0
         ][:10]
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         soup = self.get_soup(self.home_url + "?post_type=novels")
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href*='/novels/']"):
             url = self.absolute_url(a["href"])
@@ -91,14 +92,14 @@ class ChickenGegeCrawler(Crawler):
         # chapters (empty otherwise). Extra/audio entries also live here.
         for a in soup.select("table#novelList a, ul#novelList a, ul#extraList a"):
             self.chapters.append(
-                {
-                    "id": len(self.chapters) + 1,
-                    "title": a.text.strip(),
-                    "url": self.absolute_url(a["href"]),
-                }
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    title=a.text.strip(),
+                    url=self.absolute_url(a["href"]),
+                )
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         contents = soup.select_one("article div.entry-content")
         if not isinstance(contents, Tag):
@@ -108,7 +109,7 @@ class ChickenGegeCrawler(Crawler):
 
         return str(contents)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> str:
         soup = body_migrations.parse(body)
         _drop_boilerplate(soup)
         return str(soup)

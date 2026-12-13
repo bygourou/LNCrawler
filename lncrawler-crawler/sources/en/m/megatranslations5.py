@@ -10,6 +10,7 @@ The catalog is the WordPress.com categories with posts, each read from its serie
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import quote, urlsplit
 
 from bs4 import Tag
@@ -57,7 +58,7 @@ _NAV_MIN_BEFORE = 200
 _NAV_TRAILING_MAX = 200
 
 
-def _is_nav_block(tag) -> bool:
+def _is_nav_block(tag: Tag) -> bool:
     """True for a nav line, or for a wrapper div whose only content is nav lines."""
     text = body_migrations.block_text(tag)
     if len(text) <= _NAV_END_MAX_LEN and _NAV_END_RE.match(text):
@@ -71,7 +72,7 @@ def _is_nav_block(tag) -> bool:
     )
 
 
-def _drop_from_nav(root) -> bool:
+def _drop_from_nav(root: Any) -> bool:
     """Remove the chapter nav line and every top-level block after it. Return True if cut.
 
     The cut is made only when at least ``_NAV_MIN_BEFORE`` characters of text precede the
@@ -103,14 +104,14 @@ def _drop_from_nav(root) -> bool:
 
 
 class MegaTranslationsCrawler(WordPressComCatalogMixin, Crawler):
-    base_url = ["https://megatranslations5.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://megatranslations5.wordpress.com/"]
     language = "en"
     non_novel_re = re.compile(
         r"^(no-category|uncategorized|ramblings|title-and-status)$"
     )
     version = 2
     # v2 drops the reader comments that v1 stored after the story (no refetch).
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
@@ -148,7 +149,7 @@ class MegaTranslationsCrawler(WordPressComCatalogMixin, Crawler):
         seen = set()
         for el in content.find_all(["h2", "h3", "h4", "p", "a"]):
             if el.name == "a":
-                href = (el.get("href") or "").split("?")[0].split("#")[0]
+                href = str((el.get("href") or "").split("?")[0]).split("#")[0]
                 text = el.get_text(" ", strip=True)
                 # Chapters sit one level under the series page; volume 1 of some series is at the site root.
                 slug = href.rstrip("/").rsplit("/", 1)[-1]

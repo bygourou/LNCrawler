@@ -1,9 +1,11 @@
-import json
+import json  # noqa: I001 -- see code
 import logging
 import re
+from typing import Any, ClassVar, cast
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult
+from bs4 import Tag
 
 logger = logging.getLogger(__name__)
 
@@ -17,12 +19,12 @@ class Webfic(Crawler):
     But luckily all necessary data is stored in a consistent JSON that's always in the same script tag
     """
 
-    base_url = ["https://www.webfic.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://www.webfic.com/"]
     has_manga = False
     has_mtl = False
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(f"https://www.webfic.com/rankings?page={page}")
@@ -47,9 +49,9 @@ class Webfic(Crawler):
     def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
 
-        metadata_json = soup.select_one("script#__NEXT_DATA__")
+        metadata_json = cast(Tag, soup.select_one("script#__NEXT_DATA__"))
         metadata = json.loads(metadata_json.text)
-        assert metadata  # this is where we get everything so it's kinda required
+        assert metadata  # this is where we get everything so it's kinda required  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
         self.novel_title = metadata["props"]["pageProps"]["bookInfo"]["bookName"]
         self.novel_cover = metadata["props"]["pageProps"]["bookInfo"]["cover"]
@@ -77,8 +79,11 @@ class Webfic(Crawler):
 
         logger.info("book metadata %s", metadata)
 
-        lang, book_id = re.match(
-            "https://www.webfic.com(/?.*)/book_info/(\\d+)/.*", self.novel_url
+        lang, book_id = cast(
+            "re.Match[str]",
+            re.match(
+                "https://www.webfic.com(/?.*)/book_info/(\\d+)/.*", self.novel_url
+            ),
         ).groups()
         self.language = "en"
         if lang:
@@ -87,14 +92,14 @@ class Webfic(Crawler):
 
         cinfo_template = f"https://www.webfic.com{lang}/catalog/{book_id}/"
         found_premium = False
-        chapters = []
+        chapters: list[Any] = []
         cinfo_idx = 1
 
         while not found_premium:
             cinfo_link = f"{cinfo_template}{cinfo_idx}"
             cinfo_soup = self.get_soup(cinfo_link)
             cinfo_meta = cinfo_soup.select_one("script#__NEXT_DATA__")
-            assert cinfo_meta
+            assert cinfo_meta  # noqa: S101 -- invariant guard narrowing an Optional for the checker
             cinfo_info = json.loads(cinfo_meta.text)
             cinfo_pages = cinfo_info["props"]["pageProps"]["totalPage"]
             cinfo_idx += 1
@@ -126,12 +131,12 @@ class Webfic(Crawler):
                 ),
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
 
-        chapter_metadata = soup.select_one("script#__NEXT_DATA__")
+        chapter_metadata = cast(Tag, soup.select_one("script#__NEXT_DATA__"))
         chapter = json.loads(chapter_metadata.text)
-        assert chapter
+        assert chapter  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
         logger.info("chapeter %s", chapter)
 
@@ -149,16 +154,16 @@ class Webfic(Crawler):
 
         return text
 
-    def search_novel(self, query: str):
+    def search_novel(self, query: str) -> list[SearchResult]:
         query_simple_encoded = query.replace(" ", "+")
         soup = self.get_soup(
             f"https://www.webfic.com/search?searchValue={query_simple_encoded}"
         )
-        results = []
+        results: list[SearchResult] = []
 
-        metadata_json = soup.select_one("script#__NEXT_DATA__")
+        metadata_json = cast(Tag, soup.select_one("script#__NEXT_DATA__"))
         metadata = json.loads(metadata_json.text)
-        assert metadata  # this is where we get everything so it's kinda required
+        assert metadata  # this is where we get everything so it's kinda required  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         logger.info("search results metadata: %s", metadata)
 
         data = metadata["props"]["pageProps"]
@@ -174,7 +179,7 @@ class Webfic(Crawler):
             soup_page = self.get_soup(
                 f"https://www.webfic.com/search/{page}?searchValue={query_simple_encoded}"
             )
-            m_page_json = soup_page.select_one("script#__NEXT_DATA__")
+            m_page_json = cast(Tag, soup_page.select_one("script#__NEXT_DATA__"))
             m_page = json.loads(m_page_json.text)
             data_page = m_page["props"]["pageProps"]
 
@@ -202,7 +207,7 @@ class Webfic(Crawler):
         return results
 
     @staticmethod
-    def premium_idx_to_text(idx) -> str:
+    def premium_idx_to_text(idx: Any) -> str:
         if idx == 2:
             return "Partial Paywall"
         else:

@@ -27,6 +27,7 @@ dropped from the tags.
 
 import logging
 import re
+from typing import Any, ClassVar, cast
 
 from bs4 import BeautifulSoup, Tag
 
@@ -55,7 +56,7 @@ _STATUS = {
 
 
 class PasteltalesCrawler(MadaraTLTemplate):
-    base_url = ["https://pasteltales.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://pasteltales.com/"]
     language = "en"
 
     _listing = "series/"
@@ -116,8 +117,10 @@ class PasteltalesCrawler(MadaraTLTemplate):
 
     def parse_search_item(self, tag: Tag) -> SearchResult:
         # MadaraTemplate reads .latest-chap and .rating unguarded and crashes on cards without them.
-        a = tag.select_one(".post-title h3 a, .post-title h2 a, .post-title a")
-        parts = []
+        a = cast(
+            Tag, tag.select_one(".post-title h3 a, .post-title h2 a, .post-title a")
+        )
+        parts: list[Any] = []
         latest = tag.select_one(".latest-chap .chapter a")
         if latest:
             parts.append(latest.get_text(" ", strip=True))
@@ -143,7 +146,7 @@ class PasteltalesCrawler(MadaraTLTemplate):
             path = self._listing if page == 1 else f"{self._listing}page/{page}/"
             try:
                 soup = self.get_soup(f"{self.home_url}{path}?m_orderby=views")
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 if getattr(getattr(e, "response", None), "status_code", None) == 404:
                     break  # past the last listing page
                 logger.warning("Browse page %d failed: %s", page, e)
@@ -158,7 +161,7 @@ class PasteltalesCrawler(MadaraTLTemplate):
         return results[offset:wanted]
 
     def _parse_cards(self, soup: BeautifulSoup) -> list[SearchResult]:
-        out = []
+        out: list[SearchResult] = []
         for card in soup.select(".page-item-detail"):
             a = card.select_one(".post-title h3 a, .post-title h2 a, .post-title a")
             if not a or not a.get("href"):

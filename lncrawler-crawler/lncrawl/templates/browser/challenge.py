@@ -20,9 +20,14 @@ import logging
 import re
 import threading
 import time
+from collections.abc import Callable, MutableMapping, Sequence
 from io import BytesIO
+from typing import Any
 from urllib.parse import urlparse
 
+from PIL import Image
+
+from ...core.scraper import Scraper
 from . import shared
 
 logger = logging.getLogger(__name__)
@@ -36,20 +41,20 @@ _last_pass: dict[str, float] = {}
 _guard = threading.Lock()
 
 
-def is_challenge_response(response) -> bool:
+def is_challenge_response(response: Any) -> bool:
     if response is None or getattr(response, "status_code", 0) not in (403, 503):
         return False
     server = (response.headers.get("server") or "").lower()
     try:
         text = response.text[:6000]
-    except Exception:
+    except Exception:  # noqa: BLE001 -- best-effort fallback: any failure degrades to the documented default instead of failing the crawl
         text = ""
     return "hcdn" in server or bool(_CHALLENGE_RE.search(text))
 
 
-class PassiveChallengeMixin:
-    challenge_wait = 30
-    challenge_cooldown = 120
+class PassiveChallengeMixin(Scraper):
+    challenge_wait: int = 30
+    challenge_cooldown: int = 120
 
     def _pass_challenge(self, url: str) -> bool:
         host = urlparse(url).hostname or ""
@@ -72,42 +77,67 @@ class PassiveChallengeMixin:
                         break
                 if not passed:
                     return False
+                assert browser._context is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
                 cookies = browser._call(browser._context.cookies())
                 for c in cookies:
                     try:
                         self.scraper.cookies.set(
                             c["name"],
                             c["value"],
-                            domain=c.get("domain"),
+                            domain=c["domain"],
                             path=c.get("path") or "/",
                         )
-                    except Exception:
+                    except Exception:  # noqa: BLE001 -- best-effort fallback: any failure degrades to the documented default instead of failing the crawl
                         self.scraper.cookies.set(c["name"], c["value"])
                 _last_pass[host] = time.time()
                 return True
 
-    def _with_challenge(self, call, url, *args, **kwargs):
+    def _with_challenge(
+        self,
+        call: Callable[..., Any],
+        url: str | Sequence[str] | None,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Any:
         try:
             return call(url, *args, **kwargs)
         except Exception as e:
             if not is_challenge_response(getattr(e, "response", None)):
                 raise
+            url_str = str(url[0]) if isinstance(url, (list, tuple)) else str(url or "")
             try:
-                ok = self._pass_challenge(url)
-            except Exception as be:
+                ok = self._pass_challenge(url_str)
+            except Exception as be:  # noqa: BLE001 -- best-effort fallback: any failure degrades to the documented default instead of failing the crawl
                 logger.debug("Browser bootstrap failed: %s", be)
                 ok = False
             if not ok:
                 raise
             return call(url, *args, **kwargs)
 
-    def get_response(self, url, *args, **kwargs):
-        return self._with_challenge(super().get_response, url, *args, **kwargs)
+    def get_response(
+        self,
+        url: str | Sequence[str] | None,
+        timeout: float | tuple[float, float] | None = None,
+        **kwargs: Any,
+    ) -> Any:
+        return self._with_challenge(
+            super().get_response, url, timeout=timeout, **kwargs
+        )
 
-    def post_response(self, url, *args, **kwargs):
-        return self._with_challenge(super().post_response, url, *args, **kwargs)
+    def post_response(
+        self,
+        url: str | Sequence[str] | None,
+        data: MutableMapping[str, Any] | None = None,
+        max_retries: int | None = 0,
+        **kwargs: Any,
+    ) -> Any:
+        return self._with_challenge(
+            super().post_response, url, data=data, max_retries=max_retries, **kwargs
+        )
 
-    def download_image(self, url, headers=None, **kwargs):
+    def download_image(
+        self, url: str, headers: MutableMapping[str, Any] | None = None, **kwargs: Any
+    ) -> Image.Image:
         # The base download_image sends Origin/Referer=None, which the hcdn wall
         # answers with 403 even after the browser pass; fetch covers through
         # get_response (challenge-aware) and decode them here instead.

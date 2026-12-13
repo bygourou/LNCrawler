@@ -10,9 +10,10 @@ by the menu page that links to one of the novel's chapters.
 import difflib
 import re
 from html import unescape
+from typing import Any, ClassVar
 
 from lncrawl.core import body_migrations
-from lncrawl.models import NovelStatus, Volume
+from lncrawl.models import Chapter, NovelStatus, Volume
 from lncrawl.templates.wpcom_api import (
     WordPressComBlogTemplate,
     WordPressComCatalogMixin,
@@ -50,19 +51,19 @@ _NOTICE = re.compile(r"^(?:notice|update|this is not a chapter)\b", re.IGNORECAS
 # A 'Label:' line of a series page ('RAW:', 'Author:'); a summary ends at the next one.
 _LABEL = re.compile(r"^[A-Za-z][\w .'()-]{0,40}:")
 # Hrefs of each menu page, read once per process: a novel whose slug misses reads all of them.
-_MENU_HREFS = {}
+_MENU_HREFS: dict[Any, Any] = {}
 
 
-def _text(el):
+def _text(el: Any) -> str:
     return " ".join(el.get_text(" ", strip=True).split())
 
 
-def _flat(text):
+def _flat(text: str) -> str:
     """A title reduced to its letters and digits, compared like the core's title line."""
     return re.sub(r"[\W_]+", "", unescape(re.sub(r"<[^>]+>", " ", text)).lower())
 
 
-def _drop_heading(body, title):
+def _drop_heading(body: str, title: str) -> Any:
     """Drop a leading block that opens with the chapter title, subtitle included.
 
     The post opens with its title as a heading ('Mt. Dragonends Chapter 8: <em>Dragon
@@ -79,7 +80,7 @@ def _drop_heading(body, title):
     return rest if re.search(r"\w", re.sub(r"<[^>]+>", "", rest)) else body
 
 
-def _label(texts, name, block=False):
+def _label(texts: Any, name: str, block: Any = False) -> str:
     """Value of a 'Name: value' or 'Name' line in a series page.
 
     Without ``block`` the value is on the line or the next one. With it, the value is every
@@ -103,29 +104,29 @@ def _label(texts, name, block=False):
 
 
 class KirikoTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
-    base_url = ["https://kirikotranslations.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://kirikotranslations.wordpress.com/"]
     language = "en"
     non_novel_re = _NON_NOVEL
     # An earlier revision stored bodies with the nav line and the title line; both are
     # dropped in place, so upgrading does not refetch a chapter.
     version = 3
-    body_migrations = {2: "_migrate_v2", 3: "_migrate_v3"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2", 3: "_migrate_v3"}
 
     def initialize(self) -> None:
         super().initialize()
         self.cleaner.bad_text_regex.add(_NAV)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return body_migrations.drop_matching(body, _NAV)
 
-    def _migrate_v3(self, body, chapter):
+    def _migrate_v3(self, body: str, chapter: Chapter) -> Any:
         body = body_migrations.drop_matching(body, _NAV)
         return _drop_heading(body, chapter.get("title") or "")
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         return _drop_heading(super().download_chapter_body(chapter), chapter.title)
 
-    def novel_key(self, post):
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         if _NOTICE.match(unescape(post.get("title") or "").strip()):
             return None
         for c in (post.get("categories") or {}).values():
@@ -133,11 +134,11 @@ class KirikoTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
                 return unescape(c["name"]).strip()
         return None
 
-    def _page_for(self, cat, pages) -> str:
+    def _page_for(self, cat: dict[str, Any], pages: Any) -> str:
         """Every novel category is listed at its category URL, which is what chapters are read by."""
         return f"{self.home_url}category/{cat['slug']}/"
 
-    def _series_by_slug(self, slug, pages):
+    def _series_by_slug(self, slug: str, pages: Any) -> None:
         """Menu page with the same slug, else the most similar menu slug."""
         if slug in pages:
             return pages[slug]
@@ -150,16 +151,16 @@ class KirikoTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTempla
             return pages[best]
         return None
 
-    def _page_hrefs(self, page):
+    def _page_hrefs(self, page: int) -> Any:
         if page not in _MENU_HREFS:
             soup = self.get_soup(page)
             _MENU_HREFS[page] = frozenset(
-                a["href"].split("?")[0].split("#")[0].rstrip("/")
+                str(a["href"]).split("?")[0].split("#")[0].rstrip("/")
                 for a in soup.select("a[href]")
             )
         return _MENU_HREFS[page]
 
-    def _series_by_links(self, post_urls, pages):
+    def _series_by_links(self, post_urls: Any, pages: Any) -> Any:
         """Menu page that links to the most of the novel's chapters (a name that slug matching misses)."""
         urls = {u.rstrip("/") for u in post_urls}
         best, best_hits = None, 0

@@ -34,7 +34,7 @@ from pydantic import (
     model_validator,
 )
 
-RECORD_VERSION = 3
+RECORD_VERSION: Literal[3] = 3
 
 # The values of NovelFromSource.STATUS_CHOICES (lncrawler_api/models/sources_models.py).
 # The crawler's own Hiatus maps to 'On Hiatus' in the adapter.
@@ -48,7 +48,7 @@ class RecordModel(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def _drop_retired_keys(cls, data):
+    def _drop_retired_keys(cls, data: object) -> object:
         """Drop the retired `illustrators`/`extra` keys older v3 records may carry.
 
         Unknown-key refusal stays active for everything else.
@@ -98,7 +98,7 @@ class ChapterRecord(RecordModel):
     norm_length: int | None = Field(default=None, ge=0)
 
     @model_validator(mode="after")
-    def _pairs(self):
+    def _pairs(self) -> ChapterRecord:
         """The two halves read as one: a number with its source, a hash with its length."""
         if (self.number is None) != (self.number_source == "none"):
             raise ValueError("number and number_source must be set together")
@@ -151,7 +151,7 @@ class NovelRecord(RecordModel):
 
     @field_validator("original_status", "translation_status")
     @classmethod
-    def _known_status(cls, value):
+    def _known_status(cls, value: str | None) -> str | None:
         if value is not None and value not in STATUSES:
             raise ValueError(f"unknown status {value!r}; expected one of {STATUSES}")
         return value

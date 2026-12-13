@@ -8,6 +8,7 @@ label's posts; the site has no Patreon or Ko-fi locks.
 """
 
 import re
+from typing import ClassVar
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, NovelStatus
@@ -51,7 +52,7 @@ def _join_lines(lines: list[str]) -> str:
 
 
 class FrozenSamaCrawler(BloggerLabelTemplate):
-    base_url = ["https://frozensama.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://frozensama.blogspot.com/"]
     language = "en"
     excluded_label_re = _NON_NOVEL
 

@@ -16,6 +16,9 @@ import html
 import json
 import logging
 import re
+from typing import Any, ClassVar
+
+from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -35,11 +38,11 @@ _AUTHOR_RE = re.compile(
 )
 
 
-def _text(tag) -> str:
+def _text(tag: Tag) -> str:
     return " ".join(tag.get_text(" ", strip=True).split()) if tag is not None else ""
 
 
-def _is_nav_p(p, site: str) -> bool:
+def _is_nav_p(p: Any, site: str) -> bool:
     """A paragraph made only of same-site links and separators ("Main Page · Next Chapter →")."""
     links = p.select("a[href]")
     if not links or any(not a["href"].startswith(site) for a in links):
@@ -49,13 +52,13 @@ def _is_nav_p(p, site: str) -> bool:
 
 
 class FutileDevicesCrawler(Crawler):
-    base_url = ["https://futiledevices.blog/"]
+    base_url: ClassVar[str | list[str]] = ["https://futiledevices.blog/"]
     language = "en"
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _index(self) -> list[dict]:
+    def _index(self) -> list[dict[str, Any]]:
         if getattr(self, "_routes", None) is None:
             node = self.get_soup(self.home_url).select_one(
                 "script#fd-auto-projects-data"
@@ -70,8 +73,8 @@ class FutileDevicesCrawler(Crawler):
             self._routes = routes
         return self._routes
 
-    def _project_pages(self, known: set) -> list[dict]:
-        recs: list[dict] = []
+    def _project_pages(self, known: set[Any]) -> list[dict[str, Any]]:
+        recs: list[dict[str, Any]] = []
         for page in range(1, _MAX_PAGE_PAGES + 1):
             batch = self.get_json(
                 f"{self.home_url}wp-json/wp/v2/pages?per_page=100&page={page}&_fields=link,title"
@@ -79,7 +82,7 @@ class FutileDevicesCrawler(Crawler):
             recs += batch or []
             if len(batch or []) < 100:
                 break
-        found = []
+        found: list[Any] = []
         for rec in recs:
             title = html.unescape(rec.get("title", {}).get("rendered", "")).strip()
             m = _PROJECT_TITLE.match(title)
@@ -106,7 +109,7 @@ class FutileDevicesCrawler(Crawler):
         )
         return m.group(1).strip() if m else ""
 
-    def _result(self, r: dict) -> SearchResult:
+    def _result(self, r: dict[str, Any]) -> SearchResult:
         info = " · ".join(
             x for x in (r.get("status", "").title(), r.get("author", "")) if x
         )
@@ -157,11 +160,11 @@ class FutileDevicesCrawler(Crawler):
         self.novel_synopsis = syn.group(1).strip() if syn else ""
         og = soup.find("meta", attrs={"property": "og:image"})
         if og and og.get("content"):
-            self.novel_cover = og["content"]
+            self.novel_cover = str(og["content"] or "")
 
         seen = set()
         for a in ec.select("a[href]"):
-            url = a["href"].split("#")[0]
+            url = str(a["href"]).split("#")[0]
             slug = url.rstrip("/").split("/")[-1]
             if not _POST_RE.match(url) or url in seen or _NON_CHAPTER_RE.search(slug):
                 continue

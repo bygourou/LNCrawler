@@ -10,6 +10,7 @@ the real HTML. Search is ``/?s=<query>`` and browse is ``/books/``.
 
 import logging
 import re
+from typing import ClassVar
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup, Tag
@@ -23,7 +24,7 @@ _TITLE_SPLIT_RE = re.compile(r"\s+[–—-]\s+")
 
 
 class EBanglaLibraryCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://www.ebanglalibrary.com/",
         "https://ebanglalibrary.com/",
     ]
@@ -33,14 +34,14 @@ class EBanglaLibraryCrawler(Crawler):
 
     @staticmethod
     def _meta(soup: BeautifulSoup, name: str) -> str:
-        tag = soup.select_one(f'meta[property="{name}"]')
+        tag = str(soup.select_one(f'meta[property="{name}"]'))
         return (tag.get("content") or "").strip() if tag else ""
 
     def _book_results(self, soup: BeautifulSoup, limit: int = 10) -> list[SearchResult]:
         results: list[SearchResult] = []
         seen = set()
         for a in soup.select('a[href*="/books/"]'):
-            url = a["href"]
+            url = str(a["href"])
             title = a.get_text(" ", strip=True)
             if not title or url in seen or url.rstrip("/").endswith("/books"):
                 continue

@@ -14,6 +14,7 @@
 import difflib
 import logging
 import re
+from typing import Any, ClassVar
 
 from bs4 import BeautifulSoup
 
@@ -43,7 +44,7 @@ def _norm(text: str) -> str:
 
 
 class ToastefulCrawler(BloggerLabelTemplate):
-    base_url = ["https://www.toasteful.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://www.toasteful.com/"]
     language = "en"
     has_mtl = False
     body_selector = "div.post-body"
@@ -57,13 +58,13 @@ class ToastefulCrawler(BloggerLabelTemplate):
                 "div[style*='text-align-last']",
             }
         )
-        self._info_cache: list[dict] | None = None
-        self._vocab_cache: set | None = None
+        self._info_cache: list[dict[str, Any]] | None = None
+        self._vocab_cache: set[Any] | None = None
         self._labels_cache: list[str] | None = None
 
     # -- info posts ---------------------------------------------------- #
 
-    def _info_posts(self) -> list[dict]:
+    def _info_posts(self) -> list[dict[str, Any]]:
         if self._info_cache is None:
             data = self.get_json(
                 f"{self.home_url}feeds/posts/default/-/{_INFO_LABEL.replace(' ', '%20')}"
@@ -90,7 +91,7 @@ class ToastefulCrawler(BloggerLabelTemplate):
             ]
         return self._info_cache
 
-    def _vocabulary(self) -> set:
+    def _vocabulary(self) -> set[Any]:
         if self._vocab_cache is None:
             vocab = {_INFO_LABEL.lower(), "ongoing", "completed", "dropped", "featured"}
             vocab |= self.excluded_labels
@@ -99,7 +100,7 @@ class ToastefulCrawler(BloggerLabelTemplate):
             self._vocab_cache = vocab
         return self._vocab_cache
 
-    def _info_for(self, label: str) -> dict | None:
+    def _info_for(self, label: str) -> dict[str, Any] | None:
         target = _norm(label)
         if not target:
             return None
@@ -113,9 +114,12 @@ class ToastefulCrawler(BloggerLabelTemplate):
                 return info
             # Blogger truncates long labels: accept a prefix match of 15+ chars.
             shorter = min(t, target, key=len)
-            if len(shorter) >= 15 and (t.startswith(target) or target.startswith(t)):
-                if best is None or len(info["title"]) > len(best["title"]):
-                    best = info
+            if (
+                len(shorter) >= 15
+                and (t.startswith(target) or target.startswith(t))
+                and (best is None or len(info["title"]) > len(best["title"]))
+            ):
+                best = info
             # Label and info title can differ by a word ("But What" / "So What").
             score = difflib.SequenceMatcher(None, t, target).ratio()
             if score > fuzzy_score:
@@ -182,7 +186,7 @@ class ToastefulCrawler(BloggerLabelTemplate):
         soup = BeautifulSoup(info["html"], "lxml")
         img = soup.select_one("img[src]")
         if img and "googleusercontent.com" in img["src"]:
-            self.novel_cover = re.sub(r"/s\d+/", "/s0/", img["src"], count=1)
+            self.novel_cover = re.sub(r"/s\d+/", "/s0/", str(img["src"]), count=1)
 
         lines = [
             x.strip() for x in soup.get_text("\n", strip=True).split("\n") if x.strip()
@@ -206,7 +210,7 @@ class ToastefulCrawler(BloggerLabelTemplate):
             if t and t != ","
         ]
 
-        alts = []
+        alts: list[Any] = []
         for line in fields.get("Alternative Title(s):", [])[:1]:
             alts += [a.strip() for a in line.split(";") if a.strip()]
         romaji = [r for r in fields.get("Romaji Title:", []) if r]

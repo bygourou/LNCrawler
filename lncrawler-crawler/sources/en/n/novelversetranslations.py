@@ -10,6 +10,7 @@ name is trimmed. Body: ``.entry-content`` of the post via the REST API.
 
 import logging
 import re
+from typing import Any, ClassVar
 
 from lncrawl.models import NovelStatus
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -51,7 +52,7 @@ def _chapter_title(title: str) -> str:
 
 
 class NovelVerseTranslationsCrawler(WPCategoryTemplate):
-    base_url = ["https://novelversetranslations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://novelversetranslations.com/"]
     language = "en"
 
     excluded_categories = WPCategoryTemplate.excluded_categories | {
@@ -68,7 +69,7 @@ class NovelVerseTranslationsCrawler(WPCategoryTemplate):
         for chapter in self.chapters:
             chapter.title = _chapter_title(chapter.title or "")
 
-    def _novel_page_url(self, cat: dict) -> str | None:
+    def _novel_page_url(self, cat: dict[str, Any]) -> str | None:
         want = _tokens(cat.get("slug", ""))
         if not want:
             return None
@@ -86,7 +87,7 @@ class NovelVerseTranslationsCrawler(WPCategoryTemplate):
                 best = page
         return best["link"] if best else None
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         # The category description holds the info block, not a blurb.
         self.novel_synopsis = ""
         url = self._novel_page_url(cat)
@@ -100,7 +101,7 @@ class NovelVerseTranslationsCrawler(WPCategoryTemplate):
 
         og = soup.select_one("meta[property='og:image']")
         if og and og.get("content"):
-            self.novel_cover = og["content"].strip()
+            self.novel_cover = str(og["content"]).strip()
 
         badge = content.find("div")
         badge_text = badge.get_text(" ", strip=True).lower() if badge else ""
@@ -135,7 +136,7 @@ class NovelVerseTranslationsCrawler(WPCategoryTemplate):
                     self.status = status
                     break
 
-        blurb = []
+        blurb: list[Any] = []
         for text in texts[(tags_idx or 0) + 1 if tags_idx is not None else 0 :]:
             if not text or not text.strip(" \xa0"):
                 continue

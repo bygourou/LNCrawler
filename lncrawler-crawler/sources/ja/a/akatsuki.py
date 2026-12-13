@@ -14,8 +14,9 @@ Chapter body: the concatenated ``div.body-novel`` blocks of
 import html
 import logging
 import re
+from typing import Any
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult
@@ -47,7 +48,7 @@ def _block_lines(block: Tag) -> list[str]:
     # Keep bold headings such as 前書き / 後書き using private markers.
     for bold in block.find_all(["b", "strong"]):
         bold.replace_with(f"\x01{bold.get_text()}\x02")
-    lines = []
+    lines: list[Any] = []
     for line in block.get_text().replace("\xa0", " ").split("\n"):
         line = line.strip()
         if not line:
@@ -68,11 +69,11 @@ class AkatsukiCrawler(Crawler):
 
     # -- search ---------------------------------------------------------- #
 
-    def _search_results(self, soup) -> list[SearchResult]:
+    def _search_results(self, soup: BeautifulSoup) -> list[SearchResult]:
         results: list[SearchResult] = []
         seen = set()
         for a in soup.select('a.novel-title[href*="/stories/index/novel_id~"]'):
-            match = _NOVEL_ID_RE.search(a.get("href", ""))
+            match = _NOVEL_ID_RE.search(str(a.get("href", "") or ""))
             if not match or match.group(1) in seen:
                 continue
             title = a.get_text(" ", strip=True)
@@ -121,7 +122,7 @@ class AkatsukiCrawler(Crawler):
         results: list[SearchResult] = []
         seen = set()
         for a in soup.select('a[href*="/stories/index/novel_id~"]'):
-            match = _NOVEL_ID_RE.search(a.get("href", ""))
+            match = _NOVEL_ID_RE.search(str(a.get("href", "") or ""))
             if not match or match.group(1) in seen:
                 continue
             title = a.get_text(" ", strip=True)
@@ -167,7 +168,7 @@ class AkatsukiCrawler(Crawler):
         return match.group(1) if match else None
 
     @staticmethod
-    def _field(soup, label: str) -> Tag | None:
+    def _field(soup: BeautifulSoup, label: str) -> Tag | None:
         # Two layouts exist: label and value side by side (th + td in one row),
         # or a full-width header row (th colspan=2) with the value in the next row.
         for th in soup.select("th"):
@@ -243,7 +244,7 @@ class AkatsukiCrawler(Crawler):
             soup = self.get_soup(url)
             new_count = 0
             for a in soup.select('a[href^="/stories/view/"]'):
-                match = _STORY_RE.search(a.get("href", ""))
+                match = _STORY_RE.search(str(a.get("href", "") or ""))
                 if not match or match.group(2) != novel_id or match.group(1) in seen:
                     continue
                 seen.add(match.group(1))

@@ -37,7 +37,7 @@ def devalue_loads(flat: list[Any]) -> Any:
     if not flat:
         return None
     memo: dict[int, Any] = {}
-    bad: set = set()
+    bad: set[int] = set()
 
     def revive(value: Any) -> Any:
         if isinstance(value, bool) or not isinstance(value, int):

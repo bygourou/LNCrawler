@@ -15,6 +15,7 @@ Book ids are the ``-b<id>`` suffix of ``/ru/book/<slug>-b<id>``.
 
 import logging
 import re
+from typing import Any, ClassVar
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -26,7 +27,7 @@ _API = "https://superapi.litnet.com"
 
 
 class LitnetCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://litnet.com/",
         "https://www.litnet.com/",
     ]
@@ -36,7 +37,7 @@ class LitnetCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _api(self, path: str, **params):
+    def _api(self, path: str, **params: Any) -> Any:
         return self.get_json(f"{_API}{path}", params=params or None)
 
     @staticmethod
@@ -48,7 +49,7 @@ class LitnetCrawler(Crawler):
             raise LNException(f"Cannot determine book id from {url!r}")
         return int(match.group(1))
 
-    def _search_result(self, item: dict) -> SearchResult:
+    def _search_result(self, item: dict[str, Any]) -> SearchResult:
         author = (item.get("author") or {}).get("name")
         info = " | ".join(str(x) for x in (author, item.get("isFinished")) if x)
         return SearchResult(

@@ -7,6 +7,7 @@ bodies/images and write meta.json.
 import logging
 import os
 import threading
+from typing import Any
 from urllib.parse import urlparse
 
 from slugify import slugify
@@ -14,6 +15,7 @@ from slugify import slugify
 from ..constants import DEFAULT_OUTPUT_PATH
 from ..models import Chapter
 from ..utils.novelupdates import find_novelupdates_url
+from .crawler import Crawler
 from .downloader import fetch_chapter_body, fetch_chapter_images, prepare_chapter_bodies
 from .exeptions import LNException
 from .novel_info import format_novel, save_metadata
@@ -40,9 +42,9 @@ class App:
         self.progress_total = 0
         self.progress_unit = "chapters"
         self.user_input = ""
-        self.crawler = None
-        self.crawler_links: list = []
-        self.search_results: list[dict] = []
+        self.crawler: Crawler | None = None
+        self.crawler_links: list[type[Crawler]] = []
+        self.search_results: list[dict[str, Any]] = []
         self.output_path = ""
         self.chapters: list[Chapter] = []
         self.good_file_name = ""
@@ -55,7 +57,7 @@ class App:
         if self.crawler is not None:
             try:
                 self.crawler.close()
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 -- cleanup/teardown is best-effort and must not mask the crawl outcome
                 pass
             self.crawler = None
 
@@ -72,7 +74,7 @@ class App:
         def on_progress(current: int, total: int) -> None:
             self.progress = current
 
-        def on_results(ranked: list[dict]) -> None:
+        def on_results(ranked: list[dict[str, Any]]) -> None:
             self.search_results = ranked
 
         self.search_results = run_search(
@@ -85,7 +87,7 @@ class App:
     # -- novel info ---------------------------------------------------- #
 
     def get_novel_info(self) -> None:
-        assert self.crawler is not None, "No crawler selected"
+        assert self.crawler is not None, "No crawler selected"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
         self.crawler.read_novel_info()
         format_novel(self.crawler)
@@ -100,7 +102,7 @@ class App:
                 self.crawler.novelupdates_url = find_novelupdates_url(
                     self.crawler.novel_title
                 )
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 -- cleanup/teardown is best-effort and must not mask the crawl outcome
                 pass
 
         self.chapters = self.crawler.chapters[:]
@@ -124,7 +126,7 @@ class App:
     # -- download ------------------------------------------------------ #
 
     def start_download(self) -> None:
-        assert self.crawler is not None, "No crawler selected"
+        assert self.crawler is not None, "No crawler selected"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
         self.crawler.cancelled = self.cancelled
         # Read before save_metadata overwrites it: the previous record is the only link from
@@ -140,5 +142,5 @@ class App:
 
         try:
             self.crawler.logout()
-        except Exception:
+        except Exception:  # noqa: BLE001, S110 -- cleanup/teardown is best-effort and must not mask the crawl outcome
             pass

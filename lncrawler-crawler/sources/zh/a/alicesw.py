@@ -10,6 +10,7 @@ dxmwx.org is not an alias: its www host is a Cloudflare self-redirect loop.
 
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from bs4 import Tag
@@ -32,7 +33,7 @@ MIRROR_IDIOM_RE = re.compile(r"狗急跳墙")
 URL_RE = re.compile(r"https?://|www\.|[\w-]+\.(?:com|net|org|cc)\b", re.IGNORECASE)
 
 
-def _is_mirror(text):
+def _is_mirror(text: str) -> bool:
     if MIRROR_RE.search(text):
         return True
     return len(text) <= 60 and bool(
@@ -40,7 +41,7 @@ def _is_mirror(text):
     )
 
 
-def _drop_junk_paragraphs(root) -> None:
+def _drop_junk_paragraphs(root: Any) -> None:
     first = root.find("p")
     if isinstance(first, Tag) and PASTED_HEADER_RE.fullmatch(
         first.get_text(strip=True)
@@ -53,17 +54,17 @@ def _drop_junk_paragraphs(root) -> None:
 
 
 class AliceSWCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://www.alicesw.com/",
         "https://alicesw.com/",
     ]
     language = "zh"
     is_adult = True
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
-    def search_novel(self, query):
-        results = []
+    def search_novel(self, query: str) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         for page in range(1, 11):
             url = self.absolute_url(f"/search.html?q={quote(query)}&f=all&p={page}")
@@ -99,8 +100,8 @@ class AliceSWCrawler(Crawler):
                 )
         return results
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         page = 1
         while len(results) < offset + limit and page <= MAX_PAGES:
@@ -176,7 +177,7 @@ class AliceSWCrawler(Crawler):
         if synopsis:
             self.novel_synopsis = synopsis.get_text("\n", strip=True)
 
-        tags = []
+        tags: list[Any] = []
         for a in soup.select(".novel_info a[href^='/lists/']"):
             tags.append(a.get_text(strip=True))
         for a in soup.select(".tags_list a"):
@@ -214,7 +215,7 @@ class AliceSWCrawler(Crawler):
         self.cleaner.clean_contents(contents)
         return str(contents)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> str:
         soup = body_migrations.parse(body)
         _drop_junk_paragraphs(soup)
         return str(soup)

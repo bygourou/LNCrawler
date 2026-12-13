@@ -1,7 +1,7 @@
 from abc import abstractmethod
-from collections.abc import Generator
+from collections.abc import Generator, Iterable
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from ...core.exeptions import FallbackToBrowser
 from ...models import SearchResult
@@ -20,7 +20,9 @@ class SearchableBrowserTemplate(GeneralBrowserTemplate, SearchableSoupTemplate):
         tags = self.select_search_items_in_browser(query)
         return list(self.process_search_results_in_browser(tags))
 
-    def process_search_results_in_browser(self, tags: Generator[Tag]) -> Generator[Tag]:
+    def process_search_results_in_browser(
+        self, tags: Iterable[Tag]
+    ) -> Generator[SearchResult]:
         """Process novel item tag and generates search results from the browser"""
         count = 0
         for tag in tags:
@@ -32,10 +34,12 @@ class SearchableBrowserTemplate(GeneralBrowserTemplate, SearchableSoupTemplate):
             yield self.parse_search_item_in_browser(tag)
 
     @abstractmethod
-    def select_search_items(self, query: str) -> Generator[Tag]:
+    def select_search_items(self, query: str | BeautifulSoup) -> Iterable[Tag]:
         raise FallbackToBrowser()
 
-    def select_search_items_in_browser(self, query: str) -> Generator[Tag]:
+    def select_search_items_in_browser(
+        self, query: str | BeautifulSoup
+    ) -> Iterable[Tag]:
         """Select novel items found by the query using the browser"""
         yield from self.select_search_items(self.browser.soup)
 

@@ -13,7 +13,10 @@ Chinese originals, so the content is not machine translated.
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import quote_plus, unquote, urlparse
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -27,7 +30,7 @@ logger = logging.getLogger(__name__)
 _CDN_RE = re.compile(r"^https?://i\d\.wp\.com/")
 
 
-def _info_value(soup, label: str) -> str:
+def _info_value(soup: BeautifulSoup, label: str) -> str:
     """Value of a ``<span><b>Label:</b> value</span>`` pair in the series info block."""
     for span in soup.select(".spe span"):
         b = span.find("b")
@@ -41,7 +44,7 @@ def _info_value(soup, label: str) -> str:
 
 
 class NovelrestCrawler(Crawler):
-    base_url = ["https://novelrest.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://novelrest.com/"]
     language = "en"
 
     # -- helpers ------------------------------------------------------- #
@@ -49,8 +52,8 @@ class NovelrestCrawler(Crawler):
     def _novel_url(self, slug: str) -> str:
         return f"{self.home_url}series/{slug}/"
 
-    def _fetch_categories(self, query: str) -> list[dict]:
-        cats: list[dict] = []
+    def _fetch_categories(self, query: str) -> list[dict[str, Any]]:
+        cats: list[dict[str, Any]] = []
         page = 1
         while True:
             resp = self.get_response(
@@ -65,8 +68,8 @@ class NovelrestCrawler(Crawler):
             page += 1
         return cats
 
-    def _fetch_chapter_posts(self, category_id: int) -> list[dict]:
-        posts: list[dict] = []
+    def _fetch_chapter_posts(self, category_id: int) -> list[dict[str, Any]]:
+        posts: list[dict[str, Any]] = []
         page = 1
         while True:
             resp = self.get_response(
@@ -141,7 +144,7 @@ class NovelrestCrawler(Crawler):
 
         img = soup.select_one(".thumb img, .thumbook img, .ts-post-image")
         if img is not None and img.get("src"):
-            cover = _CDN_RE.sub("https://", img["src"])
+            cover = _CDN_RE.sub("https://", str(img["src"]))
             self.novel_cover = self.absolute_url(cover.split("?", 1)[0])
 
         synopsis = soup.select_one(".synp .entry-content")

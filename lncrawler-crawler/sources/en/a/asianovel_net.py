@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Generator
+from typing import ClassVar, cast
 from urllib.parse import urlencode
 
 from bs4 import BeautifulSoup, Tag
@@ -13,7 +14,10 @@ logger = logging.getLogger(__name__)
 
 
 class AsiaNovelNetCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
-    base_url = ["https://www.asianovel.net/", "https://www.wuxiasky.net/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://www.asianovel.net/",
+        "https://www.wuxiasky.net/",
+    ]
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
@@ -21,13 +25,13 @@ class AsiaNovelNetCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
             ["div.asian-ads-top-content", "div.asian-ads-bottom-content"]
         )
 
-    def select_search_items(self, query: str) -> Generator[Tag]:
+    def select_search_items(self, query: str | BeautifulSoup) -> Generator[Tag]:
         params = {"s": query, "post_type": "fcn_story"}
         soup = self.post_soup(f"{self.home_url}?{urlencode(params)}")
         yield from soup.select("ul#search-result-list > li")
 
     def parse_search_item(self, tag: Tag) -> SearchResult:
-        link = tag.select_one("h3.card__title a")
+        link = cast(Tag, tag.select_one("h3.card__title a"))
         chapters = tag.select_one("span.card__footer-chapters")
         tags = tag.select_one("div.card__tag-list")
         info = ""
@@ -42,8 +46,8 @@ class AsiaNovelNetCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
             cover=self.image_url(tag.select_one("img")),
         )
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             url = f"{self.home_url}stories/"
@@ -65,7 +69,7 @@ class AsiaNovelNetCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
                 break
         return results[offset : offset + limit]
 
-    def get_novel_soup(self):
+    def get_novel_soup(self) -> BeautifulSoup:
         # Keep the novel page soup so read_novel_info can read the status from it.
         self._novel_soup = super().get_novel_soup()
         return self._novel_soup
@@ -80,12 +84,12 @@ class AsiaNovelNetCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
 
     def parse_title(self, soup: BeautifulSoup) -> str:
         tag = soup.select_one("div.story__identity h1.story__identity-title")
-        assert isinstance(tag, Tag)
+        assert isinstance(tag, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         return tag.text.strip()
 
     def parse_cover(self, soup: BeautifulSoup) -> str:
         tag = soup.select_one(".story__thumbnail a")
-        assert isinstance(tag, Tag)
+        assert isinstance(tag, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         href = tag.get("href")
         return self.absolute_url(href)
 
@@ -99,7 +103,7 @@ class AsiaNovelNetCrawler(SearchableSoupTemplate, ChapterOnlySoupTemplate):
 
     def parse_summary(self, soup: BeautifulSoup) -> str:
         tag = soup.select_one("section.story__summary")
-        assert isinstance(tag, Tag)
+        assert isinstance(tag, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         related = tag.select_one("div.yarpp-related")
         if isinstance(related, Tag):
             related.extract()

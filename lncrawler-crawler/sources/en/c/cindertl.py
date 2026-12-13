@@ -18,7 +18,7 @@ import html
 import logging
 import re
 import unicodedata
-from typing import Any
+from typing import Any, ClassVar
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -79,7 +79,7 @@ def _slug_of(url: str) -> str:
 
 
 class CinderTLCrawler(Crawler):
-    base_url = ["https://www.cindertl.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://www.cindertl.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -183,7 +183,7 @@ class CinderTLCrawler(Crawler):
             data = self.get_json(f"{_SITE}/api/discord/bonus-novels")
             counts = data.get("counts") if isinstance(data, dict) else None
             return int((counts or {}).get(str(novel_id), 0) or 0)
-        except Exception as e:  # informational only
+        except Exception as e:  # informational only  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.debug("Discord bonus count unavailable: %s", e)
             return 0
 

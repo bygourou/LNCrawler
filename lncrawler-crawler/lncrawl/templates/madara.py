@@ -19,6 +19,7 @@ translation-group source changes nothing but its import line.
 
 import logging
 import re
+from collections.abc import Generator, Iterable
 from urllib.parse import urlencode
 
 from bs4 import BeautifulSoup, Tag
@@ -57,7 +58,7 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
 
     #: translation-group flavour (see module docstring); sources opt in via
     #: ``MadaraTLTemplate``.
-    tl_mode = False
+    tl_mode: bool = False
 
     #: body text that marks a locked chapter page (tl_mode only)
     locked_body_re = re.compile(
@@ -70,7 +71,7 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
         if self.tl_mode:
             self.init_executor(ratelimit=1)
 
-    def select_search_items(self, query: str):
+    def select_search_items(self, query: str) -> Iterable[Tag]:
         params = {
             "s": query,
             "post_type": "wp-manga",
@@ -86,6 +87,7 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
     def parse_search_item(self, tag: Tag) -> SearchResult:
         if self.tl_mode:
             a = tag.select_one(".post-title h3 a, .post-title a")
+            assert a is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
             latest = tag.select_one(".latest-chap .chapter a")
             return SearchResult(
                 title=a.get_text(" ", strip=True),
@@ -94,18 +96,23 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
                 cover=self.image_url(tag.select_one(".tab-thumb img, img")),
             )
         a = tag.select_one(".post-title h3 a")
-        latest = tag.select_one(".latest-chap .chapter a").text
-        votes = tag.select_one(".rating .total_votes").text
+        assert a is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        latest_tag = tag.select_one(".latest-chap .chapter a")
+        assert latest_tag is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        latest_text = latest_tag.text
+        votes_tag = tag.select_one(".rating .total_votes")
+        assert votes_tag is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        votes_text = votes_tag.text
         return SearchResult(
             title=a.text.strip(),
             url=self.absolute_url(a["href"]),
-            info="{} | Rating: {}".format(latest, votes),
+            info=f"{latest_text} | Rating: {votes_text}",
             cover=self.image_url(tag.select_one(".tab-thumb img")),
         )
 
     def parse_title(self, soup: BeautifulSoup) -> str:
         tag = soup.select_one(".post-title h1")
-        assert tag
+        assert tag  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         for span in tag.select("span"):
             span.extract()
         return tag.text.strip()
@@ -128,15 +135,15 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
                 return self.absolute_url(tag["src"])
         return ""
 
-    def parse_authors(self, soup: BeautifulSoup):
+    def parse_authors(self, soup: BeautifulSoup) -> Iterable[str]:
         for a in soup.select('.author-content a[href*="manga-author"]'):
             yield a.text.strip()
 
-    def parse_genres(self, soup):
+    def parse_genres(self, soup: BeautifulSoup) -> Iterable[str]:
         for a in soup.select('.genres-content a[rel="tag"]'):
             yield a.text.strip()
 
-    def parse_summary(self, soup):
+    def parse_summary(self, soup: BeautifulSoup) -> str:
         if self.tl_mode:
             tag = soup.select_one(
                 ".description-summary .summary__content, .description-summary, .manga-excerpt"
@@ -149,12 +156,13 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
                 bad.extract()
             return self.cleaner.extract_contents(tag)
         possible_summary = soup.select_one(".description-summary a")
+        assert possible_summary is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         return self.cleaner.extract_contents(possible_summary)
 
     # -- tl_mode: novel info ------------------------------------------- #
 
-    def _items(self, soup: BeautifulSoup) -> dict:
-        items = {}
+    def _items(self, soup: BeautifulSoup) -> dict[str, Tag]:
+        items: dict[str, Tag] = {}
         for item in soup.select(
             ".post-content_item, .post-content .post-status .summary-content"
         ):
@@ -178,7 +186,7 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
         )
         return [v for v in dict.fromkeys(vals) if v and v.lower() not in _EMPTY]
 
-    def _field(self, items: dict, *names: str) -> list[str]:
+    def _field(self, items: dict[str, Tag], *names: str) -> list[str]:
         for key, tag in items.items():
             if any(key.startswith(n) for n in names):
                 return self._values(tag)
@@ -237,7 +245,7 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
             ajax = self.make_soup(res)
             if ajax.select_one("li.wp-manga-chapter"):
                 return ajax
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- best-effort fallback: any failure degrades to the documented default instead of failing the crawl
             logger.debug("ajax/chapters failed: %s", e)
         holder = soup.select_one("#manga-chapters-holder[data-id]")
         if holder:
@@ -258,7 +266,7 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
         lst = self.fetch_chapter_list_soup(soup)
         rows = lst.select("li.wp-manga-chapter")
         marks_free = any("free-chap" in (li.get("class") or []) for li in rows)
-        entries = []  # (volume title, a)
+        entries: list[tuple[str, Tag]] = []  # (volume title, a)
         locked = 0
         for li in rows:
             a = li.select_one("a[href]")
@@ -276,7 +284,7 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
         if self.list_is_newest_first(entries):
             entries.reverse()
 
-        vol_ids = {}
+        vol_ids: dict[str, int] = {}
         seen = set()
         for vol, a in entries:
             url = self.absolute_url(a["href"])
@@ -300,10 +308,10 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
             logger.info("Skipped %d locked chapter(s) of %s", locked, self.novel_url)
 
     @staticmethod
-    def list_is_newest_first(entries) -> bool:
+    def list_is_newest_first(entries: Iterable[tuple[str, Tag]]) -> bool:
         """Madara lists newest first; some sites list oldest first."""
 
-        def num(a):
+        def num(a: Tag) -> float | None:
             m = _NUM_RE.search(a.get_text(" ", strip=True))
             return float(m.group(1)) if m else None
 
@@ -328,7 +336,7 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
 
     # -- plain flavour: chapters --------------------------------------- #
 
-    def select_chapter_tags(self, soup: BeautifulSoup):
+    def select_chapter_tags(self, soup: BeautifulSoup) -> Generator[Tag]:
         try:
             clean_novel_url = self.novel_url.split("?")[0].strip("/")
             response = self.submit_form(f"{clean_novel_url}/ajax/chapters/")
@@ -336,7 +344,7 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
             chapters = soup.select("ul.main .wp-manga-chapter a")
             yield from reversed(chapters)
             use_alternate = True
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- best-effort fallback: any failure degrades to the documented default instead of failing the crawl
             use_alternate = True
             logger.debug("Failed to fetch chapters using ajax: %s", e)
 
@@ -356,7 +364,7 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
                 soup = self.make_soup(response)
                 chapters = soup.select("ul.main .wp-manga-chapter a")
                 yield from reversed(chapters)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- best-effort fallback: any failure degrades to the documented default instead of failing the crawl
                 logger.debug("Failed to fetch chapters using alternate method: %s", e)
 
     def parse_chapter_item(self, tag: Tag, id: int) -> Chapter:
@@ -367,7 +375,9 @@ class MadaraTemplate(SearchableSoupTemplate, ChapterOnlyBrowserTemplate):
         )
 
     def select_chapter_body(self, soup: BeautifulSoup) -> Tag:
-        return soup.select_one("div.reading-content")
+        body = soup.select_one("div.reading-content")
+        assert body is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        return body
 
 
 class MadaraTLTemplate(MadaraTemplate):

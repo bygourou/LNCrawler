@@ -21,6 +21,8 @@ requests, Patreon and Ko-fi begging) are removed.
 
 import logging
 import re
+from collections.abc import Iterable
+from typing import ClassVar
 
 from bs4 import BeautifulSoup, Tag
 
@@ -69,7 +71,7 @@ def _tier_titles(title: str) -> set[str]:
 
 
 class EtudeTranslationsCrawler(MadaraTLTemplate):
-    base_url = ["https://etudetranslations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://etudetranslations.com/"]
     language = "en"
 
     _listing = "novel/"
@@ -142,8 +144,8 @@ class EtudeTranslationsCrawler(MadaraTLTemplate):
 
     # -- discovery ----------------------------------------------------- #
 
-    def select_search_items(self, query: str):
-        for tag in super().select_search_items(query):
+    def select_search_items(self, query: str | BeautifulSoup) -> Iterable[Tag]:
+        for tag in super().select_search_items(str(query)):
             a = tag.select_one(".post-title h3 a, .post-title a")
             if a is None or not _TIER_RE.match(a.get_text(" ", strip=True)):
                 yield tag
@@ -157,7 +159,7 @@ class EtudeTranslationsCrawler(MadaraTLTemplate):
             path = self._listing if page == 1 else f"{self._listing}page/{page}/"
             try:
                 soup = self.get_soup(f"{self.home_url}{path}?m_orderby=views")
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.warning("Browse page %d failed: %s", page, e)
                 break
             cards = [c for c in self._parse_cards(soup) if c.url not in seen]
@@ -200,7 +202,7 @@ class EtudeTranslationsCrawler(MadaraTLTemplate):
                     continue
                 try:
                     nums |= self._card_chapter_nums(self.absolute_url(a["href"]))
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                     logger.info("Paid listing %s not counted: %s", title, e)
         finally:
             self.last_soup, self.last_soup_url = saved
@@ -219,11 +221,11 @@ class EtudeTranslationsCrawler(MadaraTLTemplate):
             a = li.select_one("a[href]")
             if a is None or _NOTICE_RE.search(a.get_text(" ", strip=True)):
                 continue
-            out.add(_chapter_num(a["href"]))
+            out.add(str(_chapter_num(a["href"])))
         return out
 
     def _parse_cards(self, soup: BeautifulSoup) -> list[SearchResult]:
-        out = []
+        out: list[SearchResult] = []
         for card in soup.select(".page-item-detail"):
             a = card.select_one(".item-thumb a[href]") or card.select_one(
                 ".post-title a[href]"

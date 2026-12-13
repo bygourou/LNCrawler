@@ -6,13 +6,15 @@ chapters are listed in .eplister. Genres and tags are in the article's info
 block; the sidebar genre menu is excluded.
 """
 
+from typing import ClassVar
+
 from lncrawl.templates.mangastream import MangaStreamTLTemplate
 
 
 class OssanTL(MangaStreamTLTemplate):
     has_mtl = False
     has_manga = False
-    base_url = ["https://ossantl.my.id/"]
+    base_url: ClassVar[str | list[str]] = ["https://ossantl.my.id/"]
     language = "en"
 
     def initialize(self) -> None:

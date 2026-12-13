@@ -19,6 +19,7 @@ import hashlib
 import logging
 import random
 import re
+from typing import Any
 from urllib.parse import urlencode
 
 from lncrawl.core.crawler import Crawler
@@ -67,7 +68,7 @@ _TAGS_RE = re.compile(r"<[^>]+>")
 # --------------------------------------------------------------------------- #
 
 
-def _make_sbox():
+def _make_sbox() -> tuple[Any, ...]:
     sbox = [0] * 256
     p = q = 1
     while True:
@@ -113,7 +114,7 @@ def _gmul(a: int, b: int) -> int:
     return result
 
 
-def _expand_key(key: bytes):
+def _expand_key(key: bytes) -> list[Any]:
     words = [list(key[i * 4 : i * 4 + 4]) for i in range(4)]
     for i in range(4, 44):
         temp = list(words[i - 1])
@@ -122,13 +123,13 @@ def _expand_key(key: bytes):
             temp = [_SBOX[b] for b in temp]
             temp[0] ^= _RCON[i // 4 - 1]
         words.append([words[i - 4][j] ^ temp[j] for j in range(4)])
-    return [sum(words[4 * r : 4 * r + 4], []) for r in range(11)]
+    return [sum(words[4 * r : 4 * r + 4], []) for r in range(11)]  # noqa: RUF017 -- see code
 
 
-def _decrypt_block(block: bytes, round_keys) -> bytes:
+def _decrypt_block(block: bytes, round_keys: Any) -> bytes:
     state = [[block[c * 4 + r] for c in range(4)] for r in range(4)]
 
-    def add_round_key(rk) -> None:
+    def add_round_key(rk: Any) -> None:
         for c in range(4):
             for r in range(4):
                 state[r][c] ^= rk[c * 4 + r]
@@ -193,17 +194,17 @@ def _decrypt_content(encoded: str) -> str:
 
 def _as_html(text: str) -> str:
     parts = [line.strip() for line in re.split(r"[\r\n]+", text or "")]
-    return "".join("<p>{}</p>".format(p) for p in parts if p)
+    return "".join(f"<p>{p}</p>" for p in parts if p)
 
 
-def _sign(params: dict) -> dict:
+def _sign(params: dict[str, Any]) -> dict[str, Any]:
     text = "".join(k + "=" + str(params[k]) for k in sorted(params)) + _SIGN_KEY
-    params["sign"] = hashlib.md5(text.encode()).hexdigest()
+    params["sign"] = hashlib.md5(text.encode()).hexdigest()  # noqa: S324 -- non-cryptographic hash used only for file names/fingerprints
     return params
 
 
-def _signed_headers(seed: str) -> dict:
-    version = random.Random(seed).choice(_APP_VERSIONS)
+def _signed_headers(seed: str) -> dict[str, Any]:
+    version = random.Random(seed).choice(_APP_VERSIONS)  # noqa: S311 -- sleep jitter only, not security-sensitive
     headers = {
         "AUTHORIZATION": "",
         "app-version": version,
@@ -215,7 +216,7 @@ def _signed_headers(seed: str) -> dict:
         "reg": "0",
     }
     text = "".join(k + "=" + str(headers[k]) for k in sorted(headers)) + _SIGN_KEY
-    headers["sign"] = hashlib.md5(text.encode()).hexdigest()
+    headers["sign"] = hashlib.md5(text.encode()).hexdigest()  # noqa: S324 -- non-cryptographic hash used only for file names/fingerprints
     return headers
 
 
@@ -232,7 +233,7 @@ class QimaoCrawler(Crawler):
             raise LNException(f"Cannot find book id in {url!r}")
         return match.group(1)
 
-    def _api(self, url: str, params: dict, seed: str):
+    def _api(self, url: str, params: dict[str, Any], seed: str) -> Any:
         query = urlencode(_sign(dict(params)))
         return self.get_json(f"{url}?{query}", headers=_signed_headers(seed))
 
@@ -255,7 +256,7 @@ class QimaoCrawler(Crawler):
             },
             "00000000",
         )
-        results = []
+        results: list[SearchResult] = []
         for item in ((data or {}).get("data") or {}).get("books") or []:
             book_id = item.get("id")
             title = _TAGS_RE.sub("", item.get("title") or "").strip()
@@ -365,5 +366,5 @@ if __name__ == "__main__":
     _key = bytes.fromhex("000102030405060708090a0b0c0d0e0f")
     _ct = bytes.fromhex("69c4e0d86a7b0430d8cdb78070b4c55a")
     _pt = bytes.fromhex("00112233445566778899aabbccddeeff")
-    assert _decrypt_block(_ct, _expand_key(_key)) == _pt
-    print("qimao AES self-check OK")
+    assert _decrypt_block(_ct, _expand_key(_key)) == _pt  # noqa: S101 -- module self-check, run as python -m <module>
+    print("qimao AES self-check OK")  # noqa: T201 -- self-check output

@@ -10,9 +10,10 @@ the end is cut.
 """
 
 import re
+from typing import Any, ClassVar
 from urllib.parse import unquote, urlparse
 
-from lncrawl.models import SearchResult
+from lncrawl.models import Chapter, SearchResult
 from lncrawl.templates.wpcom_api import WordPressComBlogTemplate
 
 _SITE = "9ethtranslations.wordpress.com"
@@ -35,15 +36,15 @@ def _cut(html: str) -> str:
 
 
 class NineEthTranslationsCrawler(WordPressComBlogTemplate):
-    base_url = ["https://9ethtranslations.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://9ethtranslations.wordpress.com/"]
     language = "en"
 
-    def _categories(self):
+    def _categories(self) -> Any:
         url = f"https://public-api.wordpress.com/rest/v1.1/sites/{_SITE}/categories?number=100"
         return self.get_json(url).get("categories") or []
 
     @staticmethod
-    def _is_novel(cat: dict) -> bool:
+    def _is_novel(cat: dict[str, Any]) -> bool:
         name = (cat.get("name") or "").strip()
         return bool(name) and not _NON_NOVEL.match(name)
 
@@ -56,7 +57,7 @@ class NineEthTranslationsCrawler(WordPressComBlogTemplate):
         ]
         return unquote(segs[-1]) if len(segs) >= 2 and segs[-2] == "category" else None
 
-    def novel_key(self, post):
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         # The category slug: the base class matches it against the novel URL.
         cats = [c for c in (post.get("categories") or {}).values() if self._is_novel(c)]
         if not cats:
@@ -67,7 +68,7 @@ class NineEthTranslationsCrawler(WordPressComBlogTemplate):
                 return unquote(c["slug"])
         return unquote(cats[0]["slug"])
 
-    def _is_locked(self, post) -> bool:
+    def _is_locked(self, post: dict[str, Any]) -> bool:
         if super()._is_locked(post):
             return True
         # An image-only chapter has no text: skipped like a locked one.
@@ -75,7 +76,7 @@ class NineEthTranslationsCrawler(WordPressComBlogTemplate):
             self.make_soup(post.get("content") or "").get_text(" ", strip=True)
         ).strip()
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         body = super().download_chapter_body(chapter)
         root = self.make_soup(_cut(body)).body if body else None
         if root is None:
@@ -86,22 +87,22 @@ class NineEthTranslationsCrawler(WordPressComBlogTemplate):
                 el.decompose()
         return "".join(str(el) for el in root.contents)
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         cats = [
             c
             for c in self._categories()
             if self._is_novel(c) and (c.get("post_count") or 0) > 0
         ]
-        members: dict = {}
+        members: dict[str, Any] = {}
         for post in self._posts():
             for cat in (post.get("categories") or {}).values():
                 members.setdefault(unquote(cat["slug"]), set()).add(post["ID"])
         sets = {
             unquote(c["slug"]): members.get(unquote(c["slug"]), set()) for c in cats
         }
-        kept_slugs: set = set()
+        kept_slugs: set[Any] = set()
         # Biggest first: of two equal post sets, the first one stays.
-        kept: list = []
+        kept: list[Any] = []
         for c in sorted(cats, key=lambda c: -(c.get("post_count") or 0)):
             s = sets[unquote(c["slug"])]
             if not any(s < other for other in sets.values()) and not any(

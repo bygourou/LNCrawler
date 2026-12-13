@@ -9,9 +9,11 @@ Indonesian and English share one host (one class per host), so the source is ``m
 """
 
 import re
+from typing import Any, ClassVar
 from urllib.parse import urljoin, urlparse
 
-from bs4 import NavigableString, Tag
+from bs4 import Tag
+from bs4.element import NavigableString
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, SearchResult, Volume
@@ -77,7 +79,7 @@ def _line(text: str) -> str:
 
 
 class FufuzoneCrawler(BloggerLabelTemplate):
-    base_url = ["https://fufuzone.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://fufuzone.blogspot.com/"]
     language = "multi"
 
     # -- catalog ------------------------------------------------------- #
@@ -184,7 +186,7 @@ class FufuzoneCrawler(BloggerLabelTemplate):
             if colon and name in _FIELDS:
                 key = _FIELDS[name]
                 fields.setdefault(key, [])
-                loose = []
+                loose: list[Any] = []
                 if value.strip():
                     fields[key].append(value.strip())
                     key = None
@@ -203,6 +205,7 @@ class FufuzoneCrawler(BloggerLabelTemplate):
     def download_chapter_body(self, chapter: Chapter) -> str:
         html = super().download_chapter_body(chapter)
         body = self.make_soup(html).body
+        assert body is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         first = True
         for p in list(body.find_all("p")):
             text = _line(p.get_text(" ", strip=True))

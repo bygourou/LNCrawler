@@ -12,6 +12,7 @@ site search (``/tags/<query>/``) since there is no keyword search endpoint.
 """
 
 import logging
+from typing import Any, ClassVar
 from urllib.parse import quote, urlparse, urlunparse
 
 from bs4 import BeautifulSoup, Tag
@@ -33,7 +34,7 @@ _LABELS = {
 
 
 class EsjZoneCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://www.esjzone.cc/",
         "https://www.esjzone.me/",
     ]
@@ -69,8 +70,8 @@ class EsjZoneCrawler(Crawler):
         digits = "".join(ch for ch in (text or "") if ch.isdigit())
         return int(digits) if digits else 0
 
-    def _info(self, soup: BeautifulSoup) -> dict:
-        info = {}
+    def _info(self, soup: BeautifulSoup) -> dict[str, Any]:
+        info: dict[str, Any] = {}
         for li in soup.select(".book-detail ul li"):
             strong = li.find("strong")
             if not isinstance(strong, Tag):
@@ -220,14 +221,18 @@ class EsjZoneCrawler(Crawler):
                 self.volumes.append(volume)
                 pending_title = None
             self.chapters.append(
-                Chapter(
-                    id=len(self.chapters) + 1,
-                    title=(
-                        item.get("data-title") or item.get_text(" ", strip=True)
-                    ).strip(),
-                    url=self._mirror(item["href"]),
-                    volume=volume.id if volume else None,
-                    volume_title=volume.title if volume else None,
+                str(
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        title=(
+                            str(
+                                item.get("data-title") or item.get_text(" ", strip=True)
+                            )
+                        ).strip(),
+                        url=self._mirror(item["href"]),
+                        volume=volume.id if volume else None,
+                        volume_title=volume.title if volume else None,
+                    )
                 )
             )
         logger.info("Found %d chapters for %s", len(self.chapters), self.novel_title)
@@ -241,7 +246,7 @@ class EsjZoneCrawler(Crawler):
                 who = reader.select_one(".single-post-meta a[href^='/my/profile']")
                 if isinstance(who, Tag) and who.get_text(strip=True):
                     self.translators = [who.get_text(strip=True)]
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.debug("Could not read translator: %s", e)
 
     # -- chapter body -------------------------------------------------- #

@@ -14,7 +14,9 @@ import logging
 import re
 from collections import Counter
 from html import unescape
+from typing import Any, ClassVar, cast
 
+from bs4 import Tag
 from slugify import slugify
 
 from lncrawl.core.exeptions import RetryErrorGroup
@@ -31,6 +33,8 @@ _GROUP_PAGES = {
 _NOVEL_LINK_RE = re.compile(r"^https://houseofhoeni\.com/novel/([^/]+)$")
 _CHAPTER_LINK_RE = re.compile(r"^https://houseofhoeni\.com/([^/]+)/\d+/?$")
 _CHAPTER_NUM_RE = re.compile(r"^Chapter\s+(\d+(?:\.\d+)?)", re.IGNORECASE)
+assert _CHAPTER_NUM_RE is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+assert _CHAPTER_NUM_RE is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 _LABEL_RE = re.compile(
     r"(Author|Artist|Tags|Alternative Title)\s*:\s*(.*)$", re.IGNORECASE
 )
@@ -43,7 +47,7 @@ _MAX_GROUP_PAGES = (
 
 
 class HouseOfHoeniCrawler(WPCategoryTemplate):
-    base_url = ["https://houseofhoeni.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://houseofhoeni.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -94,7 +98,7 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
                         if _in_sidebar(a):
                             continue
                         m = _NOVEL_LINK_RE.match(
-                            a["href"].split("#")[0].split("?")[0].rstrip("/")
+                            str(a["href"]).split("#")[0].split("?")[0].rstrip("/")
                         )
                         if m and m.group(1) not in found:
                             found[m.group(1)] = status
@@ -113,7 +117,7 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
                 RetryErrorGroup
             ) as e:  # no list: candidates come from the group pages only
                 logger.info("Novel list unavailable: %s", e)
-                data = []
+                data: list[Any] = []
             self._novel_cache = [
                 d["slug"]
                 for d in (data if isinstance(data, list) else [])
@@ -121,7 +125,7 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
             ]
         return self._novel_cache
 
-    def _check_novel(self, slugs: list[str], cat: dict):
+    def _check_novel(self, slugs: list[str], cat: dict[str, Any]) -> None:
         """The first of ``slugs`` that is this category's novel page, as (slug, body), or None."""
         for slug in slugs:
             try:
@@ -146,7 +150,7 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
                 return slug, body
         return None
 
-    def _novel_page(self, cat: dict):
+    def _novel_page(self, cat: dict[str, Any]) -> Any:
         """The ``/novel/<slug>/`` page of a category, or None. The category name's slug is
         tried first, then the novel slugs nearest to it by name. Each candidate must link this
         category's chapters, so no title is hard-coded."""
@@ -165,7 +169,7 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
             found = self._check_novel(near, cat)
         return found
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         self.is_adult = True
         found = self._novel_page(cat)
         if found is None:
@@ -236,7 +240,7 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
         for i in range(start, len(lines)):
             line = lines[i]
             if _CHAPTER_NUM_RE.match(line):
-                num = _CHAPTER_NUM_RE.match(line).group(1)
+                num = cast("re.Match[str]", _CHAPTER_NUM_RE.match(line)).group(1)
                 if current is not None:
                     vol_of_num.setdefault(num, current)
             elif (
@@ -261,7 +265,7 @@ class HouseOfHoeniCrawler(WPCategoryTemplate):
         ]
 
 
-def _in_sidebar(tag) -> bool:
+def _in_sidebar(tag: Tag) -> bool:
     """True inside the theme's sidebar or a widget."""
     for p in tag.parents:
         cls = " ".join(p.get("class") or [])

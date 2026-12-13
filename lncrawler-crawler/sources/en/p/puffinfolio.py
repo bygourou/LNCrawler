@@ -15,6 +15,9 @@ read.
 import json
 import logging
 import re
+from typing import Any, ClassVar, cast
+
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -32,7 +35,7 @@ _STATUS_RE = re.compile(r"\b(Ongoing|Completed|Hiatus)\b")
 _PAYWALL_RE = re.compile(r"isn.t unlocked yet|unlock early", re.IGNORECASE)
 
 
-def _ld_book(soup) -> dict:
+def _ld_book(soup: BeautifulSoup) -> dict[str, Any]:
     """The schema.org ``Book`` block (JSON-LD) of a novel page, or {}."""
     for script in soup.select('script[type="application/ld+json"]'):
         try:
@@ -45,10 +48,10 @@ def _ld_book(soup) -> dict:
     return {}
 
 
-def _ld_names(value) -> list[str]:
+def _ld_names(value: Any) -> list[str]:
     """Names from a JSON-LD ``author`` value: one person, a list, or strings."""
     people = value if isinstance(value, list) else [value]
-    names = []
+    names: list[Any] = []
     for person in people:
         name = person.get("name") if isinstance(person, dict) else person
         if isinstance(name, str) and name.strip():
@@ -57,7 +60,10 @@ def _ld_names(value) -> list[str]:
 
 
 class PuffinFolioCrawler(Crawler):
-    base_url = ["https://www.puffinfolio.com/", "https://puffinfolio.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://www.puffinfolio.com/",
+        "https://puffinfolio.com/",
+    ]
     language = "en"
 
     def initialize(self) -> None:
@@ -76,7 +82,7 @@ class PuffinFolioCrawler(Crawler):
                 continue
             seen.add(href)
             img = a.select_one("img")
-            title = (img.get("alt") if img else "") or a.get_text(" ", strip=True)
+            title = str((img.get("alt") if img else "") or a.get_text(" ", strip=True))
             status = _STATUS_RE.search(a.get_text(" ", strip=True))
             results.append(
                 SearchResult(
@@ -89,7 +95,7 @@ class PuffinFolioCrawler(Crawler):
         return results
 
     @staticmethod
-    def _chapter_title(anchor) -> str:
+    def _chapter_title(anchor: Tag) -> str:
         span = anchor.select_one("span.truncate")
         if not span:
             return ""
@@ -114,11 +120,13 @@ class PuffinFolioCrawler(Crawler):
     def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
 
-        h1 = soup.select_one("h1")
+        h1 = cast(Tag, soup.select_one("h1"))
+        assert h1 is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         if not h1:
             raise LNException(f"No novel header found at {self.novel_url}")
         self.novel_title = h1.get_text(" ", strip=True)
         header = h1.parent.parent
+        assert header is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
         subtitle = header.select_one("p.text-ink-faint")
         if subtitle:
@@ -154,7 +162,7 @@ class PuffinFolioCrawler(Crawler):
                 text = synopsis.get_text(" ", strip=True)
                 self.novel_synopsis = re.sub(r"\s*…?\s*Read more\s*$", "", text)
 
-        tags = []
+        tags: list[Any] = []
         for a in header.select("div.flex-wrap.gap-2 a"):
             tag = a.get_text(" ", strip=True)
             if tag and tag not in tags:
@@ -162,9 +170,9 @@ class PuffinFolioCrawler(Crawler):
         self.novel_tags = tags
 
         # The full chapter list is on the novel page. Chapter 1 is the first link.
-        numbered = {}
+        numbered: dict[Any, Any] = {}
         for a in soup.select(f'a[href*="{self._novel_path()}/chapter/"]'):
-            m = _CHAPTER_HREF_RE.search(a.get("href", ""))
+            m = _CHAPTER_HREF_RE.search(str(a.get("href", "") or ""))
             if not m:
                 continue
             number = int(m.group(1))

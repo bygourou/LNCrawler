@@ -17,6 +17,7 @@ import logging
 import re
 import unicodedata
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import quote_plus, unquote, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -81,22 +82,22 @@ def _slugify(text: str) -> str:
 
 
 class OasisTranslationsCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://oasistranslations.wordpress.com/",
     ]
     language = "es"
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._series_index: dict[str, dict] | None = None
+        self._series_index: dict[str, dict[str, Any]] | None = None
 
     # -- helpers ------------------------------------------------------- #
 
     def _series_url(self, slug: str) -> str:
         return f"{self.home_url}serie/{slug}/"
 
-    def _fetch_posts(self, extra: str = "") -> list[dict]:
-        posts: list[dict] = []
+    def _fetch_posts(self, extra: str = "") -> list[dict[str, Any]]:
+        posts: list[dict[str, Any]] = []
         page = 1
         while page <= MAX_PAGES:
             resp = self.get_response(
@@ -113,8 +114,8 @@ class OasisTranslationsCrawler(Crawler):
             page += 1
         return posts
 
-    def _build_series(self, posts: list[dict]) -> dict[str, dict]:
-        series: dict[str, dict] = {}
+    def _build_series(self, posts: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+        series: dict[str, dict[str, Any]] = {}
         for post in posts:
             title = _clean_title(post.get("title", {}).get("rendered", ""))
             m = CHAPTER_RE.match(title)
@@ -139,7 +140,7 @@ class OasisTranslationsCrawler(Crawler):
             )
         return series
 
-    def _get_index(self) -> dict[str, dict]:
+    def _get_index(self) -> dict[str, dict[str, Any]]:
         if self._series_index is None:
             self._series_index = self._build_series(self._fetch_posts())
         return self._series_index
@@ -151,8 +152,8 @@ class OasisTranslationsCrawler(Crawler):
 
         The count of chapters is left out: matching posts only give a partial count.
         """
-        posts: list[dict] = []
-        series: dict[str, dict] = {}
+        posts: list[dict[str, Any]] = []
+        series: dict[str, dict[str, Any]] = {}
         for page in range(1, MAX_SEARCH_PAGES + 1):
             resp = self.get_response(
                 f"{API}?status=publish&per_page=100&page={page}"
@@ -174,7 +175,7 @@ class OasisTranslationsCrawler(Crawler):
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         index = self._get_index()
         names = sorted(index.values(), key=lambda s: s["name"].lower())
-        results = []
+        results: list[SearchResult] = []
         for s in names[offset : offset + limit]:
             results.append(
                 SearchResult(
@@ -225,7 +226,7 @@ class OasisTranslationsCrawler(Crawler):
         """
         try:
             soup = self.get_soup(self._series_url(slug))
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.warning("Series page for '%s' unavailable: %s", slug, e)
             return
         entry = soup.select_one(".entry-content")

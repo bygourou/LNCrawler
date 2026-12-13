@@ -1,5 +1,6 @@
 import logging
 import re
+from typing import ClassVar
 from urllib.parse import quote
 
 from lncrawl.core.crawler import Crawler
@@ -16,7 +17,7 @@ _STATUS_MAP = {
 
 
 class SkyNovelsCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://www.skynovels.net/",
         "https://skynovels.net/",
     ]
@@ -43,7 +44,7 @@ class SkyNovelsCrawler(Crawler):
         ]
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
-        results = []
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             data = self.get_json(f"{API_URL}/novels?page={page}&limit=50&order=views")
@@ -66,7 +67,7 @@ class SkyNovelsCrawler(Crawler):
 
     def read_novel_info(self) -> None:
         match = re.search(r"/novelas/(\d+)", self.novel_url)
-        assert match, "No novel id in url"
+        assert match, "No novel id in url"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         novel_id = match.group(1)
 
         data = self.get_json(f"{API_URL}/novel-chapters/{novel_id}")

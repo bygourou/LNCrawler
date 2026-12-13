@@ -1,12 +1,13 @@
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
 
 from bs4 import Tag
 
 from lncrawl.core import body_migrations
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import SearchResult
+from lncrawl.models import Chapter, SearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -15,7 +16,7 @@ SKIP_SLUGS = {"light-novels"}
 _LINK_BAR_RE = re.compile(r"Previous Chapter|Next Chapter|Table of Contents")
 
 
-def _drop_link_bars(root) -> None:
+def _drop_link_bars(root: Any) -> None:
     for p in root.find_all("p"):
         text = p.get_text(" ", strip=True)
         if p.find("a") and len(text) < 150 and _LINK_BAR_RE.search(text):
@@ -25,28 +26,30 @@ def _drop_link_bars(root) -> None:
 class InfiniteNovelTranslationsCrawler(Crawler):
     base_url = "https://infinitenoveltranslations.net/"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(self.absolute_url("/?s=" + quote_plus(query)))
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href]"):
             href = a.get("href", "")
             match = re.match(
-                r"^https?://infinitenoveltranslations\.net/([^/]+)/$", href
+                r"^https?://infinitenoveltranslations\.net/([^/]+)/$", str(href or "")
             )
             if not match or match.group(1) in SKIP_SLUGS:
                 continue
             if href in seen:
                 continue
             seen.add(href)
-            results.append({"title": a.get_text(strip=True), "url": href})
+            results.append(
+                str(SearchResult(title=a.get_text(strip=True), url=href) or "")
+            )
         return results
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         soup = self.get_soup(self.absolute_url("/light-novels/"))
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         skip = {
             "light-novels",
@@ -58,7 +61,7 @@ class InfiniteNovelTranslationsCrawler(Crawler):
             "contact",
         }
         for a in soup.select("a[href]"):
-            href = a["href"].replace("http://", "https://")
+            href = str(a["href"]).replace("http://", "https://")
             match = re.match(r"^https://infinitenoveltranslations\.net/([^/]+)/$", href)
             if not match:
                 continue
@@ -86,7 +89,7 @@ class InfiniteNovelTranslationsCrawler(Crawler):
         # Japanese/English title block. The og:description meta is the post
         # byline ("Author » date » url") on some novels, so it is only a fallback.
         info_box = soup.select_one(".bs-card-box.padding-20")
-        blurb = []
+        blurb: list[Any] = []
         if info_box:
             for child in info_box.find_all(recursive=False):
                 if child.name == "div":
@@ -98,7 +101,7 @@ class InfiniteNovelTranslationsCrawler(Crawler):
         else:
             desc = soup.select_one('meta[property="og:description"]')
             if desc:
-                self.novel_synopsis = desc.get("content", "")
+                self.novel_synopsis = str(desc.get("content", "") or "")
         logger.info("Novel synopsis: %s", self.novel_synopsis)
 
         cover = soup.select_one(
@@ -115,7 +118,7 @@ class InfiniteNovelTranslationsCrawler(Crawler):
             self.novel_author = str(author.next_sibling).strip().lstrip(":：").strip()
         logger.info("Novel author: %s", self.novel_author)
 
-        alt_titles = []
+        alt_titles: list[Any] = []
         for label in ("Romaji Title", "Japanese Title"):
             node = soup.find("strong", string=label)
             if node and node.next_sibling:
@@ -128,7 +131,7 @@ class InfiniteNovelTranslationsCrawler(Crawler):
 
         seen = set()
         for a in soup.select("a[href]"):
-            href = a["href"].replace("http://", "https://")
+            href = str(a["href"]).replace("http://", "https://")
             if not href.startswith(self.novel_url) or href.rstrip(
                 "/"
             ) == self.novel_url.rstrip("/"):
@@ -137,14 +140,12 @@ class InfiniteNovelTranslationsCrawler(Crawler):
                 continue
             seen.add(href)
             self.chapters.append(
-                {
-                    "id": len(self.chapters) + 1,
-                    "title": a.get_text(strip=True),
-                    "url": href,
-                }
+                Chapter(
+                    id=len(self.chapters) + 1, title=a.get_text(strip=True), url=href
+                )
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         contents = soup.select_one(".hentry .bs-card-box") or soup.select_one(".hentry")
         if not isinstance(contents, Tag):
@@ -153,7 +154,7 @@ class InfiniteNovelTranslationsCrawler(Crawler):
         _drop_link_bars(contents)
         return str(contents)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> str:
         soup = body_migrations.parse(body)
         _drop_link_bars(soup)
         return str(soup)

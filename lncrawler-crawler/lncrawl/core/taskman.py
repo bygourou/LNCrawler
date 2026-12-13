@@ -2,10 +2,11 @@ import functools
 import logging
 import time
 from collections import OrderedDict, deque
-from collections.abc import Generator, Iterable
+from collections.abc import Callable, Generator, Iterable
 from concurrent.futures import Future, ThreadPoolExecutor
 from threading import Lock, Semaphore
-from typing import Any
+from types import TracebackType
+from typing import Any, Literal, Self
 
 from ..constants import DEFAULT_WORKERS, MAX_REQUESTS_PER_DOMAIN, RATE_LIMIT_STATUSES
 from ..utils.ratelimit import RateLimiter
@@ -55,7 +56,11 @@ class HostSlowdown:
     The clock and the sleep are injectable so a test can drive the ramp without waiting.
     """
 
-    def __init__(self, clock=time.monotonic, sleep=time.sleep) -> None:
+    def __init__(
+        self,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
         self._clock = clock
         self._sleep = sleep
         self._lock = Lock()
@@ -148,12 +153,17 @@ class HostGate:
         self._host = host
         self._semaphore = semaphore
 
-    def __enter__(self) -> HostGate:
+    def __enter__(self) -> Self:
         self._slowdown.wait(self._host)
         self._semaphore.acquire()
         return self
 
-    def __exit__(self, exc_type, exc, tb) -> bool:
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> Literal[False]:
         self._semaphore.release()
         if exc is None:
             self._slowdown.record(self._host, 200)
@@ -230,16 +240,14 @@ class TaskManager:
         """The per-host gate: the learnt delay, then the per-host concurrency semaphore."""
         return _SLOWDOWN.gate(hostname or "")
 
-    def cancel_futures(self, futures: Iterable[Future]) -> None:
-        if not futures:
-            return
+    def cancel_futures(self, futures: Iterable[Future[Any]]) -> None:
         for future in futures:
             if not future.done():
                 future.cancel()
 
     def resolve_as_generator(
         self,
-        futures: Iterable[Future],
+        futures: Iterable[Future[Any]],
         timeout: float | None = None,
         **kwargs: Any,
     ) -> Generator[Any]:
@@ -249,7 +257,7 @@ class TaskManager:
                     yield future.result(timeout)
                 except KeyboardInterrupt:
                     raise
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001 -- one source/future failing must not fail the whole batch
                     logger.warning(f"{type(e).__name__}: {e}")
                     yield None
         finally:
@@ -257,7 +265,7 @@ class TaskManager:
 
     def resolve_bounded(
         self,
-        calls: Iterable[tuple],
+        calls: Iterable[tuple[Callable[..., Any], *tuple[Any, ...]]],
         window: int | None = None,
     ) -> Generator[Any]:
         """Submit ``(fn, *args)`` calls with a bounded sliding window and yield
@@ -268,11 +276,11 @@ class TaskManager:
         in memory at once. Errors propagate and the remaining futures are
         cancelled.
         """
-        queue: deque = deque()
+        queue: deque[Future[Any]] = deque()
         limit = max(window if window is not None else self.workers, 1)
         try:
             for call in calls:
-                queue.append(self._executor.submit(*call))
+                queue.append(self._executor.submit(call[0], *call[1:]))
                 if len(queue) >= limit:
                     yield queue.popleft().result()
             while queue:

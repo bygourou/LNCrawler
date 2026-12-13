@@ -8,6 +8,7 @@ counted. Bodies are in article .cr-full-prose of each chapter page.
 
 import logging
 import re
+from typing import ClassVar
 from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
@@ -18,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 
 class RazureCrawler(Crawler):
-    base_url = ["https://razure.org/"]
+    base_url: ClassVar[str | list[str]] = ["https://razure.org/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -43,12 +44,15 @@ class RazureCrawler(Crawler):
                 title = card.select_one(".wtr-arc-card__over-title")
                 img = card.select_one("img")
                 out.append(
-                    SearchResult(
-                        title=title.get_text(" ", strip=True)
-                        if title
-                        else (img.get("alt", "") if img else ""),
-                        url=link["href"],
-                        cover=self.image_url(img) if img else None,
+                    str(
+                        SearchResult(
+                            title=title.get_text(" ", strip=True)
+                            if title
+                            else (img.get("alt", "") if img else ""),
+                            url=link["href"],
+                            cover=self.image_url(img) if img else None,
+                        )
+                        or ""
                     )
                 )
         return out
@@ -121,11 +125,13 @@ class RazureCrawler(Crawler):
             for extra in title.select(".cn-row-lock, .cn-unlock-date-pill"):
                 extra.extract()
             self.chapters.append(
-                Chapter(
-                    id=len(self.chapters) + 1,
-                    volume=1,
-                    url=url,
-                    title=" ".join(title.get_text(" ", strip=True).split()),
+                str(
+                    Chapter(
+                        id=len(self.chapters) + 1,
+                        volume=1,
+                        url=url,
+                        title=" ".join(title.get_text(" ", strip=True).split()),
+                    )
                 )
             )
         if locked:

@@ -7,7 +7,11 @@ redirect to www, so only the main host is covered.
 
 import logging
 import re
+from collections.abc import Generator
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, SearchResult
@@ -18,18 +22,18 @@ PAGE_COUNT_RE = re.compile(r"Page \d+ of (\d+)")
 
 
 class LiteroticaCrawler(Crawler):
-    base_url = ["https://www.literotica.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://www.literotica.com/"]
     language = "en"
     is_adult = True
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def search_novel(self, query) -> list[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(
             f"https://search.literotica.com/?query={quote_plus(query)}", timeout=50
         )
-        results = []
+        results: list[SearchResult] = []
         for item in soup.select("div.panel.ai_gJ > div.ai_iG > a.ai_ii"):
             title = item.get_text(" ", strip=True)
             if not title:
@@ -41,7 +45,7 @@ class LiteroticaCrawler(Crawler):
                 break
         return results
 
-    def browse_novels(self, offset=0, limit=50) -> list[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         # Each top list shows one page of 20; walk the genre lists until enough.
         wanted = offset + limit
         results: list[SearchResult] = []
@@ -58,12 +62,12 @@ class LiteroticaCrawler(Crawler):
                 break
         return results[offset:wanted]
 
-    def _top_pages(self):
+    def _top_pages(self) -> Generator[Any]:
         first = self.get_soup(f"{self.home_url}top/stories", timeout=50)
         yield first
-        genres = []
+        genres: list[Any] = []
         for a in first.select('a[href^="/top/stories/"]'):
-            href = a["href"].split("?")[0]
+            href = str(a["href"]).split("?")[0]
             if href not in genres:
                 genres.append(href)
         for href in genres:
@@ -84,18 +88,18 @@ class LiteroticaCrawler(Crawler):
             author = soup.select_one('a[href*="/authors/"]')
             if author:
                 self.novel_author = (
-                    author.get("title") or author.get_text(" ", strip=True)
+                    str(author.get("title") or author.get_text(" ", strip=True))
                 ).strip()
 
             seen = set()
             for item in soup.select('a[href*="/s/"]'):
                 title = item.get_text(" ", strip=True)
-                url = self.absolute_url(item["href"].split("?")[0])
+                url = self.absolute_url(str(item["href"]).split("?")[0])
                 if not title or url in seen:
                     continue
                 seen.add(url)
                 self.chapters.append(
-                    {"id": len(self.chapters) + 1, "title": title, "url": url}
+                    Chapter(id=len(self.chapters) + 1, title=title, url=url)
                 )
         else:
             headline = soup.select_one('div[class*="_headline_"]')
@@ -104,7 +108,7 @@ class LiteroticaCrawler(Crawler):
             author = soup.select_one('a[href*="/authors/"]')
             if author:
                 self.novel_author = (
-                    author.get("title") or author.get_text(" ", strip=True)
+                    str(author.get("title") or author.get_text(" ", strip=True))
                 ).strip()
 
             synopsis = soup.select_one('div[class*="_widget__info_"]')
@@ -112,7 +116,7 @@ class LiteroticaCrawler(Crawler):
                 self.novel_synopsis = self.cleaner.extract_contents(synopsis)
 
             self.chapters.append(
-                {"id": 1, "title": self.novel_title, "url": self.novel_url}
+                Chapter(id=1, title=self.novel_title, url=self.novel_url)
             )
 
         # The category in the breadcrumb ("First Time", "Taboo/Incest") is the
@@ -139,11 +143,11 @@ class LiteroticaCrawler(Crawler):
             parts.append(self._page_body(soup))
         return "\n".join(part for part in parts if part)
 
-    def _page_count(self, soup) -> int:
+    def _page_count(self, soup: BeautifulSoup) -> int:
         match = PAGE_COUNT_RE.search(soup.get_text(" "))
         return int(match.group(1)) if match else 1
 
-    def _page_body(self, soup) -> str:
+    def _page_body(self, soup: BeautifulSoup) -> str:
         contents = soup.select_one('div[class*="_article__content_"]')
         if not contents:
             return ""

@@ -21,6 +21,7 @@ Quirks handled here:
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, NovelStatus, Volume
@@ -54,15 +55,18 @@ _SITE_PROMO = re.compile(r"^TLNOTE\s*:\s*My friend", re.IGNORECASE)
 
 
 class GadgetizedPandaCrawler(WPCategoryTemplate):
-    base_url = ["https://gadgetizedpanda.net/", "https://gadgetizedpanda.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://gadgetizedpanda.net/",
+        "https://gadgetizedpanda.com/",
+    ]
     language = "en"
     has_mtl = False
     is_adult = False
 
     _parent_ids = None
-    _intro_urls: frozenset = frozenset()
+    _intro_urls: frozenset[Any] = frozenset()
 
-    def _categories(self, query: str, pages: int) -> list:
+    def _categories(self, query: str, pages: int) -> list[Any]:
         if self._parent_ids is None:
             parents = set()
             for page in range(1, 11):
@@ -82,7 +86,7 @@ class GadgetizedPandaCrawler(WPCategoryTemplate):
         ]
         return [c for c in cats if self._has_chapter(c)]
 
-    def _has_chapter(self, cat: dict) -> bool:
+    def _has_chapter(self, cat: dict[str, Any]) -> bool:
         """True when the category has at least one post that is not an intro,
         index or illustration post."""
         data = self.get_json(
@@ -94,7 +98,7 @@ class GadgetizedPandaCrawler(WPCategoryTemplate):
                 return True
         return False
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         self.status = NovelStatus.unknown
         data = self.get_json(
             f"{self.api}posts?categories={cat['id']}&search=This+page+tracks&per_page=10"
@@ -131,6 +135,7 @@ class GadgetizedPandaCrawler(WPCategoryTemplate):
             return
         html, m = intro
         soup = self.make_soup(html).body
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         paras = [
             " ".join(p.get_text(" ", strip=True).split()) for p in soup.find_all("p")
         ]
@@ -144,7 +149,7 @@ class GadgetizedPandaCrawler(WPCategoryTemplate):
         self.novel_title = re.sub(r"\s*\((LN|WN)\)\s*$", "", self.novel_title)
 
         # The first "Synopsis" block only: stop at the next block, a translator note or a stop line.
-        synopsis = []
+        synopsis: list[Any] = []
         started = False
         for p in paras:
             if not started:
@@ -170,7 +175,7 @@ class GadgetizedPandaCrawler(WPCategoryTemplate):
 
     def read_novel_info(self) -> None:
         super().read_novel_info()
-        kept = []
+        kept: list[Any] = []
         current = 1
         has_volumes = False
         for ch in self.chapters:
@@ -205,6 +210,7 @@ class GadgetizedPandaCrawler(WPCategoryTemplate):
     def download_chapter_body(self, chapter: Chapter) -> str:
         html = super().download_chapter_body(chapter)
         soup = self.make_soup(html).body
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         for p in soup.find_all("p"):
             text = p.get_text(" ", strip=True)
             if len(text) < 500 and (_BODY_JUNK.search(text) or _SITE_PROMO.match(text)):

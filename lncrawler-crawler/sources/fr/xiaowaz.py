@@ -1,25 +1,27 @@
 import copy
 import logging
 import re
+from typing import ClassVar
 from urllib.parse import quote_plus
 
 from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
+from lncrawl.models import Chapter, SearchResult
 
 logger = logging.getLogger(__name__)
 
 
 class XiaowazCrawler(Crawler):
-    base_url = ["https://xiaowaz.fr/"]
+    base_url: ClassVar[str | list[str]] = ["https://xiaowaz.fr/"]
 
     def initialize(self) -> None:
         self.cleaner.bad_css.update(
             [".abh_box_business", ".footnote_container_prepare"]
         )
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         data = self.get_json(
             f"{self.base_url[0]}/wp-json/wp/v2/pages"
             f"?search={quote_plus(query)}&per_page=20&_fields=title,link"
@@ -73,6 +75,7 @@ class XiaowazCrawler(Crawler):
             for strong in entry.select("strong"):
                 text = strong.get_text(strip=True)
                 parent = strong.parent
+                assert parent is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
                 if text.startswith("Auteur"):
                     author = parent.get_text(" ", strip=True).split(":", 1)[-1].strip()
                     if author:
@@ -96,14 +99,14 @@ class XiaowazCrawler(Crawler):
 
         for a in soup.select(".entry-content a[href*='/articles/']"):
             self.chapters.append(
-                {
-                    "id": len(self.chapters) + 1,
-                    "title": a.text.strip(),
-                    "url": self.absolute_url(a["href"]),
-                }
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    title=a.text.strip(),
+                    url=self.absolute_url(a["href"]),
+                )
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         contents = soup.select_one(".entry-content")
         self.cleaner.clean_contents(contents)

@@ -13,6 +13,7 @@ Chapters are read from the label's summary feed (``BloggerLabelTemplate``).
 
 import logging
 import re
+from typing import Any, ClassVar
 
 from lncrawl.models import Chapter, NovelStatus
 from lncrawl.templates.blogger import BloggerLabelTemplate
@@ -79,7 +80,7 @@ def _match_label(names: list[str], cats: list[str]) -> str | None:
     """The category that repeats the novel's title (see _same_title). The longest
     matching category wins."""
     best, best_len = None, 0
-    pairs = []
+    pairs: list[Any] = []
     for n in names:
         k = _key(n)
         if len(k) >= _MIN_KEY:
@@ -95,7 +96,7 @@ def _match_label(names: list[str], cats: list[str]) -> str | None:
 
 
 class RoyaltyWritesCrawler(BloggerLabelTemplate):
-    base_url = ["https://www.royaltywrites.com.ng/"]
+    base_url: ClassVar[str | list[str]] = ["https://www.royaltywrites.com.ng/"]
     language = "en"
 
     # -- catalog ------------------------------------------------------- #
@@ -114,11 +115,11 @@ class RoyaltyWritesCrawler(BloggerLabelTemplate):
             ]
         return cache["catalog"]
 
-    def _landing(self) -> dict[str, dict]:
+    def _landing(self) -> dict[str, dict[str, Any]]:
         """chapter label -> the novel's landing post (one request per host)."""
         cache = self._cache()
         if "landing" not in cache:
-            entries: list[dict] = []
+            entries: list[dict[str, Any]] = []
             start = 1
             for _ in range(_MAX_PAGES):
                 data = self.get_json(
@@ -130,7 +131,7 @@ class RoyaltyWritesCrawler(BloggerLabelTemplate):
                 if len(batch) < _PAGE_SIZE:
                     break
                 start += len(batch)
-            novels: dict[str, dict] = {}
+            novels: dict[str, dict[str, Any]] = {}
             for e in entries:
                 title = e.get("title", {}).get("$t", "").strip()
                 cats = [c.get("term", "") for c in e.get("category", [])]
@@ -170,7 +171,7 @@ class RoyaltyWritesCrawler(BloggerLabelTemplate):
 
     # -- landing post -------------------------------------------------- #
 
-    def _fields(self, entry: dict) -> dict[str, str]:
+    def _fields(self, entry: dict[str, Any]) -> dict[str, str]:
         """``Field:`` name -> its value (lines up to the next field), from the
         landing post's text."""
         html = entry.get("content", {}).get("$t", "")

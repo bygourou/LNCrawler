@@ -15,6 +15,7 @@ site appends to chapter bodies are removed.
 """
 
 import re
+from typing import Any, ClassVar
 from urllib.parse import unquote
 
 from bs4 import Tag
@@ -44,7 +45,7 @@ def _is_boilerplate(text: str, tag: Tag) -> bool:
 
 
 class HidamariSouTranslationsCrawler(WPCategoryTemplate):
-    base_url = ["https://hidamarisoutranslations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://hidamarisoutranslations.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -54,9 +55,11 @@ class HidamariSouTranslationsCrawler(WPCategoryTemplate):
     def download_chapter_body(self, chapter: Chapter) -> str:
         return drop_blocks(super().download_chapter_body(chapter), _is_boilerplate)
 
-    def _load_menu(self):
+    def _load_menu(self) -> tuple[Any, ...]:
         soup = self.get_soup(self.home_url)
-        groups = []  # (status, [page keys]) for each status-headed menu group
+        groups: list[
+            Any
+        ] = []  # (status, [page keys]) for each status-headed menu group
         for li in soup.select("li.menu-item-has-children"):
             head = li.find("a", recursive=False)
             if head is None or head.get("href"):
@@ -71,9 +74,9 @@ class HidamariSouTranslationsCrawler(WPCategoryTemplate):
             )
             if status is None:
                 continue
-            keys = [_norm(a["href"]) for a in li.select("ul.sub-menu a[href]")]
+            keys = [_norm(str(a["href"])) for a in li.select("ul.sub-menu a[href]")]
             groups.append((status, keys))
-        page_links = {}
+        page_links: dict[str, Any] = {}
         for page in range(1, _MAX_PAGES + 1):
             data = self.get_json(
                 f"{self.api}pages?per_page=100&page={page}&_fields=link,content.rendered"
@@ -83,12 +86,14 @@ class HidamariSouTranslationsCrawler(WPCategoryTemplate):
             for p in data:
                 body = (p.get("content") or {}).get("rendered", "")
                 hrefs = self.make_soup(body).select("a[href]")
-                page_links[_norm(p.get("link", ""))] = {_norm(a["href"]) for a in hrefs}
+                page_links[_norm(p.get("link", ""))] = {
+                    _norm(str(a["href"])) for a in hrefs
+                }
             if len(data) < 100:
                 break
         return groups, page_links
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         if self._menu is None:
             self._menu = self._load_menu()
         groups, page_links = self._menu

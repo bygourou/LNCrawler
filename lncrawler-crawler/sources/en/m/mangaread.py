@@ -1,43 +1,45 @@
-import logging
+import logging  # noqa: I001 -- see code
 import re
+from typing import ClassVar, cast
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
+from bs4 import Tag
 
 logger = logging.getLogger(__name__)
 
 
 class MangaReadCrawler(Crawler):
     has_manga = True
-    base_url = ["https://www.mangaread.org/"]
+    base_url: ClassVar[str | list[str]] = ["https://www.mangaread.org/"]
 
     search_url = "%s?s=%s&post_type=wp-manga&author=&artist=&release="
 
     def initialize(self) -> None:
         self.cleaner.bad_tags.update(["h3"])
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = query.lower().replace(" ", "+")
         soup = self.get_soup(self.search_url % (self.home_url, query))
 
-        results = []
+        results: list[SearchResult] = []
         for tab in soup.select(".c-tabs-item__content"):
-            a = tab.select_one(".post-title h3 a")
-            latest = tab.select_one(".latest-chap .chapter a").text
-            votes = tab.select_one(".rating .total_votes").text
+            a = cast(Tag, tab.select_one(".post-title h3 a"))
+            latest = cast(Tag, tab.select_one(".latest-chap .chapter a")).text
+            votes = cast(Tag, tab.select_one(".rating .total_votes")).text
             results.append(
-                {
-                    "title": a.text.strip(),
-                    "url": self.absolute_url(a["href"]),
-                    "info": "{} | Rating: {}".format(latest, votes),
-                    "cover": self.image_url(tab.select_one(".tab-thumb img")),
-                }
+                SearchResult(
+                    title=a.text.strip(),
+                    url=self.absolute_url(a["href"]),
+                    info=f"{latest} | Rating: {votes}",
+                    cover=self.image_url(tab.select_one(".tab-thumb img")),
+                )
             )
 
         return results
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(f"{self.home_url}manga/page/{page}/?m_orderby=views")
@@ -61,7 +63,7 @@ class MangaReadCrawler(Crawler):
         logger.debug("Visiting %s", self.novel_url)
         soup = self.get_soup(self.novel_url)
 
-        possible_title = soup.select_one(".post-title h1")
+        possible_title = cast(Tag, soup.select_one(".post-title h1"))
         for span in possible_title.select("span"):
             span.extract()
         self.novel_title = possible_title.text.strip()
@@ -124,17 +126,15 @@ class MangaReadCrawler(Crawler):
         for a in reversed(soup.select(".wp-manga-chapter a")):
             chap_id = len(self.chapters) + 1
             self.chapters.append(
-                {
-                    "id": chap_id,
-                    "title": a.text.strip(),
-                    "url": self.absolute_url(a["href"]),
-                }
+                Chapter(
+                    id=chap_id, title=a.text.strip(), url=self.absolute_url(a["href"])
+                )
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         logger.info("Visiting %s", chapter["url"])
         soup = self.get_soup(chapter["url"])
-        contents = soup.select_one("div.reading-content")
+        contents = cast(Tag, soup.select_one("div.reading-content"))
 
         for img in contents.findAll("img"):
             if img.has_attr("data-src"):

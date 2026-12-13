@@ -26,8 +26,9 @@ template (no lock marker was seen in the sampled chapters).
 
 import logging
 import re
+from typing import Any, ClassVar
 
-from lncrawl.models import NovelStatus
+from lncrawl.models import Chapter, NovelStatus
 from lncrawl.templates.wp_categories import WPCategoryTemplate
 
 logger = logging.getLogger(__name__)
@@ -38,8 +39,8 @@ _FIELD_RE = re.compile(r"^\s*([A-Za-z .]+?)\s*:\s*(.*?)\s*$")
 _STATUS_RE = re.compile(r"^\s*(completed|ongoing|hiatus)\b", re.IGNORECASE)
 
 
-def _fields(description: str) -> dict:
-    out = {}
+def _fields(description: str) -> dict[str, Any]:
+    out: dict[str, Any] = {}
     for line in (description or "").replace("\r", "\n").split("\n"):
         m = _FIELD_RE.match(line)
         if m and m.group(2):
@@ -48,7 +49,7 @@ def _fields(description: str) -> dict:
 
 
 class MilouarchiveCrawler(WPCategoryTemplate):
-    base_url = ["https://milousarchive.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://milousarchive.com/"]
     language = "en"
 
     def read_novel_info(self) -> None:
@@ -57,7 +58,7 @@ class MilouarchiveCrawler(WPCategoryTemplate):
         for ch in self.chapters:
             ch.title = _ABBR_RE.sub("", ch.title)
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         html = super().download_chapter_body(chapter)
         soup = self.make_soup(html)
         if soup.body is None:
@@ -69,7 +70,7 @@ class MilouarchiveCrawler(WPCategoryTemplate):
                 el.extract()
         return self.cleaner.extract_contents(soup.body)
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         # The template copied the description as the synopsis; it is metadata.
         self.novel_synopsis = ""
         f = _fields(cat.get("description", ""))

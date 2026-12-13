@@ -8,9 +8,10 @@ scraper passes the Cloudflare proxy without a challenge.
 """
 
 import logging
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -27,21 +28,26 @@ _STATUSES = {
 
 
 class SolispiaCrawler(Crawler):
-    base_url = ["https://solispia.com/", "https://pink.solispia.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://solispia.com/",
+        "https://pink.solispia.com/",
+    ]
     language = "ja"
 
     # -- helpers ------------------------------------------------------- #
 
-    def _pass_r18_gate(self, soup):
+    def _pass_r18_gate(self, soup: BeautifulSoup) -> None:
         form = soup.select_one('form[action*="/r18/proceed"]')
         if not isinstance(form, Tag):
             return None
         token = form.select_one('input[name="_token"]')
-        token = token.get("value") if isinstance(token, Tag) else None
+        token = str(token.get("value") if isinstance(token, Tag) else None or "")
         if not token:
             return None
         intended = form.select_one('input[name="intended"]')
-        intended = intended.get("value") if isinstance(intended, Tag) else None
+        intended = str(
+            intended.get("value") if isinstance(intended, Tag) else None or ""
+        )
         action = self.absolute_url(form.get("action"), page_url=self.novel_url)
         self.submit_form(
             action, data={"_token": token, "intended": intended or self.novel_url}
@@ -55,7 +61,7 @@ class SolispiaCrawler(Crawler):
         )
         if not isinstance(link, Tag):
             return None
-        info = []
+        info: list[Any] = []
         author = card.select_one("a.orange-underline")
         if isinstance(author, Tag):
             info.append(author.get_text(" ", strip=True))
@@ -73,8 +79,8 @@ class SolispiaCrawler(Crawler):
             cover=self.image_url(cover),
         )
 
-    def _collect(self, soup, page_url: str) -> list[SearchResult]:
-        items = []
+    def _collect(self, soup: BeautifulSoup, page_url: str) -> list[SearchResult]:
+        items: list[Any] = []
         for card in soup.select(".novel-content"):
             item = self._parse_card(card, page_url)
             if item is not None:
@@ -91,7 +97,7 @@ class SolispiaCrawler(Crawler):
             f"{self.home_url}search",
             params={"searchType": "novel", "query": query},
         )
-        results = []
+        results: list[Any] = []
         seen = set()
         for item in self._collect(soup, self.home_url):
             if item.url in seen:
@@ -101,7 +107,7 @@ class SolispiaCrawler(Crawler):
         return results
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
-        results = []
+        results: list[Any] = []
         seen = set()
         page = 1
         while len(results) < offset + limit and page <= 100:
@@ -141,7 +147,7 @@ class SolispiaCrawler(Crawler):
         else:
             meta = soup.select_one('meta[property="og:image"]')
             if isinstance(meta, Tag) and meta.get("content"):
-                self.novel_cover = meta["content"]
+                self.novel_cover = str(meta["content"] or "")
 
         author = soup.select_one('.author a[href*="/user/"]') or soup.select_one(
             "a.main-user-underline"
@@ -153,8 +159,8 @@ class SolispiaCrawler(Crawler):
         if isinstance(synopsis, Tag):
             self.novel_synopsis = self.cleaner.extract_contents(synopsis)
 
-        genres = []
-        tags = []
+        genres: list[Any] = []
+        tags: list[Any] = []
         status = NovelStatus.ongoing
         for span in soup.select(".tag-large span"):
             classes = span.get("class") or []
@@ -185,7 +191,7 @@ class SolispiaCrawler(Crawler):
                 return
             seen_urls.add(url)
             title = (
-                anchor.get("data-subtitle") or anchor.get_text(" ", strip=True)
+                str(anchor.get("data-subtitle") or anchor.get_text(" ", strip=True))
             ).strip()
             self.chapters.append(
                 Chapter(

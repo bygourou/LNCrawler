@@ -6,9 +6,13 @@ list and each title is the common prefix of the novel's post titles. No
 metadata is shown on the site, so none is set.
 """
 
+from typing import ClassVar
+
 from lncrawl.templates.blogger import BloggerLabelTemplate
 
 
 class TheNightWithoutTheDawnCrawler(BloggerLabelTemplate):
-    base_url = ["https://thenightwithoutthedawn.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://thenightwithoutthedawn.blogspot.com/"
+    ]
     language = "en"

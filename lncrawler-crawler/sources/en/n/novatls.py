@@ -15,6 +15,7 @@ are collected.
 import json
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import unquote, urlencode
 
 from bs4 import BeautifulSoup, Tag
@@ -46,10 +47,13 @@ def _strip_footer(body: str) -> str:
 
 
 class NovaTlsCrawler(Crawler):
-    base_url = ["https://www.novatls.com/", "https://novatls.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://www.novatls.com/",
+        "https://novatls.com/",
+    ]
     language = "en"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         self.cleaner.bad_css.update({"script", "style"})
@@ -57,7 +61,7 @@ class NovaTlsCrawler(Crawler):
     # -- parsing helpers ----------------------------------------------- #
 
     @staticmethod
-    def _book_json_ld(soup: BeautifulSoup) -> dict:
+    def _book_json_ld(soup: BeautifulSoup) -> dict[str, Any]:
         for script in soup.select('script[type="application/ld+json"]'):
             raw = script.string or script.get_text() or ""
             try:
@@ -78,7 +82,7 @@ class NovaTlsCrawler(Crawler):
         match = re.search(r"[?&]url=([^&]+)", value)
         return unquote(match.group(1)) if match else value
 
-    def _search_result(self, item: dict) -> SearchResult:
+    def _search_result(self, item: dict[str, Any]) -> SearchResult:
         info = " | ".join(
             str(value) for value in (item.get("author"), item.get("status")) if value
         )
@@ -108,7 +112,7 @@ class NovaTlsCrawler(Crawler):
         for link in soup.select('a[href^="/series/"]'):
             if not isinstance(link, Tag):
                 continue
-            slug = link["href"].split("/series/", 1)[-1].strip("/")
+            slug = str(link["href"]).split("/series/", 1)[-1].strip("/")
             if not slug or "/" in slug or slug in seen:
                 continue
             seen.add(slug)
@@ -116,11 +120,15 @@ class NovaTlsCrawler(Crawler):
             if not title:
                 img = link.select_one("img[alt]")
                 if isinstance(img, Tag):
-                    title = re.sub(r"^Cover of\s+", "", img.get("alt", ""))
+                    title = str(
+                        str(re.sub(r"^Cover of\s+", "", img.get("alt", "")) or "")
+                    )
             if not title:
                 continue
             results.append(
-                SearchResult(title=title.strip(), url=f"{self.home_url}series/{slug}")
+                SearchResult(
+                    title=str(title).strip(), url=f"{self.home_url}series/{slug}"
+                )
             )
         return results[offset : offset + limit]
 
@@ -164,11 +172,11 @@ class NovaTlsCrawler(Crawler):
         cover = soup.select_one('img[alt^="Cover of"]')
         if isinstance(cover, Tag):
             src = cover.get("src") or cover.get("srcSet") or ""
-            self.novel_cover = self._decode_next_image(src) or None
+            self.novel_cover = self._decode_next_image(str(src)) or None
         if not self.novel_cover:
             og = soup.select_one('meta[property="og:image"]')
             if isinstance(og, Tag):
-                self.novel_cover = og.get("content")
+                self.novel_cover = str(og.get("content") or "")
 
         self.volumes.append(Volume(id=1, title="Volume 1"))
         seen = set()
@@ -206,5 +214,5 @@ class NovaTlsCrawler(Crawler):
             return ""
         return _strip_footer(self.cleaner.extract_contents(body))
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return _strip_footer(body)

@@ -18,11 +18,14 @@ kept. Chapter links that return 404 are skipped. No paywall or password was
 found; locked chapters are still skipped.
 """
 
-import logging
+import logging  # noqa: I001 -- see code
 import re
+from itertools import pairwise
+from collections.abc import Sequence
+from typing import Any, ClassVar
 from urllib.parse import urlparse, urlunparse
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, NovelStatus, Volume
@@ -92,7 +95,7 @@ _AVATAR_RE = re.compile(r"://(?:secure\.)?gravatar\.com/", re.IGNORECASE)
 _DAY_RE = re.compile(r"^(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?$", re.IGNORECASE)
 
 
-def _text(tag) -> str:
+def _text(tag: Tag) -> str:
     return " ".join(tag.get_text(" ", strip=True).split())
 
 
@@ -101,9 +104,9 @@ def _norm_title(title: str) -> str:
 
 
 class WuxiaLoverCrawler(WPComHTMLTemplate):
-    base_url = ["https://wuxialover.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://wuxialover.wordpress.com/"]
     language = "en"
-    novel_index = ["https://wuxialover.wordpress.com/"]
+    novel_index: ClassVar[list[str]] = ["https://wuxialover.wordpress.com/"]
     body_selector = "div.entry-content"
     chapter_link_re = r"/[^/]+/?$"
     title_selectors = ("h1.entry-title", "h1")
@@ -131,7 +134,9 @@ class WuxiaLoverCrawler(WPComHTMLTemplate):
             .title()
         )
 
-    def _chapter_href(self, href: str, page_url: str) -> str | None:
+    def _chapter_href(
+        self, href: str | Sequence[str] | None, page_url: str
+    ) -> str | None:
         url = self.absolute_url(href or "", page_url)
         p = urlparse(url)
         if p.netloc not in _HOSTS or p.fragment or p.query or not p.path.strip("/"):
@@ -191,7 +196,7 @@ class WuxiaLoverCrawler(WPComHTMLTemplate):
                 found.append((url, text or self._slug(url)))
         return found
 
-    def _crawl_novels(self) -> list[dict]:
+    def _crawl_novels(self) -> list[dict[str, Any]]:
         page = self.get_soup(self.novel_index[0])
         works = self._menu_works(page)
         if not works:
@@ -203,7 +208,7 @@ class WuxiaLoverCrawler(WPComHTMLTemplate):
                 continue
             try:
                 soup = self.get_soup(url)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.warning("Could not read %s: %s", url, e)
                 continue
             if not self._story_chapters(soup, url):
@@ -252,7 +257,7 @@ class WuxiaLoverCrawler(WPComHTMLTemplate):
             )
             return float(m.group(1)) if m else None
 
-        keys = []
+        keys: list[Any] = []
         for url, text in items:
             if _PROLOGUE_RE.match(text) or _PROLOGUE_RE.search(urlparse(url).path):
                 keys.append(-1.0)
@@ -260,7 +265,7 @@ class WuxiaLoverCrawler(WPComHTMLTemplate):
                 keys.append(num(url, text))
         if any(k is None for k in keys):
             return items
-        if all(a <= b for a, b in zip(keys, keys[1:])):
+        if all(a <= b for a, b in pairwise(keys)):
             return items
         return [it for _, it in sorted(zip(keys, items), key=lambda kv: kv[0])]
 
@@ -440,7 +445,7 @@ class WuxiaLoverCrawler(WPComHTMLTemplate):
             first.decompose()
         elif first is not None:
             # Heading and text in one paragraph, split by a line break: drop the heading line only.
-            line = []
+            line: list[Any] = []
             for node in first.children:
                 if getattr(node, "name", None) == "br":
                     break

@@ -16,6 +16,7 @@ recorded (the team's own name is not) and removed from the chapter text. Transla
 import re
 from collections import OrderedDict
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
 from lncrawl.core.exeptions import LNException
@@ -77,25 +78,25 @@ _STATUS = (
 )
 
 
-def _text(el) -> str:
+def _text(el: Any) -> str:
     return " ".join(el.get_text(" ", strip=True).split())
 
 
-def _terms(post: dict) -> list[dict]:
+def _terms(post: dict[str, Any]) -> list[dict[str, Any]]:
     return [c for c in (post.get("categories") or {}).values() if c.get("name")]
 
 
 class MandarinMikanCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
-    base_url = ["https://mandarinmikan.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://mandarinmikan.wordpress.com/"]
     language = "en"
 
     def initialize(self) -> None:
         super().initialize()
-        self._post_cache: list[dict] | None = None
+        self._post_cache: list[dict[str, Any]] | None = None
         self._catalog_cache: list[SearchResult] | None = None
         self._story_cache: dict[int, bool] = {}
 
-    def _posts(self) -> list[dict]:
+    def _posts(self) -> list[dict[str, Any]]:
         # A novel's category page reads only its own posts; the catalog and one-shots need all.
         if self._novel_term() is not None:
             return super()._posts()
@@ -103,7 +104,7 @@ class MandarinMikanCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             self._post_cache = super()._posts()
         return self._post_cache
 
-    def _is_story(self, post: dict) -> bool:
+    def _is_story(self, post: dict[str, Any]) -> bool:
         """Text post with real prose and the chapter footer: not an image page, a video, a notice,
         a post that only links to another site, or a fake chapter."""
         pid = post.get("ID")
@@ -129,7 +130,7 @@ class MandarinMikanCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         self._story_cache[pid] = ok
         return ok
 
-    def _work(self, post: dict) -> tuple[str, str] | None:
+    def _work(self, post: dict[str, Any]) -> tuple[str, str] | None:
         """(name, novel URL) of the work a post belongs to, or None if it is not a chapter."""
         terms = _terms(post)
         if not self._is_story(post):
@@ -142,14 +143,14 @@ class MandarinMikanCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             return unescape(c["name"]).strip(), f"{self.home_url}category/{c['slug']}/"
         return None
 
-    def novel_key(self, post: dict) -> str | None:
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         work = self._work(post)
         return work[0] if work else None
 
     def _catalog(self) -> list[SearchResult]:
         if self._catalog_cache is None:
             # url -> [name, chapter posts, whether any of them is in the teaser bucket]
-            groups: OrderedDict[str, list] = OrderedDict()
+            groups: OrderedDict[str, list[Any]] = OrderedDict()
             for p in self._posts():
                 work = self._work(p)
                 if work:
@@ -230,7 +231,7 @@ class MandarinMikanCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                     and _PROJECT.search(_text(a))
                     and "#" not in a["href"]
                 ):
-                    project = a["href"]
+                    project = str(a["href"] or "")
             for el in soup.find_all("p"):
                 t = _text(el)
                 if not _CREDIT.match(t):

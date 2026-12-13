@@ -9,6 +9,7 @@ Translator and proofreader credit lines are recorded and removed from the chapte
 
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup
@@ -71,7 +72,7 @@ _ABBREV = re.compile(
 )
 
 
-def _text(el) -> str:
+def _text(el: Any) -> str:
     return " ".join(el.get_text(" ", strip=True).split())
 
 
@@ -87,7 +88,7 @@ def _chapter_title(title: str, novel: str) -> str:
     return _ABBREV.sub("", t).strip() or title.strip()
 
 
-def _credits(posts) -> tuple[list[str], list[str]]:
+def _credits(posts: Any) -> tuple[list[str], list[str]]:
     """Translators (TL / Translator) and editors (TLC, PR, Editor, ...) named in credit lines."""
     found: dict[str, dict[str, None]] = {"translator": {}, "editor": {}}
     for p in posts:
@@ -109,7 +110,9 @@ def _credits(posts) -> tuple[list[str], list[str]]:
 
 
 class NeverlandTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
-    base_url = ["https://neverlandtranslations.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://neverlandtranslations.wordpress.com/"
+    ]
     language = "en"
     non_novel_re = _NON_NOVEL
     # A Patreon early-access / locked-chapter notice in the body.
@@ -130,6 +133,8 @@ class NeverlandTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTem
     def download_chapter_body(self, chapter: Chapter) -> str:
         html = super().download_chapter_body(chapter)
         soup = self.make_soup(html)
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         for p in soup.find_all("p"):
             t = _text(p)
             if _WATERMARK.match(t) or _is_nav(t):
@@ -140,12 +145,12 @@ class NeverlandTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTem
         """Read the whole blog: the novel is found by its category, not by the URL."""
         return None
 
-    def _posts(self) -> list[dict]:
+    def _posts(self) -> list[dict[str, Any]]:
         if self._post_cache is None:
             self._post_cache = super()._posts()
         return self._post_cache
 
-    def _is_chapter(self, post: dict) -> bool:
+    def _is_chapter(self, post: dict[str, Any]) -> bool:
         """A post with a text body; not an image page, video, notice or hand-off."""
         soup = self.make_soup(post.get("content") or "")
         text = _text(soup)
@@ -157,7 +162,7 @@ class NeverlandTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTem
         if len(text) < _OFFSITE_MAX:
             host = self.home_url.split("/")[2]
             for a in soup.select("a[href]"):
-                h = urlparse(a["href"]).netloc.lower()
+                h = urlparse(str(a["href"])).netloc.lower()
                 if (
                     h
                     and host not in h
@@ -166,7 +171,7 @@ class NeverlandTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTem
                     return False
         return True
 
-    def novel_key(self, post: dict) -> str | None:
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         if not self._is_chapter(post):
             return None
         cats = list((post.get("categories") or {}).values())
@@ -202,7 +207,7 @@ class NeverlandTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTem
                 if not _LISTING.search(key):
                     continue
                 for a in self.get_soup(url).select("a[href]"):
-                    h = a["href"].split("?")[0].split("#")[0].rstrip("/")
+                    h = str(a["href"]).split("?")[0].split("#")[0].rstrip("/")
                     segs = [s for s in urlparse(h).path.split("/") if s]
                     if h.startswith(base + "/") and len(segs) == 1:
                         pages.setdefault(segs[0], h + "/")
@@ -234,4 +239,4 @@ class NeverlandTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTem
         if page:
             og = self.get_soup(page).select_one("meta[property='og:image']")
             if og and "wp-content/uploads" in (og.get("content") or ""):
-                self.novel_cover = og["content"]
+                self.novel_cover = str(og["content"] or "")

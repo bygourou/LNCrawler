@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup
@@ -32,24 +33,12 @@ _STATUS_MAP = {
 _HASH_TAGS_RE = re.compile(r"Tags:\s*((?:#[^#<\s]+)+)")
 
 # Ads, tracking and script-like nodes that can appear inside chapter HTML.
-_JUNK_SELECTOR = ", ".join(
-    [
-        "script",
-        "style",
-        "noscript",
-        "iframe",
-        "ins",
-        "[id^='bg-ssp']",
-        "[class*='advert']",
-        "[class*='ad-container']",
-        "[class*='adsbygoogle']",
-    ]
-)
+_JUNK_SELECTOR = "script, style, noscript, iframe, ins, [id^='bg-ssp'], [class*='advert'], [class*='ad-container'], [class*='adsbygoogle']"
 
 
-def _names(items) -> list[str]:
+def _names(items: Any) -> list[str]:
     """Extract stripped, non-empty ``name`` values from a list of dicts."""
-    result = []
+    result: list[Any] = []
     for item in items or []:
         if isinstance(item, dict):
             name = (item.get("name") or "").strip()
@@ -59,23 +48,26 @@ def _names(items) -> list[str]:
 
 
 class NovelBuddyCrawler(Crawler):
-    base_url = ["https://novelbuddy.me/", "https://novelfull.me/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://novelbuddy.me/",
+        "https://novelfull.me/",
+    ]
     language = "en"
 
     _api_base = API_BASE
 
     @staticmethod
-    def __next_data(soup):
+    def __next_data(soup: BeautifulSoup) -> dict[str, Any]:
         tag = soup.find("script", id="__NEXT_DATA__")
         if not tag or not tag.string:
             return {}
         return json.loads(tag.string).get("props", {}).get("pageProps", {})
 
     @staticmethod
-    def __status_from(value) -> NovelStatus:
+    def __status_from(value: Any) -> NovelStatus:
         return _STATUS_MAP.get(str(value or "").strip().lower(), NovelStatus.unknown)
 
-    def __api_get(self, path: str):
+    def __api_get(self, path: str) -> Any:
         data = self.get_json(f"{self._api_base}{path}", headers=API_HEADERS)
         if not isinstance(data, dict) or not data.get("success", True):
             raise ValueError(f"API returned an error for {path}")
@@ -89,8 +81,8 @@ class NovelBuddyCrawler(Crawler):
             bad.decompose()
         return self.cleaner.extract_contents(soup)
 
-    def __search_result(self, item: dict) -> SearchResult:
-        info_parts = []
+    def __search_result(self, item: dict[str, Any]) -> SearchResult:
+        info_parts: list[Any] = []
         status = self.__status_from(item.get("status"))
         if status != NovelStatus.unknown:
             info_parts.append(status.value)
@@ -119,7 +111,7 @@ class NovelBuddyCrawler(Crawler):
     # Search
     # ------------------------------------------------------------------ #
 
-    def search_novel(self, query) -> list[SearchResult]:
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip()[:200]
         if not query:
             return []
@@ -130,7 +122,7 @@ class NovelBuddyCrawler(Crawler):
                 for item in data.get("items") or []
                 if item.get("url") and item.get("name")
             ]
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.warning("API search failed, falling back to HTML: %s", e)
 
         soup = self.get_soup(f"{self.home_url}search?q={quote_plus(query.lower())}")
@@ -149,8 +141,8 @@ class NovelBuddyCrawler(Crawler):
     # Browse
     # ------------------------------------------------------------------ #
 
-    def __trending_items(self, wanted: int) -> list[dict]:
-        items: list[dict] = []
+    def __trending_items(self, wanted: int) -> list[dict[str, Any]]:
+        items: list[dict[str, Any]] = []
         for _ in range(MAX_API_PAGES):
             if len(items) >= wanted:
                 break
@@ -165,7 +157,7 @@ class NovelBuddyCrawler(Crawler):
         return items[:wanted]
 
     def __browse_html(self, wanted: int) -> list[SearchResult]:
-        results = []
+        results: list[SearchResult] = []
         for page in range(1, MAX_HTML_PAGES + 1):
             if len(results) >= wanted:
                 break
@@ -186,7 +178,7 @@ class NovelBuddyCrawler(Crawler):
                         break
         return results
 
-    def browse_novels(self, offset=0, limit=50) -> list[SearchResult]:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         wanted = offset + limit
         results: list[SearchResult] = []
         try:
@@ -195,7 +187,7 @@ class NovelBuddyCrawler(Crawler):
                 for item in self.__trending_items(wanted)
                 if item.get("url") and item.get("name")
             ]
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.warning("API browse failed, falling back to HTML: %s", e)
 
         if not results:
@@ -256,7 +248,7 @@ class NovelBuddyCrawler(Crawler):
             try:
                 data = self.__api_get(f"/titles/{title_id}/chapters")
                 chapters = data.get("chapters") or None
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.warning("API chapter list failed, using page data: %s", e)
         if chapters is None:
             chapters = manga.get("chapters") or []
@@ -287,7 +279,7 @@ class NovelBuddyCrawler(Crawler):
             soup = self.get_soup(chapter.url)
             page = self.__next_data(soup)
             content = (page.get("initialChapter") or {}).get("content") or ""
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.warning("Chapter page failed, trying API: %s", e)
 
         title_id = getattr(chapter, "title_id", "")
@@ -296,7 +288,7 @@ class NovelBuddyCrawler(Crawler):
             try:
                 data = self.__api_get(f"/titles/{title_id}/chapters/{api_id}")
                 content = (data.get("chapter") or {}).get("content") or ""
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.warning("API chapter fallback failed: %s", e)
 
         return self.__clean_html(content)

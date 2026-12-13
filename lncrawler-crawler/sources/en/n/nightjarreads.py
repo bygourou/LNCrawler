@@ -25,6 +25,7 @@ import html as html_lib
 import json
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import parse_qs, quote, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -46,7 +47,7 @@ _END_MARK = re.compile(r"^\(?\s*end of (this|the) chapter\s*\)?$", re.IGNORECASE
 _TYPE_LABELS = {"original", "translation", "translated"}
 
 
-def _plan(payload: str) -> dict | None:
+def _plan(payload: str) -> dict[str, Any] | None:
     """The ``plan`` object of a novel page (free and premium chapter rows)."""
     index = payload.find(_PLAN_START)
     if index < 0:
@@ -65,11 +66,11 @@ def _plan(payload: str) -> dict | None:
 # -- helpers --------------------------------------------------------------- #
 
 
-def _clean(value) -> str:
+def _clean(value: Any) -> str:
     return re.sub(r"\s+", " ", str(value or "")).strip()
 
 
-def _image_url(src) -> str | None:
+def _image_url(src: Any) -> str | None:
     """Absolute cover URL; unwraps ``/_next/image?url=`` and skips avatars."""
     src = _clean(src)
     if not src:
@@ -83,13 +84,13 @@ def _image_url(src) -> str | None:
     return src if src.startswith("http") else None
 
 
-def _status(value) -> NovelStatus:
+def _status(value: Any) -> NovelStatus:
     return parse_status(_clean(value).lower()) or NovelStatus.unknown
 
 
-def _body_html(body) -> str:
+def _body_html(body: str) -> str:
     """Chapter body blocks to one ``<p>`` per paragraph, ``<br>`` between lines."""
-    paragraphs = []
+    paragraphs: list[Any] = []
     for block in body or []:
         if not isinstance(block, dict) or block.get("kind") != "paragraph":
             continue
@@ -111,7 +112,7 @@ def _body_html(body) -> str:
 
 
 class NightjarReadsCrawler(Crawler):
-    base_url = ["https://nightjarreads.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://nightjarreads.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -124,12 +125,12 @@ class NightjarReadsCrawler(Crawler):
     def _novel_url(self, slug: str) -> str:
         return f"{self.home_url}novel/{quote(slug)}"
 
-    def _catalog(self) -> list[dict]:
+    def _catalog(self) -> list[dict[str, Any]]:
         cached = getattr(self, "_catalog_cache", None)
         if cached is not None:
             return cached
         html = self.get_response(f"{self.home_url}browse").text
-        rows: list[dict] = []
+        rows: list[dict[str, Any]] = []
         seen = set()
         for obj in rsc_objects(rsc_payload(html), _SLUG_START):
             slug = obj.get("slug")
@@ -142,7 +143,7 @@ class NightjarReadsCrawler(Crawler):
         self._catalog_cache = rows
         return rows
 
-    def _card_result(self, card: dict) -> SearchResult:
+    def _card_result(self, card: dict[str, Any]) -> SearchResult:
         parts = [
             _clean(card.get("author")),
             _clean(card.get("status")),
@@ -169,7 +170,7 @@ class NightjarReadsCrawler(Crawler):
             link = item.select_one('a[href^="/novel/"]')
             if link is None:
                 continue
-            slug = link["href"].split("/novel/", 1)[1].split("/")[0].split("?")[0]
+            slug = str(link["href"]).split("/novel/", 1)[1].split("/")[0].split("?")[0]
             if not slug or slug in seen:
                 continue
             seen.add(slug)
@@ -206,7 +207,7 @@ class NightjarReadsCrawler(Crawler):
         heading = soup.select_one("h1")
         self.novel_title = _clean(heading.get_text(" ", strip=True) if heading else "")
 
-        fields = {}
+        fields: dict[str, Any] = {}
         for label in soup.select("dt"):
             value = label.find_next_sibling("dd")
             if value is not None:
@@ -279,7 +280,7 @@ class NightjarReadsCrawler(Crawler):
                 break
             free_rows.extend(rows)
 
-        by_number = {}
+        by_number: dict[str, Any] = {}
         for row in free_rows:
             number = row.get("number")
             if isinstance(number, int) and row.get("tier") == "free":

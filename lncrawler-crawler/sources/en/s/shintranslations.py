@@ -19,6 +19,7 @@ The Jetpack subscribe footer that ends synopses and chapter bodies is removed.
 
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
 from lncrawl.core.exeptions import LNException
@@ -47,7 +48,7 @@ _VOL_NUM = re.compile(r"\bvol(?:ume)?\.?\s*(\d+)", re.IGNORECASE)
 
 
 class ShinTranslationsCrawler(FictioneerTemplate):
-    base_url = ["https://shintranslations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://shintranslations.com/"]
     language = "en"
     stories_path = "series/"
     has_mtl = False
@@ -128,7 +129,7 @@ class ShinTranslationsCrawler(FictioneerTemplate):
                 break
 
         # the series page lists volumes newest first; read them oldest first
-        cards = []
+        cards: list[Any] = []
         for card in soup.select("li.card"):
             a = card.select_one(".card__title a[href]")
             if a is not None and "/volume/" in a["href"]:
@@ -154,7 +155,7 @@ class ShinTranslationsCrawler(FictioneerTemplate):
 
     def _read_volume(self, url: str) -> None:
         soup = self.get_soup(url)
-        article = soup.select_one("article[data-age-rating]")
+        article = str(soup.select_one("article[data-age-rating]"))
         if (
             article is not None
             and (article.get("data-age-rating") or "").lower() in _ADULT_RATINGS

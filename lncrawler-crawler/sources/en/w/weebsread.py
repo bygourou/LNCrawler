@@ -12,6 +12,7 @@
 
 import logging
 import re
+from typing import Any, ClassVar
 
 from bs4 import BeautifulSoup
 
@@ -54,7 +55,7 @@ _INFO_HEADERS = {
 
 
 class WeebsReadCrawler(BloggerLabelTemplate):
-    base_url = ["https://www.weebsread.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://www.weebsread.com/"]
     language = "en"
     has_mtl = False
     body_selector = ".prose"
@@ -62,17 +63,17 @@ class WeebsReadCrawler(BloggerLabelTemplate):
     def initialize(self) -> None:
         super().initialize()
         self.cleaner.bad_text_regex.add(r"^\W*Translation by\s*:\s*Weebsread")
-        self._info_cache: dict | None = None
+        self._info_cache: dict[str, Any] | None = None
 
     # -- catalog ------------------------------------------------------- #
 
-    def _info_map(self) -> dict:
+    def _info_map(self) -> dict[str, Any]:
         """label -> info post (title, url, html), from the "novel" label feed."""
         if self._info_cache is None:
             data = self.get_json(
                 f"{self.home_url}feeds/posts/default/-/novel?alt=json&max-results=150"
             )
-            mapping = {}
+            mapping: dict[str, Any] = {}
             for e in data.get("feed", {}).get("entry", []) or []:
                 labels = [c.get("term", "") for c in e.get("category", [])]
                 slugs = [t for t in labels if t and t.lower() not in _GENERIC]
@@ -115,7 +116,7 @@ class WeebsReadCrawler(BloggerLabelTemplate):
             if title
             else None
         )
-        kept = []
+        kept: list[Any] = []
         for chapter in self.chapters:
             if info_url and chapter.url == info_url:
                 continue
@@ -133,7 +134,7 @@ class WeebsReadCrawler(BloggerLabelTemplate):
         soup = BeautifulSoup(info["html"], "lxml")
         img = soup.select_one("img[src]")
         if img and "googleusercontent.com" in img["src"]:
-            self.novel_cover = re.sub(r"/s\d+/", "/s0/", img["src"], count=1)
+            self.novel_cover = re.sub(r"/s\d+/", "/s0/", str(img["src"]), count=1)
 
         lines = [
             x.strip() for x in soup.get_text("\n", strip=True).split("\n") if x.strip()
@@ -151,7 +152,7 @@ class WeebsReadCrawler(BloggerLabelTemplate):
             if i + 1 < len(lines) and lines[i + 1] != "Loading...":
                 self.novel_author = lines[i + 1]
 
-        genres = []
+        genres: list[Any] = []
         if "Genres:" in lines:
             for line in lines[lines.index("Genres:") + 1 :]:
                 if line in _INFO_HEADERS or line == "Start Reading":

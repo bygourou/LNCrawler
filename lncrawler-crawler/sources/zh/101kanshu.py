@@ -9,7 +9,10 @@ Bodies are in #txtcontent; ads (div.txtad / script) are stripped.
 import logging
 import re
 from html import escape
+from typing import Any, ClassVar
 from urllib.parse import quote
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
@@ -20,7 +23,7 @@ SITE = "https://101kks.com"
 
 
 class Kanshu101Crawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://www.101kanshu.com",
         "https://101kanshu.com",
         "https://101kks.com",
@@ -28,14 +31,14 @@ class Kanshu101Crawler(Crawler):
     language = "zh"
     has_mtl = False
 
-    def _parse_list(self, soup, seen):
+    def _parse_list(self, soup: BeautifulSoup, seen: Any) -> Any:
         """Parse a list page (search / hot ranking) into new SearchResults."""
-        results = []
+        results: list[SearchResult] = []
         for li in soup.select("#article_list_content > li"):
             a = li.select_one("a.imgbox")
             if not a or not a.get("href"):
                 continue
-            url = f"{SITE}{a['href']}" if a["href"].startswith("/") else a["href"]
+            url = f"{SITE}{a['href']}" if str(a["href"]).startswith("/") else a["href"]
             if url in seen:
                 continue
             seen.add(url)
@@ -47,18 +50,21 @@ class Kanshu101Crawler(Crawler):
                 info.append("最近章節: " + latest.get_text(strip=True))
             cover = a.select_one("img[data-src]")
             results.append(
-                SearchResult(
-                    title=title,
-                    url=url,
-                    info=" | ".join(info),
-                    cover=self.image_url(cover),
+                str(
+                    SearchResult(
+                        title=title,
+                        url=url,
+                        info=" | ".join(info),
+                        cover=self.image_url(cover),
+                    )
+                    or ""
                 )
             )
         return results
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         """Site search, 15 results per page; stops when a page adds nothing new."""
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for page in range(1, 21):
             soup = self.get_soup(f"{SITE}/search/{quote(query)}/{page}.html")
@@ -68,9 +74,9 @@ class Kanshu101Crawler(Crawler):
             results.extend(new)
         return results
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         """Hot ranking (newhot_0_0_<page>.html), 30 per page."""
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         page = 1
         while len(results) < offset + limit and page <= 100:
@@ -85,14 +91,14 @@ class Kanshu101Crawler(Crawler):
     def read_novel_info(self) -> None:
         """Title, author, cover, synopsis, category, status and full chapter list."""
         m = re.search(r"/(?:book|txt)/(\d+)", self.novel_url)
-        assert m, f"Unsupported novel URL: {self.novel_url}"
+        assert m, f"Unsupported novel URL: {self.novel_url}"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         novel_id = m.group(1)
         self.novel_url = f"{SITE}/book/{novel_id}.html"
         logger.info("Visiting %s", self.novel_url)
         soup = self.get_soup(self.novel_url)
 
         box = soup.select_one(".booknav2")
-        assert box, "No novel info block found"
+        assert box, "No novel info block found"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
         h1 = box.select_one("h1")
         self.novel_title = h1.get_text(strip=True) if h1 else ""
@@ -136,9 +142,9 @@ class Kanshu101Crawler(Crawler):
             },
         )
         seen = set()
-        items = []
+        items: list[Any] = []
         for a in chap_soup.select("li a[href*='/txt/']"):
-            url = a["href"]
+            url = str(a["href"])
             if url.startswith("/"):
                 url = f"{SITE}{url}"
             if url in seen:
@@ -146,7 +152,7 @@ class Kanshu101Crawler(Crawler):
             seen.add(url)
             title = re.sub(r"^\d+\.\s*", "", a.get_text(strip=True))
             items.append((title, url))
-        assert items, "No chapters found"
+        assert items, "No chapters found"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
         self.volumes = [
             Volume(
@@ -160,7 +166,7 @@ class Kanshu101Crawler(Crawler):
             self.chapters.append(Chapter(id=i, title=title, url=url, volume=1))
         logger.info("Found %d chapters", len(items))
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         body = soup.select_one("#txtcontent")
         if not body:

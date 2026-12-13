@@ -17,6 +17,7 @@ import ast
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import quote_plus, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -35,7 +36,7 @@ _STATUS = {
 }
 
 
-def _as_list(value) -> list[str]:
+def _as_list(value: Any) -> list[str]:
     if isinstance(value, list):
         return [str(x) for x in value]
     if isinstance(value, str) and value.strip().startswith("["):
@@ -47,7 +48,7 @@ def _as_list(value) -> list[str]:
 
 
 class AzureChroniclesCrawler(Crawler):
-    base_url = ["https://azurechronicles.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://azurechronicles.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -55,7 +56,7 @@ class AzureChroniclesCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _novel_page(self, page: int, per_page: int = 50, sort: str = "") -> list:
+    def _novel_page(self, page: int, per_page: int = 50, sort: str = "") -> list[Any]:
         url = f"{self.home_url}{_V2}novels?per_page={per_page}&page={page}"
         if sort:
             url += f"&sort={sort}"
@@ -82,7 +83,7 @@ class AzureChroniclesCrawler(Crawler):
         data = self.get_json(
             f"{self.home_url}{_WP}ac_novel?search={quote_plus(query)}&per_page=50&_fields=id,link,title"
         )
-        out = []
+        out: list[SearchResult] = []
         for row in data or []:
             if not row.get("link"):
                 continue
@@ -101,7 +102,7 @@ class AzureChroniclesCrawler(Crawler):
         per = 50
         first = offset // per + 1
         last = (offset + limit - 1) // per + 1
-        items: list = []
+        items: list[Any] = []
         for page in range(first, last + 1):
             got = self._novel_page(page, per_page=per, sort="views")
             if not got:
@@ -111,7 +112,7 @@ class AzureChroniclesCrawler(Crawler):
                 break
         window = items[offset - (first - 1) * per :][:limit]
         links = self._permalinks([int(i["id"]) for i in window])
-        out = []
+        out: list[SearchResult] = []
         for i in window:
             nid = int(i["id"])
             if nid not in links:
@@ -170,7 +171,7 @@ class AzureChroniclesCrawler(Crawler):
         self.novel_synopsis = "\n".join(x for x in paras if x)
 
         # Chapter list, free and released only.
-        free: list = []
+        free: list[Any] = []
         skipped = 0
         total_pages = 1
         page = 1
@@ -194,7 +195,7 @@ class AzureChroniclesCrawler(Crawler):
                 break
             page += 1
 
-        def order(c):
+        def order(c: Any) -> tuple[Any, ...]:
             try:
                 return (0, float(c.get("chapter_number")), 0)
             except TypeError, ValueError:

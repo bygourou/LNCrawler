@@ -21,8 +21,9 @@ import re
 import time
 from datetime import timedelta
 from html import unescape
+from typing import Any, ClassVar
 
-from bs4 import Comment, Tag
+from bs4 import BeautifulSoup, Comment, Tag
 
 from lncrawl.core.catalog_cache import cached_catalog
 from lncrawl.core.crawler import Crawler
@@ -81,7 +82,7 @@ def _trim_edges(body: Tag) -> None:
 
 
 class LazyGirlTranslationsCrawler(Crawler):
-    base_url = ["https://lazygirltranslations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://lazygirltranslations.com/"]
     language = "en"
 
     # -- helpers ------------------------------------------------------- #
@@ -89,7 +90,7 @@ class LazyGirlTranslationsCrawler(Crawler):
     def _novel_url(self, slug: str) -> str:
         return f"{self.home_url}series/{slug}/"
 
-    def _result(self, rec: dict) -> SearchResult:
+    def _result(self, rec: dict[str, Any]) -> SearchResult:
         latest = rec.get("latest") or 0
         return SearchResult(
             title=rec["title"],
@@ -98,13 +99,15 @@ class LazyGirlTranslationsCrawler(Crawler):
             cover=rec.get("cover"),
         )
 
-    def _catalog_record(self, art: Tag) -> dict | None:
+    def _catalog_record(self, art: Tag) -> dict[str, Any] | None:
         link = art.select_one("a[href*='/series/']")
         if link is None:
             return None
-        m = _SERIES_RE.search(link["href"])
+        m = _SERIES_RE.search(str(link["href"]))
         heading = art.select_one("h2")
-        title = _clean(heading.get_text(" ") if heading else link.get("title", ""))
+        title = _clean(
+            str(heading.get_text(" ") if heading else link.get("title", "") or "")
+        )
         if m is None or not title:
             return None
         counts = _CH_COUNT_RE.findall(art.get_text(" ", strip=True))
@@ -116,13 +119,13 @@ class LazyGirlTranslationsCrawler(Crawler):
             "latest": int(counts[-1]) if counts else 0,
         }
 
-    def _download_catalog(self) -> list[dict]:
-        novels: dict = {}
+    def _download_catalog(self) -> list[dict[str, Any]]:
+        novels: dict[str, Any] = {}
         first = True
         for letter in _LETTERS:
             for page in range(1, _MAX_LETTER_PAGES + 1):
                 if not first:
-                    time.sleep(random.uniform(1.0, 2.5))
+                    time.sleep(random.uniform(1.0, 2.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
                 first = False
                 path = "" if page == 1 else f"page/{page}/"
                 soup = self.get_soup(f"{self.home_url}az-lists/{path}?show={letter}")
@@ -145,7 +148,7 @@ class LazyGirlTranslationsCrawler(Crawler):
             )
         return list(novels.values())
 
-    def _fetch_catalog(self, build: bool = False) -> list[dict]:
+    def _fetch_catalog(self, build: bool = False) -> list[dict[str, Any]]:
         return cached_catalog(
             _CATALOG_KEY,
             self._download_catalog,
@@ -231,7 +234,7 @@ class LazyGirlTranslationsCrawler(Crawler):
 
         self._read_chapters(soup)
 
-    def _read_chapters(self, soup) -> None:
+    def _read_chapters(self, soup: BeautifulSoup) -> None:
         seen = set()
         locked = 0
         current_volume: int | None = None
@@ -239,7 +242,7 @@ class LazyGirlTranslationsCrawler(Crawler):
             link = item.select_one("a[href]")
             if link is None:
                 continue
-            url = _clean(link["href"])
+            url = _clean(str(link["href"]))
             if url in seen:
                 continue
             seen.add(url)

@@ -10,6 +10,7 @@ Bodies are in article.article-content; scripts and ad blocks are stripped.
 import logging
 import re
 from html import escape
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from lncrawl.core import body_migrations
@@ -29,17 +30,17 @@ PROMO_RE = re.compile(
 
 
 class Shuku52Crawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://www.52shuku.net",
     ]
     language = "zh"
     has_mtl = False
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         """Site search, paginated with &p=N; stops when a page adds nothing new."""
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for page in range(1, 21):
             soup = self.get_soup(f"{SITE}/so/search.php?q={quote(query)}&p={page}")
@@ -56,10 +57,10 @@ class Shuku52Crawler(Crawler):
                 break
         return results
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         """Top 200 ranking from /nan/TuiJian.html (single page, sliced by offset/limit)."""
         soup = self.get_soup(f"{SITE}/nan/TuiJian.html")
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for h3 in soup.select("article ul h3"):
             a = h3.select_one("a[href]")
@@ -84,7 +85,7 @@ class Shuku52Crawler(Crawler):
 
         h1 = soup.select_one("h1")
         raw_title = h1.get_text(strip=True) if h1 else ""
-        assert raw_title, "No novel title found"
+        assert raw_title, "No novel title found"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
         # Titles look like "书名_作者【完结】".
         name, _, tail = raw_title.partition("_")
@@ -113,7 +114,7 @@ class Shuku52Crawler(Crawler):
             self.novel_synopsis = syn_text
 
         # Topic links in the "所属专题" line are the genres/tags of the novel.
-        tags = []
+        tags: list[Any] = []
         if container:
             tags = [
                 a.get_text(strip=True) for a in container.select("a[href*='/tuijian/']")
@@ -125,12 +126,12 @@ class Shuku52Crawler(Crawler):
             self.novel_cover = self.absolute_url(og["content"])
 
         logger.info("Getting chapters...")
-        page_nums = []
+        page_nums: list[Any] = []
         for a in soup.select("ul.list li.mulu a[href]"):
-            m = PAGE_RE.search(a["href"])
+            m = PAGE_RE.search(str(a["href"]))
             if m:
                 page_nums.append(int(m.group(1)))
-        assert page_nums, "No reader pages found in table of contents"
+        assert page_nums, "No reader pages found in table of contents"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
         base = self.novel_url[: -len(".html")]
         last = max(page_nums)
@@ -155,7 +156,7 @@ class Shuku52Crawler(Crawler):
         logger.info("Found %d chapters", len(self.chapters))
 
     @staticmethod
-    def _synopsis_text(text):
+    def _synopsis_text(text: str) -> str:
         """Blurb block: after the "书名》作者：X【完结】 文案：" header, before the topic line,
         the tips, the reading buttons, the reader-page list or the promo footer."""
         cut = len(text)
@@ -172,7 +173,7 @@ class Shuku52Crawler(Crawler):
         lines = [l.strip() for l in head.split("\n") if l.strip()]
         return "\n".join(lines)
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         body = soup.select_one("article.article-content")
         if not body:
@@ -188,7 +189,7 @@ class Shuku52Crawler(Crawler):
             if text.startswith("传送门") and ("排行榜单" in text or "|" in text):
                 p.decompose()
 
-        parts = []
+        parts: list[Any] = []
         for s in body.stripped_strings:
             s = s.replace("　", " ").strip()
             if not s or PROMO_RE.search(s):
@@ -196,7 +197,7 @@ class Shuku52Crawler(Crawler):
             parts.append(s)
         return "".join(f"<p>{escape(p)}</p>" for p in parts)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         # The footer is split into one <p> per link in the stored body and runs to the end.
         soup = body_migrations.parse(body)
         blocks = soup.find_all(recursive=False)

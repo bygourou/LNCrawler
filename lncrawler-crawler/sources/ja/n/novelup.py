@@ -14,8 +14,9 @@ to the native session, after which curl_cffi passes normally.
 
 import logging
 import re
+from typing import Any
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -48,7 +49,7 @@ class NovelUpCrawler(Crawler):
         title = card.select_one(".story_name a")
         if not isinstance(title, Tag):
             return None
-        info = []
+        info: list[Any] = []
         author = card.select_one(".story_author_name a")
         if isinstance(author, Tag):
             info.append(author.get_text(" ", strip=True))
@@ -64,7 +65,7 @@ class NovelUpCrawler(Crawler):
             info=" | ".join(x for x in info if x) or None,
         )
 
-    def _collect_cards(self, soup, seen) -> int:
+    def _collect_cards(self, soup: BeautifulSoup, seen: Any) -> int:
         added = 0
         for card in soup.select(".story_card"):
             item = self._card(card)
@@ -76,7 +77,7 @@ class NovelUpCrawler(Crawler):
         return added
 
     @staticmethod
-    def _is_challenge(soup) -> bool:
+    def _is_challenge(soup: BeautifulSoup) -> bool:
         title = (soup.title.get_text(" ", strip=True) if soup.title else "").lower()
         return (
             not title
@@ -122,7 +123,7 @@ class NovelUpCrawler(Crawler):
                         token = cookie.get("value")
                         break
                 browser.close()
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.warning("NovelUp WAF challenge failed: %s", e)
             return False
 
@@ -131,12 +132,12 @@ class NovelUpCrawler(Crawler):
             return False
         try:
             self.scraper.cookies.set("aws-waf-token", token, domain=".novelup.plus")
-        except Exception:
+        except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             self.scraper.cookies.set("aws-waf-token", token)
         logger.info("Harvested NovelUp AWS WAF token")
         return True
 
-    def _get_soup(self, url: str, params=None):
+    def _get_soup(self, url: str, params: Any = None) -> BeautifulSoup:
         soup = self.get_soup(url, params=params)
         if self._is_challenge(soup) and self._harvest_waf_token():
             soup = self.get_soup(url, params=params)
@@ -184,7 +185,7 @@ class NovelUpCrawler(Crawler):
 
         cover = soup.select_one('meta[property="og:image"]')
         if isinstance(cover, Tag) and cover.get("content"):
-            self.novel_cover = cover["content"]
+            self.novel_cover = str(cover["content"] or "")
 
         author = soup.select_one(".storyAuthor") or soup.select_one(
             'a[href*="/user/"][href$="/profile"]'
@@ -197,7 +198,7 @@ class NovelUpCrawler(Crawler):
             self.novel_synopsis = self.cleaner.extract_contents(synopsis)
 
         # Genre / length / serialization from the state banner.
-        genres = []
+        genres: list[Any] = []
         status = NovelStatus.ongoing
         lamp = soup.select_one(".state_lamp")
         if isinstance(lamp, Tag):
@@ -214,7 +215,7 @@ class NovelUpCrawler(Crawler):
         self.status = status
 
         # The 作品情報 table carries the tags, self-rating, char/episode counts.
-        tags = []
+        tags: list[Any] = []
         table = None
         for th in soup.select("th"):
             if th.get_text(strip=True) in ("タグ", "セルフレイティング"):
@@ -258,7 +259,7 @@ class NovelUpCrawler(Crawler):
         # exact boundary (``?p=<last+1>`` returns 404, not an empty page).
         last_page = 1
         for anchor in soup.select('a[href*="?p="]'):
-            match = re.search(r"[?&]p=(\d+)", anchor.get("href") or "")
+            match = re.search(r"[?&]p=(\d+)", str(anchor.get("href") or ""))
             if match:
                 last_page = max(last_page, int(match.group(1)))
         last_page = min(last_page, 200)

@@ -46,6 +46,8 @@ API's `read_record` validates it again at import.
 """
 
 import re
+from collections.abc import Callable, Iterable
+from typing import Any, Literal, cast
 
 from ..core.dates import parse_date, parse_datetime, parse_year
 from ..core.keys import chapter_key as default_chapter_key
@@ -60,7 +62,8 @@ from ..core.record import (
     Record,
     VolumeRecord,
 )
-from ..models import Chapter, NovelStatus, Volume
+from ..models import Chapter, Novel, NovelStatus, Volume
+from ..models.base import Model
 
 # The separators `format_novel` splits a tag list on, and the ones it splits alternative
 # titles on (`novel_info.__format_tags`, `__split_values`).
@@ -78,26 +81,30 @@ STATUS_VALUES = {
 }
 
 
-def status_value(status) -> str | None:
+def status_value(status: NovelStatus | str | None) -> str | None:
     """The record's status value for a crawler's `NovelStatus`, or None when it says nothing."""
     if status is None:
         return None
-    value = status.value if hasattr(status, "value") else str(status)
+    value: str = status.value if isinstance(status, NovelStatus) else str(status)
     if value in STATUS_VALUES.values():
         return value
-    return STATUS_VALUES.get(getattr(NovelStatus, str(value).lower(), None))
+    return STATUS_VALUES.get(
+        cast(NovelStatus, getattr(NovelStatus, str(value).lower(), None))
+    )
 
 
-def chapter_key_for(crawler=None):
+def chapter_key_for(crawler: object | None = None) -> Callable[[str], str]:
     """The key builder of a crawl: the source's own `chapter_key` override, else the default."""
     if crawler is not None:
         builder = getattr(crawler, "chapter_key", None)
         if builder is not None:
-            return builder
+            return cast(Callable[[str], str], builder)
     return default_chapter_key
 
 
-def adapt_crawler(crawler, completed: bool = False, body_files=None) -> Record:
+def adapt_crawler(
+    crawler: Any, completed: bool = False, body_files: dict[int, str] | None = None
+) -> Record:
     """A v3 `Record` for a live v2 crawl."""
     novel = novel_from_crawler(crawler)
     return record_from_novel(
@@ -111,13 +118,13 @@ def adapt_crawler(crawler, completed: bool = False, body_files=None) -> Record:
 
 
 def record_from_novel(
-    novel,
+    novel: Novel,
     *,
     source_key: str,
-    chapter_key=default_chapter_key,
+    chapter_key: Callable[[str], str] = default_chapter_key,
     completed: bool = False,
     rate_limited: bool = False,
-    body_files=None,
+    body_files: dict[int, str] | None = None,
 ) -> Record:
     """Build the record from a v2 `Novel` (the shape `save_metadata` writes).
 
@@ -138,7 +145,7 @@ def record_from_novel(
     )
 
 
-def novel_record(novel, *, source_key: str) -> NovelRecord:
+def novel_record(novel: Novel, *, source_key: str) -> NovelRecord:
     """The novel half of the record: everything a v2 `Novel` states, nothing it does not."""
     genres, tags = _genres_and_tags(novel)
     status = status_value(novel.get("status"))
@@ -175,7 +182,7 @@ def novel_record(novel, *, source_key: str) -> NovelRecord:
     )
 
 
-def volume_record(volume) -> VolumeRecord:
+def volume_record(volume: Volume) -> VolumeRecord:
     """One volume: the id a chapter points at, its title and its cover."""
     return VolumeRecord(
         id=_positive_int(volume.get("id")),
@@ -189,7 +196,9 @@ def volume_record(volume) -> VolumeRecord:
 
 
 def chapter_record(
-    chapter, chapter_key=default_chapter_key, body_files=None
+    chapter: Chapter,
+    chapter_key: Callable[[str], str] = default_chapter_key,
+    body_files: dict[int, str] | None = None,
 ) -> ChapterRecord:
     """One chapter: its key, its parsed number, its kind, and whatever the source set."""
     url = str(chapter.get("url") or "")
@@ -208,8 +217,11 @@ def chapter_record(
         url=url,
         title=title,
         number=parsed.number,
-        number_source=parsed.number_source,
-        kind=kind if kind in KINDS else "main",
+        number_source=cast(Literal["none", "parsed", "site"], parsed.number_source),
+        kind=cast(
+            Literal["main", "side", "prologue", "epilogue", "illustration", "notice"],
+            kind if kind in KINDS else "main",
+        ),
         volume=_positive_int(chapter.get("volume")),
         number_in_volume=None,
         published_at=parse_datetime(chapter.get("published_at")),
@@ -221,12 +233,12 @@ def chapter_record(
     )
 
 
-def _models(items, model):
+def _models[T: Model](items: Iterable[Any] | None, model: type[T]) -> list[T]:
     """Model objects for a list that may hold plain dicts (some sources append dicts)."""
     return [item if isinstance(item, model) else model(**item) for item in items or []]
 
 
-def _values(value, separators=None) -> list:
+def _values(value: object, separators: str | None = None) -> list[str]:
     """A str-or-list field as a de-duplicated list of non-empty strings.
 
     A string is split on ``separators`` first: a v2 `meta.json` holds one novel's tags as one
@@ -235,10 +247,12 @@ def _values(value, separators=None) -> list:
     """
     if not value:
         return []
-    parts = [value] if isinstance(value, str) else list(value)
+    parts: list[Any] = (
+        [value] if isinstance(value, str) else list(cast(Iterable[Any], value))
+    )
     if separators is not None:
         parts = [piece for part in parts for piece in re.split(separators, str(part))]
-    result = []
+    result: list[str] = []
     for item in parts:
         text = str(item).strip()
         if text and text not in result:
@@ -246,7 +260,7 @@ def _values(value, separators=None) -> list:
     return result
 
 
-def _genres_and_tags(novel):
+def _genres_and_tags(novel: Novel) -> tuple[list[str], list[str]]:
     """The source's own split when it has one, else everything it listed as a tag.
 
     `format_novel` merges novel_tags + genres + tags into `novel_tags`, so a tag that is also
@@ -264,7 +278,7 @@ def _genres_and_tags(novel):
     return genres, tags
 
 
-def _translation_type(novel) -> str:
+def _translation_type(novel: Novel) -> Literal["mtl", "unknown"]:
     """`mtl` from the site's own per-novel label, or from a disclosure in its synopsis."""
     if novel.get("has_mtl"):
         return "mtl"
@@ -273,14 +287,14 @@ def _translation_type(novel) -> str:
     return "unknown"
 
 
-def _positive_int(value):
+def _positive_int(value: object) -> int | None:
     """The id of a volume, or None: v2 writes 0 for "no volume"."""
     if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
         return None
     return value
 
 
-def _count(value):
+def _count(value: object) -> int | None:
     """A non-negative word count, or None when the source/crawler did not count it."""
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
         return None

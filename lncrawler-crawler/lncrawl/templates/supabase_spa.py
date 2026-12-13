@@ -63,7 +63,7 @@ def _jwt_claims(token: str) -> dict[str, Any] | None:
         payload += "=" * (-len(payload) % 4)
         claims = json.loads(base64.urlsafe_b64decode(payload))
         return claims if isinstance(claims, dict) else None
-    except Exception:
+    except Exception:  # noqa: BLE001 -- best-effort fallback: any failure degrades to the documented default instead of failing the crawl
         return None
 
 
@@ -71,8 +71,8 @@ class SupabaseSPATemplate(Crawler):
     is_template = True
 
     #: PostgREST table that holds chapter bodies, and the HTML column in it
-    chapter_table = "chapters"
-    body_column = "content"
+    chapter_table: str = "chapters"
+    body_column: str = "content"
 
     #: filled by :meth:`_discover_supabase`
     supabase_url: str = ""
@@ -90,7 +90,7 @@ class SupabaseSPATemplate(Crawler):
         soup = self.get_soup(self.home_url)
         bundles = []
         for tag in soup.select("script[src]"):
-            src = tag.get("src") or ""
+            src = str(tag.get("src") or "")
             if _BUNDLE_RE.search(src):
                 bundles.append(self.absolute_url(src))
         bundles.sort(key=lambda u: "/index-" not in u)
@@ -139,16 +139,16 @@ class SupabaseSPATemplate(Crawler):
 
     # -- PostgREST / RPC ---------------------------------------------- #
 
-    def rest(self, table: str, query: str) -> list[dict]:
+    def rest(self, table: str, query: str) -> list[dict[str, Any]]:
         """One GET on ``/rest/v1/<table>?<query>``; ``[]`` for a non-list reply."""
         data = self.get_json(
             f"{self._api_root()}{table}?{query}", headers=self._auth_headers()
         )
         return data if isinstance(data, list) else []
 
-    def rest_all(self, table: str, query: str) -> list[dict]:
+    def rest_all(self, table: str, query: str) -> list[dict[str, Any]]:
         """All rows of ``table`` for ``query``, paged until an empty page."""
-        rows: list[dict] = []
+        rows: list[dict[str, Any]] = []
         for _ in range(_MAX_PAGES):
             chunk = self.rest(table, f"{query}&limit={_PAGE_SIZE}&offset={len(rows)}")
             if not chunk:
@@ -158,7 +158,7 @@ class SupabaseSPATemplate(Crawler):
             logger.warning("%s: paging stopped at %d rows", table, len(rows))
         return rows
 
-    def rpc(self, name: str, body: dict) -> Any:
+    def rpc(self, name: str, body: dict[str, Any]) -> Any:
         return self.post_json(
             f"{self._api_root()}rpc/{name}", json=body, headers=self._auth_headers()
         )
@@ -183,7 +183,7 @@ class SupabaseSPATemplate(Crawler):
             self.chapter_table,
             f"select={self.body_column}&id=eq.{quote(str(row_id))}&limit=1",
         )
-        html = (rows[0].get(self.body_column) if rows else None) or ""
+        html = str((rows[0].get(self.body_column) if rows else None) or "")
         if not html.strip():
             raise LNException(f"Empty chapter body: {chapter.url}")
         return self.html_body(html)

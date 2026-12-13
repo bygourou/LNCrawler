@@ -11,6 +11,7 @@ and cover.
 
 import re
 from html import unescape
+from typing import Any, ClassVar
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, SearchResult
@@ -76,12 +77,12 @@ _BLOCK_TAGS = [
 
 
 class AmeryEdgeCrawler(WPCategoryTemplate):
-    base_url = ["https://ameryedge.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://ameryedge.com/"]
     language = "en"
     excluded_categories = _NOT_NOVEL
 
-    def _all_categories(self) -> list[dict]:
-        out: list[dict] = []
+    def _all_categories(self) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
         for page in range(1, 6):
             data = self.get_json(
                 f"{self.api}categories?per_page=100&page={page}&hide_empty=false"
@@ -94,9 +95,9 @@ class AmeryEdgeCrawler(WPCategoryTemplate):
                 break
         return out
 
-    def _promo_cat_ids(self, ids: list[int]) -> set:
+    def _promo_cat_ids(self, ids: list[int]) -> set[Any]:
         """Categories whose every post is a teaser bundle or newsletter issue."""
-        all_promo: dict = {}
+        all_promo: dict[str, Any] = {}
         for page in range(1, 6):
             posts = self.get_json(
                 f"{self.api}posts?categories={','.join(map(str, ids))}&per_page=100&page={page}"
@@ -113,10 +114,10 @@ class AmeryEdgeCrawler(WPCategoryTemplate):
                 break
         return {cid for cid, promo in all_promo.items() if promo}
 
-    def _novel_cats(self) -> list[dict]:
+    def _novel_cats(self) -> list[dict[str, Any]]:
         cats = self._all_categories()
         grouping = {c["parent"] for c in cats if c.get("parent")}
-        out = []
+        out: list[Any] = []
         for c in cats:
             slug = (c.get("slug") or "").lower()
             if not c.get("count") or c["id"] in grouping:
@@ -172,7 +173,7 @@ class AmeryEdgeCrawler(WPCategoryTemplate):
                 node.decompose()  # [poll id="4"] and the like
         return self.cleaner.extract_contents(root)
 
-    def _index_post(self, name: str) -> dict | None:
+    def _index_post(self, name: str) -> dict[str, Any] | None:
         """The "<novel> – Index" post for a novel, found by title."""
         ids = [
             c["id"]
@@ -194,7 +195,7 @@ class AmeryEdgeCrawler(WPCategoryTemplate):
                 return p
         return None
 
-    def _index_fields(self, post: dict) -> tuple[str, str, str | None]:
+    def _index_fields(self, post: dict[str, Any]) -> tuple[str, str, str | None]:
         """Author, synopsis and cover from an index post's "Label:" paragraphs."""
         soup = self.make_soup(post.get("content", {}).get("rendered", ""))
         texts = [

@@ -1,8 +1,10 @@
-import logging
+import logging  # noqa: I001 -- see code
+from typing import ClassVar, cast
 from urllib.parse import urlparse
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
+from bs4 import Tag
 
 logger = logging.getLogger(__name__)
 
@@ -14,7 +16,7 @@ _STATUS_MAP = {
 
 
 class WuxiaworldCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://lite.wuxiaworld.com/",
         "https://www.wuxiaworld.com/",
     ]
@@ -24,11 +26,11 @@ class WuxiaworldCrawler(Crawler):
         parsed = urlparse(url)
         return "https://lite.wuxiaworld.com" + parsed.path
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(
             "https://lite.wuxiaworld.com/novels?q=" + query.replace(" ", "+")
         )
-        results = []
+        results: list[SearchResult] = []
         for cell in soup.select("td.novel-cell")[:10]:
             a = cell.select_one("p.title a[href]")
             if not a:
@@ -44,8 +46,8 @@ class WuxiaworldCrawler(Crawler):
             )
         return results
 
-    def browse_novels(self, offset: int = 0, limit: int = 50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         url = "https://lite.wuxiaworld.com/novels"
         while url and len(results) < offset + limit:
@@ -74,9 +76,10 @@ class WuxiaworldCrawler(Crawler):
         return results[offset : offset + limit]
 
     def read_novel_info(self) -> None:
-        soup = self.get_soup(self._lite(self.novel_url))
+        soup = cast(Tag, self.get_soup(self._lite(self.novel_url)))
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
-        self.novel_title = soup.select_one("h1").get_text(strip=True)
+        self.novel_title = cast(Tag, soup.select_one("h1")).get_text(strip=True)
 
         head = soup.select_one(".novel-head")
         if head:
@@ -98,7 +101,7 @@ class WuxiaworldCrawler(Crawler):
         path = urlparse(self.novel_url).path
         try:
             meta_soup = self.get_soup("https://www.wuxiaworld.com" + path)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.debug("wuxiaworld genre fetch failed: %s", e)
             meta_soup = soup
         self.novel_tags = [
@@ -129,17 +132,15 @@ class WuxiaworldCrawler(Crawler):
                     continue
                 seen.add(url)
                 self.chapters.append(
-                    {
-                        "id": len(self.chapters) + 1,
-                        "title": a.get_text(strip=True),
-                        "url": url,
-                    }
+                    Chapter(
+                        id=len(self.chapters) + 1, title=a.get_text(strip=True), url=url
+                    )
                 )
             if not toc.select_one(".pager a.next"):
                 break
             page += 1
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         body = soup.select_one("#chapter-body") or soup.select_one(".chapter-body")
         if body is None:

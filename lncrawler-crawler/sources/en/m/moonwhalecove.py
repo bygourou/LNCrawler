@@ -10,9 +10,10 @@ Browse uses ``/stories?page=N`` (18 per page, default order); search uses
 """
 
 import logging
+from typing import ClassVar, cast
 from urllib.parse import quote
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult
@@ -30,14 +31,14 @@ _STATUS = {
 
 
 class MoonWhaleCoveCrawler(Crawler):
-    base_url = ["https://moonwhalecove.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://moonwhalecove.com/"]
     language = "en"
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _cards(self, soup) -> list[SearchResult]:
-        results = []
+    def _cards(self, soup: BeautifulSoup) -> list[SearchResult]:
+        results: list[SearchResult] = []
         for card in soup.select("article.story-row"):
             link = card.select_one("a.story-row__title")
             if not isinstance(link, Tag) or not link.get("href"):
@@ -109,7 +110,7 @@ class MoonWhaleCoveCrawler(Crawler):
         word = status.get_text(" ", strip=True).lstrip("✦ ").lower() if status else ""
         self.status = _STATUS.get(word, NovelStatus.unknown)
 
-        rating = soup.select_one(".story-age-rating")
+        rating = cast(Tag, soup.select_one(".story-age-rating"))
         self.is_adult = bool(rating) and rating.get_text(strip=True).lower() in (
             "mature",
             "adult",

@@ -13,6 +13,7 @@ recorded as a translator.
 """
 
 import logging
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from lncrawl.core.exeptions import LNException
@@ -26,13 +27,13 @@ _NOVEL_COLS = "id,title,author,description,cover_image,genres,status,premium_ena
 
 
 class KowebnovelCrawler(SupabaseSPATemplate):
-    base_url = ["https://kowebnovel.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://kowebnovel.com/"]
     language = "en"
 
-    def _novel_url(self, n: dict) -> str:
+    def _novel_url(self, n: dict[str, Any]) -> str:
         return f"{self.home_url}novel/{quote(str(n['id']))}"
 
-    def _result(self, n: dict) -> SearchResult:
+    def _result(self, n: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=(n.get("title") or "").strip(),
             url=self._novel_url(n),

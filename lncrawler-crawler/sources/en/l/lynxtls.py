@@ -8,6 +8,7 @@ not listed.
 
 import re
 from html import unescape
+from typing import Any, ClassVar
 
 from lncrawl.templates.wpcom_api import (
     WordPressComBlogTemplate,
@@ -23,7 +24,7 @@ _TAKEDOWN_RE = re.compile(
 
 
 class LynxTLSCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
-    base_url = ["https://lynxtls.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://lynxtls.wordpress.com/"]
     language = "en"
     non_novel_re = _NON_NOVEL_RE
     category_fallback = True
@@ -33,12 +34,12 @@ class LynxTLSCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         super().initialize()
         self._all = None
 
-    def _all_posts(self) -> list:
+    def _all_posts(self) -> list[Any]:
         if self._all is None:
             self._all = self._posts()
         return self._all
 
-    def _categories(self) -> list:
+    def _categories(self) -> list[Any]:
         readable = set()
         for post in self._all_posts():
             if not self._is_locked(post):
@@ -47,10 +48,10 @@ class LynxTLSCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                 )
         return [c for c in super()._categories() if c["slug"] in readable]
 
-    def _page_for(self, cat: dict, pages: dict) -> str:
+    def _page_for(self, cat: dict[str, Any], pages: dict[str, Any]) -> str:
         return f"{self.home_url}category/{cat['slug']}/"
 
-    def novel_key(self, post):
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         for c in (post.get("categories") or {}).values():
             if not self.non_novel_re.match(c["slug"]):
                 return unescape(c["name"]).strip()

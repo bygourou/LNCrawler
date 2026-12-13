@@ -15,7 +15,10 @@ by comparing the two lists and logged as skipped.
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus, urlparse
+
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -28,7 +31,7 @@ _MAX_PAGES = 20  # 2000 chapters per novel
 
 
 class ByteTranslationsCrawler(Crawler):
-    base_url = ["https://bytetranslations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://bytetranslations.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -40,11 +43,11 @@ class ByteTranslationsCrawler(Crawler):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _status_names(self) -> dict:
+    def _status_names(self) -> dict[str, Any]:
         data = self.get_json(f"{self.api}novel_status?per_page=100&_fields=id,name")
         return {s["id"]: s.get("name", "") for s in data or []}
 
-    def _result(self, n: dict, statuses: dict) -> SearchResult:
+    def _result(self, n: dict[str, Any], statuses: dict[str, Any]) -> SearchResult:
         title = unescape(n.get("title", {}).get("rendered", "")).strip()
         media = ((n.get("_embedded") or {}).get("wp:featuredmedia") or [{}])[0]
         status = ", ".join(
@@ -66,7 +69,7 @@ class ByteTranslationsCrawler(Crawler):
 
     def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         pages = (offset + limit) // _PER_PAGE + 1
-        out: list = []
+        out: list[Any] = []
         for page in range(1, min(pages, _MAX_PAGES) + 1):
             data = self.get_json(
                 f"{self.api}novel?per_page={_PER_PAGE}&page={page}"
@@ -85,7 +88,7 @@ class ByteTranslationsCrawler(Crawler):
     def _novel_slug(self) -> str:
         return [s for s in urlparse(self.novel_url).path.split("/") if s][-1]
 
-    def _novel_term(self, title: str) -> dict:
+    def _novel_term(self, title: str) -> dict[str, Any]:
         novel = self.get_json(f"{self.api}novel?slug={self._novel_slug()}&_fields=id")
         if isinstance(novel, list) and novel:
             terms = self.get_json(
@@ -102,12 +105,15 @@ class ByteTranslationsCrawler(Crawler):
                 return term
         raise LNException(f"No chapter collection for {self.novel_url}")
 
-    def _parse_page(self, soup) -> None:
-        info = soup.select_one(".novel-info")
+    def _parse_page(self, soup: BeautifulSoup) -> None:
+        info = cast(Tag, soup.select_one(".novel-info"))
+        assert info is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         if info is None:
             raise LNException(f"Novel page layout not recognised: {self.novel_url}")
 
-        self.novel_title = info.select_one(".novel-title").get_text(" ", strip=True)
+        self.novel_title = cast(Tag, info.select_one(".novel-title")).get_text(
+            " ", strip=True
+        )
 
         author_el = info.select_one(".novel-author")
         if author_el:
@@ -141,16 +147,16 @@ class ByteTranslationsCrawler(Crawler):
         if img is not None:
             self.novel_cover = self.image_url(img)
 
-    def _page_chapters(self, soup) -> dict:
+    def _page_chapters(self, soup: BeautifulSoup) -> dict[str, Any]:
         """Chapter slug -> the chapter's own name, from the novel page rows.
 
         The REST title only carries "Chapter N"; the row has the name in
         ``.bt-ch-title`` (the date in ``.bt-ch-date`` is left out).
         """
         slug = self._novel_slug()
-        out = {}
+        out: dict[str, Any] = {}
         for a in soup.select("a.bt-ch[href], a.chapter-row[href]"):
-            path = [s for s in urlparse(a["href"]).path.split("/") if s]
+            path = [s for s in urlparse(str(a["href"])).path.split("/") if s]
             if (
                 len(path) == 2
                 and path[0] == slug
@@ -159,7 +165,7 @@ class ByteTranslationsCrawler(Crawler):
                 name = a.select_one(".bt-ch-title")
                 out[path[1]] = name.get_text(" ", strip=True) if name else ""
         for a in soup.select("a[href]"):
-            path = [s for s in urlparse(a["href"]).path.split("/") if s]
+            path = [s for s in urlparse(str(a["href"])).path.split("/") if s]
             if (
                 len(path) == 2
                 and path[0] == slug
@@ -175,7 +181,7 @@ class ByteTranslationsCrawler(Crawler):
         page_slugs = set(page_chapters)
 
         term = self._novel_term(self.novel_title)
-        posts = []
+        posts: list[Any] = []
         for page in range(1, _MAX_PAGES + 1):
             data = self.get_json(
                 f"{self.api}chapter?parent_novel={term['id']}&per_page={_PER_PAGE}"

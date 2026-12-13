@@ -1,7 +1,8 @@
 import json
 import logging
 import re
-from collections.abc import Generator
+from collections.abc import Generator, Iterable
+from typing import Any, cast
 
 from bs4 import BeautifulSoup, Tag
 
@@ -22,12 +23,12 @@ class KakuyomuCrawler(SearchableSoupTemplate, GeneralSoupTemplate):
 
     # -- search -------------------------------------------------------- #
 
-    def select_search_items(self, query: str) -> Generator[Tag]:
+    def select_search_items(self, query: str | BeautifulSoup) -> Generator[Tag]:
         soup = self.get_soup(f"{self.home_url}search?q={query}")
         seen = set()
         for a in soup.select('a[href^="/works/"]'):
             href = a["href"]
-            if not re.fullmatch(r"/works/\d+", href):
+            if not re.fullmatch(r"/works/\d+", str(href)):
                 continue
             if href in seen:
                 continue
@@ -41,8 +42,8 @@ class KakuyomuCrawler(SearchableSoupTemplate, GeneralSoupTemplate):
             title = heading.get_text(" ", strip=True)
         return SearchResult(title=title, url=self.absolute_url(tag["href"]))
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         page = 1
         while len(results) < offset + limit:
@@ -52,7 +53,7 @@ class KakuyomuCrawler(SearchableSoupTemplate, GeneralSoupTemplate):
             added = 0
             for a in soup.select("h3 a[href*=works]"):
                 href = a.get("href", "")
-                if not re.fullmatch(r"/works/\d+", href):
+                if not re.fullmatch(r"/works/\d+", str(href or "")):
                     continue
                 url = self.absolute_url(href)
                 if url in seen:
@@ -85,7 +86,7 @@ class KakuyomuCrawler(SearchableSoupTemplate, GeneralSoupTemplate):
 
     def parse_title(self, soup: BeautifulSoup) -> str:
         tag = soup.select_one("h1")
-        assert isinstance(tag, Tag)
+        assert isinstance(tag, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         return tag.get_text(strip=True)
 
     def parse_cover(self, soup: BeautifulSoup) -> str:
@@ -94,12 +95,12 @@ class KakuyomuCrawler(SearchableSoupTemplate, GeneralSoupTemplate):
         _, work = self._work_state(soup)
         return work.get("adminCoverImageUrl") or ""
 
-    def parse_authors(self, soup: BeautifulSoup):
+    def parse_authors(self, soup: BeautifulSoup) -> Iterable[str]:
         tag = soup.select_one('[class*="WorkAuthorBox"] a[href^="/users/"]')
         if isinstance(tag, Tag):
             yield tag.get_text(strip=True)
 
-    def parse_genres(self, soup: BeautifulSoup):
+    def parse_genres(self, soup: BeautifulSoup) -> Iterable[str]:
         seen = set()
         for a in soup.select('a[href^="/genres/"]'):
             text = a.get_text(strip=True)
@@ -114,7 +115,7 @@ class KakuyomuCrawler(SearchableSoupTemplate, GeneralSoupTemplate):
             return self.cleaner.extract_contents(tag)
         return ""
 
-    def _work_state(self, soup: BeautifulSoup) -> tuple:
+    def _work_state(self, soup: BeautifulSoup) -> tuple[Any, ...]:
         # The work page embeds its whole state (table of contents included)
         # in __NEXT_DATA__; the rendered TOC only shows the first rows.
         cached = getattr(self, "_work_cache", None)
@@ -140,7 +141,9 @@ class KakuyomuCrawler(SearchableSoupTemplate, GeneralSoupTemplate):
 
     def parse_chapter_list(self, soup: BeautifulSoup) -> Generator[Volume | Chapter]:
         state, work = self._work_state(soup)
-        work_id = re.search(r"/works/(\d+)", self.novel_url).group(1)
+        work_id = cast(
+            "re.Match[str]", re.search(r"/works/(\d+)", self.novel_url)
+        ).group(1)
         # tableOfContentsV2 is in reading order: each group is one heading
         # (a volume), except a leading group without heading (no volume).
         chap_id = 0
@@ -155,7 +158,7 @@ class KakuyomuCrawler(SearchableSoupTemplate, GeneralSoupTemplate):
             ]
             episodes = [e for e in episodes if isinstance(e, dict) and e.get("id")]
 
-            new_episodes = []
+            new_episodes: list[Any] = []
             for episode in episodes:
                 url = self.absolute_url(f"/works/{work_id}/episodes/{episode['id']}")
                 if url in seen:
@@ -191,5 +194,5 @@ class KakuyomuCrawler(SearchableSoupTemplate, GeneralSoupTemplate):
 
     def select_chapter_body(self, soup: BeautifulSoup) -> Tag:
         tag = soup.select_one(".widget-episodeBody")
-        assert isinstance(tag, Tag), "Chapter body not found"
+        assert isinstance(tag, Tag), "Chapter body not found"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         return tag

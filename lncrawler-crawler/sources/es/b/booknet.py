@@ -1,8 +1,9 @@
 import logging
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -17,17 +18,17 @@ _STATUS_MAP = {
 
 
 class BooknetCrawler(Crawler):
-    base_url = ["https://booknet.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://booknet.com/"]
     language = "es"
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(
             f"https://booknet.com/es/search?q={quote(query)}&type=book"
         )
-        results = []
+        results: list[SearchResult] = []
         for item in soup.select(".bn_book-row__vert-item"):
             a = item.select_one(
                 ".bn_book-row__vert-item-image-link"
@@ -37,19 +38,19 @@ class BooknetCrawler(Crawler):
             title = item.select_one(".bn_book-row__vert-item-title")
             author = item.select_one(".bn_book-row__vert-item-author")
             results.append(
-                {
-                    "title": title.get_text(" ", strip=True) if title else "",
-                    "url": self.absolute_url(a["href"]),
-                    "info": author.get_text(" ", strip=True) if author else "",
-                    "cover": self.image_url(
+                SearchResult(
+                    title=title.get_text(" ", strip=True) if title else "",
+                    url=self.absolute_url(a["href"]),
+                    info=author.get_text(" ", strip=True) if author else "",
+                    cover=self.image_url(
                         item.select_one(".bn_book-row__vert-item-image img")
                     ),
-                }
+                )
             )
         return results
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(
@@ -80,10 +81,10 @@ class BooknetCrawler(Crawler):
         self.csrf_token = ""
         token = soup.select_one('meta[name="csrf-token"]')
         if token:
-            self.csrf_token = token["content"]
+            self.csrf_token = str(token["content"])
 
         possible_title = soup.select_one(".bn_book__header-title")
-        assert possible_title, "No novel title"
+        assert possible_title, "No novel title"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         self.novel_title = possible_title.get_text(" ", strip=True)
         logger.info("Novel title: %s", self.novel_title)
 
@@ -128,17 +129,17 @@ class BooknetCrawler(Crawler):
                 continue
             title = item.select_one(".bn_book__chapters-item-title")
             self.chapters.append(
-                {
-                    "id": len(self.chapters) + 1,
-                    "url": self.absolute_url(link["href"]),
-                    "title": title.get_text(" ", strip=True)
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    url=self.absolute_url(link["href"]),
+                    title=title.get_text(" ", strip=True)
                     if title
-                    else ("Capítulo %d" % (len(self.chapters) + 1)),
-                }
+                    else (f"Capítulo {len(self.chapters) + 1}"),
+                )
             )
         logger.info("Chapters: %s", len(self.chapters))
 
-    def _get_page(self, chapter_id, page):
+    def _get_page(self, chapter_id: int, page: int) -> Any:
         return self.post_json(
             GET_PAGE_URL,
             data={
@@ -152,13 +153,13 @@ class BooknetCrawler(Crawler):
             },
         )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         from urllib.parse import parse_qs, urlparse
 
         soup = self.get_soup(chapter["url"])
         token = soup.select_one('meta[name="csrf-token"]')
         if token:
-            self.csrf_token = token["content"]
+            self.csrf_token = str(token["content"])
 
         chapter_id = parse_qs(urlparse(chapter["url"]).query).get("c", [None])[0]
         if not chapter_id:

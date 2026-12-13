@@ -18,9 +18,10 @@ so chapters are read from the HTML reader instead.
 import json
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import urlencode, urlparse
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
@@ -39,7 +40,7 @@ _SKIP_PATHS = ("/fictions/genres/", "/fictions/alphabetical", "/fictions/calenda
 
 
 class BakaCrawler(Crawler):
-    base_url = ["https://baka.in.ua/"]
+    base_url: ClassVar[str | list[str]] = ["https://baka.in.ua/"]
     language = "uk"
 
     # -- helpers ------------------------------------------------------- #
@@ -48,7 +49,7 @@ class BakaCrawler(Crawler):
         return urlparse(self.novel_url).path.rstrip("/").rsplit("/", 1)[-1]
 
     @staticmethod
-    def _book_jsonld(soup) -> dict:
+    def _book_jsonld(soup: BeautifulSoup) -> dict[str, Any]:
         for script in soup.find_all("script", type="application/ld+json"):
             try:
                 data = json.loads(script.string or "")
@@ -58,7 +59,7 @@ class BakaCrawler(Crawler):
                 return data
         return {}
 
-    def _cards(self, container) -> list[SearchResult]:
+    def _cards(self, container: Any) -> list[SearchResult]:
         results: list[SearchResult] = []
         seen = set()
         for a in container.select('a[href^="/fictions/"]'):
@@ -169,7 +170,7 @@ class BakaCrawler(Crawler):
         self._read_stats(soup)
         self._read_chapter_list(soup, slug)
 
-    def _read_stats(self, soup) -> None:
+    def _read_stats(self, soup: BeautifulSoup) -> None:
         section = soup.select_one('section[aria-labelledby="fiction-title"]') or soup
 
         for span in section.select("span"):
@@ -207,8 +208,8 @@ class BakaCrawler(Crawler):
                 .strip()
             )
 
-    def _read_chapter_list(self, soup, slug: str) -> None:
-        sections = []
+    def _read_chapter_list(self, soup: BeautifulSoup, slug: str) -> None:
+        sections: list[Any] = []
         for accent in soup.select("div.accordion"):
             key = accent.get("data-section-key") or ""
             if not key:
@@ -229,13 +230,13 @@ class BakaCrawler(Crawler):
         # in the first accordion that lists it (volumes first).
         sections.sort(key=lambda item: not item[1].startswith("v-"))
         covered = set()
-        groups = []
+        groups: list[Any] = []
         for _numbers, key, title in sections:
             if not key:
                 chapters = self._inline_chapters(soup)
             else:
                 chapters = self._section_chapters(slug, key)
-            kept = []
+            kept: list[Any] = []
             for url, chapter_title in chapters:
                 match = re.search(r"rozdil-(\d+)", url)
                 number = int(match.group(1)) if match else None
@@ -262,8 +263,8 @@ class BakaCrawler(Crawler):
                 )
         logger.info("Found %d chapters for %s", len(self.chapters), self.novel_title)
 
-    def _parse_rows(self, container) -> list[tuple]:
-        rows = []
+    def _parse_rows(self, container: Any) -> list[tuple[Any, ...]]:
+        rows: list[Any] = []
         for li in container.select("li"):
             link = li.select_one('a[href^="/chapters/"]')
             if not isinstance(link, Tag):
@@ -277,8 +278,8 @@ class BakaCrawler(Crawler):
             rows.append((self.absolute_url(link.get("href") or ""), title or "Chapter"))
         return rows
 
-    def _inline_chapters(self, soup) -> list[tuple]:
-        rows = []
+    def _inline_chapters(self, soup: BeautifulSoup) -> list[tuple[Any, ...]]:
+        rows: list[Any] = []
         seen = set()
         for link in soup.select('a[href^="/chapters/"]'):
             href = link.get("href") or ""
@@ -294,14 +295,14 @@ class BakaCrawler(Crawler):
             rows.append((self.absolute_url(href), title or "Chapter"))
         return rows
 
-    def _section_chapters(self, slug: str, key: str) -> list[tuple]:
+    def _section_chapters(self, slug: str, key: str) -> list[tuple[Any, ...]]:
         url = (
             f"{self.home_url}fictions/{slug}/chapter_section"
             f"?{urlencode({'order': 'asc', 'section': key, 'offset': 0, 'limit': 'all'})}"
         )
         try:
             soup = self.get_soup(url)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.warning("Failed to load chapter section %s: %s", key, e)
             return []
         return self._parse_rows(soup)

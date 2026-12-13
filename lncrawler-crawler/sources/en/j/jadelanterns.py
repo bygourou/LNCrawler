@@ -8,6 +8,9 @@ password form. Stories with no published chapters yield no chapters.
 """
 
 import re
+from typing import Any, ClassVar
+
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.models import Chapter
 from lncrawl.templates.fictioneer import FictioneerTemplate
@@ -21,14 +24,14 @@ _KOFI_THANKS = re.compile(
 
 
 class JadeLanternsCrawler(FictioneerTemplate):
-    base_url = ["https://jadelanterns.space/"]
+    base_url: ClassVar[str | list[str]] = ["https://jadelanterns.space/"]
     language = "en"
 
-    def parse_cards(self, soup):
-        # the listing renders some stories twice on one page (large and small card);
+    def parse_cards(self, soup: BeautifulSoup | Tag):
+        # the listing renders some stories twice on one page (large and small card) -> list[SearchResult] -> list[SearchResult];
         # the template only dedupes across pages
         seen = set()
-        out = []
+        out: list[Any] = []
         for r in super().parse_cards(soup):
             if r.url not in seen:
                 seen.add(r.url)

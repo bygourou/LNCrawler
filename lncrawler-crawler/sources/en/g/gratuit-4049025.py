@@ -11,6 +11,7 @@ import difflib
 import logging
 import re
 from collections import Counter, defaultdict
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -61,19 +62,19 @@ GENRE_RE = re.compile(
 
 
 class DarNanCrawler(Crawler):
-    base_url = [HOME]
+    base_url: ClassVar[list[Any]] = [HOME]
     language = "en"
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _novel_index(self) -> list:
+    def _novel_index(self) -> list[Any]:
         """(slug, title, url) for every novel linked from the index pages; the title is the link text."""
         seen, out = set(), []
         for index in INDEXES:
             soup = self.get_soup(f"{HOME}{index}")
             for a in soup.select("a[href]"):
-                m = NOVEL_RE.search(a["href"].split("#")[0].rstrip("/"))
+                m = NOVEL_RE.search(str(a["href"]).split("#")[0].rstrip("/"))
                 if m and m.group(1) not in seen:
                     seen.add(m.group(1))
                     title = " ".join(a.get_text(" ", strip=True).split())
@@ -81,7 +82,7 @@ class DarNanCrawler(Crawler):
                     out.append((m.group(1), title, f"{HOME}{index}/{m.group(1)}"))
         return out
 
-    def search_novel(self, query: str):
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.lower()
         return [
             SearchResult(title=title, url=url)
@@ -89,7 +90,7 @@ class DarNanCrawler(Crawler):
             if q in title.lower() or q in slug.replace("-", " ")
         ][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return [
             SearchResult(title=title, url=url) for _, title, url in self._novel_index()
         ][offset : offset + limit]
@@ -124,7 +125,7 @@ class DarNanCrawler(Crawler):
         self.translators = ["DarNan Translations"]
         m = re.search(r"Genre\s*:\s*(.+?)\s+Description", text)
         genre = m.group(1).strip() if m else ""
-        seen = []
+        seen: list[Any] = []
         for g in GENRE_RE.findall(genre):
             g = next(x for x in GENRES if x.lower() == g.lower())
             if g not in seen:
@@ -140,12 +141,12 @@ class DarNanCrawler(Crawler):
         )[0]
         self.novel_synopsis = synopsis.strip()
         img = main.select_one("img[src]")
-        self.novel_cover = img["src"] if img else None
+        self.novel_cover = str(img["src"] if img else None or "")
 
         # Prefixes used by this novel's chapter slugs, taken from its own page links.
         prefixes = Counter()
         for a in main.select("a[href]"):
-            last = a["href"].rstrip("/").split("/")[-1]
+            last = str(a["href"]).rstrip("/").split("/")[-1]
             m = CHAPTER_RE.match(last)
             if m:
                 prefixes[m.group("prefix")] += 1
@@ -170,7 +171,7 @@ class DarNanCrawler(Crawler):
                 len(self.chapters),
             )
 
-    def _sitemap_chapters(self, wanted) -> dict:
+    def _sitemap_chapters(self, wanted: Any) -> dict[str, Any]:
         """Map chapter number -> URL from sitemap.xml, one URL per number.
 
         A number can appear under two URLs. A URL nested under another novel's chapter is a mislink: it serves

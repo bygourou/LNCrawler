@@ -1,5 +1,5 @@
 import re
-from collections.abc import Iterable
+from collections.abc import Generator, Iterable
 from urllib.parse import urlencode
 
 from bs4 import BeautifulSoup, Tag
@@ -23,30 +23,31 @@ class NovelFullTemplate(SearchableSoupTemplate, ChapterOnlySoupTemplate):
         )
 
     def parse_search_item(self, tag: Tag) -> SearchResult:
-        title = tag.get("title", tag.get_text())
+        title = str(tag.get("title") or tag.get_text()).strip()
         row = tag.find_parent(class_="row")
         return SearchResult(
-            title=title.strip(),
+            title=title,
             url=self.absolute_url(tag["href"]),
             cover=self.image_url(row.select_one("img") if row else None),
         )
 
     def parse_title(self, soup: BeautifulSoup) -> str:
         tag = soup.select_one("h3.title") or soup.select_one("h1")
-        assert tag
+        assert tag  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         return tag.text.strip()
 
-    def parse_cover(self, soup: BeautifulSoup) -> str:
+    def parse_cover(self, soup: BeautifulSoup) -> str | None:
         tag = soup.select_one(".book img") or soup.select_one(
             "img[src*='/uploads/thumbs/']"
         )
-        assert tag
+        assert tag  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         if tag.has_attr("data-src"):
             return self.absolute_url(tag["data-src"])
         if tag.has_attr("src"):
             return self.absolute_url(tag["src"])
+        return None
 
-    def parse_authors(self, soup: BeautifulSoup):
+    def parse_authors(self, soup: BeautifulSoup) -> Generator[str]:
         info = soup.select_one(".info")
         if not info:
             return
@@ -58,7 +59,7 @@ class NovelFullTemplate(SearchableSoupTemplate, ChapterOnlySoupTemplate):
         for a in info.select(",".join(possible_selectors)):
             yield a.text.strip()
 
-    def parse_genres(self, soup: BeautifulSoup):
+    def parse_genres(self, soup: BeautifulSoup) -> Generator[str]:
         info_section = soup.select_one(".info, .info-meta")
         if not info_section:
             return
@@ -76,7 +77,7 @@ class NovelFullTemplate(SearchableSoupTemplate, ChapterOnlySoupTemplate):
         tag = soup.select_one(".desc-text") or soup.select_one(".desc")
         return self.cleaner.extract_contents(tag) if tag else ""
 
-    def select_chapter_tags(self, soup: BeautifulSoup):
+    def select_chapter_tags(self, soup: BeautifulSoup) -> Generator[Tag]:
         nl_id_tag = soup.select_one(
             "#rating[data-novel-id], div.novel-score[data-novel-id], [data-novel-id]"
         )
@@ -102,6 +103,7 @@ class NovelFullTemplate(SearchableSoupTemplate, ChapterOnlySoupTemplate):
 
     def select_chapter_body(self, soup: BeautifulSoup) -> Tag:
         contents = soup.select_one("#chr-content, #chapter-content")
+        assert contents is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         for ads in contents.select("div"):
             ads.extract()
 

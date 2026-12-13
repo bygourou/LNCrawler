@@ -22,6 +22,7 @@ adult-rating or translator fields, so ``is_adult`` stays False.
 """
 
 import logging
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from lncrawl.core.exeptions import LNException
@@ -39,7 +40,7 @@ _NOVEL_COLS = (
 
 
 class LightNovelAsiaCrawler(SupabaseSPATemplate):
-    base_url = ["https://lightnovelasia.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://lightnovelasia.com/"]
     language = "en"
     chapter_table = "chapters"
     body_column = "content"
@@ -47,7 +48,7 @@ class LightNovelAsiaCrawler(SupabaseSPATemplate):
     def _novel_url(self, slug: str) -> str:
         return f"{self.home_url}novel/{quote(slug)}"
 
-    def _result(self, n: dict) -> SearchResult:
+    def _result(self, n: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=(n.get("title") or "").strip(),
             url=self._novel_url(n["slug"]),

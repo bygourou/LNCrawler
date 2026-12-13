@@ -7,6 +7,8 @@ uploader account, not an author, so it is cleared. Scheduled (future) chapter
 rows are skipped by the template and counted in the log.
 """
 
+from typing import ClassVar
+
 from bs4 import BeautifulSoup
 
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -17,7 +19,7 @@ _UPLOADER = {"readgon"}
 
 
 class ReadGonCrawler(FictioneerTemplate):
-    base_url = ["https://readgon.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://readgon.com/"]
     language = "en"
     stories_path = ""
     rest_story_catalog = True

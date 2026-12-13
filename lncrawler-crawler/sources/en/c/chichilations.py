@@ -10,8 +10,10 @@ outside copy; they are locked and skipped.
 import logging
 import re
 from collections import Counter
+from typing import Any, ClassVar
 from urllib.parse import quote
 
+from bs4 import BeautifulSoup
 from slugify import slugify
 
 from lncrawl.models import NovelStatus, SearchResult
@@ -24,7 +26,7 @@ _API = "https://public-api.wordpress.com/rest/v1.1/sites/"
 # Site-level: category names and slugs that hold no novel.
 _NON_NOVEL = re.compile(r"poem|notice|announcement|quick-links", re.IGNORECASE)
 _NOT_PAGE = {"category", "tag", "page", "feed"}
-_POST_LINK = re.compile(r'href="https?://{}/([^"?#]+)'.format(re.escape(_SITE)))
+_POST_LINK = re.compile(rf'href="https?://{re.escape(_SITE)}/([^"?#]+)')
 _EXCERPT_END = re.compile(r"\[…\]\s*$")
 # Site-level boilerplate paragraphs: stolen-copy notice, support and buy links, the nav bar.
 _BOILERPLATE = re.compile(
@@ -52,7 +54,7 @@ _LABEL_LINE = re.compile(
 _TOC = re.compile(r"^table of contents:?$", re.IGNORECASE)
 
 
-def _page_title(soup) -> str:
+def _page_title(soup: BeautifulSoup) -> str:
     """Series name of a page: og:title, else <title>, without the site name."""
     meta = soup.select_one('meta[property="og:title"]')
     raw = (
@@ -80,7 +82,7 @@ def _status_from(text: str) -> NovelStatus | None:
 
 
 class ChichilationsCrawler(WordPressComBlogTemplate):
-    base_url = ["https://chichilations.home.blog/"]
+    base_url: ClassVar[str | list[str]] = ["https://chichilations.home.blog/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -97,7 +99,7 @@ class ChichilationsCrawler(WordPressComBlogTemplate):
             prefix = f"https://{_SITE}/"
             index: dict[str, str] = {}
             for a in self.get_soup(self.home_url).select("a[href]"):
-                href = a["href"].split("?")[0].split("#")[0]
+                href = str(a["href"]).split("?")[0].split("#")[0]
                 if href.startswith(prefix):
                     seg = href[len(prefix) :].strip("/")
                     if seg and "/" not in seg and seg not in _NOT_PAGE:
@@ -109,7 +111,7 @@ class ChichilationsCrawler(WordPressComBlogTemplate):
             )
             totals: dict[str, int] = {}
             shares: dict[
-                str, Counter
+                str, Counter[Any]
             ] = {}  # page slug -> category slug -> posts linking that page
             for c in cats:
                 slug = c.get("slug") or ""
@@ -167,7 +169,7 @@ class ChichilationsCrawler(WordPressComBlogTemplate):
 
     # -- template hooks ------------------------------------------------ #
 
-    def novel_key(self, post: dict) -> str | None:
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         """Series title of the post's category, or None for a post outside the novel categories."""
         series = self._series()
         for term in (
@@ -184,7 +186,7 @@ class ChichilationsCrawler(WordPressComBlogTemplate):
                 return f"category={quote(slug)}"
         return super()._novel_term()
 
-    def _posts(self) -> list[dict]:
+    def _posts(self) -> list[dict[str, Any]]:
         posts = super()._posts()
         for post in posts:
             soup = self.make_soup(post.get("content") or "")
@@ -195,7 +197,7 @@ class ChichilationsCrawler(WordPressComBlogTemplate):
             post["content"] = str(soup)
         return posts
 
-    def _is_locked(self, post: dict) -> bool:
+    def _is_locked(self, post: dict[str, Any]) -> bool:
         if super()._is_locked(post):
             return True
         return bool(
@@ -228,7 +230,7 @@ class ChichilationsCrawler(WordPressComBlogTemplate):
             return
         self._parse_header(ec)
 
-    def _parse_header(self, ec) -> None:
+    def _parse_header(self, ec: Any) -> None:
         lines = [
             x.strip() for x in ec.get_text("\n", strip=True).split("\n") if x.strip()
         ]

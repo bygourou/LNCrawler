@@ -1,4 +1,4 @@
-from collections.abc import Generator
+from collections.abc import Generator, Iterable
 
 from bs4 import Tag
 
@@ -34,6 +34,7 @@ class OptionalVolumeBrowserTemplate(GeneralBrowserTemplate, OptionalVolumeSoupTe
 
         chap_id = 0
         parent = self.browser.soup.select_one("html")
+        assert parent is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         for tag in self.select_chapter_tags_in_browser(parent):
             if not isinstance(tag, Tag):
                 continue
@@ -41,7 +42,7 @@ class OptionalVolumeBrowserTemplate(GeneralBrowserTemplate, OptionalVolumeSoupTe
             item = self.parse_chapter_item_in_browser(tag, chap_id, None)
             yield item
 
-    def select_volume_tags_in_browser(self) -> Generator[Tag]:
+    def select_volume_tags_in_browser(self) -> Iterable[Tag]:
         """Select volume list item tags from the browser"""
         return self.select_volume_tags(self.browser.soup)
 
@@ -49,10 +50,12 @@ class OptionalVolumeBrowserTemplate(GeneralBrowserTemplate, OptionalVolumeSoupTe
         """Parse a single volume from volume list item tag from the browser"""
         return self.parse_volume_item(tag, id)
 
-    def select_chapter_tags_in_browser(self, tag: Tag) -> Generator[Tag]:
+    def select_chapter_tags_in_browser(self, tag: Tag) -> Iterable[Tag]:
         """Select chapter list item tags from volume tag from the browser"""
         return self.select_chapter_tags(tag)
 
-    def parse_chapter_item_in_browser(self, tag: Tag, id: int, vol: Volume) -> Chapter:
+    def parse_chapter_item_in_browser(
+        self, tag: Tag, id: int, vol: Volume | None
+    ) -> Chapter:
         """Parse a single chapter from chapter list item tag from the browser"""
         return self.parse_chapter_item(tag, id, vol)

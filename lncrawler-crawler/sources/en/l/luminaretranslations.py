@@ -14,7 +14,10 @@ Rows carrying a lock marker are skipped and counted in the log.
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus
+
+from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -33,14 +36,14 @@ _ILLUSTRATION_RE = re.compile(r"illustration", re.IGNORECASE)
 
 
 class LuminaretranslationsCrawler(Crawler):
-    base_url = ["https://luminaretranslations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://luminaretranslations.com/"]
     language = "en"
 
     # -- helpers ------------------------------------------------------- #
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._manga_term_ids: set | None = None
+        self._manga_term_ids: set[Any] | None = None
 
     def _terms(self, taxonomy: str) -> dict[int, str]:
         data = self.get_json(
@@ -48,7 +51,7 @@ class LuminaretranslationsCrawler(Crawler):
         )
         return {t["id"]: unescape(t.get("name") or "").strip() for t in data}
 
-    def _manga_ids(self) -> set:
+    def _manga_ids(self) -> set[Any]:
         if self._manga_term_ids is None:
             types = self._terms("series_type")
             self._manga_term_ids = {
@@ -56,8 +59,8 @@ class LuminaretranslationsCrawler(Crawler):
             }
         return self._manga_term_ids
 
-    def _series_records(self, query: str = "") -> list[dict]:
-        records: list[dict] = []
+    def _series_records(self, query: str = "") -> list[dict[str, Any]]:
+        records: list[dict[str, Any]] = []
         manga = self._manga_ids()
         for page in range(1, _MAX_CATALOG_PAGES + 1):
             data = self.get_json(
@@ -78,7 +81,7 @@ class LuminaretranslationsCrawler(Crawler):
             raise LNException(f"Series list exceeds {_MAX_CATALOG_PAGES} pages")
         return records
 
-    def _to_result(self, rec: dict) -> SearchResult:
+    def _to_result(self, rec: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=unescape(rec["title"]["rendered"]).strip()
             if isinstance(rec.get("title"), dict)
@@ -108,7 +111,7 @@ class LuminaretranslationsCrawler(Crawler):
         if title:
             self.novel_title = title.get_text(" ", strip=True)
 
-        facts = {}
+        facts: dict[str, Any] = {}
         facts_el = soup.select_one(".series-side .facts")
         if facts_el:
             text = re.sub(r"\s+", " ", facts_el.get_text(" ", strip=True))
@@ -141,7 +144,7 @@ class LuminaretranslationsCrawler(Crawler):
         else:
             desc = soup.select_one('meta[name="description"]')
             if desc and desc.get("content"):
-                self.novel_synopsis = unescape(desc["content"]).strip()
+                self.novel_synopsis = unescape(str(desc["content"])).strip()
 
         volumes: list[Volume] = []
         seen = set()
@@ -162,7 +165,7 @@ class LuminaretranslationsCrawler(Crawler):
                     locked += 1
                     continue
                 title_el = link.select_one(".ttl")
-                title = (title_el or link).get_text(" ", strip=True)
+                title = cast(Tag, (title_el or link).get_text(" ", strip=True))
                 if _ILLUSTRATION_RE.search(title):
                     continue
                 url = self.absolute_url(link["href"])
@@ -180,11 +183,14 @@ class LuminaretranslationsCrawler(Crawler):
                     )
                     volume_used = True
                 self.chapters.append(
-                    Chapter(
-                        id=len(self.chapters) + 1,
-                        url=url,
-                        title=title,
-                        volume=volume_id,
+                    str(
+                        Chapter(
+                            id=len(self.chapters) + 1,
+                            url=url,
+                            title=title,
+                            volume=volume_id,
+                        )
+                        or ""
                     )
                 )
 

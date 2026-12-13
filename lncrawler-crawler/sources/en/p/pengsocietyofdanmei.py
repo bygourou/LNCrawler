@@ -12,7 +12,11 @@ R18 novels are listed on the site's R18 page: they are marked as adult.
 
 import logging
 import re
+from itertools import pairwise
+from typing import Any, ClassVar
 from urllib.parse import quote, urlparse
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
@@ -75,13 +79,13 @@ def _clean_space(s: str) -> str:
 
 
 class PengSocietyOfDanmeiCrawler(WordPressComBlogTemplate):
-    base_url = ["https://pengsocietyofdanmei.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://pengsocietyofdanmei.wordpress.com/"]
     language = "en"
 
     def initialize(self) -> None:
         super().initialize()
         self._catalog_cache: list[SearchResult] | None = None
-        self._r18: set | None = None
+        self._r18: set[Any] | None = None
 
     # -- site structure ------------------------------------------------ #
 
@@ -91,7 +95,7 @@ class PengSocietyOfDanmeiCrawler(WordPressComBlogTemplate):
         out: list[tuple[str, str]] = []
         seen = set()
         for a in self.get_soup(self.home_url).select("a[href]"):
-            href = a["href"].split("?")[0].split("#")[0].rstrip("/")
+            href = str(a["href"]).split("?")[0].split("#")[0].rstrip("/")
             if not href.startswith(base + "/") or href.count("/") != 3:
                 continue
             slug = href.rsplit("/", 1)[-1]
@@ -124,11 +128,11 @@ class PengSocietyOfDanmeiCrawler(WordPressComBlogTemplate):
                 handle = (data.get("meta") or {}).get("next_page")
                 if not handle or not batch:
                     break
-        except Exception as e:  # the menu still gives the series it links
+        except Exception as e:  # the menu still gives the series it links  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.warning("Pages list not read: %s", e)
         return out
 
-    def _r18_slugs(self) -> set:
+    def _r18_slugs(self) -> set[Any]:
         if self._r18 is None:
             base = self.home_url.rstrip("/")
             self._r18 = set()
@@ -138,14 +142,14 @@ class PengSocietyOfDanmeiCrawler(WordPressComBlogTemplate):
                     "div.entry-content"
                 )
                 for a in root.select("a[href]") if root else []:
-                    href = a["href"].split("?")[0].split("#")[0].rstrip("/")
+                    href = str(a["href"]).split("?")[0].split("#")[0].rstrip("/")
                     if href.startswith(base + "/") and href.count("/") == 3:
                         self._r18.add(href.rsplit("/", 1)[-1])
-            except Exception as e:  # the adult flag is optional
+            except Exception as e:  # the adult flag is optional  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.warning("No R18 page: %s", e)
         return self._r18
 
-    def _chapter_links(self, soup) -> list[tuple[str, str]]:
+    def _chapter_links(self, soup: BeautifulSoup) -> list[tuple[str, str]]:
         """(url, label) of the chapter posts a series page lists after its "Chapters" heading."""
         base = self.home_url.rstrip("/")
         head = None
@@ -159,7 +163,7 @@ class PengSocietyOfDanmeiCrawler(WordPressComBlogTemplate):
         out: list[tuple[str, str]] = []
         seen = set()
         for a in anchors:
-            href = a["href"].split("?")[0].split("#")[0].rstrip("/")
+            href = str(a["href"]).split("?")[0].split("#")[0].rstrip("/")
             if (
                 not href.startswith(base + "/")
                 or href.count("/") <= 3
@@ -173,10 +177,12 @@ class PengSocietyOfDanmeiCrawler(WordPressComBlogTemplate):
             out.append((href + "/", label))
         return out
 
-    def _series_info(self, url: str):
+    def _series_info(self, url: str) -> tuple[Any, ...]:
         soup = self.get_soup(url)
         meta = soup.select_one("meta[property='og:title']")
-        title = _clean_space(meta["content"]) if meta and meta.get("content") else ""
+        title = (
+            _clean_space(str(meta["content"])) if meta and meta.get("content") else ""
+        )
         title = _SITE_SUFFIX.sub("", title) or _clean_space(
             soup.title.get_text() if soup.title else ""
         )
@@ -193,7 +199,7 @@ class PengSocietyOfDanmeiCrawler(WordPressComBlogTemplate):
             url = f"{base}/{slug}/"
             try:
                 soup, title = self._series_info(url)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.warning("Series page %s not read: %s", url, e)
                 continue
             if not self._chapter_links(soup):
@@ -232,7 +238,7 @@ class PengSocietyOfDanmeiCrawler(WordPressComBlogTemplate):
         ]
         text = " ".join(lines)
         author = ""
-        for prev, nxt in zip(lines, lines[1:]):
+        for prev, nxt in pairwise(lines):
             if (
                 _AUTHOR_LINE.match(prev)
                 and len(nxt) <= 80

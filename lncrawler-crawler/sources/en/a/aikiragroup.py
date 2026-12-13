@@ -8,9 +8,10 @@ chapter are cut.
 """
 
 import re
+from typing import Any, ClassVar
 from urllib.parse import unquote, urlparse
 
-from lncrawl.models import SearchResult
+from lncrawl.models import Chapter, SearchResult
 from lncrawl.templates.wpcom_api import WordPressComBlogTemplate
 
 _SITE = "aikiragroup.wordpress.com"
@@ -30,15 +31,15 @@ def _cut(html: str) -> str:
 
 
 class AikiraGroupCrawler(WordPressComBlogTemplate):
-    base_url = ["https://aikiragroup.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://aikiragroup.wordpress.com/"]
     language = "en"
 
-    def _categories(self):
+    def _categories(self) -> Any:
         url = f"https://public-api.wordpress.com/rest/v1.1/sites/{_SITE}/categories?number=100"
         return self.get_json(url).get("categories") or []
 
     @staticmethod
-    def _is_novel(cat: dict) -> bool:
+    def _is_novel(cat: dict[str, Any]) -> bool:
         name = (cat.get("name") or "").strip()
         return bool(name) and not _NON_NOVEL.match(name)
 
@@ -51,7 +52,7 @@ class AikiraGroupCrawler(WordPressComBlogTemplate):
         ]
         return unquote(segs[-1]) if len(segs) >= 2 and segs[-2] == "category" else None
 
-    def novel_key(self, post):
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         if _NON_CHAPTER.match((post.get("title") or "").strip()):
             return None
         # The category slug: the base class matches it against the novel URL.
@@ -64,7 +65,7 @@ class AikiraGroupCrawler(WordPressComBlogTemplate):
                 return unquote(c["slug"])
         return unquote(cats[0]["slug"])
 
-    def _is_locked(self, post) -> bool:
+    def _is_locked(self, post: dict[str, Any]) -> bool:
         if super()._is_locked(post):
             return True
         # An image-only chapter has no text: skipped like a locked one.
@@ -72,7 +73,7 @@ class AikiraGroupCrawler(WordPressComBlogTemplate):
             self.make_soup(post.get("content") or "").get_text(" ", strip=True)
         ).strip()
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         body = super().download_chapter_body(chapter)
         root = self.make_soup(_cut(body)).body if body else None
         if root is None:
@@ -82,7 +83,7 @@ class AikiraGroupCrawler(WordPressComBlogTemplate):
                 el.decompose()
         return "".join(str(el) for el in root.contents)
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         rows = [
             c
             for c in self._categories()

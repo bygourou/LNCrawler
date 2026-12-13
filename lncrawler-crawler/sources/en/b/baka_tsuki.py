@@ -1,10 +1,12 @@
-import logging
+import logging  # noqa: I001 -- see code
 import re
 from collections import Counter
+from typing import Any, cast
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import SearchResult, Volume
+from lncrawl.models import Chapter, SearchResult, Volume
+from bs4 import Tag
 
 logger = logging.getLogger(__name__)
 
@@ -68,12 +70,12 @@ class BakaTsukiCrawler(Crawler):
     language = "en"
     version = 2
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         data = self.get_json(
             f"{API}?action=query&list=search&srnamespace=0&srlimit=20"
             f"&format=json&srsearch={query.replace(' ', '%20')}"
         )
-        results = []
+        results: list[SearchResult] = []
         for item in data.get("query", {}).get("search", []):
             title = item["title"]
             if ":" in title:
@@ -87,12 +89,12 @@ class BakaTsukiCrawler(Crawler):
             )
         return results[:10]
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         data = self.get_json(
             f"{API}?action=query&list=querypage&qppage=Mostlinked"
             f"&qplimit=500&format=json"
         )
-        results = []
+        results: list[SearchResult] = []
         for item in data.get("query", {}).get("querypage", {}).get("results", []):
             title = item.get("title", "")
             if item.get("ns") != 0 or ":" in title:
@@ -113,10 +115,13 @@ class BakaTsukiCrawler(Crawler):
 
     def read_novel_info(self) -> None:
         self.novel_edition = "Light Novel"
-        soup = self.get_soup(self.novel_url)
-        self.novel_title = soup.select_one("h1.firstHeading").get_text(strip=True)
+        soup = cast(Tag, self.get_soup(self.novel_url))
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        self.novel_title = cast(Tag, soup.select_one("h1.firstHeading")).get_text(
+            strip=True
+        )
 
-        content = soup.select_one(".mw-parser-output")
+        content = cast(Tag, soup.select_one(".mw-parser-output"))
         text = content.get_text(" ", strip=True)
         author = re.search(r"Author:\s*([^\n]+?)(?:\s{2,}|Illustrator:|Genres|$)", text)
         if author:
@@ -132,7 +137,7 @@ class BakaTsukiCrawler(Crawler):
             if img and img.get("src"):
                 self.novel_cover = self.absolute_url(img["src"])
 
-        first_paras = []
+        first_paras: list[Any] = []
         for p in content.select("p"):
             line = p.get_text(" ", strip=True)
             if not line or line.startswith("This project has been updated"):
@@ -149,7 +154,7 @@ class BakaTsukiCrawler(Crawler):
 
         self._read_volumes(content)
 
-    def _link_target(self, a):
+    def _link_target(self, a: Any) -> None:
         """Page title behind a wiki link, or None for external, redlink and namespace links."""
         href = a.get("href") or ""
         if "title=" not in href or "action=" in href:
@@ -160,9 +165,9 @@ class BakaTsukiCrawler(Crawler):
             return None
         return target
 
-    def _project_links(self, links, project_ns):
+    def _project_links(self, links: Any, project_ns: Any) -> Any:
         """(label, url) of links to pages under the project's own prefix, minus galleries."""
-        picked = []
+        picked: list[Any] = []
         for a in links:
             target = self._link_target(a)
             if not target or target.split(":", 1)[0] != project_ns:
@@ -175,16 +180,16 @@ class BakaTsukiCrawler(Crawler):
             picked.append((label, self._page_url(target)))
         return picked
 
-    def _read_volumes(self, content) -> None:
+    def _read_volumes(self, content: Any) -> None:
         # Each h3 is a volume; its chapter links sit in the sibling blocks before the next heading.
         # h3s under project notes (translation guidelines, staff, updates) are not volumes.
-        sections = []
+        sections: list[Any] = []
         for heading in content.find_all("h3"):
             parent_h2 = heading.find_previous("h2")
             h2_text = parent_h2.get_text(" ", strip=True).lower() if parent_h2 else ""
             if h2_text.startswith(_NOTE_SECTIONS):
                 continue
-            nodes = []
+            nodes: list[Any] = []
             node = heading.find_next_sibling()
             while node is not None and node.name not in ("h2", "h3"):
                 nodes.append(node)
@@ -200,11 +205,11 @@ class BakaTsukiCrawler(Crawler):
             return
         project_ns = counts.most_common(1)[0][0]
 
-        volumes = []
+        volumes: list[Any] = []
         seen = set()
         for heading, nodes in sections:
             links = [a for node in nodes for a in node.find_all("a", href=True)]
-            chapters = []
+            chapters: list[Any] = []
             for label, url in self._project_links(links, project_ns):
                 if url in seen:
                     continue
@@ -225,7 +230,7 @@ class BakaTsukiCrawler(Crawler):
                 if url not in seen:
                     seen.add(url)
                     self.chapters.append(
-                        {"id": len(self.chapters) + 1, "title": label, "url": url}
+                        Chapter(id=len(self.chapters) + 1, title=label, url=url)
                     )
             return
 
@@ -234,15 +239,12 @@ class BakaTsukiCrawler(Crawler):
             self.volumes.append(Volume(id=vol_id, title=title, cover_url=cover))
             for label, url in chapters:
                 self.chapters.append(
-                    {
-                        "id": len(self.chapters) + 1,
-                        "title": label,
-                        "url": url,
-                        "volume": vol_id,
-                    }
+                    Chapter(
+                        id=len(self.chapters) + 1, title=label, url=url, volume=vol_id
+                    )
                 )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         body = soup.select_one(".mw-parser-output")
         if body is None:
@@ -265,7 +267,7 @@ class BakaTsukiCrawler(Crawler):
                     while node:
                         nxt = node.find_next_sibling()
                         node.decompose()
-                        node = nxt
+                        node = cast(Tag, nxt)
                     break
         self.cleaner.clean_contents(body)
         return str(body)

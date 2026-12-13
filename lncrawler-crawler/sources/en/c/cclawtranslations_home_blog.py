@@ -14,6 +14,7 @@ Licensed and dropped projects are not listed: their pages carry no readable TOC.
 import logging
 import re
 import time
+from typing import Any, ClassVar
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -29,7 +30,9 @@ _BOILERPLATE_RE = re.compile(
 # The project lists change rarely; one hour keeps a batch download from
 # re-reading them for every novel (each novel gets a new crawler instance).
 _PROJECT_CACHE_TTL = 3600.0
-_project_cache: dict[str, tuple] = {}  # home_url -> (monotonic time, project map)
+_project_cache: dict[
+    str, tuple[Any, ...]
+] = {}  # home_url -> (monotonic time, project map)
 _LISTS = (
     ("ongoing-projects/", NovelStatus.ongoing),
     ("completed-projects/", NovelStatus.completed),
@@ -37,7 +40,7 @@ _LISTS = (
 
 
 class CclawTranslationsCrawler(Crawler):
-    base_url = ["https://cclawtranslations.home.blog/"]
+    base_url: ClassVar[str | list[str]] = ["https://cclawtranslations.home.blog/"]
     language = "en"
 
     # -- helpers ------------------------------------------------------- #
@@ -45,17 +48,17 @@ class CclawTranslationsCrawler(Crawler):
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _project_lists(self) -> dict[str, tuple]:
+    def _project_lists(self) -> dict[str, tuple[Any, ...]]:
         """Map each project TOC URL to (status, title), read from the project pages."""
         hit = _project_cache.get(self.home_url)
         if hit and time.monotonic() - hit[0] < _PROJECT_CACHE_TTL:
             return hit[1]
 
-        found: dict[str, tuple] = {}
+        found: dict[str, tuple[Any, ...]] = {}
         for path, status in _LISTS:
             soup = self.get_soup(f"{self.home_url}{path}")
             for a in soup.select("a[href]"):
-                href = a["href"].split("?")[0]
+                href = str(a["href"]).split("?")[0]
                 if href.endswith("-toc/") and href.startswith(self.home_url):
                     text = a.get_text(" ", strip=True)
                     # An image link has no text; keep the first titled link instead.
@@ -127,7 +130,7 @@ class CclawTranslationsCrawler(Crawler):
                 continue
             if el.name != "a" or not el.get("href"):
                 continue
-            href = el["href"].split("?")[0]
+            href = str(el["href"]).split("?")[0]
             text = el.get_text(" ", strip=True)
             if "cclawtranslations.home.blog/20" not in href or _SKIP_TITLE_RE.match(
                 text

@@ -10,6 +10,7 @@
 """
 
 import logging
+from typing import Any, ClassVar
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -27,14 +28,17 @@ _STATUS = {
 
 
 class GreenzCrawler(Crawler):
-    base_url = ["https://greenz.com/", "https://www.greenz.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://greenz.com/",
+        "https://www.greenz.com/",
+    ]
     language = "en"
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._catalog_cache: list[dict] = []
+        self._catalog_cache: list[dict[str, Any]] = []
 
-    def _catalog(self) -> list[dict]:
+    def _catalog(self) -> list[dict[str, Any]]:
         if not self._catalog_cache:
             for page in range(1, 6):
                 data = self.get_json(f"{_API}/novels?page={page}&limit=100")["data"]
@@ -45,11 +49,11 @@ class GreenzCrawler(Crawler):
             raise LNException("Greenz catalog is empty")
         return self._catalog_cache
 
-    def _cover(self, novel: dict) -> str:
+    def _cover(self, novel: dict[str, Any]) -> str:
         cover = (novel.get("cover") or {}).get("url")
         return f"{_SITE}{cover}" if cover else None
 
-    def _result(self, novel: dict) -> SearchResult:
+    def _result(self, novel: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=novel["name"].strip(),
             url=f"{_SITE}/novels/{novel['slug']}",
@@ -92,7 +96,7 @@ class GreenzCrawler(Crawler):
             if t.get("name")
         ]
 
-        rows: list[dict] = []
+        rows: list[dict[str, Any]] = []
         for page in range(1, 21):
             data = self.get_json(
                 f"{_API}/chapters?novelId={novel['id']}&page={page}&limit=100"

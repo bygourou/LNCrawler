@@ -19,10 +19,11 @@ heading that repeats the chapter title (the downloader adds its own).
 
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from lncrawl.core.exeptions import LNException
-from lncrawl.models import NovelStatus
+from lncrawl.models import Chapter, NovelStatus
 from lncrawl.templates.blogger import BloggerLabelTemplate
 
 logger = logging.getLogger(__name__)
@@ -32,7 +33,7 @@ _NOT_TAGS = {"chapter", "project", "series", "cn", "wn", "completed", "ongoing",
 
 
 class CharviNovelCrawler(BloggerLabelTemplate):
-    base_url = ["https://charvi-novel.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://charvi-novel.blogspot.com/"]
     language = "en"
     locked_re = re.compile(
         r"set to be released|Get instant access to all chapters|This chapter is locked",
@@ -45,7 +46,7 @@ class CharviNovelCrawler(BloggerLabelTemplate):
         self._scans = {}
         self._info_titles = None
 
-    def list_labels(self):
+    def list_labels(self) -> list[Any]:
         """Novel labels: the labels that have an info record, a post titled with
         the label. Genre, status, rating and group labels have no such post."""
         if self._info_titles is None:
@@ -72,7 +73,7 @@ class CharviNovelCrawler(BloggerLabelTemplate):
             if re.sub(r"[^a-z0-9]+", "", t.lower()) in self._info_titles
         ]
 
-    def _scan(self, label: str) -> dict:
+    def _scan(self, label: str) -> dict[str, Any]:
         """One full-content feed walk per label: total posts, locked post URLs
         and the info record (the post titled as the novel). Cached per label."""
         if label in self._scans:
@@ -104,7 +105,7 @@ class CharviNovelCrawler(BloggerLabelTemplate):
         self._scans[label] = scan
         return scan
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         """The template's body without a leading heading that repeats the title."""
         soup = self.make_soup(super().download_chapter_body(chapter))
         core = re.sub(r"\s*\(.*\)$", "", chapter.title.strip())
@@ -179,7 +180,7 @@ class CharviNovelCrawler(BloggerLabelTemplate):
                     self.novel_author = author
         cover = soup.select_one("#chapters img[src*='googleusercontent']")
         if cover:
-            self.novel_cover = cover["src"]
+            self.novel_cover = str(cover["src"] or "")
         blurb = soup.select("#synopsis p")
         self.novel_synopsis = "\n".join(
             t for t in (p.get_text(" ", strip=True) for p in blurb) if t

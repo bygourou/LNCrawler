@@ -1,9 +1,12 @@
 import json
 import logging
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
 
+from bs4 import BeautifulSoup
+
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
 ajax_url = "https://jaomix.ru/wp-admin/admin-ajax.php"
@@ -12,7 +15,7 @@ MAX_EMPTY_TOC_PAGES = 3
 
 
 class JaomixCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://jaomix.ru/",
     ]
 
@@ -21,7 +24,7 @@ class JaomixCrawler(Crawler):
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.base_url[0]}?searchrn={quote_plus(query)}")
         return [
             {
@@ -32,8 +35,8 @@ class JaomixCrawler(Crawler):
             for a in soup.select(".img-home a[title][href]")
         ][:10]
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(f"{self.home_url}?sortby=count&gpage={page}")
@@ -42,7 +45,9 @@ class JaomixCrawler(Crawler):
                 break
             for a in items:
                 results.append(
-                    SearchResult(title=a["title"], url=self.absolute_url(a["href"]))
+                    str(
+                        SearchResult(title=a["title"], url=self.absolute_url(a["href"]))
+                    )
                 )
             page += 1
             if page > 500:
@@ -101,15 +106,9 @@ class JaomixCrawler(Crawler):
         for url, title in reversed(self._collect_chapters(soup)):
             chap_id = 1 + len(self.chapters)
 
-            self.chapters.append(
-                {
-                    "id": chap_id,
-                    "title": title,
-                    "url": url,
-                }
-            )
+            self.chapters.append(Chapter(id=chap_id, title=title, url=url))
 
-    def _collect_chapters(self, soup):
+    def _collect_chapters(self, soup: BeautifulSoup) -> Any:
         """Return (url, title) pairs of the whole TOC, newest first.
 
         The novel page only shows the newest block of 50 chapters. The TOC
@@ -117,9 +116,9 @@ class JaomixCrawler(Crawler):
         admin-ajax, which needs the novel page as Referer.
         """
         pages = [
-            o["value"].strip()
+            str(o["value"]).strip()
             for o in soup.select("select.sel-toc option[value]")
-            if o["value"].strip() not in ("", "0")
+            if str(o["value"]).strip() not in ("", "0")
         ]
         if not pages:
             pages = None  # no TOC select: the novel page itself is the list
@@ -130,7 +129,7 @@ class JaomixCrawler(Crawler):
             pages = pages[:MAX_TOC_PAGES]
 
         blocks = pages or [None]
-        found = []
+        found: list[Any] = []
         seen = set()
         empty_streak = 0
         for index, page in enumerate(blocks):
@@ -167,13 +166,13 @@ class JaomixCrawler(Crawler):
                 break
         return found
 
-    def _chapter_links(self, soup):
+    def _chapter_links(self, soup: BeautifulSoup) -> list[Any]:
         return [
             (self.absolute_url(a["href"]), a.text.strip())
             for a in soup.select(".flex-dow-txt a[href]")
         ]
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         contents = soup.select_one(".entry-content .entry") or soup.select_one(".entry")
         return self.cleaner.extract_contents(contents)

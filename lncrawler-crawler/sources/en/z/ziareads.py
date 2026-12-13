@@ -19,6 +19,7 @@ import logging
 import re
 from difflib import SequenceMatcher
 from html import unescape
+from typing import Any, ClassVar
 
 from lncrawl.models import NovelStatus, SearchResult
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -96,8 +97,8 @@ def _same_title(a: str, b: str) -> bool:
 
 
 class ZiaReads(WPCategoryTemplate):
-    base_url = ["https://ziareads.com/"]
-    excluded_categories = {"completed", "ongoing"}
+    base_url: ClassVar[str | list[str]] = ["https://ziareads.com/"]
+    excluded_categories: ClassVar[set[str]] = {"completed", "ongoing"}
 
     def initialize(self) -> None:
         super().initialize()
@@ -112,19 +113,19 @@ class ZiaReads(WPCategoryTemplate):
             }
         )
 
-    def _cat_result(self, c: dict) -> SearchResult:
+    def _cat_result(self, c: dict[str, Any]) -> SearchResult:
         res = super()._cat_result(c)
         res.title = _strip_abbr(res.title)
         return res
 
-    def _novel_page(self, name: str) -> tuple | None:
+    def _novel_page(self, name: str) -> tuple[Any, ...] | None:
         """(url, title) of the dated novel post listed on /projects/."""
         soup = self.get_soup(f"{self.home_url}projects/")
         for a in soup.select("a[href]"):
             href = a["href"]
             title = a.get_text(strip=True)
             if (
-                not re.search(r"ziareads\.com/\d{4}/\d{2}/\d{2}/", href)
+                not re.search(r"ziareads\.com/\d{4}/\d{2}/\d{2}/", str(href))
                 or not title
                 or title == "More…"
             ):
@@ -133,7 +134,7 @@ class ZiaReads(WPCategoryTemplate):
                 return href, title
         return None
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         self.novel_title = _strip_abbr(self.novel_title)
         found = self._novel_page(self.novel_title)
         if not found:
@@ -151,12 +152,12 @@ class ZiaReads(WPCategoryTemplate):
             (
                 i.get("src", "")
                 for i in el.select("img")
-                if "cover" in i.get("src", "").lower()
+                if "cover" in str(i.get("src", "") or "").lower()
             ),
             "",
         )
         if cover:
-            self.novel_cover = cover
+            self.novel_cover = str(cover or "")
 
         author = sec.get("author", "")
         if author:

@@ -16,7 +16,10 @@ import re
 import time
 from datetime import timedelta
 from html import unescape
+from typing import Any
 from urllib.parse import urlparse
+
+from bs4 import Tag
 
 from lncrawl.core.catalog_cache import cached_catalog
 from lncrawl.core.crawler import Crawler
@@ -53,12 +56,12 @@ class LinovelibCrawler(Crawler):
         # Rank pages are spaced out: bursts get the IP flagged.
         self.init_executor(ratelimit=1)
 
-    def _download_all_novels(self) -> list[dict]:
-        novels: list[dict] = []
+    def _download_all_novels(self) -> list[dict[str, Any]]:
+        novels: list[dict[str, Any]] = []
         seen = set()
         for page in range(1, MAX_RANK_PAGES + 1):
             if page > 1:
-                time.sleep(random.uniform(1.0, 2.5))
+                time.sleep(random.uniform(1.0, 2.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
             resp = self.get_response(self.absolute_url(_RANK_URL.format(page=page)))
             if any(marker in resp.text[:4096] for marker in _CHALLENGE_MARKERS):
                 raise LNException(
@@ -99,7 +102,7 @@ class LinovelibCrawler(Crawler):
             )
         return novels
 
-    def _fetch_all_novels(self, build: bool = False) -> list[dict]:
+    def _fetch_all_novels(self, build: bool = False) -> list[dict[str, Any]]:
         return cached_catalog(
             "linovelib_catalog",
             self._download_all_novels,
@@ -128,7 +131,7 @@ class LinovelibCrawler(Crawler):
                     break
         return results
 
-    def _cover(self, link) -> str | None:
+    def _cover(self, link: Tag) -> str | None:
         """Real cover of the rank row holding ``link``; ``src`` is a placeholder svg."""
         row = link.find_parent(class_="rank_d_list")
         img = row.select_one(".rank_d_book_img img") if row else None
@@ -136,8 +139,8 @@ class LinovelibCrawler(Crawler):
             return None
         return self.absolute_url(img["data-original"])
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         seen = set()
         page = 1
         while len(results) < offset + limit and page <= MAX_RANK_PAGES:
@@ -189,7 +192,7 @@ class LinovelibCrawler(Crawler):
             if src:
                 self.novel_cover = self.absolute_url(src)
 
-        paragraphs = []
+        paragraphs: list[Any] = []
         for p in soup.select(".book-dec.Jbook-dec p"):
             text = p.get_text(" ", strip=True)
             if text.startswith("别名："):
@@ -238,7 +241,7 @@ class LinovelibCrawler(Crawler):
 
             for a in vol_block.select("ul.chapter-list li a[href]"):
                 href = a["href"]
-                if not re.search(r"/novel/\d+/\d+\.html$", href):
+                if not re.search(r"/novel/\d+/\d+\.html$", str(href)):
                     continue
                 url = self.absolute_url(href)
                 if url in seen:

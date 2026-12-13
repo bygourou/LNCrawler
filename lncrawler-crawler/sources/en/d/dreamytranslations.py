@@ -11,6 +11,7 @@ excerpts, so no chapter is skipped.
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar
 
 from bs4 import BeautifulSoup
 
@@ -28,11 +29,11 @@ _FIELD_RE = re.compile(r"^(Raw Title|Author|Tags)\s*[:︰：]\s*(.*)$", re.IGNOR
 
 
 class DreamyTranslationsCrawler(WPCategoryTemplate):
-    base_url = ["https://dreamytranslations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://dreamytranslations.com/"]
     language = "en"
     has_mtl = False
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         self.status = NovelStatus.unknown  # the site shows no status
         desc = cat.get("description") or ""
         if not desc:

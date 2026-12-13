@@ -11,12 +11,13 @@ Catalog: WordPress.com categories with posts (search and browse, read live).
 
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import unquote
 
 from slugify import slugify
 
 from lncrawl.core import body_migrations
-from lncrawl.models import NovelStatus
+from lncrawl.models import Chapter, NovelStatus
 from lncrawl.templates.wpcom_api import (
     WordPressComBlogTemplate,
     WordPressComCatalogMixin,
@@ -54,20 +55,22 @@ def _strip_promo(body: str) -> str:
 
 
 class WeavingADreamCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
-    base_url = ["https://weavingadreaminadream.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://weavingadreaminadream.wordpress.com/"
+    ]
     language = "en"
     category_fallback = True
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         return _strip_promo(super().download_chapter_body(chapter))
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return _strip_promo(body)
 
-    def novel_key(self, post: dict):
-        # The post's first category that is a novel (the template's default bucket is skipped).
+    def novel_key(self, post: dict[str, Any]):
+        # The post's first category that is a novel (the template's default bucket is skipped) -> str | None -> str | None.
         for slug, term in (post.get("categories") or {}).items():
             if term.get("name") and not self.non_novel_re.match(slug):
                 return term["name"]
@@ -78,14 +81,14 @@ class WeavingADreamCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         No match, or more than one, means no novel page."""
         try:
             links = self.get_soup(f"{self.home_url}novels/").select("a[href]")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.info("No /novels/ page: %s", e)
             return None
         base = self.home_url.rstrip("/")
         keys = {slug, slugify(self.novel_title)} - {""}
         hits = set()
         for a in links:
-            href = a["href"].split("?")[0].split("#")[0].rstrip("/")
+            href = str(a["href"]).split("?")[0].split("#")[0].rstrip("/")
             if (
                 not href.startswith(base + "/")
                 or "/category/" in href
@@ -107,7 +110,7 @@ class WeavingADreamCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             return
         try:
             soup = self.get_soup(page)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.info("No novel page for %s: %s", self.novel_title, e)
             return
         content = soup.select_one("div.entry-content")
@@ -116,13 +119,14 @@ class WeavingADreamCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
 
         # og:image is the cover; the site icon (logo/avatar) is not.
         icons = {
-            link["href"].split("?")[0] for link in soup.select("link[rel~=icon][href]")
+            str(link["href"]).split("?")[0]
+            for link in soup.select("link[rel~=icon][href]")
         }
         og = soup.select_one('meta[property="og:image"]')
-        if og and og.get("content") and og["content"].split("?")[0] not in icons:
-            self.novel_cover = og["content"]
+        if og and og.get("content") and str(og["content"]).split("?")[0] not in icons:
+            self.novel_cover = str(og["content"] or "")
 
-        blurb = []
+        blurb: list[Any] = []
         in_synopsis = False
         first_line = True
         for el in content.find_all(["p", "h2"]):

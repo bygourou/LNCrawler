@@ -13,6 +13,9 @@
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -30,7 +33,7 @@ _STATUS = {
 
 
 class CurspeCrawler(Crawler):
-    base_url = ["https://curspe.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://curspe.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -39,24 +42,26 @@ class CurspeCrawler(Crawler):
             {'[class*="ai-viewport"]', '[class*="ai-insert"]', 'a[href*="/jbm/"]'}
         )
 
-    def _slugs(self) -> list:
+    def _slugs(self) -> list[Any]:
         """Every novel URL from the webnovel sitemap (sorted, de-duplicated)."""
         xml = self.get_response(f"{self.home_url}wp-sitemap-posts-webnovel-1.xml").text
         urls = re.findall(r"https://curspe\.com/novels/[^<\s]+/", xml)
         return sorted(set(urls))
 
-    def search_novel(self, query: str) -> list:
+    def search_novel(self, query: str) -> list[Any]:
         soup = self.get_soup(f"{self.home_url}novels/?s={query}")
         out, seen = [], set()
         for a in soup.select("article h3 a[href]"):
             url = a["href"]
-            if not _NOVEL_RE.fullmatch(url) or url in seen:
+            if not _NOVEL_RE.fullmatch(str(url)) or url in seen:
                 continue
             seen.add(url)
-            out.append(SearchResult(title=unescape(a.get_text(strip=True)), url=url))
+            out.append(
+                str(SearchResult(title=unescape(a.get_text(strip=True)), url=url))
+            )
         return out[:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50) -> list:
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[Any]:
         urls = self._slugs()[offset : offset + limit]
         return [
             SearchResult(
@@ -67,7 +72,7 @@ class CurspeCrawler(Crawler):
 
     # -- novel --------------------------------------------------------- #
 
-    def _meta(self, soup, label: str) -> str:
+    def _meta(self, soup: BeautifulSoup, label: str) -> str:
         for row in soup.select(".wn-meta-row"):
             lab = row.select_one(".wn-meta-label")
             if lab and lab.get_text(strip=True) == label:
@@ -116,7 +121,7 @@ class CurspeCrawler(Crawler):
                 h.get_text(strip=True) if h else item.get("data-title", "")
             ) or f"Chapter {len(seen)}"
             self.chapters.append(
-                Chapter(id=len(self.chapters) + 1, title=name, url=url, volume=1)
+                str(Chapter(id=len(self.chapters) + 1, title=name, url=url, volume=1))
             )
         if not self.chapters and not locked:
             raise LNException(f"No chapter list on {self.novel_url}")

@@ -16,7 +16,10 @@ skipped and counted.
 
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import urlparse
+
+from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -50,12 +53,12 @@ _CHAPTER_LABEL = re.compile(
 )
 
 
-def _text(tag) -> str:
+def _text(tag: Tag) -> str:
     return " ".join(tag.get_text(" ", strip=True).split())
 
 
 class NovelbunCrawler(Crawler):
-    base_url = ["https://novelbun.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://novelbun.com/"]
     language = "en"
     _catalog_cache: list[SearchResult] | None = None
 
@@ -69,7 +72,7 @@ class NovelbunCrawler(Crawler):
         out: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href]"):
-            parts = [s for s in urlparse(a["href"]).path.split("/") if s]
+            parts = [s for s in urlparse(str(a["href"])).path.split("/") if s]
             if len(parts) != 2 or parts[0] != "novels" or parts[1] in seen:
                 continue
             text = _text(a)
@@ -109,10 +112,11 @@ class NovelbunCrawler(Crawler):
         self.novel_title = title
 
         main = soup.select_one("main") or soup.body
+        assert main is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         lines = [
             l.strip() for l in main.get_text("\n", strip=True).split("\n") if l.strip()
         ]
-        fields = {}
+        fields: dict[str, Any] = {}
         for i, line in enumerate(lines[:-1]):
             if not line.endswith(":"):
                 continue
@@ -124,16 +128,20 @@ class NovelbunCrawler(Crawler):
         self.translators = [fields["translator"]] if fields.get("translator") else []
         self.status = _STATUS.get(fields.get("status", "").lower(), NovelStatus.unknown)
 
-        meta = soup.select_one("meta[name='description']")
+        meta = str(soup.select_one("meta[name='description']"))
         self.novel_synopsis = (meta.get("content") or "").strip() if meta else ""
 
         img = next(
-            (i for i in main.select("img") if "cover" in (i.get("alt") or "").lower()),
+            (
+                i
+                for i in main.select("img")
+                if "cover" in (str(i.get("alt") or "")).lower()
+            ),
             None,
         )
         self.novel_cover = self.image_url(img) if img is not None else None
 
-        tags = []
+        tags: list[Any] = []
         for a in main.select("a[href^='/genres/'], a[href^='/tags/']"):
             t = _text(a)
             if t and t not in tags:
@@ -145,10 +153,10 @@ class NovelbunCrawler(Crawler):
         chapters_url = self.novel_url.rstrip("/") + "/chapters/"
         base_path = urlparse(self.novel_url).path.rstrip("/") + "/chapters"
         listing = self.get_soup(chapters_url)
-        entries = []  # (volume, number, url, title)
+        entries: list[Any] = []  # (volume, number, url, title)
         seen = set()
         for a in listing.select("a[href]"):
-            path = urlparse(a["href"]).path.rstrip("/")
+            path = urlparse(str(a["href"])).path.rstrip("/")
             if not path.startswith(base_path + "/") or path in seen:
                 continue
             seen.add(path)
@@ -182,6 +190,7 @@ class NovelbunCrawler(Crawler):
     def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
         main = soup.select_one("main") or soup.body
+        assert main is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         box = max(
             main.find_all("div"),
             key=lambda d: len(d.find_all("p", recursive=False)),

@@ -9,7 +9,10 @@ missing numbers return 404, so only published chapters are listed.
 """
 
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -23,7 +26,7 @@ def _initials(slug: str) -> str:
     return "".join(word[0] for word in slug.split("-") if word)
 
 
-def _chapter_number(url: str, slug: str, home: str, legacy_ok: bool):
+def _chapter_number(url: str, slug: str, home: str, legacy_ok: bool) -> int:
     """Chapter number if url belongs to novel `slug`, else None.
 
     A legacy URL has no slug, so it counts only when `legacy_ok` (the initials are unique in the catalog).
@@ -39,20 +42,20 @@ def _chapter_number(url: str, slug: str, home: str, legacy_ok: bool):
 
 
 class CookiePastaCrawler(Crawler):
-    base_url = ["https://cookiepastatranslations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://cookiepastatranslations.com/"]
     language = "en"
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _cards(self, soup) -> list:
-        out = []
+    def _cards(self, soup: BeautifulSoup) -> list[Any]:
+        out: list[SearchResult] = []
         for a in soup.select("main article a.thumbnail-link-grids"):
-            href = a.get("href", "")
+            href = str(a.get("href", "") or "")
             path = href.replace(self.home_url, "").strip("/")
             if not path or "/" in path or path in NON_NOVEL:
                 continue
-            img = a.find("img")
+            img = str(a.find("img") or "")
             out.append(
                 SearchResult(
                     title=(img.get("alt") if img else "").strip() or path,
@@ -62,10 +65,10 @@ class CookiePastaCrawler(Crawler):
             )
         return out
 
-    def search_novel(self, query: str):
+    def search_novel(self, query: str) -> list[SearchResult]:
         return self._cards(self.get_soup(f"{self.home_url}?s={quote_plus(query)}"))[:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._cards(self.get_soup(f"{self.home_url}novel/"))[
             offset : offset + limit
         ]
@@ -98,7 +101,7 @@ class CookiePastaCrawler(Crawler):
 
         # Chapter table on the novel page (titles) and the sitemap (which has gaps
         # and duplicates, e.g. Portable Space 158-166) are merged by chapter number.
-        titles = {}
+        titles: dict[Any, Any] = {}
         for a in soup.select("div.table-row a.chapter-link"):
             titles[a["href"]] = " ".join(a.get_text(" ", strip=True).split())
         sitemap = self.get_response(self.home_url + "chapter-sitemap.xml").text
@@ -111,7 +114,7 @@ class CookiePastaCrawler(Crawler):
             slug in catalog
             and [_initials(s) for s in catalog].count(_initials(slug)) == 1
         )
-        urls = {}
+        urls: dict[str, Any] = {}
         for loc in list(titles) + re.findall(r"<loc>([^<]+)</loc>", sitemap):
             num = _chapter_number(loc, slug, self.home_url, legacy_ok)
             if num is not None:

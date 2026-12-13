@@ -10,7 +10,9 @@ markers.
 """
 
 import re
+from collections.abc import Sequence
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
 from lncrawl.core.exeptions import LNException
@@ -53,12 +55,12 @@ def _clean_title(title: str) -> str:
     return re.sub(r"\s*(\[[^\]]*\]|\(R\d+\))", "", unescape(title)).strip()
 
 
-def _paragraphs(page) -> list:
+def _paragraphs(page: int) -> list[Any]:
     body = page.select_one("div.entry-content")
     return [p for p in body.find_all("p") if p.get_text(strip=True)] if body else []
 
 
-def _author(paras: list) -> str:
+def _author(paras: list[Any]) -> str:
     texts = [p.get_text(" ", strip=True) for p in paras]
     for i, t in enumerate(texts):
         m = _AUTHOR_RE.match(t)
@@ -68,7 +70,7 @@ def _author(paras: list) -> str:
     return ""
 
 
-def _synopsis(paras: list) -> str:
+def _synopsis(paras: list[Any]) -> str:
     """Paragraphs after "DESCRIPTION:" if present, else the leading prose.
 
     Stops at the first paragraph holding a link (the chapter list or a button).
@@ -99,7 +101,9 @@ def _synopsis(paras: list) -> str:
 
 
 class DaylightScanlationCrawler(WPComHTMLTemplate):
-    base_url = ["https://daylightscanlationcom.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://daylightscanlationcom.wordpress.com/"
+    ]
     language = "en"
     # Chapters are root-level slugs; dated links (share, info posts) are not chapters.
     chapter_link_re = r"^/[^/]+/?$"
@@ -111,13 +115,13 @@ class DaylightScanlationCrawler(WPComHTMLTemplate):
         self.cleaner.bad_text_regex.add(_BOILERPLATE)
         self.cleaner.bad_text_regex.add(_DISCORD)
 
-    def _strip_chrome(self, body) -> None:
+    def _strip_chrome(self, body: str) -> None:
         # The comment widget (replies, "Leave a Reply" form) sits inside the body.
         for el in body.select("#comments, .wp-block-post-comments"):
             el.extract()
         super()._strip_chrome(body)
 
-    def _chapter_href(self, href: str, page_url: str):
+    def _chapter_href(self, href: str | Sequence[str] | None, page_url: str) -> Any:
         # Chapter 1 of some novels is linked as /?page_id=N; the template drops
         # query strings, so keep them for those links only.
         url = self.absolute_url(href or "", page_url)
@@ -126,7 +130,7 @@ class DaylightScanlationCrawler(WPComHTMLTemplate):
             return url
         return super()._chapter_href(href, page_url)
 
-    def _crawl_novels(self) -> list[dict]:
+    def _crawl_novels(self) -> list[dict[str, Any]]:
         data = self.get_json(
             f"{_API}{self._host}/posts/?number=100&fields=ID,title,URL&order=ASC"
         )
@@ -135,7 +139,7 @@ class DaylightScanlationCrawler(WPComHTMLTemplate):
             raise LNException(f"Incomplete info post list from {self.home_url}")
         return [{"title": _clean_title(p["title"]), "url": p["URL"]} for p in posts]
 
-    def get_soup(self, url: str, **kwargs):
+    def get_soup(self, url: str | Sequence[str] | None, **kwargs: Any):
         # read_novel_info fetches the info post; the template asks for it again.
         if url == self.novel_url and getattr(self, "_info", None) is not None:
             return self._info

@@ -23,9 +23,10 @@ import hashlib
 import logging
 import os
 import re
+from typing import Any
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import SearchResult, Volume
@@ -72,7 +73,7 @@ class CyrisiaCrawler(EpubCrawler):
             csrf = (self.get_json(f"{self.home_url}api/account/csrf") or {}).get(
                 "csrf", ""
             )
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.debug("csrf fetch failed: %s", e)
         headers = {"x-csrf-token": csrf} if csrf else {}
         data = self.post_response(
@@ -90,7 +91,7 @@ class CyrisiaCrawler(EpubCrawler):
     def logout(self) -> None:
         try:
             self.post_response(f"{self.home_url}api/account/logout")
-        except Exception:
+        except Exception:  # noqa: BLE001, S110 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             pass
         self._login_done = False
 
@@ -106,7 +107,7 @@ class CyrisiaCrawler(EpubCrawler):
     # -- search -------------------------------------------------------- #
 
     @staticmethod
-    def _meta_terms(meta: dict | None) -> list[str]:
+    def _meta_terms(meta: dict[str, Any] | None) -> list[str]:
         """Searchable alias/genre/tag terms for one catalog entry."""
         if not meta:
             return []
@@ -122,12 +123,14 @@ class CyrisiaCrawler(EpubCrawler):
         return [term.lower() for term in terms if term]
 
     @staticmethod
-    def _is_mtl(meta: dict | None) -> bool:
+    def _is_mtl(meta: dict[str, Any] | None) -> bool:
         tags = (meta or {}).get("tags") or []
         return any(str(tag).strip().lower() == "mtl" for tag in tags)
 
     @classmethod
-    def _search_rank(cls, name: str, meta: dict | None, query: str) -> int | None:
+    def _search_rank(
+        cls, name: str, meta: dict[str, Any] | None, query: str
+    ) -> int | None:
         query = query.lower()
         name_l = name.lower()
         terms = cls._meta_terms(meta)
@@ -153,28 +156,28 @@ class CyrisiaCrawler(EpubCrawler):
         # the logged-in user's shelf. ``metadata-all`` is that account-independent
         # catalog (names + aliases/genres/tags); ``bookshelf`` is only used to add
         # volume counts and the few series that have no metadata entry.
-        metadata = {}
+        metadata: dict[str, Any] = {}
         try:
             data = self.get_json(f"{self.home_url}api/metadata-all")
             if isinstance(data, dict):
                 metadata = data
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.warning("cyrisia catalog fetch failed: %s", e)
 
-        counts = {}
+        counts: dict[str, Any] = {}
         try:
             shelf = self.get_json(f"{self.home_url}api/bookshelf") or []
             for item in shelf:
                 name = (item.get("name") or "").strip()
                 if name:
                     counts[name] = len(item.get("epubs") or [])
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.debug("cyrisia bookshelf fetch failed: %s", e)
 
         names = list(metadata.keys())
         names.extend(name for name in counts if name not in metadata)
 
-        ranked = []
+        ranked: list[Any] = []
         for name in names:
             # Machine-translated series are flagged in the catalog; keep them out.
             if self._is_mtl(metadata.get(name)):
@@ -184,7 +187,7 @@ class CyrisiaCrawler(EpubCrawler):
                 ranked.append((rank, name))
         ranked.sort(key=lambda item: (item[0], item[1].lower()))
 
-        results = []
+        results: list[SearchResult] = []
         for _rank, name in ranked[:10]:
             count = counts.get(name)
             results.append(
@@ -208,10 +211,10 @@ class CyrisiaCrawler(EpubCrawler):
         segments = [unquote(s) for s in parsed.path.split("/") if s]
         return segments[-1] if segments else ""
 
-    def _parse_series_meta(self, soup) -> None:
+    def _parse_series_meta(self, soup: BeautifulSoup) -> None:
         meta = soup.select_one('meta[property="og:title"]')
         if isinstance(meta, Tag) and meta.get("content"):
-            self.novel_title = meta["content"].strip()
+            self.novel_title = str(meta["content"]).strip()
 
         cover = soup.select_one('meta[property="og:image"]')
         if isinstance(cover, Tag) and cover.get("content"):
@@ -229,13 +232,13 @@ class CyrisiaCrawler(EpubCrawler):
         if not self.novel_synopsis:
             meta = soup.select_one('meta[property="og:description"]')
             if isinstance(meta, Tag) and meta.get("content"):
-                self.novel_synopsis = meta["content"].strip()
+                self.novel_synopsis = str(meta["content"]).strip()
 
     def _parse_series_catalog(self, series_name: str) -> None:
         """Enrich tags/alternate titles from the site's metadata catalog."""
         try:
             catalog = self.get_json(f"{self.home_url}api/metadata-all") or {}
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.debug("cyrisia metadata fetch failed: %s", e)
             return
         meta = catalog.get(series_name)
@@ -265,18 +268,18 @@ class CyrisiaCrawler(EpubCrawler):
                     titles.append(text)
         self.alternative_titles = titles
 
-    def _parse_volumes(self, soup) -> list[tuple[str, str]]:
+    def _parse_volumes(self, soup: BeautifulSoup) -> list[tuple[str, str]]:
         # ``data-epub-url`` sits on the download <button>, not on the reader
         # <a>, and the same volume is repeated in the list and grid views.
         seen = set()
-        volumes = []
+        volumes: list[Any] = []
         for node in soup.select("[data-epub-url]"):
             epub_url = self.absolute_url(node["data-epub-url"])
             if epub_url in seen:
                 continue
             seen.add(epub_url)
             name = (
-                node.get("data-volume-name") or node.get_text(" ", strip=True)
+                str(node.get("data-volume-name") or node.get_text(" ", strip=True))
             ).strip()
             volumes.append((node.get("data-idx"), name, epub_url))
         # preserve the page's own ordering; data-idx is a stable hint
@@ -287,7 +290,7 @@ class CyrisiaCrawler(EpubCrawler):
         return [(name, url) for _idx, name, url in volumes]
 
     @staticmethod
-    def _volume_match(name: str):
+    def _volume_match(name: str) -> Any:
         matches = list(_VOLUME_RE.finditer(name or ""))
         return matches[-1] if matches else None
 
@@ -311,13 +314,13 @@ class CyrisiaCrawler(EpubCrawler):
         Prefer the publisher used by most of the series, then the narrowest
         range, then the first listing.  Unnumbered entries are never dropped.
         """
-        publisher_counts: dict = {}
+        publisher_counts: dict[str, Any] = {}
         for name, _url in volumes:
             bracket = _BRACKET_RE.search(name or "")
             key = bracket.group(0).lower() if bracket else ""
             publisher_counts[key] = publisher_counts.get(key, 0) + 1
 
-        chosen: dict = {}
+        chosen: dict[str, Any] = {}
         unnumbered: list[tuple[int, str, str]] = []
         for index, (name, url) in enumerate(volumes):
             number = cls._volume_number(name)
@@ -340,7 +343,7 @@ class CyrisiaCrawler(EpubCrawler):
     def _volumes_from_catalog(self, series_name: str) -> list[tuple[str, str]]:
         try:
             catalog = self.get_json(f"{self.home_url}api/bookshelf") or []
-        except Exception:
+        except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             return []
         for item in catalog:
             if (item.get("name") or "").strip() == series_name:
@@ -408,7 +411,7 @@ class CyrisiaCrawler(EpubCrawler):
         self.progress = 0
 
         for index, (name, url) in enumerate(volumes, start=1):
-            book_key = "v" + hashlib.md5(url.encode("utf-8")).hexdigest()[:10]
+            book_key = "v" + hashlib.md5(url.encode("utf-8")).hexdigest()[:10]  # noqa: S324 -- non-cryptographic hash used only for file names/fingerprints
             self._volume_urls_by_key[book_key] = url
 
             cover_url = None

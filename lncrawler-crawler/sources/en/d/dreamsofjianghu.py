@@ -29,6 +29,7 @@ import unicodedata
 from collections import Counter
 from datetime import timedelta
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
 
 from lncrawl.core.catalog_cache import cached_catalog
@@ -149,14 +150,17 @@ def _status(text: str) -> NovelStatus:
 
 
 class DreamsOfJiangHuCrawler(WPCategoryTemplate):
-    base_url = ["https://dreamsofjianghu.ca/", "https://wwyxhqc.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://dreamsofjianghu.ca/",
+        "https://wwyxhqc.wordpress.com/",
+    ]
     language = "en"
     has_mtl = False
     is_adult = False
 
     # -- catalog ------------------------------------------------------- #
 
-    def _catalog(self, build: bool = False) -> list[dict]:
+    def _catalog(self, build: bool = False) -> list[dict[str, Any]]:
         return cached_catalog(
             _CATALOG_KEY,
             self._build_catalog,
@@ -168,8 +172,8 @@ class DreamsOfJiangHuCrawler(WPCategoryTemplate):
     def warm_catalog(self) -> int:
         return len(self._catalog(build=True))
 
-    def _build_catalog(self) -> list[dict]:
-        cats = []
+    def _build_catalog(self) -> list[dict[str, Any]]:
+        cats: list[Any] = []
         for cat in self._categories("", 5):
             if (cat.get("count") or 0) < _MIN_CHAPTERS:
                 continue
@@ -183,7 +187,7 @@ class DreamsOfJiangHuCrawler(WPCategoryTemplate):
                 )
                 continue
             cats.append((cat, posts, self._title_for(cat, posts, titles)))
-        found = {}
+        found: dict[str, Any] = {}
         for i, (cat, posts, name) in enumerate(cats):
             others = [n for j, (_, _, n) in enumerate(cats) if j != i]
             chapters = [
@@ -212,7 +216,7 @@ class DreamsOfJiangHuCrawler(WPCategoryTemplate):
             raise LNException("No novel categories found")
         return sorted(found.values(), key=lambda r: (-r["chapters"], r["name"]))
 
-    def _result(self, rec: dict) -> SearchResult:
+    def _result(self, rec: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=rec["name"], url=rec["url"], info=f"{rec['chapters']} chapters"
         )
@@ -221,7 +225,7 @@ class DreamsOfJiangHuCrawler(WPCategoryTemplate):
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
-        results = []
+        results: list[Any] = []
         for rec in self._catalog():
             if all(t in rec["name"].lower() for t in terms):
                 results.append(self._result(rec))
@@ -253,7 +257,7 @@ class DreamsOfJiangHuCrawler(WPCategoryTemplate):
                 break
         return out
 
-    def _post_text(self, post_id: int) -> tuple[dict, str]:
+    def _post_text(self, post_id: int) -> tuple[dict[str, Any], str]:
         data = self.get_json(
             f"{self.api}posts/{post_id}?_fields=content.rendered,featured_media"
         )
@@ -267,7 +271,7 @@ class DreamsOfJiangHuCrawler(WPCategoryTemplate):
         )
 
     def _title_for(
-        self, cat: dict, posts: list[tuple[int, str]], chapters: list[str]
+        self, cat: dict[str, Any], posts: list[tuple[int, str]], chapters: list[str]
     ) -> str:
         # A non-chapter post titled with the novel name (e.g. "Dawn and Dusk").
         for _, title in posts[:3]:
@@ -318,7 +322,7 @@ class DreamsOfJiangHuCrawler(WPCategoryTemplate):
 
     # -- novel --------------------------------------------------------- #
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         posts = self._titled_posts(cat["id"])
         chapters = [t for _, t in posts if _is_chapter(t)]
         if chapters:
@@ -367,6 +371,7 @@ class DreamsOfJiangHuCrawler(WPCategoryTemplate):
     def download_chapter_body(self, chapter: Chapter) -> str:
         html = super().download_chapter_body(chapter)
         soup = self.make_soup(html).body
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         for p in soup.find_all("p"):
             text = p.get_text(" ", strip=True)
             if len(text) < 600 and _NOTE.search(text):

@@ -24,7 +24,7 @@ import random
 import re
 import time
 from datetime import timedelta
-from typing import Any
+from typing import Any, ClassVar
 
 from bs4 import BeautifulSoup
 
@@ -105,7 +105,10 @@ def _body_text(raw: bytes) -> str | None:
 
 
 class MythoriaTalesCrawler(Crawler):
-    base_url = ["https://www.mythoriatales.com/", "https://mythoriatales.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://www.mythoriatales.com/",
+        "https://mythoriatales.com/",
+    ]
     language = "en"
 
     # -- server actions ------------------------------------------------ #
@@ -134,7 +137,9 @@ class MythoriaTalesCrawler(Crawler):
         if still:
             raise LNException(f"Server action {still[0]} not found on {page_url}")
 
-    def _post_action(self, page_url: str, name: str, args: list) -> tuple[int, bytes]:
+    def _post_action(
+        self, page_url: str, name: str, args: list[Any]
+    ) -> tuple[int, bytes]:
         headers = {
             "Next-Action": _ACTIONS[name],
             "Accept": "text/x-component",
@@ -151,7 +156,7 @@ class MythoriaTalesCrawler(Crawler):
                 raise
         return resp.status_code, resp.content
 
-    def _raw_action(self, page_url: str, name: str, args: list) -> bytes:
+    def _raw_action(self, page_url: str, name: str, args: list[Any]) -> bytes:
         self._find_actions(page_url, [name])
         status, body = self._post_action(page_url, name, args)
         if status != 200 and (
@@ -168,7 +173,7 @@ class MythoriaTalesCrawler(Crawler):
             raise LNException(f"Server action {name} failed: HTTP {status}: {message}")
         return body
 
-    def _json_action(self, page_url: str, name: str, args: list) -> dict[str, Any]:
+    def _json_action(self, page_url: str, name: str, args: list[Any]) -> dict[str, Any]:
         return _json_row(self._raw_action(page_url, name, args))
 
     # -- catalog ------------------------------------------------------- #
@@ -176,7 +181,7 @@ class MythoriaTalesCrawler(Crawler):
     def _series_page(self) -> str:
         return f"{self.home_url}series"
 
-    def _record(self, item: dict) -> dict | None:
+    def _record(self, item: dict[str, Any]) -> dict[str, Any] | None:
         slug = item.get("slug")
         if not slug or (item.get("novelType") or "novel") != "novel":
             return None
@@ -193,13 +198,13 @@ class MythoriaTalesCrawler(Crawler):
             "latest": max(recent) if recent else None,
         }
 
-    def _download_catalog(self) -> list[dict]:
-        records: list[dict] = []
+    def _download_catalog(self) -> list[dict[str, Any]]:
+        records: list[dict[str, Any]] = []
         expected: int | None = None
         fetched = 0
         for page in range(1, _MAX_CATALOG_PAGES + 1):
             if page > 1:
-                time.sleep(random.uniform(1.0, 2.5))
+                time.sleep(random.uniform(1.0, 2.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
             payload = self._json_action(
                 self._series_page(), "getAllSeriesAction", [page, _PAGE_SIZE, {}]
             )
@@ -224,7 +229,7 @@ class MythoriaTalesCrawler(Crawler):
             raise LNException(f"Series catalog incomplete: {fetched} of {expected}")
         return records
 
-    def _fetch_all_novels(self, build: bool = False) -> list[dict]:
+    def _fetch_all_novels(self, build: bool = False) -> list[dict[str, Any]]:
         return cached_catalog(
             "mythoriatales_novels",
             self._download_catalog,
@@ -241,7 +246,7 @@ class MythoriaTalesCrawler(Crawler):
 
     # -- listings ------------------------------------------------------ #
 
-    def _novel_record(self, rec: dict) -> SearchResult:
+    def _novel_record(self, rec: dict[str, Any]) -> SearchResult:
         info = rec["status"] or "unknown"
         if rec.get("latest") is not None:
             info += f" · latest chapter {rec['latest']}"
@@ -279,7 +284,7 @@ class MythoriaTalesCrawler(Crawler):
         slug = match.group(1)
 
         series: dict[str, Any] = {}
-        rows: list[dict] = []
+        rows: list[dict[str, Any]] = []
         total = 0
         page = 1
         while True:
@@ -305,7 +310,7 @@ class MythoriaTalesCrawler(Crawler):
                     )
                 break
             page += 1
-            time.sleep(random.uniform(0.5, 1.5))
+            time.sleep(random.uniform(0.5, 1.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
         if not series:
             raise LNException(f"No series data for '{slug}'")
 
@@ -320,7 +325,7 @@ class MythoriaTalesCrawler(Crawler):
         status = (series.get("status") or "").strip().lower()
         self.status = parse_status(status) or NovelStatus.unknown
 
-        tags = []
+        tags: list[Any] = []
         for value in series.get("categories") or []:
             value = str(value).strip()
             if value and value not in tags:
@@ -333,7 +338,7 @@ class MythoriaTalesCrawler(Crawler):
             soup = BeautifulSoup(description, "lxml")
             self.novel_synopsis = self.cleaner.extract_contents(soup)
 
-        by_number: dict[int, dict] = {}
+        by_number: dict[int, dict[str, Any]] = {}
         for ch in rows:
             number = ch.get("chapterNumber")
             if isinstance(number, int):

@@ -16,6 +16,7 @@ links still resolve, but every request goes to the chikari.moe API.
 import html
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote, urlencode, urlparse
 
 from lncrawl.core.crawler import Crawler
@@ -36,7 +37,10 @@ _STATUSES = {
 
 
 class ChikariCrawler(Crawler):
-    base_url = ["https://chikari.moe/", "https://lightnovelworld.org/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://chikari.moe/",
+        "https://lightnovelworld.org/",
+    ]
     language = "en"
 
     # -- helpers ------------------------------------------------------- #
@@ -54,14 +58,14 @@ class ChikariCrawler(Crawler):
         return parts[-1] if parts else ""
 
     @staticmethod
-    def _number(value) -> str:
+    def _number(value: Any) -> str:
         try:
             number = float(value)
         except TypeError, ValueError:
             return str(value)
         return str(int(number)) if number.is_integer() else str(number)
 
-    def _search_result(self, item: dict) -> SearchResult:
+    def _search_result(self, item: dict[str, Any]) -> SearchResult:
         info = " | ".join(
             str(value)
             for value in (item.get("status"), item.get("chapter_count"))

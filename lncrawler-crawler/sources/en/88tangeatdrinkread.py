@@ -12,7 +12,10 @@ the chapter number they repeat.
 import logging
 import re
 import time
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -43,7 +46,7 @@ def _split_title(raw: str) -> tuple[str, str]:
 
 
 class EatDrinkReadCrawler(Crawler):
-    base_url = ["https://88tangeatdrinkread.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://88tangeatdrinkread.wordpress.com/"]
     language = "en"
 
     # -- helpers ------------------------------------------------------- #
@@ -51,12 +54,12 @@ class EatDrinkReadCrawler(Crawler):
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _tocs_in(self, soup, found: dict[str, str]) -> int:
+    def _tocs_in(self, soup: BeautifulSoup, found: dict[str, str]) -> int:
         """Add the TOC posts linked from a search page to ``found``; return how many were new."""
         before = len(found)
         # Results sit in <article>; sidebar and footer links list every TOC.
         for a in soup.select("article a[href]"):
-            href = a["href"].split("?")[0]
+            href = str(a["href"]).split("?")[0]
             if not href.startswith(self.home_url) or "table-of-content" not in href:
                 continue
             if href in found:
@@ -87,7 +90,7 @@ class EatDrinkReadCrawler(Crawler):
     # -- search / browse ----------------------------------------------- #
 
     def _catalog(self) -> list[SearchResult]:
-        results = []
+        results: list[SearchResult] = []
         seen_titles = set()
         for url, title in self._toc_map().items():
             key = title.lower()
@@ -138,7 +141,7 @@ class EatDrinkReadCrawler(Crawler):
 
         by_number: dict[int, tuple[bool, str]] = {}
         for a in content.select("a[href]"):
-            href = a["href"].split("?")[0]
+            href = str(a["href"]).split("?")[0]
             if not href.startswith(self.home_url):
                 continue
             m = _CHAPTER_RE.search(href)
@@ -166,14 +169,14 @@ class EatDrinkReadCrawler(Crawler):
         # The TOC page itself has no synopsis that the core fallback should use.
         self.last_soup = None
 
-    def _synopsis_link(self, soup, content, toc_url: str):
+    def _synopsis_link(self, soup: BeautifulSoup, content: Any, toc_url: str) -> Any:
         """The novel's synopsis post.
 
         In the TOC body it is the first link after a "Synopsis" heading paragraph. Otherwise it is a
         site-menu "Synopsis" link whose slug is this TOC's slug, with or without "-synopsis".
         """
 
-        def other_post(a) -> bool:
+        def other_post(a: Any) -> bool:
             return (
                 a is not None
                 and a["href"].split("?")[0].startswith(self.home_url)
@@ -187,7 +190,7 @@ class EatDrinkReadCrawler(Crawler):
                     return a["href"].split("?")[0]
         stem = _TOC_SLUG_RE.sub("", toc_url.rstrip("/").rsplit("/", 1)[-1])
         for a in soup.select("a[href]"):
-            href = a["href"].split("?")[0]
+            href = str(a["href"]).split("?")[0]
             if (
                 other_post(a)
                 and a.get_text(" ", strip=True) == "Synopsis"
@@ -202,7 +205,8 @@ class EatDrinkReadCrawler(Crawler):
         if body is None:
             raise LNException(f"No synopsis body at {url}")
         if any(
-            _CHAPTER_RE.search(a["href"].split("?")[0]) for a in body.select("a[href]")
+            _CHAPTER_RE.search(str(a["href"]).split("?")[0])
+            for a in body.select("a[href]")
         ):
             return ""  # a chapter list under another slug, not a synopsis
         for bad in body.select(".sharedaddy, .jp-relatedposts, script, style"):

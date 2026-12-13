@@ -1,8 +1,11 @@
 import logging
 import re
+from typing import cast
+
+from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import SearchResult
+from lncrawl.models import Chapter, SearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -11,7 +14,7 @@ class FanFanXiaoShuoCrawler(Crawler):
     base_url = "https://ffxs8.com/"
     language = "zh"
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.submit_form_for_soup(
             self.absolute_url("/e/search/index.php"),
             data={
@@ -22,21 +25,21 @@ class FanFanXiaoShuoCrawler(Crawler):
             headers={"Referer": self.home_url},
             encoding="gb18030",
         )
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href]"):
             href = a.get("href", "")
             title = a.get_text(strip=True)
             if not title or href in seen:
                 continue
-            if not re.match(r"^/[a-z0-9]+/\d+\.html$", href):
+            if not re.match(r"^/[a-z0-9]+/\d+\.html$", str(href or "")):
                 continue
             seen.add(href)
-            results.append({"title": title, "url": self.absolute_url(href)})
+            results.append(SearchResult(title=title, url=self.absolute_url(href)))
         return results
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             path = "/sort/" if page == 1 else f"/sort/index_{page}.html"
@@ -59,7 +62,7 @@ class FanFanXiaoShuoCrawler(Crawler):
     def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url, encoding="gb18030")
 
-        h1 = soup.select_one("h1")
+        h1 = cast(Tag, soup.select_one("h1"))
         self.novel_title = re.sub(
             r"[（(].*?[)）]\s*$", "", h1.get_text(strip=True)
         ).strip()
@@ -77,24 +80,24 @@ class FanFanXiaoShuoCrawler(Crawler):
         categories = [
             a.get_text(strip=True)
             for a in soup.select(".sNav a")
-            if re.match(r"^/[a-z0-9]+/$", a.get("href", ""))
+            if re.match(r"^/[a-z0-9]+/$", str(a.get("href", "") or ""))
         ]
         if categories:
             self.novel_tags = categories
 
         for a in soup.select(".catalog a[href]"):
             href = a["href"]
-            if not re.search(r"/\d+-\d+-\d+\.html$", href):
+            if not re.search(r"/\d+-\d+-\d+\.html$", str(href)):
                 continue
             self.chapters.append(
-                {
-                    "id": len(self.chapters) + 1,
-                    "title": a.get_text(strip=True),
-                    "url": self.absolute_url(href),
-                }
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    title=a.get_text(strip=True),
+                    url=self.absolute_url(href),
+                )
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"], encoding="gb18030")
         contents = soup.select_one(".content") or soup.select_one("#content")
         self.cleaner.clean_contents(contents)

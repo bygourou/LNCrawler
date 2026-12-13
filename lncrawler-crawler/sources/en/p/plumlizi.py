@@ -11,7 +11,10 @@ are removed from the body and recorded as the novel's translators and editors.
 
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import urljoin, urlparse
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter
@@ -66,7 +69,7 @@ _INLINE_SPACE = re.compile(r"(</(?:em|i|strong|b|span|u)>) (?=[.,!?;:)’”])")
 
 
 class PlumliziCrawler(WPCategoryTemplate):
-    base_url = ["https://plumlizi.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://plumlizi.com/"]
     language = "en"
     has_mtl = False
     locked_body_re = re.compile(
@@ -80,10 +83,10 @@ class PlumliziCrawler(WPCategoryTemplate):
         self.translators: list[str] = []
         self.editors: list[str] = []
 
-    def _categories(self, query: str, pages: int) -> list[dict]:
+    def _categories(self, query: str, pages: int) -> list[dict[str, Any]]:
         cats = super()._categories(query, pages)
 
-        def is_non_novel(c: dict) -> bool:
+        def is_non_novel(c: dict[str, Any]) -> bool:
             return any(
                 _NON_NOVEL_RE.search(unescape(str(c.get(k) or "")))
                 for k in ("slug", "name")
@@ -106,7 +109,7 @@ class PlumliziCrawler(WPCategoryTemplate):
                 target.append(name)
         return True
 
-    def _handoff_target(self, soup, chapter: Chapter) -> str:
+    def _handoff_target(self, soup: BeautifulSoup, chapter: Chapter) -> str:
         """The one same-site page a short hand-off body links to, or '' when the body is the text."""
         if len(soup.get_text(" ", strip=True)) >= _HANDOFF_MAX:
             return ""

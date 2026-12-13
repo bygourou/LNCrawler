@@ -1,11 +1,12 @@
-import logging
+import logging  # noqa: I001 -- see code
 import re
 from urllib.parse import quote_plus
 
-from bs4 import element
+from bs4 import element, Tag
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
+from typing import cast
 
 logger = logging.getLogger(__name__)
 search_url = "https://yomou.syosetu.com/search.php?word=%s"
@@ -18,28 +19,28 @@ class SyosetuCrawler(Crawler):
     def initialize(self) -> None:
         self.init_executor(2)
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(search_url % quote_plus(query))
-        results = []
+        results: list[SearchResult] = []
         for tab in soup.select(".searchkekka_box"):
-            a = tab.select_one(".novel_h a")
+            a = cast(Tag, tab.select_one(".novel_h a"))
             latest = (
-                tab.select_one(".left").get_text(separator=" ").strip()
+                cast(Tag, tab.select_one(".left")).get_text(separator=" ").strip()
             )  # e.g.: 連載中 (全604部分)
-            votes = tab.select_one(
-                ".attention"
+            votes = cast(
+                Tag, tab.select_one(".attention")
             ).text.strip()  # e.g.: "総合ポイント： 625,717 pt"
             results.append(
-                {
-                    "title": a.text.strip(),
-                    "url": self.absolute_url(a["href"]),
-                    "info": "{} | {}".format(latest, votes),
-                }
+                SearchResult(
+                    title=a.text.strip(),
+                    url=self.absolute_url(a["href"]),
+                    info=f"{latest} | {votes}",
+                )
             )
         return results
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(
@@ -64,9 +65,10 @@ class SyosetuCrawler(Crawler):
     def read_novel_info(self) -> None:
         self.novel_edition = "Web Novel"
         self.init_parser("lxml")
-        soup = self.get_soup(self.novel_url)
+        soup = cast(Tag, self.get_soup(self.novel_url))
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
-        self.novel_title = soup.select_one(".p-novel__title").text.strip()
+        self.novel_title = cast(Tag, soup.select_one(".p-novel__title")).text.strip()
         logger.debug("Novel title: %s", self.novel_title)
 
         # No novel cover.
@@ -91,7 +93,7 @@ class SyosetuCrawler(Crawler):
         # Syosetu calls parts "chapters"
         pager_last = soup.select_one(".c-pager__item--last")
         if pager_last and "href" in pager_last.attrs:
-            page_num = int(pager_last["href"].split("=")[-1])
+            page_num = int(str(pager_last["href"]).split("=")[-1])
             calls = [
                 (self.get_soup, f"{self.novel_url}?p={x}")
                 for x in range(1, page_num + 1)
@@ -113,37 +115,32 @@ class SyosetuCrawler(Crawler):
                 if "p-eplist__chapter-title" in tag.attrs.get("class", ""):
                     # Part/volume (there might be none)
                     volume_id += 1
-                    self.volumes.append(
-                        {
-                            "id": volume_id,
-                            "title": tag.text.strip(),
-                        }
-                    )
+                    self.volumes.append(Volume(id=volume_id, title=tag.text.strip()))
                 elif tag.select("a")[0]:
                     # Chapter
                     tag = tag.select("a")[0]
                     chapter_id += 1
                     self.chapters.append(
-                        {
-                            "id": chapter_id,
-                            "volume": volume_id,
-                            "title": tag.text.strip(),
-                            "url": self.absolute_url(tag["href"]),
-                        }
+                        Chapter(
+                            id=chapter_id,
+                            volume=volume_id,
+                            title=tag.text.strip(),
+                            url=self.absolute_url(tag["href"]),
+                        )
                     )
 
         if not self.chapters:
             if soup.select_one(".p-novel__body"):
                 # Short stories (短編) have no chapter list: the body is on the novel page.
                 if not self.volumes:
-                    self.volumes.append({"id": 1, "title": "Volume 1"})
+                    self.volumes.append(Volume(id=1, title="Volume 1"))
                 self.chapters.append(
-                    {
-                        "id": 1,
-                        "volume": self.volumes[0]["id"],
-                        "title": self.novel_title,
-                        "url": self.novel_url,
-                    }
+                    Chapter(
+                        id=1,
+                        volume=self.volumes[0]["id"],
+                        title=self.novel_title,
+                        url=self.novel_url,
+                    )
                 )
             else:
                 logger.warning(
@@ -153,14 +150,14 @@ class SyosetuCrawler(Crawler):
         # Novels without 部分 (parts) have no volume markers; keep them in a
         # single volume instead of leaving every chapter at volume 0.
         if not self.volumes:
-            self.volumes.append({"id": 1, "title": "Volume 1"})
+            self.volumes.append(Volume(id=1, title="Volume 1"))
             for chapter in self.chapters:
                 chapter["volume"] = 1
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter["url"])
         contents = soup.select_one(".p-novel__body")
-        contents = self.cleaner.extract_contents(contents)
+        contents = cast(Tag, self.cleaner.extract_contents(contents))
         return contents
 
     def _parse_infotop(self) -> None:

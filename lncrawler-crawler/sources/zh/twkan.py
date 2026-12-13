@@ -1,5 +1,6 @@
 import logging
 import re
+from typing import Any, ClassVar
 
 from bs4 import Tag
 
@@ -18,7 +19,7 @@ class TwkanCrawler(Crawler):
 
     language = "zh"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def initialize(self) -> None:
         self.cleaner.bad_text_regex.update(_BAD_TEXTS)
@@ -26,7 +27,7 @@ class TwkanCrawler(Crawler):
     @staticmethod
     def _book_id(text: str) -> str:
         match = re.search(r"/book/(\d+)", text)
-        assert match, "No book id"
+        assert match, "No book id"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         return match.group(1)
 
     def search_novel(self, query: str) -> list[SearchResult]:
@@ -36,7 +37,7 @@ class TwkanCrawler(Crawler):
             data={"searchkey": query, "searchtype": "all", "submit": "Search"},
         )
 
-        results = []
+        results: list[SearchResult] = []
         for item in soup.select("#article_list_content > li"):
             link = item.select_one("h3 a")
             if not isinstance(link, Tag):
@@ -62,9 +63,9 @@ class TwkanCrawler(Crawler):
             ]
         return results
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         self.get_response(self.home_url)
-        results = []
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(
@@ -112,7 +113,7 @@ class TwkanCrawler(Crawler):
         elif "全本" in status_text or "完" in status_text:
             self.status = NovelStatus.completed
 
-        tags = []
+        tags: list[Any] = []
         sort_name = re.search(r"sortName:\s*'([^']*)'", html)
         if sort_name:
             tags.append(sort_name.group(1).strip())
@@ -151,7 +152,7 @@ class TwkanCrawler(Crawler):
         contents = soup.select_one("#txtcontent0")
         return self.cleaner.extract_contents(contents)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> str:
         return re.sub(
             r"<p>(.*?)</p>",
             lambda m: "" if _BAD_TEXT_RE.search(m.group(1)) else m.group(0),

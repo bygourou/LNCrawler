@@ -16,6 +16,7 @@ import json
 import logging
 import re
 from html import escape
+from typing import Any, ClassVar
 from urllib.parse import urlencode
 
 from lncrawl.core.crawler import Crawler
@@ -42,7 +43,7 @@ _EMPTY_PARA = re.compile(r"<p>(?:\s|<br\s*/?>)*</p>", re.IGNORECASE)
 
 
 class BotiTranslationCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://botitranslation.com/",
     ]
     language = "en"
@@ -50,7 +51,7 @@ class BotiTranslationCrawler(Crawler):
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _api(self, path: str, body=None):
+    def _api(self, path: str, body: str | None = None) -> Any:
         url = f"{_API}/{path}"
         if body is None:
             data = self.get_json(url, headers=_HEADERS)
@@ -65,7 +66,7 @@ class BotiTranslationCrawler(Crawler):
             raise LNException(f"API error on {path}: {msg}")
         return data["data"]
 
-    def _catalog_page(self, number: int) -> dict:
+    def _catalog_page(self, number: int) -> dict[str, Any]:
         return self._api(
             "content/books/custom/MostPopularLocal",
             {
@@ -75,7 +76,7 @@ class BotiTranslationCrawler(Crawler):
             },
         )
 
-    def _result(self, n: dict) -> SearchResult:
+    def _result(self, n: dict[str, Any]) -> SearchResult:
         book_id = n["id"]
         info = f"{n.get('genreName') or 'Novel'}, {n.get('publishedChapters') or 0} chapters"
         return SearchResult(
@@ -171,7 +172,7 @@ class BotiTranslationCrawler(Crawler):
         if locked:
             logger.info("%s: skipped %d locked chapter(s)", book_id, locked)
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         chapter_id = chapter.url.rsplit("/", 1)[-1]
         data = self._api(f"content/chapters/{chapter_id}")
         if data.get("paywallStatus") != "free":

@@ -11,7 +11,10 @@ Bodies end with a "Table of Contents" block and prev/next links: cut there.
 """
 
 import re
+from typing import Any, ClassVar, cast
 from urllib.parse import urlparse
+
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.models import Chapter, NovelStatus
 from lncrawl.templates.wp_categories import WPCategoryTemplate
@@ -38,11 +41,11 @@ _NAV_STATUS = {"in-progress": NovelStatus.ongoing, "archived": NovelStatus.unkno
 
 
 class BobaTeaCrawler(WPCategoryTemplate):
-    base_url = ["https://bobateatranslations.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://bobateatranslations.com/"]
     language = "en"
     has_mtl = False
 
-    def _cat_result(self, c: dict):
+    def _cat_result(self, c: dict[str, Any]) -> Any:
         """Category name is the abbreviation; the site menu gives the full title."""
         res = super()._cat_result(c)
         title = self._menu_titles().get((c.get("slug") or "").lower())
@@ -50,12 +53,12 @@ class BobaTeaCrawler(WPCategoryTemplate):
             res.title = title
         return res
 
-    def _menu_titles(self) -> dict:
+    def _menu_titles(self) -> dict[str, Any]:
         """Map abbreviation (lowercase, = category slug) to full title, from the menu."""
         if getattr(self, "_menu_title_cache", None) is None:
             self._menu_title_cache = {}
             for a in self.get_soup(self.home_url).find_all("a", href=True):
-                path = urlparse(a["href"]).path.strip("/").split("/")
+                path = urlparse(str(a["href"])).path.strip("/").split("/")
                 text = " ".join(a.get_text(" ", strip=True).split())
                 m = re.search(r"\(([A-Z0-9]{2,8})\)\s*$", text)
                 if len(path) == 2 and path[0] == "projects" and m:
@@ -64,7 +67,7 @@ class BobaTeaCrawler(WPCategoryTemplate):
                     )
         return self._menu_title_cache
 
-    def _project_url(self, slug: str):
+    def _project_url(self, slug: str) -> tuple[Any, ...]:
         """Return (project url, status) from the site menu (one request)."""
         soup = self.get_soup(self.home_url)
         found, status = "", NovelStatus.unknown
@@ -78,11 +81,11 @@ class BobaTeaCrawler(WPCategoryTemplate):
             if group is None:
                 continue
             for a in li.find_all("a", href=True):
-                if self._is_project(a["href"], slug):
-                    return a["href"].rstrip("/") + "/", group
+                if self._is_project(str(a["href"]), slug):
+                    return str(a["href"]).rstrip("/") + "/", group
         for a in soup.find_all("a", href=True):
-            if self._is_project(a["href"], slug):
-                found = a["href"].rstrip("/") + "/"
+            if self._is_project(str(a["href"]), slug):
+                found = str(a["href"]).rstrip("/") + "/"
         return found, status
 
     @staticmethod
@@ -94,7 +97,7 @@ class BobaTeaCrawler(WPCategoryTemplate):
             and (path[1] == slug or path[1].endswith("-" + slug))
         )
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         slug = self.novel_url.rstrip("/").split("/")[-1]
         url, status = self._project_url(slug)
         self.status = status
@@ -109,7 +112,7 @@ class BobaTeaCrawler(WPCategoryTemplate):
             self.novel_cover = self.absolute_url(og["content"])
         self._parse_fields(soup)
 
-    def _parse_fields(self, soup) -> None:
+    def _parse_fields(self, soup: BeautifulSoup) -> None:
         label = soup.find(string=re.compile(r"^\s*Author\s*:\s*$"))
         box = label.find_parent("div") if label else None
         if box is None:
@@ -147,7 +150,9 @@ class BobaTeaCrawler(WPCategoryTemplate):
     def download_chapter_body(self, chapter: Chapter) -> str:
         html = super().download_chapter_body(chapter)
         body = self.make_soup(html).body
-        toc = body.find(string=_TOC_BODY)
+        assert body is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        toc = cast(Tag, body.find(string=_TOC_BODY))
+        assert toc is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         if toc is not None:
             node = toc.parent
             while node is not None and node is not body:

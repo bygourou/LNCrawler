@@ -1,7 +1,9 @@
 import hashlib
 import logging
 from abc import abstractmethod
-from collections.abc import Generator
+from collections.abc import Callable, Generator, Iterable
+from concurrent.futures import Future
+from typing import Any
 
 from ...core.browser import Browser, By  # noqa: F401  (By re-exported for sources)
 from ...core.crawler import Crawler
@@ -22,8 +24,10 @@ logger = logging.getLogger(__name__)
 class BasicBrowserTemplate(Crawler):
     """Attempts to crawl using the native request backend first, then the browser."""
 
-    can_use_browser = True
-    headless = True
+    can_use_browser: bool = True
+    headless: bool = True
+    _browser: Browser | None = None
+    _visit: Callable[..., Any]
 
     def __init__(
         self,
@@ -38,12 +42,13 @@ class BasicBrowserTemplate(Crawler):
 
     @property
     def using_browser(self) -> bool:
-        return getattr(self, "_browser", None) is not None and self._browser.active
+        browser = self._browser
+        return browser is not None and browser.active
 
     def __del__(self) -> None:
         try:
             self.close_browser()
-        except Exception:
+        except Exception:  # noqa: BLE001, S110 -- cleanup/teardown is best-effort and must not mask the crawl outcome
             pass
         super().__del__()
 
@@ -51,6 +56,7 @@ class BasicBrowserTemplate(Crawler):
     def browser(self) -> Browser:
         """A Playwright based browser."""
         self.init_browser()
+        assert self._browser is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         return self._browser
 
     def init_browser(self) -> None:
@@ -71,13 +77,14 @@ class BasicBrowserTemplate(Crawler):
         # The class method, not `self._browser.visit`: a shared browser may still carry the
         # previous crawler's wrapper, and binding that would route this crawl through it.
         self._visit = type(self._browser).visit.__get__(self._browser)
-        self._browser.visit = self.visit
+        setattr(self._browser, "visit", self.visit)  # noqa: B010 -- monkeypatch the shared browser instance so its visit routes through this crawler
 
     def visit(self, url: str) -> None:
         # The page loads are all a browser-only crawl does, so the deadline has to be checked
         # here too: without it a table-of-contents loop in the browser never ends.
         self.check_deadline()
         self._visit(url)
+        assert self._browser is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         self._browser._restore_cookies()
         self._harvest_browser_cookies()
         self.last_soup_url = self._browser.current_url or url
@@ -105,7 +112,7 @@ class BasicBrowserTemplate(Crawler):
                     domain=cookie.get("domain"),
                     path=cookie.get("path") or "/",
                 )
-            except Exception:
+            except Exception:  # noqa: BLE001 -- best-effort fallback: any failure degrades to the documented default instead of failing the crawl
                 try:
                     self.scraper.cookies.set(name, value)
                 except Exception:
@@ -160,13 +167,13 @@ class BasicBrowserTemplate(Crawler):
         from collections import deque
 
         window = max(self.workers, 1) * 2
-        queue: deque = deque()
+        queue: deque[tuple[Chapter, Future[str]]] = deque()
         # Exceptions from the native batch pass, keyed by id(chapter), so the
         # fallback loop can tell backend failures from other errors.
-        native_errors: dict = {}
+        native_errors: dict[int, BaseException] = {}
 
-        def _collect(chapter, future) -> Chapter:
-            result = None
+        def _collect(chapter: Chapter, future: Future[str]) -> Chapter:
+            result: str | None = None
             try:
                 result = future.result()
             except JobDeadlineExceeded:
@@ -221,7 +228,7 @@ class BasicBrowserTemplate(Crawler):
                     # fails, and a page whose holder wedged must fail this job too — one
                     # swallowed here would sit out the bound again for every later chapter.
                     raise
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001 -- best-effort fallback: any failure degrades to the documented default instead of failing the crawl
                     # Expected transport/5xx failures are noise for the issue
                     # reporter; only unexpected errors are worth reporting.
                     if isinstance(e, RetryErrorGroup):
@@ -234,7 +241,7 @@ class BasicBrowserTemplate(Crawler):
                             chapter.url,
                             e,
                             extra={
-                                "github_fingerprint": hashlib.sha1(
+                                "github_fingerprint": hashlib.sha1(  # noqa: S324 -- non-cryptographic hash used only for file names/fingerprints
                                     f"{self.source_name}:chapter-body:{type(e).__name__}".encode()
                                 ).hexdigest()[:12]
                             },
@@ -268,10 +275,10 @@ class BasicBrowserTemplate(Crawler):
 
     # -- defaults ------------------------------------------------------ #
 
-    def search_novel_in_soup(self, query: str) -> Generator[SearchResult]:
+    def search_novel_in_soup(self, query: str) -> Iterable[SearchResult]:
         raise FallbackToBrowser()
 
-    def search_novel_in_browser(self, query: str) -> Generator[SearchResult]:
+    def search_novel_in_browser(self, query: str) -> Iterable[SearchResult]:
         yield from ()
 
     def read_novel_info_in_soup(self) -> None:

@@ -16,6 +16,7 @@ every wednesday") is removed, and so are any Ko-fi / "System Notification" /
 
 import logging
 import re
+from typing import ClassVar
 
 from bs4 import BeautifulSoup
 
@@ -40,7 +41,7 @@ _PLACEHOLDER_RE = re.compile(
 
 
 class System707Crawler(MadaraTLTemplate):
-    base_url = ["https://system707.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://system707.com/"]
     language = "en"
 
     _listing = "novel/"
@@ -83,7 +84,7 @@ class System707Crawler(MadaraTLTemplate):
             path = self._listing if page == 1 else f"{self._listing}page/{page}/"
             try:
                 soup = self.get_soup(f"{self.home_url}{path}?m_orderby=views")
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.warning("Browse page %d failed: %s", page, e)
                 break
             fresh = [c for c in self._parse_cards(soup) if c.url not in seen]
@@ -96,7 +97,7 @@ class System707Crawler(MadaraTLTemplate):
         return results[skip:wanted]
 
     def _parse_cards(self, soup: BeautifulSoup) -> list[SearchResult]:
-        out = []
+        out: list[SearchResult] = []
         for card in soup.select(".page-item-detail"):
             a = card.select_one(".post-title a[href]") or card.select_one(
                 ".item-thumb a[href]"

@@ -1,5 +1,6 @@
 import enum
-from typing import Any
+from collections.abc import Iterable, Mapping
+from typing import Any, Self
 
 
 def _jsonable(value: Any) -> Any:
@@ -35,7 +36,11 @@ class Model:
         return hasattr(self, key)
 
     def __eq__(self, other: object) -> bool:
-        return type(self) is type(other) and self.to_dict() == other.to_dict()  # type: ignore[attr-defined]
+        return (
+            isinstance(other, Model)
+            and type(self) is type(other)
+            and self.to_dict() == other.to_dict()
+        )
 
     def __repr__(self) -> str:
         args = ", ".join(f"{k}={v!r}" for k, v in self.__dict__.items())
@@ -49,7 +54,9 @@ class Model:
             setattr(self, key, default)
         return getattr(self, key)
 
-    def update(self, *args, **kwargs) -> None:
+    def update(
+        self, *args: Mapping[str, Any] | Iterable[tuple[str, Any]], **kwargs: Any
+    ) -> None:
         data: dict[str, Any] = dict(*args, **kwargs)
         for key, value in data.items():
             setattr(self, key, value)
@@ -57,7 +64,7 @@ class Model:
     def to_dict(self) -> dict[str, Any]:
         return {k: _jsonable(v) for k, v in self.__dict__.items()}
 
-    def copy(self) -> Model:
+    def copy(self) -> Self:
         clone = type(self).__new__(type(self))
         clone.__dict__.update(self.__dict__)
         return clone

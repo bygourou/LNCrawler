@@ -23,7 +23,9 @@ module exists to avoid.
 import logging
 import os
 import threading
+from collections.abc import Generator
 from contextlib import contextmanager
+from typing import Any
 
 from ...core.browser import Browser
 from ...core.exeptions import LNException
@@ -57,7 +59,7 @@ _use_lock = threading.RLock()
 _browser: Browser | None = None
 
 
-def _live_browser(**kwargs) -> Browser:
+def _live_browser(**kwargs: Any) -> Browser:
     """The process's browser, created once; call with ``_registry_lock`` held."""
     global _browser
     if _browser is not None and not _browser.active:
@@ -70,7 +72,7 @@ def _live_browser(**kwargs) -> Browser:
     return _browser
 
 
-def acquire_browser(lock_timeout: float | None = None, **kwargs) -> Browser:
+def acquire_browser(lock_timeout: float | None = None, **kwargs: Any) -> Browser:
     """The shared browser, held by the caller until ``release_browser``.
 
     Waits at most ``lock_timeout`` seconds (``USE_LOCK_TIMEOUT`` by default) for the page to be
@@ -112,7 +114,7 @@ def release_browser(close: bool = False) -> None:
 
 
 @contextmanager
-def use_browser(lock_timeout: float | None = None, **kwargs):
+def use_browser(lock_timeout: float | None = None, **kwargs: Any) -> Generator[Browser]:
     """Borrow the shared browser for one short use; leave it running for the next one."""
     browser = acquire_browser(lock_timeout=lock_timeout, **kwargs)
     try:

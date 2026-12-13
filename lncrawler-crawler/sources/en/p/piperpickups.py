@@ -35,7 +35,10 @@ import re
 import time
 from datetime import timedelta
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import quote_plus, urlparse
+
+from bs4 import Tag
 
 from lncrawl.core.catalog_cache import cached_catalog
 from lncrawl.core.exeptions import LNException
@@ -71,12 +74,15 @@ _CREDIT_RE = re.compile(
 _NAV_RE = re.compile(r"^[\s<>|«»\-~]+$")
 
 
-def _text(tag) -> str:
+def _text(tag: Tag) -> str:
     return " ".join(tag.get_text(" ", strip=True).split()) if tag is not None else ""
 
 
 class PiperpickupsCrawler(WPCategoryTemplate):
-    base_url = ["https://piperpickups.wpcomstaging.com/", "https://piperpickups.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://piperpickups.wpcomstaging.com/",
+        "https://piperpickups.com/",
+    ]
     language = "en"
     excluded_categories = WPCategoryTemplate.excluded_categories | {
         "originals",
@@ -88,7 +94,7 @@ class PiperpickupsCrawler(WPCategoryTemplate):
     def warm_catalog(self) -> int:
         return len(self._catalog(build=True))
 
-    def _catalog(self, build: bool = False) -> dict[str, dict]:
+    def _catalog(self, build: bool = False) -> dict[str, dict[str, Any]]:
         return cached_catalog(
             _CATALOG_KEY,
             self._build_catalog,
@@ -97,13 +103,13 @@ class PiperpickupsCrawler(WPCategoryTemplate):
             build=build,
         )
 
-    def _lookup(self, cat_slug: str) -> dict:
+    def _lookup(self, cat_slug: str) -> dict[str, Any]:
         try:
             return self._catalog().get(cat_slug, {})
         except LNException:
             return {}
 
-    def _build_catalog(self) -> dict[str, dict]:
+    def _build_catalog(self) -> dict[str, dict[str, Any]]:
         home = self.home_url
         cats = self.get_json(
             f"{self.api}categories?per_page=100&hide_empty=true&_fields=slug"
@@ -115,7 +121,7 @@ class PiperpickupsCrawler(WPCategoryTemplate):
         home_soup = self.get_soup(home)
         pages: list[str] = []
         for a in home_soup.select("a[href]"):
-            href = a["href"]
+            href = str(a["href"])
             if not href.startswith(home):
                 continue
             path = href[len(home) - 1 :]
@@ -125,17 +131,17 @@ class PiperpickupsCrawler(WPCategoryTemplate):
         if len(pages) < _MIN_NOVELS:
             raise LNException("Piper Pickups home page lists too few novel pages")
 
-        time.sleep(random.uniform(1.0, 2.5))
+        time.sleep(random.uniform(1.0, 2.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
         completed_soup = self.get_soup(f"{home}completed/")
         completed = {
-            a["href"].replace(home, "/").rstrip("/") + "/"
+            str(a["href"]).replace(home, "/").rstrip("/") + "/"
             for a in completed_soup.select(".entry-content a[href]")
-            if a["href"].startswith(home)
+            if str(a["href"]).startswith(home)
         }
 
-        catalog: dict[str, dict] = {}
+        catalog: dict[str, dict[str, Any]] = {}
         for path in pages:
-            time.sleep(random.uniform(1.0, 2.5))
+            time.sleep(random.uniform(1.0, 2.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
             soup = self.get_soup(f"{home}{path.strip('/')}/")
             h1 = soup.select_one("h1")
             title = _text(h1)
@@ -143,11 +149,11 @@ class PiperpickupsCrawler(WPCategoryTemplate):
             if not title or ec is None:
                 logger.warning("No title or content on novel page %s", path)
                 continue
-            posts: dict[str, set] = {}
+            posts: dict[str, set[Any]] = {}
             for a in ec.select("a[href]"):
                 if "/20" not in a["href"]:
                     continue
-                slug = a["href"].rstrip("/").split("/")[-1]
+                slug = str(a["href"]).rstrip("/").split("/")[-1]
                 m = _PREFIX_RE.match(slug)
                 if m:
                     posts.setdefault(m.group(1).lower(), set()).add(slug)
@@ -185,7 +191,7 @@ class PiperpickupsCrawler(WPCategoryTemplate):
         if not found:
             raise LNException(f"Not a Piper Pickups novel: {self.novel_url}")
         key, rec = found[0]
-        posts = []
+        posts: list[Any] = []
         for n in range(1, _MAX_PAGES + 1):
             data = self.get_json(
                 f"{self.api}posts?search={quote_plus(key)}&per_page=100&page={n}"
@@ -226,7 +232,7 @@ class PiperpickupsCrawler(WPCategoryTemplate):
         self.novel_title = rec["title"]
         self.parse_novel_extras({"slug": key, "name": rec["title"]})
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         html = super().download_chapter_body(chapter)
         soup = self.make_soup(html)
         body = soup.body
@@ -253,7 +259,7 @@ class PiperpickupsCrawler(WPCategoryTemplate):
 
     # -- listings ------------------------------------------------------ #
 
-    def _cat_result(self, c: dict) -> SearchResult:
+    def _cat_result(self, c: dict[str, Any]) -> SearchResult:
         rec = self._lookup(c.get("slug", ""))
         name = unescape(c.get("name", "")).strip()
         return SearchResult(
@@ -264,11 +270,11 @@ class PiperpickupsCrawler(WPCategoryTemplate):
 
     def search_novel(self, query: str) -> list[SearchResult]:
         q = query.strip().lower()
-        hits = []
+        hits: list[SearchResult] = []
         try:
             catalog = self._catalog()
         except LNException:
-            catalog = {}
+            catalog: dict[str, Any] = {}
         for slug, rec in catalog.items():
             if q and q in rec.get("title", "").lower():
                 hits.append(
@@ -288,7 +294,7 @@ class PiperpickupsCrawler(WPCategoryTemplate):
         try:
             catalog = self._catalog()
         except LNException:
-            catalog = {}
+            catalog: dict[str, Any] = {}
         for key, rec in catalog.items():
             if not rec.get("category"):
                 results.append(
@@ -300,7 +306,7 @@ class PiperpickupsCrawler(WPCategoryTemplate):
                 )
         return results[offset : offset + limit]
 
-    def _novel_url(self, key: str, rec: dict) -> str:
+    def _novel_url(self, key: str, rec: dict[str, Any]) -> str:
         if rec.get("category"):
             return f"{self.home_url}category/{key}/"
         return f"{self.home_url}{rec['page'].strip('/')}/"
@@ -312,7 +318,7 @@ class PiperpickupsCrawler(WPCategoryTemplate):
         for ch in self.chapters[:3]:
             try:
                 html = super().download_chapter_body(ch)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.warning(
                     "Could not read the translator credit of %s: %s", ch.url, e
                 )
@@ -324,7 +330,7 @@ class PiperpickupsCrawler(WPCategoryTemplate):
                     return [m.group(1).strip()]
         return []
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         self.novel_synopsis = ""  # the category description is empty here
         self.translators = self._credit_translators()
         rec = self._lookup(cat.get("slug", ""))

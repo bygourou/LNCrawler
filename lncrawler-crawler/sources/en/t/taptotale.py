@@ -12,6 +12,9 @@ announcements, ...) are the only exclusions needed.
 """
 
 import re
+from typing import Any, ClassVar
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core import body_migrations
 from lncrawl.models import Chapter, NovelStatus
@@ -25,14 +28,14 @@ _PROSE_MIN = 40
 
 
 class TapToTaleCrawler(WPCategoryTemplate):
-    base_url = ["https://taptotale.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://taptotale.com/"]
     language = "en"
     has_mtl = False
     is_adult = False
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
-    def _migrate_v2(self, body: str, chapter: dict) -> str:
+    def _migrate_v2(self, body: str, chapter: dict[str, Any]) -> str:
         return body_migrations.drop_matching(
             body, _CREDIT, re.IGNORECASE, max_length=200
         )
@@ -44,7 +47,7 @@ class TapToTaleCrawler(WPCategoryTemplate):
         )
 
     @staticmethod
-    def _prose_paragraph(soup) -> list:
+    def _prose_paragraph(soup: BeautifulSoup) -> list[Any]:
         """First paragraph of plain prose (no label line), as text lines."""
         for p in soup.find_all("p"):
             lines = [
@@ -56,13 +59,14 @@ class TapToTaleCrawler(WPCategoryTemplate):
                 return lines
         return []
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         desc = cat.get("description") or ""
         if not desc:
             return
         soup = self.make_soup(desc).body
-        fields = {}
-        synopsis = []
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        fields: dict[str, Any] = {}
+        synopsis: list[Any] = []
         key = None
         for line in soup.get_text("\n", strip=True).split("\n"):
             line = line.strip()
@@ -79,7 +83,7 @@ class TapToTaleCrawler(WPCategoryTemplate):
             ):
                 fields[key] = line
 
-        def names(value: str) -> list:
+        def names(value: str) -> list[Any]:
             return [n for n in _SPLIT.split(value) if n]
 
         if fields.get("Author"):

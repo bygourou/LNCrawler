@@ -8,8 +8,10 @@ chapter list inline; chapter bodies are ``/ranobe<id>/<n>``.
 
 import logging
 import re
+from typing import Any
 
-from bs4 import NavigableString, Tag
+from bs4 import BeautifulSoup, Tag
+from bs4.element import NavigableString
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult
@@ -27,13 +29,13 @@ class RanobeMeCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _cards(self, soup, page_url: str) -> list[SearchResult]:
+    def _cards(self, soup: BeautifulSoup, page_url: str) -> list[SearchResult]:
         results: list[SearchResult] = []
         seen = set()
         for anchor in soup.select(".FicTable_Title a[href]"):
             href = anchor.get("href") or ""
             title = anchor.get_text(" ", strip=True)
-            if not _NOVEL_PATH_RE.match(href) or not title:
+            if not _NOVEL_PATH_RE.match(str(href)) or not title:
                 continue
             url = self.absolute_url(href, page_url=page_url)
             if url in seen:
@@ -50,7 +52,7 @@ class RanobeMeCrawler(Crawler):
             )
         return results
 
-    def _info_rows(self, soup) -> dict[str, Tag]:
+    def _info_rows(self, soup: BeautifulSoup) -> dict[str, Tag]:
         rows: dict[str, Tag] = {}
         for row in soup.select(".FicHeadRight .tr"):
             label = row.select_one(".title")
@@ -62,15 +64,15 @@ class RanobeMeCrawler(Crawler):
         return rows
 
     @staticmethod
-    def _is_tag_link(node) -> bool:
+    def _is_tag_link(node: Any) -> bool:
         return (
             isinstance(node, Tag)
             and node.name == "a"
-            and (node.get("href") or "").startswith("/catalog/tag/")
+            and (str(node.get("href") or "")).startswith("/catalog/tag/")
         )
 
     @classmethod
-    def _is_cloud_node(cls, node) -> bool:
+    def _is_cloud_node(cls, node: Any) -> bool:
         """True when the node holds only tag links, "#" labels and whitespace."""
         if isinstance(node, NavigableString):
             return node.strip() in ("", "#")
@@ -96,7 +98,7 @@ class RanobeMeCrawler(Crawler):
                 break
             start = i
         run = [node for node in children[start:] if isinstance(node, Tag)]
-        names = []
+        names: list[Any] = []
         for node in run:
             links = (
                 [node]
@@ -200,7 +202,7 @@ class RanobeMeCrawler(Crawler):
 
         self._read_chapters(soup)
 
-    def _read_chapters(self, soup) -> None:
+    def _read_chapters(self, soup: BeautifulSoup) -> None:
         for anchor in soup.select("ul.FicContents li .FicContentsChapterName a[href]"):
             url = self.absolute_url(anchor["href"], page_url=self.novel_url)
             self.chapters.append(
@@ -219,7 +221,7 @@ class RanobeMeCrawler(Crawler):
         container = soup.select_one("div.chapter")
         if not isinstance(container, Tag):
             return ""
-        paragraphs = []
+        paragraphs: list[Any] = []
         for p in container.select("p.fict"):
             if not p.get_text(strip=True):
                 continue

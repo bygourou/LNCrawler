@@ -10,12 +10,13 @@ volume: their part headings are only reachable through AJAX-expanded TOC nodes.
 
 import logging
 import re
+from typing import Any
 
 from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
-from lncrawl.models import Chapter, NovelStatus
+from lncrawl.models import Chapter, NovelStatus, Volume
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +35,7 @@ class ShamelaCrawler(Crawler):
     # -- helpers ------------------------------------------------------- #
 
     @staticmethod
-    def _card_fields(soup: BeautifulSoup) -> dict:
+    def _card_fields(soup: BeautifulSoup) -> dict[str, Any]:
         """Parse the 'بطاقة الكتاب' block into ``{label: value}``."""
         heading = soup.find("h3", string=re.compile("بطاقة الكتاب"))
         card = heading.find_next_sibling("div") if isinstance(heading, Tag) else None
@@ -42,7 +43,7 @@ class ShamelaCrawler(Crawler):
             return {}
         for br in card.find_all("br"):
             br.replace_with("\n")
-        fields = {}
+        fields: dict[str, Any] = {}
         for line in card.get_text().splitlines():
             label, sep, value = line.partition(":")
             if sep and value.strip():
@@ -53,7 +54,7 @@ class ShamelaCrawler(Crawler):
         reader = self.get_soup(f"{self.home_url.rstrip('/')}/book/{book_id}/1")
         for anchor in reader.select("a.btn-3d"):
             if anchor.get_text(strip=True) == ">>":
-                match = re.search(r"/book/\d+/(\d+)", anchor.get("href") or "")
+                match = re.search(r"/book/\d+/(\d+)", str(anchor.get("href") or ""))
                 if match:
                     return int(match.group(1))
         # Fallback: highest page id linked from this book's own pages.
@@ -95,17 +96,17 @@ class ShamelaCrawler(Crawler):
         if isinstance(crumb, Tag):
             self.genres = [crumb.get_text(" ", strip=True)]
 
-        self.volumes.append({"id": 1, "title": "Volume 1"})
+        self.volumes.append(Volume(id=1, title="Volume 1"))
         base = self.home_url.rstrip("/")
         last_id = self._last_page_id(book_id)
         for page_id in range(1, last_id + 1):
             self.chapters.append(
-                {
-                    "id": page_id,
-                    "volume": 1,
-                    "title": f"الصفحة {page_id}",
-                    "url": f"{base}/book/{book_id}/{page_id}",
-                }
+                Chapter(
+                    id=page_id,
+                    volume=1,
+                    title=f"الصفحة {page_id}",
+                    url=f"{base}/book/{book_id}/{page_id}",
+                )
             )
         logger.info("Found %d pages", len(self.chapters))
 

@@ -18,6 +18,9 @@ landing post that carries its label, title, synopsis, author and cover.
 """
 
 import re
+from typing import ClassVar
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, NovelStatus
@@ -48,7 +51,7 @@ def _series_title(raw: str) -> tuple[str, str]:
     return title[: m.start()].strip(), m.group(1).strip()
 
 
-def _landing_info(soup, title: str) -> tuple[list[str], str, str] | None:
+def _landing_info(soup: BeautifulSoup, title: str) -> tuple[list[str], str, str] | None:
     """(synopsis lines, author, cover) from a Series landing post, or None."""
     body = soup.select_one("div.post-series-body")
     if body is None:
@@ -69,7 +72,7 @@ def _landing_info(soup, title: str) -> tuple[list[str], str, str] | None:
 
 
 class ZeusTranslationsCrawler(BloggerLabelTemplate):
-    base_url = ["https://zeustranslations.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://zeustranslations.blogspot.com/"]
     language = "en"
     body_selector = "article.chapter-body"
     # Status, genre and access labels are not novels.

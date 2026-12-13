@@ -16,6 +16,9 @@
 
 import logging
 import re
+from typing import Any, ClassVar, cast
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -24,6 +27,8 @@ from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 logger = logging.getLogger(__name__)
 _CHAPTER_HREF = re.compile(r"^/([a-z0-9_-]+)/chapter/(\d+)/?$")
 _SERIES_HREF = re.compile(r"^/([a-z0-9_-]+)/?$")
+assert _SERIES_HREF is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+assert _SERIES_HREF is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 _VOLUME_SUFFIX = re.compile(r"-v(\d+)(?:_(\d+))?$")
 _TITLE_TAIL = re.compile(r"\s+-\s+(Chapter|Volume)\s.*$")
 _TRANSLATION = re.compile(r"Complete English Translation by\s+(.+)", re.IGNORECASE)
@@ -43,43 +48,43 @@ _FIELD = {
 
 
 class DraconicTlsCrawler(Crawler):
-    base_url = ["https://draconictls.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://draconictls.com/"]
     language = "en"
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
-        self._groups: list[dict] | None = None
+        self._groups: list[dict[str, Any]] | None = None
 
     # ---- discovery -------------------------------------------------------
 
-    def _build_groups(self) -> list[dict]:
+    def _build_groups(self) -> list[dict[str, Any]]:
         if self._groups is not None:
             return self._groups
         soup = self.get_soup(self.home_url)
         chapters: dict[str, dict[int, str]] = {}  # slug -> {number: label}
         for a in soup.select("a[href]"):
-            m = _CHAPTER_HREF.match(a["href"].split("#")[0])
+            m = _CHAPTER_HREF.match(str(a["href"]).split("#")[0])
             if m:
                 label = a.get_text(" ", strip=True) or f"Chapter {m.group(2)}"
                 chapters.setdefault(m.group(1), {}).setdefault(int(m.group(2)), label)
 
         # Series pages: single-segment links that are not chapter slugs. Only the ones with
         # an "Available Volumes" section are series.
-        series: dict[str, dict] = {}
+        series: dict[str, dict[str, Any]] = {}
         for a in soup.select("a[href]"):
-            m = _SERIES_HREF.match(a["href"].split("#")[0])
+            m = _SERIES_HREF.match(str(a["href"]).split("#")[0])
             if not m or m.group(1) in chapters or m.group(1) in series:
                 continue
             try:
                 page = self.get_soup(self.home_url + m.group(1))
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.warning("series page %s failed: %s", m.group(1), e)
                 continue
             vols = self._available_volumes(page)
             if vols:
                 series[m.group(1)] = {"soup": page, "vols": vols}
 
-        groups: list[dict] = []
+        groups: list[dict[str, Any]] = []
         claimed = set()
         for slug, info in series.items():
             slugs = [s for s in info["vols"] if s in chapters]
@@ -119,7 +124,7 @@ class DraconicTlsCrawler(Crawler):
         self._groups = groups
         return groups
 
-    def _available_volumes(self, page) -> dict[str, str]:
+    def _available_volumes(self, page: int) -> dict[str, str]:
         """Volume slug -> cover URL ('' when none) from the page's "Available Volumes" section."""
         heading = next(
             (
@@ -145,13 +150,17 @@ class DraconicTlsCrawler(Crawler):
                     break
                 a = node.find("a", href=True)
                 if a and _SERIES_HREF.match(a["href"].split("#")[0]):
-                    slug = _SERIES_HREF.match(a["href"].split("#")[0]).group(1)
+                    slug = cast(
+                        "re.Match[str]", _SERIES_HREF.match(a["href"].split("#")[0])
+                    ).group(1)
                     if slug in out and not out[slug]:
                         out[slug] = self.image_url(img) or ""
                     break
         return out
 
-    def _group_title(self, g: dict, chapters: dict[str, dict[int, str]]) -> str:
+    def _group_title(
+        self, g: dict[str, Any], chapters: dict[str, dict[int, str]]
+    ) -> str:
         if g["soup"] is not None and g["soup"].select_one("h1"):
             return g["soup"].select_one("h1").get_text(" ", strip=True)
         title = ""
@@ -159,7 +168,7 @@ class DraconicTlsCrawler(Crawler):
         for num in sorted(chapters[slug])[:3]:
             try:
                 soup = self.get_soup(f"{self.home_url}{slug}/chapter/{num}")
-            except Exception:
+            except Exception:  # noqa: BLE001, S112 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 continue
             raw = soup.title.get_text(strip=True).split(" | ")[0] if soup.title else ""
             title = _TITLE_TAIL.sub("", raw).strip()
@@ -167,7 +176,7 @@ class DraconicTlsCrawler(Crawler):
                 break
         return title
 
-    def _group_for(self, url: str) -> dict | None:
+    def _group_for(self, url: str) -> dict[str, Any] | None:
         url = url.rstrip("/")
         slug = url.split("/")[-1]
         for g in self._build_groups():
@@ -207,7 +216,7 @@ class DraconicTlsCrawler(Crawler):
         if h1 is not None and h1.get_text(" ", strip=True) == self.novel_title:
             self._apply_series_page(soup)
 
-        volumes: list[tuple] = []  # (number, slug)
+        volumes: list[tuple[Any, ...]] = []  # (number, slug)
         for slug in group["slugs"]:
             m = _VOLUME_SUFFIX.search(slug)
             num = (
@@ -241,7 +250,7 @@ class DraconicTlsCrawler(Crawler):
             covers = [c for c in (group["covers"].get(s) for _, s in volumes) if c]
             self.novel_cover = covers[0] if covers else None
 
-    def _apply_series_page(self, soup) -> None:
+    def _apply_series_page(self, soup: BeautifulSoup) -> None:
         for p in soup.select("p"):
             text = p.get_text(" ", strip=True)
             m = _TRANSLATION.search(text)
@@ -280,13 +289,13 @@ class DraconicTlsCrawler(Crawler):
         return self.cleaner.extract_contents(box)
 
 
-def _synopsis(soup) -> str:
+def _synopsis(soup: BeautifulSoup) -> str:
     """Paragraphs under the synopsis heading. Standalone pages nest "Story Synopsis" (h4)
     under "About This Novel" (h2), so a synopsis heading may be followed by another one."""
     for h in soup.find_all(["h2", "h3", "h4"]):
         if not _SYNOPSIS_HEAD.search(h.get_text(" ", strip=True)):
             continue
-        paras = []
+        paras: list[Any] = []
         for el in h.find_all_next(["p", "h2", "h3", "h4"]):
             if el.name != "p":
                 if paras or not _SYNOPSIS_HEAD.search(el.get_text(" ", strip=True)):

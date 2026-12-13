@@ -1,6 +1,9 @@
 import logging
 import re
 from html import escape
+from typing import ClassVar, cast
+
+from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, SearchResult
@@ -10,7 +13,7 @@ search_url = "https://ixdzs8.tw/bsearch?q=%s"
 
 
 class IxdzsCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://ixdzs8.tw/",
         "https://ixdzs8.com/",  # new
         "https://tw.m.ixdzs.com/",
@@ -32,25 +35,23 @@ class IxdzsCrawler(Crawler):
             return url.replace("https://www.aixdzs.com", "https://ixdzs8.com")
         return url
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = query.lower().replace(" ", "+")
         soup = self.get_soup(search_url % query, verify=False)
-        results = []
+        results: list[SearchResult] = []
 
         for data in soup.select("main > div.panel > ul.u-list > li.burl"):
-            title = data.select_one("h3 a").get_text().strip()
-            url = self.absolute_url(data.select_one("h3 a")["href"])
+            title = cast(Tag, data.select_one("h3 a")).get_text().strip()
+            url = self.absolute_url(cast(Tag, data.select_one("h3 a"))["href"])
             results.append(
-                {
-                    "title": title,
-                    "url": url,
-                    "cover": self.image_url(data.select_one("img")),
-                }
+                SearchResult(
+                    title=title, url=url, cover=self.image_url(data.select_one("img"))
+                )
             )
         return results
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             soup = self.get_soup(f"{self.home_url}hot/?page={page}", verify=False)
@@ -74,15 +75,16 @@ class IxdzsCrawler(Crawler):
         self.novel_url = self.rectify_url(self.novel_url)
         logger.debug("Visiting %s", self.novel_url)
         soup = self.get_soup(self.novel_url, verify=False)
-        content = soup.select_one("div.novel")
-        metadata = content.select_one("div.n-text")
+        content = cast(Tag, soup.select_one("div.novel"))
+        metadata = cast(Tag, content.select_one("div.n-text"))
+        assert metadata is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 
         possible_title = metadata.select_one("h1")
-        assert possible_title, "No novel title"
+        assert possible_title, "No novel title"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         self.novel_title = possible_title.get_text()
         logger.info(f"Novel title: {self.novel_title}")
 
-        self.novel_author = metadata.select_one("a.bauthor").get_text()
+        self.novel_author = cast(Tag, metadata.select_one("a.bauthor")).get_text()
         logger.info(f"Novel Author: {self.novel_author}")
 
         possible_novel_cover = content.select_one("div.n-img > img")
@@ -109,7 +111,7 @@ class IxdzsCrawler(Crawler):
 
         logger.info("Getting chapters...")
 
-        last_chap_a = soup.select_one("ul.u-chapter > li:nth-child(1) > a")
+        last_chap_a = cast(Tag, soup.select_one("ul.u-chapter > li:nth-child(1) > a"))
         last_chap_url = self.absolute_url(last_chap_a["href"])
         last_chap_id = int(
             last_chap_url.split("/")[-1][1:].replace(".html", "").strip()
@@ -125,7 +127,7 @@ class IxdzsCrawler(Crawler):
                 )
             )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
 
         logger.info(f"Downloading {chapter['url']}")
         soup = self.get_soup(chapter["url"], verify=False)

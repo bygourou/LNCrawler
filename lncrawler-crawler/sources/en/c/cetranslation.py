@@ -18,8 +18,10 @@ One label = one novel. Catalog, titles and chapter fetching come from
 
 import logging
 import re
-from typing import NamedTuple
+from typing import Any, ClassVar, NamedTuple
 from urllib.parse import quote
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter, Volume
@@ -116,13 +118,13 @@ def _collapse_editions(parts: list[tuple[str, str]]) -> list[tuple[str, str, str
     number joins the key and such chapters stay apart.
     """
     infos = [_part_of(title) for title, _ in parts]
-    numbers: dict[tuple, set] = {}
+    numbers: dict[tuple[Any, ...], set[Any]] = {}
     for p in infos:
         if p:
             numbers.setdefault((p.arc, p.name, p.edition), set()).add(p.number)
     generic = {(a, n) for (a, n, _), nums in numbers.items() if len(nums) > 1}
 
-    keys: list[tuple] = []
+    keys: list[tuple[Any, ...]] = []
     for i, p in enumerate(infos):
         if p is None:
             keys.append(("unnumbered", i))
@@ -131,9 +133,9 @@ def _collapse_editions(parts: list[tuple[str, str]]) -> list[tuple[str, str, str
         else:
             keys.append((p.arc, p.name))
 
-    first: dict[tuple, int] = {}
-    title_of: dict[tuple, str] = {}
-    last: dict[tuple, tuple[str, str]] = {}
+    first: dict[tuple[Any, ...], int] = {}
+    title_of: dict[tuple[Any, ...], str] = {}
+    last: dict[tuple[Any, ...], tuple[str, str]] = {}
     for i, ((title, link), k) in enumerate(zip(parts, keys)):
         first.setdefault(k, i)
         title_of.setdefault(k, title)
@@ -153,7 +155,7 @@ def _add(items: list[str], names: str) -> None:
 
 
 class CeTranslationCrawler(BloggerLabelTemplate):
-    base_url = ["https://cetranslation.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://cetranslation.blogspot.com/"]
     language = "en"
     chapter_page_re = _CHAPTER_PAGE_RE
 
@@ -181,7 +183,7 @@ class CeTranslationCrawler(BloggerLabelTemplate):
         # The same posts under two labels ("Oreimo" / "OreImo", a Japanese alias):
         # keep the label with more posts, drop one that mostly repeats it.
         kept: list[str] = []
-        seen: set = set()
+        seen: set[Any] = set()
         for x in ok:
             urls = probes[x][1]
             if urls and len(urls & seen) * 2 >= len(urls):
@@ -190,7 +192,7 @@ class CeTranslationCrawler(BloggerLabelTemplate):
             seen |= urls
         return kept
 
-    def _probe(self, label: str) -> tuple:
+    def _probe(self, label: str) -> tuple[Any, ...]:
         """(has at least three chapter posts, post links of the first 25 posts)."""
         cache = self._cache().setdefault("probe", {})
         if label not in cache:
@@ -209,7 +211,7 @@ class CeTranslationCrawler(BloggerLabelTemplate):
             cache[label] = (hits >= 3, urls)
         return cache[label]
 
-    def _is_chapter(self, title: str, entry: dict) -> bool:
+    def _is_chapter(self, title: str, entry: dict[str, Any]) -> bool:
         """A chapter has a chapter marker in its title (chapter, part, episode,
         prologue, volume...) and prose in its body. Commentary has neither.
         """
@@ -235,9 +237,9 @@ class CeTranslationCrawler(BloggerLabelTemplate):
         )
         return label if (not title or unbalanced) else title
 
-    def _full_entries(self, label: str) -> list[dict]:
+    def _full_entries(self, label: str) -> list[dict[str, Any]]:
         """Full-content label feed (50 per request), with the post bodies."""
-        entries: list[dict] = []
+        entries: list[dict[str, Any]] = []
         seen = set()
         total: int | None = None
         start = 1
@@ -265,7 +267,7 @@ class CeTranslationCrawler(BloggerLabelTemplate):
         return entries
 
     @staticmethod
-    def _is_prose(soup) -> bool:
+    def _is_prose(soup: BeautifulSoup) -> bool:
         words = len(soup.get_text(" ", strip=True).split())
         if words == 0:
             return False
@@ -286,7 +288,7 @@ class CeTranslationCrawler(BloggerLabelTemplate):
         entries = self._full_entries(label)
         entries.sort(key=_publish_order)
 
-        candidates = []  # (title, link, norm text)
+        candidates: list[Any] = []  # (title, link, norm text)
         seen = set()
         skipped = {"title": 0, "not prose": 0}
         for e in entries:
@@ -306,7 +308,7 @@ class CeTranslationCrawler(BloggerLabelTemplate):
             candidates.append((title, link, text))
 
         # A part whose text sits inside a longer compiled post is a duplicate.
-        kept = []
+        kept: list[Any] = []
         dup = 0
         for i, (title, link, text) in enumerate(candidates):
             probe = text[_DUP_SKIP : _DUP_SKIP + _DUP_LEN]
@@ -326,7 +328,7 @@ class CeTranslationCrawler(BloggerLabelTemplate):
 
         # The edition tag is the volume ("[Mushi Uta v3 ]"); an untagged post takes the previous one's.
         # Chapters are grouped by volume, keeping publish order within each.
-        rows = []
+        rows: list[Any] = []
         cur = 1
         for title, link, ed in kept:
             cur = int(ed[1:]) if ed else cur

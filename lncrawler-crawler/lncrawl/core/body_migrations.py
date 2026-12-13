@@ -10,14 +10,15 @@ import re
 from collections.abc import Callable
 from re import Pattern
 
-from bs4 import BeautifulSoup, NavigableString, Tag
+from bs4 import BeautifulSoup, Tag
+from bs4.element import NavigableString
 
 
 def parse(body: str) -> BeautifulSoup:
     return BeautifulSoup(body or "", "html.parser")
 
 
-def block_text(tag) -> str:
+def block_text(tag: Tag | NavigableString) -> str:
     """Text of a block, whitespace collapsed, as the new code usually tests it."""
     if isinstance(tag, NavigableString):
         return " ".join(str(tag).split())
@@ -38,7 +39,7 @@ def drop_blocks(body: str, drop: Callable[[str, Tag], bool]) -> str:
 
 def drop_matching(
     body: str,
-    pattern: str | Pattern,
+    pattern: str | Pattern[str],
     flags: int = 0,
     max_length: int | None = None,
 ) -> str:
@@ -59,8 +60,8 @@ def drop_matching(
 
 def sub_text(
     body: str,
-    pattern: str | Pattern,
-    repl,
+    pattern: str | Pattern[str],
+    repl: str | Callable[[re.Match[str]], str],
     flags: int = 0,
     drop_empty: bool = True,
 ) -> str:
@@ -71,14 +72,14 @@ def sub_text(
     """
     regex = re.compile(pattern, flags) if isinstance(pattern, str) else pattern
     soup = parse(body)
-    touched = set()
+    touched: set[int] = set()
     for node in list(soup.find_all(string=True)):
         # Exact type: comments and other NavigableString subclasses stay as they are.
         if type(node) is not NavigableString:
             continue
         new = regex.sub(repl, str(node))
         if new != str(node):
-            top = node
+            top: Tag | NavigableString = node
             while top.parent is not None and top.parent is not soup:
                 top = top.parent
             touched.add(id(top))

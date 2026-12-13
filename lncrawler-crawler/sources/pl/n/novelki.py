@@ -1,6 +1,7 @@
 import logging
 import os
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote, unquote
 
 from lncrawl.core.crawler import Crawler
@@ -11,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 
 class NovelkiCrawler(Crawler):
-    base_url = ["https://novelki.pl/"]
+    base_url: ClassVar[str | list[str]] = ["https://novelki.pl/"]
     language = "pl"
     login_required = True
 
@@ -58,7 +59,7 @@ class NovelkiCrawler(Crawler):
         try:
             data = response.json()
         except ValueError, TypeError:
-            data = {}
+            data: dict[str, Any] = {}
         payload = (data.get("data") or {}) if isinstance(data, dict) else {}
         token = payload.get("token") if isinstance(payload, dict) else None
         if response.status_code != 200 or not token:
@@ -70,7 +71,9 @@ class NovelkiCrawler(Crawler):
         self._token = token
         logger.info("Logged in to novelki.pl")
 
-    def _api(self, path: str, params: dict | None = None, post: bool = False) -> dict:
+    def _api(
+        self, path: str, params: dict[str, Any] | None = None, post: bool = False
+    ) -> dict[str, Any]:
         self._ensure_login()
         headers = {
             "Accept": "application/json",
@@ -107,7 +110,7 @@ class NovelkiCrawler(Crawler):
     def _project_url(self, name_url: str) -> str:
         return f"{self.home_url}project/{name_url}"
 
-    def _search_result(self, project: dict) -> SearchResult:
+    def _search_result(self, project: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=project.get("name") or project.get("full_name") or "",
             url=self._project_url(project.get("name_url") or ""),

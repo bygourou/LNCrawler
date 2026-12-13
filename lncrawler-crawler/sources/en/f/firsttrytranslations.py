@@ -8,6 +8,7 @@ the series found in the posts; a novel URL is <home>/<series slug>/. A series' t
 
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import unquote
 
 from slugify import slugify
@@ -28,10 +29,12 @@ _PLACEHOLDER = re.compile(r"gravatar|blavatar", re.IGNORECASE)
 
 
 class FirstTryTranslationsCrawler(WordPressComBlogTemplate):
-    base_url = ["https://firsttrytranslations.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://firsttrytranslations.wordpress.com/"
+    ]
     language = "en"
 
-    def novel_key(self, post):
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         title = unescape(post.get("title") or "").strip()
         if _NOT_CHAPTER.search(title):
             return None
@@ -41,10 +44,10 @@ class FirstTryTranslationsCrawler(WordPressComBlogTemplate):
         """No category or tag filter: every post is read and matched by series name."""
         return
 
-    def _catalog(self):
+    def _catalog(self) -> Any:
         if getattr(self, "_cat", None) is None:
             # Titles differ only by case across posts ('Reincarnated after…' / 'Reincarnated After…'): one series.
-            names = {}
+            names: dict[str, Any] = {}
             for post in self._posts():
                 name = self.novel_key(post)
                 if name:
@@ -56,7 +59,7 @@ class FirstTryTranslationsCrawler(WordPressComBlogTemplate):
             ]
         return self._cat
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         terms = [t for t in query.lower().split() if t]
         if not terms:
             return []
@@ -64,16 +67,16 @@ class FirstTryTranslationsCrawler(WordPressComBlogTemplate):
             :50
         ]
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._catalog()[offset : offset + limit]
 
-    def _toc_pages(self):
+    def _toc_pages(self) -> Any:
         """Table-of-contents pages from the home menu, keyed by their URL slug."""
         if getattr(self, "_tocs", None) is None:
             base = self.home_url.rstrip("/")
-            pages = {}
+            pages: dict[str, Any] = {}
             for a in self.get_soup(self.home_url).select("a[href]"):
-                href = a["href"].split("?")[0].split("#")[0].rstrip("/")
+                href = str(a["href"]).split("?")[0].split("#")[0].rstrip("/")
                 if href.startswith(base + "/") and _TOC.search(href):
                     pages.setdefault(href.rsplit("/", 1)[-1], href + "/")
             self._tocs = pages
@@ -95,7 +98,7 @@ class FirstTryTranslationsCrawler(WordPressComBlogTemplate):
             return
         text = " ".join(body.get_text(" ", strip=True).split())
         labels = list(_LABEL.finditer(text))
-        fields = {}
+        fields: dict[str, Any] = {}
         for i, m in enumerate(labels):
             end = labels[i + 1].start() if i + 1 < len(labels) else len(text)
             fields.setdefault(
@@ -107,4 +110,6 @@ class FirstTryTranslationsCrawler(WordPressComBlogTemplate):
         self.novel_synopsis = fields.get("description", "")
         og = soup.select_one("meta[property='og:image']")
         cover = og["content"] if og else None
-        self.novel_cover = None if not cover or _PLACEHOLDER.search(cover) else cover
+        self.novel_cover = (
+            None if not cover or _PLACEHOLDER.search(str(cover)) else cover
+        )

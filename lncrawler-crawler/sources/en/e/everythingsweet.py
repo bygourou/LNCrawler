@@ -10,6 +10,7 @@ tail are dropped.
 """
 
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from lncrawl.core import body_migrations
@@ -25,7 +26,7 @@ _CREDIT_RE = re.compile(
 
 
 class EverythingSweetCrawler(BloggerLabelTemplate):
-    base_url = ["http://www.everythingsweet.me/"]
+    base_url: ClassVar[str | list[str]] = ["http://www.everythingsweet.me/"]
     language = "en"
     novel_category_labels = ("Translations", "DramaQueen novels")
     excluded_label_re = re.compile(
@@ -48,7 +49,7 @@ class EverythingSweetCrawler(BloggerLabelTemplate):
                     if term and not self.excluded_label_re.search(term):
                         by_label.setdefault(term, set()).add(post_id)
         # Merge labels that share posts into one group (one novel).
-        groups: list[tuple] = [({t}, set(ids)) for t, ids in by_label.items()]
+        groups: list[tuple[Any, ...]] = [({t}, set(ids)) for t, ids in by_label.items()]
         merged_any = True
         while merged_any:
             merged_any = False
@@ -64,7 +65,7 @@ class EverythingSweetCrawler(BloggerLabelTemplate):
                         break
                 if merged_any:
                     break
-        novels = []
+        novels: list[Any] = []
         for labels, ids in groups:
             if len(ids) < 2:
                 continue

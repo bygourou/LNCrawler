@@ -1,5 +1,5 @@
 from abc import abstractmethod
-from collections.abc import Generator
+from collections.abc import Iterable
 
 from bs4 import BeautifulSoup, Tag
 
@@ -8,7 +8,7 @@ from .general import GeneralSoupTemplate
 
 
 class ChapterOnlySoupTemplate(GeneralSoupTemplate):
-    def parse_chapter_list(self, soup: BeautifulSoup) -> Generator[Chapter]:
+    def parse_chapter_list(self, soup: BeautifulSoup) -> Iterable[Chapter]:
         chap_id = 0
         for tag in self.select_chapter_tags(soup):
             if not isinstance(tag, Tag):
@@ -17,7 +17,7 @@ class ChapterOnlySoupTemplate(GeneralSoupTemplate):
             yield self.parse_chapter_item(tag, chap_id)
 
     @abstractmethod
-    def select_chapter_tags(self, soup: BeautifulSoup) -> Generator[Tag]:
+    def select_chapter_tags(self, soup: BeautifulSoup) -> Iterable[Tag]:
         """Select chapter list item tags from the page soup"""
         raise NotImplementedError()
 

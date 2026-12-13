@@ -6,6 +6,7 @@ Leading dashes left in chapter titles (e.g. "– Prologue") are removed.
 """
 
 import re
+from typing import ClassVar
 
 from lncrawl.templates.fictioneer import FictioneerTemplate
 
@@ -13,7 +14,7 @@ _LEAD_DASH = re.compile(r"^\s*[–—-]+\s*")
 
 
 class CrumblynCrawler(FictioneerTemplate):
-    base_url = ["https://crumblyn.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://crumblyn.com/"]
     language = "en"
     has_mtl = False
     stories_path = "all-novels/"

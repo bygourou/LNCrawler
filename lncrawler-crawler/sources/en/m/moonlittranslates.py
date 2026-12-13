@@ -16,6 +16,7 @@ rows and the "Table of Contents" list removed.
 
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
 
 from bs4 import Tag
@@ -55,7 +56,7 @@ _STATUS = {
 
 
 class MoonlitTranslatesCrawler(WPCategoryTemplate):
-    base_url = ["https://moonlittranslates.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://moonlittranslates.wordpress.com/"]
     language = "en"
     # Chapters + extras the novel page lists; the difference from the blog feed is not downloaded.
     _toc_total: int = 0
@@ -75,7 +76,7 @@ class MoonlitTranslatesCrawler(WPCategoryTemplate):
             )
         # Posts are listed by publish date, which is not reading order (chapters 1-9
         # were posted after 67-106): order by the chapter number in the title.
-        keys = []
+        keys: list[Any] = []
         for ch in self.chapters:
             m = _CHAPTER_NO.search(ch.title)
             keys.append(tuple(int(x) for x in m.group(1).split(".")) if m else None)
@@ -92,7 +93,7 @@ class MoonlitTranslatesCrawler(WPCategoryTemplate):
 
     # -- novel page metadata ------------------------------------------- #
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         self._parse_tags(cat["id"])
         data = self.get_json(
             f"{self.api}pages?slug={quote_plus(cat['slug'])}&_fields=content.rendered"
@@ -132,7 +133,7 @@ class MoonlitTranslatesCrawler(WPCategoryTemplate):
 
     def _parse_labels(self, lines: list[str]) -> None:
         flat = " ".join(lines)
-        fields = {}
+        fields: dict[str, Any] = {}
         for m in _FIELD_RE.finditer(flat):
             fields.setdefault(m.group(1).lower(), m.group(2).strip())
 

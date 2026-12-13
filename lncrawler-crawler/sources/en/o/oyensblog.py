@@ -19,6 +19,7 @@ full text). ``is_adult`` is set when a novel's posts carry an adult-content labe
 import logging
 import re
 from collections import Counter
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -60,7 +61,10 @@ _PREFIX_RE = re.compile(
 
 
 class OyensBlogCrawler(BloggerLabelTemplate):
-    base_url = ["https://www.oyensblog.com/", "https://oyensblog.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://www.oyensblog.com/",
+        "https://oyensblog.com/",
+    ]
     language = "en"
 
     #: site-level umbrella labels (genres, BL/BG), never novels
@@ -101,7 +105,7 @@ class OyensBlogCrawler(BloggerLabelTemplate):
                 by_slug[slug] = label
         return [by_slug[s] for s in order]
 
-    def novel_page_slug(self, label: str, entries=None) -> str | None:
+    def novel_page_slug(self, label: str, entries: Any = None) -> str | None:
         """The label's posts must link a novel page (template rule). Among the
         pages, one whose title equals the label wins over the most-linked page,
         which can be a related novel (cross-links between chapters)."""
@@ -116,10 +120,10 @@ class OyensBlogCrawler(BloggerLabelTemplate):
 
     # -- novel --------------------------------------------------------- #
 
-    def _label_entries(self, label: str) -> list[dict]:
+    def _label_entries(self, label: str) -> list[dict[str, Any]]:
         """Feed walk: Blogger caps pages at about 50 entries, so step by the
         number actually returned and stop on a page with nothing new."""
-        entries: list[dict] = []
+        entries: list[dict[str, Any]] = []
         seen = set()
         total = None
         start = 1
@@ -160,7 +164,7 @@ class OyensBlogCrawler(BloggerLabelTemplate):
         # Tags: post labels that recur across the novel's posts. The novel's own
         # label, the umbrella labels and the other novel labels are not tags.
         skip = {label.lower(), "bl", "bg"} | {x.lower() for x in self.list_labels()}
-        counts: Counter = Counter()
+        counts: Counter[Any] = Counter()
         for e in entries:
             cats = {c.get("term", "").strip() for c in e.get("category", [])}
             if any(_ADULT_LABEL_RE.match(t) for t in cats):
@@ -283,6 +287,7 @@ class OyensBlogCrawler(BloggerLabelTemplate):
         for a in body.find_all("a"):
             if a.get_text(" ", strip=True).lower() in _NAV_TEXTS:
                 nav = a.find_parent("div") or a.parent
+                assert nav is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
                 if len(nav.get_text(" ", strip=True)) < 200:
                     nav.decompose()
         for el in body.find_all(["p", "div", "span"]):

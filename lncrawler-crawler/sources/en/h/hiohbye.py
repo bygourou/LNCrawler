@@ -8,6 +8,7 @@ The categories carry no description, so there is no synopsis to extract.
 
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import quote, unquote, urlparse
 
 from lncrawl.templates.wpcom_api import (
@@ -20,7 +21,7 @@ _MIN_POSTS = 5
 
 
 class HioHbyeCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
-    base_url = ["https://hiohbye.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://hiohbye.wordpress.com/"]
     language = "en"
     non_novel_re = _NON_NOVEL
 
@@ -31,16 +32,16 @@ class HioHbyeCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
             r"^\s*Previous Chapter \| Table of Contents \| Next Chapter\s*$"
         )
 
-    def _categories(self):
+    def _categories(self) -> list[Any]:
         return [
             c for c in super()._categories() if c.get("post_count", 0) >= _MIN_POSTS
         ]
 
-    def _page_for(self, cat, pages) -> str:
+    def _page_for(self, cat: dict[str, Any], pages: Any) -> str:
         """Every novel category is listed at its category URL, which is what chapters are read by."""
         return f"{self.home_url}category/{cat['slug']}/"
 
-    def novel_key(self, post):
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         for c in (post.get("categories") or {}).values():
             if not self.non_novel_re.match(c.get("slug", "")):
                 return unescape(c["name"]).strip()

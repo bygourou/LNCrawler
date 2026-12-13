@@ -8,7 +8,10 @@ Non-novel posts (glossaries, etc.) are excluded by title.
 import logging
 import re
 from difflib import SequenceMatcher
+from typing import Any, ClassVar, cast
 from urllib.parse import urljoin
+
+from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -46,7 +49,7 @@ def _is_title(text: str, title: str) -> bool:
 
 
 class BloomingTranslationCrawler(Crawler):
-    base_url = ["https://bloomingtranslation.home.blog/"]
+    base_url: ClassVar[str | list[str]] = ["https://bloomingtranslation.home.blog/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -58,7 +61,7 @@ class BloomingTranslationCrawler(Crawler):
     def _catalog(self) -> list[SearchResult]:
         if not self._catalog_cache:
             soup = self.get_soup(f"{self.home_url}category/toc/")
-            seen = {}
+            seen: dict[str, Any] = {}
             for a in soup.select("a[href]"):
                 url = urljoin(self.home_url, a["href"]).split("?")[0].split("#")[0]
                 if not url.startswith(self.home_url) or not _DATED.search(url):
@@ -107,7 +110,7 @@ class BloomingTranslationCrawler(Crawler):
             )
 
         author, self.translators, self.editors = "", [], []
-        paras = []
+        paras: list[Any] = []
         for p in body.select("p"):
             t = p.get_text(" ", strip=True)
             if len(t) <= 200:
@@ -137,7 +140,7 @@ class BloomingTranslationCrawler(Crawler):
         seen = set()
         for a in body.select("a[href]"):
             url = urljoin(self.home_url, a["href"]).split("#")[0]
-            title = a.get_text(" ", strip=True)
+            title = cast(Tag, a.get_text(" ", strip=True))
             if (
                 url in seen
                 or not _DATED.search(url)
@@ -147,12 +150,14 @@ class BloomingTranslationCrawler(Crawler):
                 continue
             seen.add(url)
             self.chapters.append(
-                Chapter(
-                    id=len(self.chapters) + 1, title=title or url, url=url, volume=1
+                str(
+                    Chapter(
+                        id=len(self.chapters) + 1, title=title or url, url=url, volume=1
+                    )
                 )
             )
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
         content = soup.select_one(".entry-content")
         if content is None:

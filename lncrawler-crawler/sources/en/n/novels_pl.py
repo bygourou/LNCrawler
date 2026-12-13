@@ -17,6 +17,7 @@ import logging
 import re
 import time
 from collections.abc import Callable
+from typing import Any, ClassVar
 from urllib.parse import quote_plus, urljoin
 
 from bs4 import BeautifulSoup, Tag
@@ -48,9 +49,9 @@ def _novel_links(soup: BeautifulSoup, base: str) -> list[SearchResult]:
     results: list[SearchResult] = []
     seen = set()
     novel_anchors = [
-        a for a in soup.find_all("a", href=True) if _NOVEL_HREF.search(a["href"])
+        a for a in soup.find_all("a", href=True) if _NOVEL_HREF.search(str(a["href"]))
     ]
-    covers = {}
+    covers: dict[str, Any] = {}
     for a in novel_anchors:
         img = a.select_one("img")
         if isinstance(img, Tag) and img.get("src"):
@@ -114,13 +115,13 @@ def _is_complete_novel_page(soup: BeautifulSoup) -> bool:
     return has_info and has_chapters
 
 
-def _novel_meta(soup: BeautifulSoup, page_url: str) -> dict:
-    meta = {}
+def _novel_meta(soup: BeautifulSoup, page_url: str) -> dict[str, Any]:
+    meta: dict[str, Any] = {}
 
     og_title = soup.find("meta", attrs={"property": "og:title"})
     title = ""
     if isinstance(og_title, Tag) and og_title.get("content"):
-        title = og_title["content"].split(" | ")[0].strip()
+        title = str(og_title["content"]).split(" | ")[0].strip()
     if not title:
         h4 = soup.select_one("h4.panel-title")
         title = h4.get_text(" ", strip=True) if isinstance(h4, Tag) else ""
@@ -145,7 +146,7 @@ def _novel_meta(soup: BeautifulSoup, page_url: str) -> dict:
         paragraphs = [p.get_text("\n", strip=True) for p in block.find_all("p")]
         synopsis = "\n\n".join(p for p in paragraphs if p)
     if not synopsis and isinstance(og_desc, Tag):
-        synopsis = _html_to_text(og_desc.get("content") or "")
+        synopsis = _html_to_text(str(og_desc.get("content") or ""))
     meta["synopsis"] = synopsis
 
     # Authors: the labelled row; fall back to any author link in the info panel.
@@ -177,12 +178,12 @@ def _info_scope(soup: BeautifulSoup) -> Tag:
 
 
 def _chapter_rows(soup: BeautifulSoup, base: str) -> list[tuple[int | None, str, str]]:
-    rows = []
+    rows: list[Any] = []
     for tr in soup.select("table.listing tr[id^='c_']"):
         a = tr.find("a", href=True)
         if not isinstance(a, Tag):
             continue
-        m = re.search(r"c_(\d+)", tr.get("id") or "")
+        m = re.search(r"c_(\d+)", str(tr.get("id") or ""))
         num = int(m.group(1)) if m else None
         title = a.get_text(" ", strip=True)
         rows.append((num, title, urljoin(base, a["href"]).split("?")[0]))
@@ -190,16 +191,16 @@ def _chapter_rows(soup: BeautifulSoup, base: str) -> list[tuple[int | None, str,
 
 
 def _max_page(soup: BeautifulSoup) -> int:
-    nums = []
+    nums: list[Any] = []
     for a in soup.find_all("a", href=True):
-        m = re.search(r"[?&]p=(\d+)", a["href"])
+        m = re.search(r"[?&]p=(\d+)", str(a["href"]))
         if m:
             nums.append(int(m.group(1)))
     return max(nums, default=1)
 
 
 class NovelsPlCrawler(BasicBrowserTemplate):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://novels.pl/",
         "https://www.novels.pl/",
     ]
@@ -220,7 +221,7 @@ class NovelsPlCrawler(BasicBrowserTemplate):
         for _ in range(90):
             try:
                 soup = self.browser.soup
-            except Exception:
+            except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 soup = None  # page may be mid-reload
             if (
                 soup is not None
@@ -258,7 +259,7 @@ class NovelsPlCrawler(BasicBrowserTemplate):
             items = _novel_links(self._soup_fetch(_LIST_URL), _SITE)
             if items:
                 return items
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.debug("Browse in soup failed: %s", e)
         self.init_browser()
         try:
@@ -287,7 +288,7 @@ class NovelsPlCrawler(BasicBrowserTemplate):
             soup, lambda url: self._browser_soup(url, ready=_has_chapter_rows)
         )
 
-    def _fill_novel(self, soup: BeautifulSoup, fetch) -> None:
+    def _fill_novel(self, soup: BeautifulSoup, fetch: Any) -> None:
         base = self.novel_url.split("?")[0]
         meta = _novel_meta(soup, base)
         if not meta["title"]:
@@ -310,7 +311,7 @@ class NovelsPlCrawler(BasicBrowserTemplate):
             rows.extend(page_rows)
 
         # The table is newest-first; sort oldest-first and drop duplicate URLs.
-        unique: dict = {}
+        unique: dict[str, Any] = {}
         for num, title, url in rows:
             unique.setdefault(url, (num, title))
         ordered = sorted(

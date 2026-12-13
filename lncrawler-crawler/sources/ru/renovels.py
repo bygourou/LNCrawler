@@ -1,10 +1,11 @@
 import logging
 import re
 from html import escape
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -31,9 +32,9 @@ chapters_api = (
 
 
 class RenovelsCrawler(Crawler):
-    base_url = ["https://renovels.org/"]
+    base_url: ClassVar[str | list[str]] = ["https://renovels.org/"]
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         data = self.get_json(f"{api_base}/search/?query={quote_plus(query)}&count=10")
         results, seen = [], set()
         for item in data.get("content", []):
@@ -52,8 +53,8 @@ class RenovelsCrawler(Crawler):
             )
         return results
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             data = self.get_json(f"{api_base}/v2/titles/top/?page={page}")
@@ -122,11 +123,11 @@ class RenovelsCrawler(Crawler):
         ]
 
         branches = content.get("branches") or []
-        assert branches, "No branches found"
+        assert branches, "No branches found"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         novel_id = branches[0]["id"]
 
         page = 1
-        pre_chapters = []
+        pre_chapters: list[Any] = []
         while True:
             chapters = self.get_json(chapters_api.format(novel_id, page))["results"]
             pre_chapters.extend(chapters)
@@ -142,12 +143,12 @@ class RenovelsCrawler(Crawler):
                 # Bare "tome - chapter" label, no chapter name behind it.
                 chap_name = ""
             self.chapters.append(
-                {
-                    "id": chap_id,
-                    "title": chap_name,
-                    "url": f"https://renovels.org/novel/{slug}/{chapter['id']}",
-                    "chapter_id": chapter["id"],
-                }
+                Chapter(
+                    id=chap_id,
+                    title=chap_name,
+                    url=f"https://renovels.org/novel/{slug}/{chapter['id']}",
+                    chapter_id=chapter["id"],
+                )
             )
 
         # Swap: colorama print -> plain logger notice
@@ -156,7 +157,7 @@ class RenovelsCrawler(Crawler):
             "It is recommended not to download more than 1300 chapters at one time."
         )
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         data = self.get_json(f"{api_base}/v2/titles/chapters/{chapter['chapter_id']}/")
         content = data.get("content") or ""
         soup = self.make_soup(content)

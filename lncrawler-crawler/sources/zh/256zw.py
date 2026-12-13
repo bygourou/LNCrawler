@@ -7,8 +7,9 @@ redirects to a result page. Each novel is split into numbered reading pages
 
 import logging
 import re
+from typing import Any, ClassVar
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, SearchResult, Volume
@@ -21,25 +22,25 @@ MAX_PAGES_PER_SECTION = 20
 
 
 class Zw256Crawler(Crawler):
-    base_url = ["https://www.256wx.org/"]
+    base_url: ClassVar[str | list[str]] = ["https://www.256wx.org/"]
 
     language = "zh"
 
     @staticmethod
     def _novel_id(url: str) -> str:
         match = re.search(r"/read/(\d+)", url)
-        assert match, "No novel id in URL"
+        assert match, "No novel id in URL"  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         return match.group(1)
 
     @staticmethod
-    def _split_title_author(text: str):
+    def _split_title_author(text: str) -> tuple[Any, ...]:
         if "作者：" in text:
             title, _, author = text.partition("作者：")
             return title.strip(), author.strip()
         return text.strip(), ""
 
-    def _parse_listing(self, soup) -> list[SearchResult]:
-        results = []
+    def _parse_listing(self, soup: BeautifulSoup) -> list[SearchResult]:
+        results: list[SearchResult] = []
         for a in soup.select("h3 a[href*='/read/']"):
             title, author = self._split_title_author(a.get_text(" ", strip=True))
             if not title:
@@ -110,7 +111,7 @@ class Zw256Crawler(Crawler):
             self.novel_author = author.get_text(strip=True).replace("作者：", "", 1)
         logger.info("Novel author: %s", self.novel_author)
 
-        synopsis_parts = []
+        synopsis_parts: list[Any] = []
         for p in soup.select("#nr_history p"):
             classes = p.get("class") or []
             if "ztread" in classes or "txtread" in classes:
@@ -125,9 +126,9 @@ class Zw256Crawler(Crawler):
         if synopsis_parts:
             self.novel_synopsis = "\n".join(synopsis_parts)
 
-        tags = []
+        tags: list[Any] = []
         for a in soup.select("#nr_history p.ztread a[title]"):
-            tag_text = a.get("title", "").strip()
+            tag_text = str(a.get("title", "") or "").strip()
             if tag_text and tag_text not in tags:
                 tags.append(tag_text)
         if tags:

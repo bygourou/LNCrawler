@@ -10,7 +10,10 @@ author, status, synopsis and cover.
 import re
 import threading
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import urlparse
+
+from bs4 import BeautifulSoup
 
 from lncrawl.models import Chapter, NovelStatus
 from lncrawl.templates.wpcom_api import (
@@ -44,7 +47,7 @@ _NAME_SPLIT_RE = re.compile(r"\s*(?:,|&| and )\s*")
 _CREDIT_LOCK = threading.Lock()
 
 
-def _names(raw: str) -> list:
+def _names(raw: str) -> list[Any]:
     return [n.strip() for n in _NAME_SPLIT_RE.split(raw or "") if n.strip()]
 
 
@@ -53,7 +56,7 @@ def _text(html: str) -> str:
 
 
 class Am4LynneCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
-    base_url = ["https://am4lynne.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://am4lynne.wordpress.com/"]
     language = "en"
     non_novel_re = _NON_NOVEL_RE
     category_fallback = True
@@ -73,7 +76,7 @@ class Am4LynneCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                 self.editors = list(getattr(self, "editors", None) or [])
                 self.editors += [n for n in names if n not in self.editors]
 
-    def _strip_boilerplate(self, soup) -> None:
+    def _strip_boilerplate(self, soup: BeautifulSoup) -> None:
         for el in soup.find_all(["blockquote", "cite", "p", "div", "span", "li"]):
             text = " ".join(el.get_text(" ", strip=True).split())
             if not text or len(text) > 250:
@@ -101,11 +104,11 @@ class Am4LynneCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                 para.decompose()
         return self.cleaner.extract_contents(soup.body or soup)
 
-    def _page_for(self, cat: dict, pages: dict) -> str | None:
+    def _page_for(self, cat: dict[str, Any], pages: dict[str, Any]) -> str | None:
         # The menu links are post URLs, not the novel: a novel is its category page.
         return f"{self.home_url}category/{cat['slug']}/" if cat.get("slug") else None
 
-    def novel_key(self, post: dict) -> str | None:
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         cats = list((post.get("categories") or {}).values())
         if any(_NON_NOVEL_RE.fullmatch(c.get("slug", "")) for c in cats):
             return None
@@ -130,9 +133,9 @@ class Am4LynneCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
                 self._parse_index(post)
                 break
 
-    def _parse_index(self, post: dict) -> None:
+    def _parse_index(self, post: dict[str, Any]) -> None:
         text = _text(post.get("content") or "")
-        fields = {}
+        fields: dict[str, Any] = {}
         for key, value in _LABEL.findall(text):
             fields.setdefault(key.lower(), value.strip())
         if fields.get("author"):
@@ -167,7 +170,7 @@ class Am4LynneCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         if cover:
             self.novel_cover = cover
 
-    def _index_cover(self, post: dict) -> str | None:
+    def _index_cover(self, post: dict[str, Any]) -> str | None:
         """Cover of an index post when the post has no featured image.
 
         The first real upload in its content, else its og:image. Gravatars and the
@@ -181,9 +184,9 @@ class Am4LynneCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
         if post.get("URL"):
             try:
                 meta = self.get_soup(post["URL"]).find("meta", property="og:image")
-            except Exception:
+            except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 return None
-            src = meta.get("content") if meta else None
+            src = str(meta.get("content") if meta else None or "")
             if src and "/wp-content/uploads/" in src:
                 return src
         return None

@@ -10,6 +10,7 @@ thanks, early-release-for-a-donation lines) is removed.
 """
 
 import re
+from typing import Any, ClassVar
 
 from lncrawl.core import body_migrations
 from lncrawl.models import Chapter
@@ -49,7 +50,7 @@ def _clean_note(text: str) -> str:
     m = _NOTE_LABEL_RE.match(text)
     if m:
         label, text = m.group(1), text[m.end() :]
-    kept = []
+    kept: list[Any] = []
     for sentence in re.split(r"(?<=[.!?…])\s+", text):
         if not _SPONSOR_SENTENCE_RE.search(sentence):
             kept.append(sentence)
@@ -87,7 +88,7 @@ def _strip_sponsor_notes(body: str) -> str:
 
 
 class JcgTranslationsCrawler(BloggerLabelTemplate):
-    base_url = ["https://jcgtranslations.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://jcgtranslations.blogspot.com/"]
     language = "en"
     require_novel_page = True
 

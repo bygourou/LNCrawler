@@ -19,8 +19,9 @@ import logging
 import random
 import re
 import time
+from collections.abc import Iterable
 from datetime import timedelta
-from typing import Any
+from typing import Any, ClassVar
 
 from bs4 import BeautifulSoup, Tag
 
@@ -55,7 +56,7 @@ def _title_link(card: Tag) -> Tag | None:
 
 
 class LovelyBlossomsCrawler(MadaraTLTemplate):
-    base_url = ["https://lovelyblossoms.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://lovelyblossoms.com/"]
     language = "en"
 
     _listing = "manga/"
@@ -87,16 +88,17 @@ class LovelyBlossomsCrawler(MadaraTLTemplate):
 
     # -- search -------------------------------------------------------- #
 
-    def select_search_items(self, query: str):
+    def select_search_items(self, query: str | BeautifulSoup) -> Iterable[Tag]:
         # A card without a title link is no novel: drop it before parse_search_item.
-        for tag in super().select_search_items(query):
+        for tag in super().select_search_items(str(query)):
             if _title_link(tag) is not None:
                 yield tag
 
     def parse_search_item(self, tag: Tag) -> SearchResult:
         # MadaraTemplate reads .latest-chap and .rating unguarded and crashes on cards without them.
         a = _title_link(tag)
-        parts = []
+        assert a is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        parts: list[Any] = []
         latest = tag.select_one(".latest-chap .chapter a")
         if latest:
             parts.append(latest.get_text(" ", strip=True))
@@ -140,7 +142,7 @@ class LovelyBlossomsCrawler(MadaraTLTemplate):
 
         for page in range(1, self._max_pages + 1):
             if page > 1:
-                time.sleep(random.uniform(1.0, 2.5))
+                time.sleep(random.uniform(1.0, 2.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
             path = self._listing if page == 1 else f"{self._listing}page/{page}/"
             try:
                 soup = self.get_soup(f"{self.home_url}{path}?m_orderby=views")

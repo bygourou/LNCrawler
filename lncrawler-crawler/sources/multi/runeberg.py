@@ -14,6 +14,9 @@ languages; the class-level ``language`` stays empty.
 import html
 import logging
 import re
+from typing import Any
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -74,7 +77,7 @@ class ProjectRunebergCrawler(Crawler):
         results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a[href]"):
-            match = _WORK_HREF_RE.match(a.get("href") or "")
+            match = _WORK_HREF_RE.match(str(a.get("href") or ""))
             if not match or match.group(1) in _EXCLUDED_DIRS:
                 continue
             title = a.get_text(" ", strip=True).strip('"').strip()
@@ -88,11 +91,11 @@ class ProjectRunebergCrawler(Crawler):
         return results
 
     @staticmethod
-    def _work_pages(soup) -> list[str]:
+    def _work_pages(soup: BeautifulSoup) -> list[str]:
         """Scanned-page file names (``0001.html``) linked from the index."""
         pages = set()
         for a in soup.select("a[href]"):
-            match = _PAGE_HREF_RE.match(a.get("href") or "")
+            match = _PAGE_HREF_RE.match(str(a.get("href") or ""))
             if match:
                 pages.add(match.group(1))
         return sorted(pages)
@@ -174,7 +177,7 @@ class ProjectRunebergCrawler(Crawler):
             form.decompose()
         text = _FOOTER_RE.sub("", body.get_text("\n"))
         text = _FURNITURE_RE.sub("\n", text)
-        lines = []
+        lines: list[Any] = []
         for raw in text.split("\n"):
             line = raw.strip()
             if not re.search(r"\w", line) or _PAGE_NUMBER_RE.match(line):

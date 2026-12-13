@@ -10,6 +10,7 @@ import logging
 import re
 from functools import cached_property
 from html import unescape
+from typing import Any, ClassVar
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LockedChapter
@@ -31,7 +32,7 @@ _STATUS = {
 
 
 class SOAFPCrawler(Crawler):
-    base_url = ["https://soafp.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://soafp.com/"]
     language = "en"
     has_mtl = False
 
@@ -43,9 +44,9 @@ class SOAFPCrawler(Crawler):
         return f"{self.home_url}wp-json/wp/v2/"
 
     @cached_property
-    def _novels(self) -> list[dict]:
+    def _novels(self) -> list[dict[str, Any]]:
         # REST listing, fetched once per run.
-        out: list[dict] = []
+        out: list[dict[str, Any]] = []
         seen = set()
         for page in range(1, _MAX_PAGES + 1):
             data = self.get_json(
@@ -62,7 +63,7 @@ class SOAFPCrawler(Crawler):
                 break
         return out
 
-    def _result(self, n: dict) -> SearchResult:
+    def _result(self, n: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=unescape(n.get("title", {}).get("rendered", "")).strip(),
             url=n.get("link") or f"{self.home_url}novel/{n['slug']}/",
@@ -121,7 +122,7 @@ class SOAFPCrawler(Crawler):
         volume_no = 0
         skipped = 0
         for details in soup.select("details"):
-            label = details.select_one("summary.volume-header")
+            label = str(details.select_one("summary.volume-header"))
             if label is None:
                 continue
             volume_no += 1
@@ -133,15 +134,17 @@ class SOAFPCrawler(Crawler):
                 href = a["href"]
                 name = a.select_one("span:not(.release-date)")
                 self.chapters.append(
-                    Chapter(
-                        id=len(self.chapters) + 1,
-                        volume=volume_no,
-                        title=(
-                            name.get_text(" ", strip=True)
-                            if name
-                            else a.get_text(" ", strip=True)
-                        ),
-                        url=href,
+                    str(
+                        Chapter(
+                            id=len(self.chapters) + 1,
+                            volume=volume_no,
+                            title=(
+                                name.get_text(" ", strip=True)
+                                if name
+                                else a.get_text(" ", strip=True)
+                            ),
+                            url=href,
+                        )
                     )
                 )
         if not self.volumes:

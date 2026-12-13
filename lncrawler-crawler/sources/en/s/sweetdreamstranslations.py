@@ -22,6 +22,7 @@ import logging
 import re
 from datetime import timedelta
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import quote, unquote
 
 from slugify import slugify
@@ -62,14 +63,14 @@ _NAV_RE = re.compile(
 _NAV_LINK_RE = re.compile(r"home|back|next|previous|prev", re.IGNORECASE)
 
 
-def _alt_link(entry: dict) -> str | None:
+def _alt_link(entry: dict[str, Any]) -> str | None:
     return next(
         (x["href"] for x in entry.get("link", []) if x.get("rel") == "alternate"),
         None,
     )
 
 
-def _publish(entry: dict) -> str:
+def _publish(entry: dict[str, Any]) -> str:
     return entry.get("published", {}).get("$t", "")
 
 
@@ -82,7 +83,7 @@ def _norm(title: str) -> str:
     return slugify(re.sub(r"\(.*", "", title))
 
 
-def _segment(m) -> tuple[int, float, str]:
+def _segment(m: Any) -> tuple[int, float, str]:
     """(order rank, number, label) of a breadcrumb's last segment."""
     if m.group("side"):
         n = float(m.group("sn"))
@@ -95,7 +96,9 @@ def _segment(m) -> tuple[int, float, str]:
 
 
 class SweetDreamsTranslationsCrawler(Crawler):
-    base_url = ["https://sweetdreamstranslations.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = [
+        "https://sweetdreamstranslations.blogspot.com/"
+    ]
     language = "en"
     body_selector = "div.post-body.entry-content, div.post-body, .entry-content"
     locked_re = re.compile(
@@ -107,9 +110,9 @@ class SweetDreamsTranslationsCrawler(Crawler):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _entries(self) -> list[dict]:
+    def _entries(self) -> list[dict[str, Any]]:
         """Every post with its body (full-content feed), paged by ``start-index``."""
-        entries: list[dict] = []
+        entries: list[dict[str, Any]] = []
         start = 1
         for _ in range(_MAX_PAGES):
             data = self.get_json(
@@ -129,8 +132,8 @@ class SweetDreamsTranslationsCrawler(Crawler):
             raise LNException(f"Post feed incomplete: {len(entries)} of {total} posts")
         return entries
 
-    def _build_catalog(self) -> list[dict]:
-        groups: dict[str, dict] = {}
+    def _build_catalog(self) -> list[dict[str, Any]]:
+        groups: dict[str, dict[str, Any]] = {}
         synopsis: dict[str, str] = {}
         for e in self._entries():
             link = _alt_link(e)
@@ -182,7 +185,7 @@ class SweetDreamsTranslationsCrawler(Crawler):
         )
         return novels
 
-    def _catalog(self, build: bool = False) -> list[dict]:
+    def _catalog(self, build: bool = False) -> list[dict[str, Any]]:
         return cached_catalog(
             "sweetdreamstranslations_novels",
             self._build_catalog,
@@ -199,7 +202,7 @@ class SweetDreamsTranslationsCrawler(Crawler):
 
     def search_novel(self, query: str) -> list[SearchResult]:
         words = (query or "").lower().split()
-        results = []
+        results: list[SearchResult] = []
         for n in self._catalog():
             if all(w in n["title"].lower() for w in words):
                 results.append(

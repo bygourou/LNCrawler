@@ -15,6 +15,7 @@ every body.
 
 import logging
 import re
+from typing import ClassVar
 
 from lncrawl.models import Chapter, NovelStatus
 from lncrawl.templates.blogger import BloggerLabelTemplate
@@ -34,7 +35,7 @@ _FOOTER_RE = re.compile(
 
 
 class TuziyiyisCrawler(BloggerLabelTemplate):
-    base_url = ["https://tuziyiyis.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://tuziyiyis.blogspot.com/"]
     language = "en"
 
     def parse_novel_extras(self, label: str) -> None:

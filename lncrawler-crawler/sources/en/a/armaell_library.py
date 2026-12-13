@@ -14,9 +14,10 @@ the HTML page does not show.
 import hashlib
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, SearchResult, Volume
@@ -32,33 +33,33 @@ _NAV_PARAGRAPH_RE = re.compile(
 
 
 class ArmaellLibraryCrawler(EpubCrawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://armaell-library.net/",
         "https://www.armaell-library.net/",
     ]
     language = "en"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     # -- catalog ------------------------------------------------------- #
 
-    def _catalog(self) -> list[dict]:
+    def _catalog(self) -> list[dict[str, Any]]:
         try:
             data = self.get_json(self.absolute_url("/api/novel/list"))
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.warning("armaell catalog fetch failed: %s", e)
             return []
         return data if isinstance(data, list) else []
 
     @staticmethod
-    def _catalog_terms(entry: dict) -> str:
+    def _catalog_terms(entry: dict[str, Any]) -> str:
         terms = [entry.get("title") or "", entry.get("author") or ""]
         terms.extend(entry.get("titles") or [])
         return " ".join(str(t) for t in terms).lower()
 
     def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip().lower()
-        results = []
+        results: list[SearchResult] = []
         for entry in self._catalog():
             if query and query not in self._catalog_terms(entry):
                 continue
@@ -104,10 +105,10 @@ class ArmaellLibraryCrawler(EpubCrawler):
                 self.alternative_titles = titles
             return
 
-    def _parse_meta(self, soup) -> None:
+    def _parse_meta(self, soup: BeautifulSoup) -> None:
         meta = soup.select_one('meta[property="og:title"]')
         if isinstance(meta, Tag) and meta.get("content"):
-            self.novel_title = meta["content"].strip()
+            self.novel_title = str(meta["content"]).strip()
 
         cover = soup.select_one('meta[property="og:image"]')
         if isinstance(cover, Tag) and cover.get("content"):
@@ -117,11 +118,11 @@ class ArmaellLibraryCrawler(EpubCrawler):
         if not (isinstance(author, Tag) and author.get("content")):
             author = soup.select_one("#title small a")
         if isinstance(author, Tag):
-            name = author.get("content") or author.get_text(" ", strip=True)
+            name = str(author.get("content") or author.get_text(" ", strip=True))
             if name:
                 self.novel_author = name.strip()
 
-        translators = []
+        translators: list[Any] = []
         for a in soup.select("a[title='Translator']"):
             name = a.get_text(" ", strip=True)
             if name and name not in translators:
@@ -153,7 +154,7 @@ class ArmaellLibraryCrawler(EpubCrawler):
         """Resolve a ``/download/...`` interstitial to the real ``/file/...`` URL."""
         try:
             soup = self.get_soup(download_url)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.debug("Failed to open %s: %s", download_url, e)
             return None
         link = soup.select_one("a[href*='/file/']")
@@ -161,7 +162,7 @@ class ArmaellLibraryCrawler(EpubCrawler):
             return self.absolute_url(link["href"])
         return None
 
-    def _volume_urls(self, soup) -> list[tuple[str, str]]:
+    def _volume_urls(self, soup: BeautifulSoup) -> list[tuple[str, str]]:
         """(EPUB url, site volume name) per volume card, in page order."""
         volumes: list[tuple[str, str]] = []
         seen = set()
@@ -184,7 +185,7 @@ class ArmaellLibraryCrawler(EpubCrawler):
                     volumes.append((epub_url, ""))
         return volumes
 
-    def _apply_publisher(self, book) -> None:
+    def _apply_publisher(self, book: Any) -> None:
         """Lift ``dc:publisher`` out of the OPF (often the source publisher).
 
         The base EPUB template does not surface it. Classifying original vs
@@ -195,7 +196,7 @@ class ArmaellLibraryCrawler(EpubCrawler):
             return
         try:
             data = book.zip.read(book.opf_path)
-        except Exception:
+        except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             return
         match = re.search(
             rb"<dc:publisher[^>]*>(.*?)</dc:publisher>", data, re.IGNORECASE | re.DOTALL
@@ -243,7 +244,7 @@ class ArmaellLibraryCrawler(EpubCrawler):
             # The last path segment is a timestamp token that changes over time:
             # keying on it would give every update new chapter URLs (full refetch).
             stable = url.rstrip("/").rsplit("/", 1)[0]
-            book_key = "v" + hashlib.md5(stable.encode("utf-8")).hexdigest()[:10]
+            book_key = "v" + hashlib.md5(stable.encode("utf-8")).hexdigest()[:10]  # noqa: S324 -- non-cryptographic hash used only for file names/fingerprints
             self._volume_urls_by_key[book_key] = url
 
             cover_url = None
@@ -282,5 +283,5 @@ class ArmaellLibraryCrawler(EpubCrawler):
         body = super().download_chapter_body(chapter)
         return _NAV_PARAGRAPH_RE.sub("", body)
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> str:
         return _NAV_PARAGRAPH_RE.sub("", body)

@@ -58,7 +58,7 @@ _MONTHS = {
 }
 
 
-def _named(match):
+def _named(match: re.Match[str]) -> date | None:
     """The ``date`` of a month-by-name match, or None when the month is not a month."""
     month = _MONTHS.get(match.group("month").lower())
     if month is None:
@@ -66,14 +66,14 @@ def _named(match):
     return _safe_date(int(match.group("year")), month, int(match.group("day")))
 
 
-def _safe_date(year, month, day):
+def _safe_date(year: int, month: int, day: int) -> date | None:
     try:
         return date(year, month, day)
     except ValueError:
         return None
 
 
-def parse_date(value):
+def parse_date(value: str | date | datetime | None) -> date | None:
     """A ``date`` from a site string (or an existing date/datetime), else None."""
     if isinstance(value, datetime):
         return value.date()
@@ -99,7 +99,7 @@ def parse_date(value):
     return None
 
 
-def parse_datetime(value):
+def parse_datetime(value: str | date | datetime | None) -> datetime | None:
     """An **aware** ``datetime`` from a site string, else None.
 
     A value with no offset is read as UTC rather than as local time: the server's timezone is
@@ -124,7 +124,7 @@ def parse_datetime(value):
     return datetime(day.year, day.month, day.day, tzinfo=UTC)
 
 
-def parse_year(value):
+def parse_year(value: str | int | None) -> int | None:
     """A four-digit year from a site string or a number, else None."""
     if isinstance(value, int) and not isinstance(value, bool):
         return value if 1 <= value <= 9999 else None
@@ -134,12 +134,14 @@ def parse_year(value):
 
 if __name__ == "__main__":
     # Run from lncrawler-crawler/: python -m lncrawl.core.dates
-    assert parse_date("2023-05-01") == date(2023, 5, 1)
-    assert parse_date("May 1, 2023") == date(2023, 5, 1)
-    assert parse_date("1 May 2023") == date(2023, 5, 1)
-    assert parse_date("2023年5月1日") == date(2023, 5, 1)
-    assert parse_date("01/05/2023") is None
-    assert parse_date("soon") is None
-    assert parse_datetime("2023-05-01T10:30:00Z").tzinfo is not None
-    assert parse_datetime("2023-05-01").hour == 0
-    print("self-check OK")
+    assert parse_date("2023-05-01") == date(2023, 5, 1)  # noqa: S101 -- module self-check, run as python -m <module>
+    assert parse_date("May 1, 2023") == date(2023, 5, 1)  # noqa: S101 -- module self-check, run as python -m <module>
+    assert parse_date("1 May 2023") == date(2023, 5, 1)  # noqa: S101 -- module self-check, run as python -m <module>
+    assert parse_date("2023年5月1日") == date(2023, 5, 1)  # noqa: S101 -- module self-check, run as python -m <module>
+    assert parse_date("01/05/2023") is None  # noqa: S101 -- module self-check, run as python -m <module>
+    assert parse_date("soon") is None  # noqa: S101 -- module self-check, run as python -m <module>
+    _dt = parse_datetime("2023-05-01T10:30:00Z")
+    assert _dt is not None and _dt.tzinfo is not None  # noqa: S101 -- module self-check, run as python -m <module>
+    _dt2 = parse_datetime("2023-05-01")
+    assert _dt2 is not None and _dt2.hour == 0  # noqa: S101 -- module self-check, run as python -m <module>
+    print("self-check OK")  # noqa: T201 -- self-check output

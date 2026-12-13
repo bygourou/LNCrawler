@@ -3,11 +3,12 @@ import io
 import logging
 import re
 import zipfile
+from typing import Any
 
 from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
-from lncrawl.models import NovelStatus, SearchResult
+from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +29,7 @@ class AozoraCrawler(Crawler):
     language = "ja"
     version = 2
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         query = (query or "").strip().lower()
         if not query:
             return []
@@ -54,7 +55,7 @@ class AozoraCrawler(Crawler):
                 break
         return results
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         results: list[SearchResult] = []
         seen = set()
         for row in self._load_index():
@@ -70,7 +71,7 @@ class AozoraCrawler(Crawler):
             )
         return results[offset : offset + limit]
 
-    def _load_index(self):
+    def _load_index(self) -> list[Any]:
         """Parsed official CSV index, downloaded once per process."""
         global _WORK_INDEX
         if _WORK_INDEX is not None:
@@ -80,7 +81,7 @@ class AozoraCrawler(Crawler):
         with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
             data = archive.read(archive.namelist()[0]).decode("utf-8-sig")
 
-        works = {}
+        works: dict[str, Any] = {}
         for row in csv.DictReader(io.StringIO(data)):
             work_id = (row.get("作品ID") or "").strip()
             if not work_id:
@@ -125,7 +126,7 @@ class AozoraCrawler(Crawler):
         base_table = soup.select_one('table[summary="底本データ"]')
         self.original_publisher = self._cell(base_table, "出版社") or None
 
-        editors = []
+        editors: list[Any] = []
         for table in soup.select('table[summary="工作員データ"]'):
             for td in table.select("td.header"):
                 if td.get_text(strip=True).rstrip("：:") not in ("入力", "校正"):
@@ -137,7 +138,7 @@ class AozoraCrawler(Crawler):
                         editors.append(value)
         self.editors = editors
 
-        translators = []
+        translators: list[Any] = []
         for table in soup.select('table[summary="作家データ"]'):
             role = self._cell(table, "分類")
             if role and "翻訳" in role:
@@ -146,10 +147,10 @@ class AozoraCrawler(Crawler):
                     translators.append(name)
         self.translators = translators
 
-        self.volumes.append({"id": 1, "title": "Volume 1"})
+        self.volumes.append(Volume(id=1, title="Volume 1"))
         seen = set()
         for anchor in soup.select('table.download a[href$=".html"]'):
-            href = anchor.get("href") or ""
+            href = str(anchor.get("href") or "")
             # Only local transcriptions; some cards also list external mirrors.
             if not href or href.startswith("http") or "/files/" not in href:
                 continue
@@ -157,19 +158,19 @@ class AozoraCrawler(Crawler):
                 continue
             seen.add(href)
             self.chapters.append(
-                {
-                    "id": len(self.chapters) + 1,
-                    "volume": 1,
-                    "title": self.novel_title,
-                    "url": self.absolute_url(href),
-                }
+                Chapter(
+                    id=len(self.chapters) + 1,
+                    volume=1,
+                    title=self.novel_title,
+                    url=self.absolute_url(href),
+                )
             )
         if len(self.chapters) > 1:
             for index, chapter in enumerate(self.chapters, 1):
                 chapter["title"] = f"{self.novel_title} ({index})"
 
     @staticmethod
-    def _cell(table, label):
+    def _cell(table: Any, label: str) -> str:
         if not isinstance(table, Tag):
             return ""
         for td in table.select("td.header"):
@@ -179,7 +180,7 @@ class AozoraCrawler(Crawler):
                     return sibling.get_text(" ", strip=True)
         return ""
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         response = self.get_response(chapter["url"])
         raw = response.content
         encoding = "shift_jis"

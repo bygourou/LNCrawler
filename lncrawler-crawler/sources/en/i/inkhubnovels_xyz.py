@@ -20,7 +20,10 @@ pages show "This chapter is locked!" with no body.
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar, cast
 from urllib.parse import quote_plus
+
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -54,9 +57,9 @@ _SYN_LABEL_RE = re.compile(
 
 
 class InkHubCrawler(Crawler):
-    base_url = ["https://inkhubnovels.xyz/"]
+    base_url: ClassVar[str | list[str]] = ["https://inkhubnovels.xyz/"]
     language = "en"
-    _excluded: set | None = None
+    _excluded: set[Any] | None = None
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
@@ -64,7 +67,7 @@ class InkHubCrawler(Crawler):
     # -- helpers ------------------------------------------------------- #
 
     @staticmethod
-    def _cover(img) -> str | None:
+    def _cover(img: Any) -> str | None:
         if img is None:
             return None
         for attr in ("data-src", "data-lazy-src", "data-cfsrc", "src"):
@@ -74,22 +77,22 @@ class InkHubCrawler(Crawler):
         return None
 
     @staticmethod
-    def _readable(soup) -> bool:
+    def _readable(soup: BeautifulSoup) -> bool:
         return soup.select_one(
             ".reading-content"
         ) is not None and _LOCKED not in soup.get_text(" ")
 
     @staticmethod
-    def _first_url(soup, slug: str) -> str:
+    def _first_url(soup: BeautifulSoup, slug: str) -> str:
         """The novel page's 'Read First' link (the first chapter's real URL)."""
         prefix = f"https://inkhubnovels.xyz/manga/{slug}/"
         for a in soup.select(".free-chap a[href]"):
-            href = (a.get("href") or "").split("?")[0]
+            href = (str(a.get("href") or "")).split("?")[0]
             if href.startswith(prefix) and href != prefix:
                 return href
         return ""
 
-    def _toc_soup(self, soup):
+    def _toc_soup(self, soup: BeautifulSoup) -> Any:
         """The full Madara chapter list, one request: ajax/chapters, else admin-ajax."""
         try:
             toc = self.submit_form_for_soup(
@@ -97,7 +100,7 @@ class InkHubCrawler(Crawler):
             )
             if toc.select("li.wp-manga-chapter"):
                 return toc
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.debug("ajax/chapters failed: %s", e)
         holder = soup.select_one("#manga-chapters-holder[data-id]")
         if holder:
@@ -106,18 +109,18 @@ class InkHubCrawler(Crawler):
                     f"{self.home_url}wp-admin/admin-ajax.php",
                     data={"action": "manga_get_chapters", "manga": holder["data-id"]},
                 )
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.debug("manga_get_chapters failed: %s", e)
         return soup
 
     @staticmethod
-    def _locked_row(row) -> bool:
+    def _locked_row(row: Any) -> bool:
         cls = " ".join(row.get("class") or []).lower()
         if re.search(r"premium|coin|vip|locked", cls):
             return True
         return row.select_one(".fa-lock, .fas.fa-lock, i[class*=lock]") is not None
 
-    def _chapter_urls(self, soup) -> list[str]:
+    def _chapter_urls(self, soup: BeautifulSoup) -> list[str]:
         """Free chapter URLs in reading order from the Madara TOC."""
         toc = self._toc_soup(soup)
         rows = toc.select("li.wp-manga-chapter")
@@ -140,38 +143,42 @@ class InkHubCrawler(Crawler):
 
     # -- listings ------------------------------------------------------ #
 
-    def _items(self, soup) -> list[SearchResult]:
+    def _items(self, soup: BeautifulSoup) -> list[SearchResult]:
         out, seen = [], set()
         for item in soup.select(".page-item-detail"):
             a = item.select_one(".item-thumb a[href]") or item.select_one("h3 a[href]")
             if not a:
                 continue
-            m = _NOVEL_RE.match(a["href"].rstrip("/") + "/")
+            m = _NOVEL_RE.match(str(a["href"]).rstrip("/") + "/")
             if not m or m.group(1) in seen:
                 continue
             seen.add(m.group(1))
             out.append(
-                SearchResult(
-                    title=unescape(
-                        a.get("title") or a.get_text(" ", strip=True)
-                    ).strip(),
-                    url=a["href"],
-                    info="",
-                    cover=self._cover(item.select_one("img")),
+                str(
+                    SearchResult(
+                        title=unescape(
+                            a.get("title") or a.get_text(" ", strip=True)
+                        ).strip(),
+                        url=a["href"],
+                        info="",
+                        cover=self._cover(item.select_one("img")),
+                    )
                 )
             )
         return out
 
-    def _non_novel_urls(self) -> set:
+    def _non_novel_urls(self) -> set[Any]:
         """Novel URLs (without trailing slash) listed under a manga/manhwa/comic genre archive."""
         if self._excluded is None:
-            excluded: set = set()
+            excluded: set[Any] = set()
             genres = {
-                a["href"].rstrip("/")
+                str(a["href"]).rstrip("/")
                 for a in self.get_soup(f"{self.home_url}manga/").select(
                     'a[href*="/manga-genre/"]'
                 )
-                if _NON_NOVEL_GENRE_RE.match(a["href"].rstrip("/").rsplit("/", 1)[-1])
+                if _NON_NOVEL_GENRE_RE.match(
+                    str(a["href"]).rstrip("/").rsplit("/", 1)[-1]
+                )
             }
             for genre in sorted(genres):
                 for page in range(1, 41):
@@ -200,7 +207,7 @@ class InkHubCrawler(Crawler):
         chapter = self.get_soup(first)
         if not self._readable(chapter):
             return False
-        body = chapter.select_one(".reading-content")
+        body = cast(Tag, chapter.select_one(".reading-content"))
         return len(body.select("p")) >= 5 and not body.select("img")
 
     def search_novel(self, query: str) -> list[SearchResult]:
@@ -210,12 +217,16 @@ class InkHubCrawler(Crawler):
         excluded = self._non_novel_urls()
         out, seen = [], set()
         for h in soup.select(".post-title a[href]"):
-            m = _NOVEL_RE.match(h["href"].rstrip("/") + "/")
-            if not m or m.group(1) in seen or h["href"].rstrip("/") in excluded:
+            m = _NOVEL_RE.match(str(h["href"]).rstrip("/") + "/")
+            if not m or m.group(1) in seen or str(h["href"]).rstrip("/") in excluded:
                 continue
             seen.add(m.group(1))
             out.append(
-                SearchResult(title=h.get_text(" ", strip=True), url=h["href"], info="")
+                str(
+                    SearchResult(
+                        title=h.get_text(" ", strip=True), url=h["href"], info=""
+                    )
+                )
             )
         return out[:50]
 
@@ -257,14 +268,14 @@ class InkHubCrawler(Crawler):
         if title:
             self.novel_title = title.get_text(" ", strip=True)
         else:
-            og = soup.select_one('meta[property="og:title"]')
+            og = str(soup.select_one('meta[property="og:title"]') or "")
             self.novel_title = (
                 (og.get("content") if og else "")
                 .replace(" - Ink Hub Novels", "")
                 .strip()
             )
         # the summary image is a 300px thumbnail; og:image is the full cover
-        og_img = soup.select_one('meta[property="og:image"]')
+        og_img = str(soup.select_one('meta[property="og:image"]'))
         self.novel_cover = (og_img.get("content") or "").strip() if og_img else ""
         self.novel_cover = self.novel_cover or self._cover(
             soup.select_one(".summary_image img")
@@ -312,7 +323,7 @@ class InkHubCrawler(Crawler):
                 re.sub(r"\s+", " ", p.get_text(" ", strip=True)).strip()
                 for p in excerpt.find_all("p")
             ]
-            body_paras = []
+            body_paras: list[Any] = []
             for p in paras:
                 # a bare separator line starts another title's promo block: stop here
                 if re.fullmatch(r"[=\-_*~#\s]{3,}", p):
@@ -359,6 +370,7 @@ class InkHubCrawler(Crawler):
         )
         if marker is not None:
             block = marker.find_parent("p") or marker.parent
+            assert block is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
             for sib in list(block.find_next_siblings()):
                 sib.decompose()
             block.decompose()

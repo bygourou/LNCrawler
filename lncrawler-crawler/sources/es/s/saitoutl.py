@@ -11,7 +11,10 @@ import json
 import logging
 import re
 from html import unescape
+from typing import ClassVar, cast
 from urllib.parse import quote_plus, unquote, urlparse
+
+from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -48,7 +51,7 @@ FOOTER_RE = re.compile(
 
 
 class SaitouTlCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://saitoutl.com/",
     ]
     language = "es"
@@ -66,7 +69,7 @@ class SaitouTlCrawler(Crawler):
         soup = self.get_soup(self.home_url)
         slugs: list[str] = []
         for a in soup.select("a[href]"):
-            m = GROUP_HREF_RE.match(a["href"].split("?")[0])
+            m = GROUP_HREF_RE.match(str(a["href"]).split("?")[0])
             if m and m.group(1) not in slugs:
                 slugs.append(m.group(1))
         return slugs[:MAX_GROUPS]
@@ -150,13 +153,15 @@ class SaitouTlCrawler(Crawler):
 
         numbered: dict[int, str] = {}
         for a in soup.select("a[href]"):
-            m = CHAPTER_HREF_RE.match(a["href"].split("?")[0])
+            m = CHAPTER_HREF_RE.match(str(a["href"]).split("?")[0])
             if not m or m.group(1) != slug:
                 continue
             num = int(m.group(2))
             if num not in numbered:
                 title_tag = a.select_one(".cap__titulo")
-                title = title_tag.get_text(" ", strip=True) if title_tag else ""
+                title = cast(
+                    Tag, title_tag.get_text(" ", strip=True) if title_tag else ""
+                )
                 numbered[num] = "" if title == "Empezar a leer" else title
 
         if not numbered:

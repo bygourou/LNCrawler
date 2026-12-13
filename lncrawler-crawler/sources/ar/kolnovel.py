@@ -1,5 +1,7 @@
 import logging
 import re
+from collections.abc import Iterable
+from typing import Any, ClassVar, cast
 from urllib.parse import urlencode
 
 from bs4 import BeautifulSoup, Tag
@@ -84,7 +86,7 @@ def _strip_watermarks(html: str, title: str) -> str:
     return "".join(str(p) for i, p in enumerate(paras) if i not in drop)
 
 
-def _unique(values) -> list[str]:
+def _unique(values: Any) -> list[str]:
     return list(dict.fromkeys(v for v in values if v))
 
 
@@ -94,20 +96,22 @@ class Kolnovel(MangaStreamTemplate):
     )
     has_mtl = False
     has_manga = False
-    base_url = ["https://kolnovel.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://kolnovel.com/"]
 
-    def select_search_items(self, query: str):
+    def select_search_items(self, query: str | BeautifulSoup) -> Iterable[Tag]:
         params = {"s": query}
         soup = self.get_soup(f"{self.home_url}?{urlencode(params)}")
         yield from soup.select("article.kol-search__item")
 
-    def select_search_items_in_browser(self, query: str):
+    def select_search_items_in_browser(
+        self, query: str | BeautifulSoup
+    ) -> Iterable[Tag]:
         params = {"s": query}
         self.visit(f"{self.home_url}?{urlencode(params)}")
         yield from self.browser.soup.select("article.kol-search__item")
 
     def parse_search_item(self, tag: Tag) -> SearchResult:
-        a = tag.select_one("h3 a")
+        a = cast(Tag, tag.select_one("h3 a"))
         meta = tag.select_one(".kol-search__meta")
         info = (
             " · ".join(span.get_text(" ", strip=True) for span in meta.find_all("span"))
@@ -121,8 +125,8 @@ class Kolnovel(MangaStreamTemplate):
             cover=self.image_url(tag.select_one("img")),
         )
 
-    def browse_novels(self, offset=0, limit=50):
-        results = []
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
+        results: list[SearchResult] = []
         page = 1
         while len(results) < offset + limit:
             url = "https://kolnovel.com/series/?order=popular"
@@ -253,7 +257,7 @@ class Kolnovel(MangaStreamTemplate):
                 current_label = label
                 if label is not None:
                     volumes.append(Volume(id=len(volumes) + 1, title=label))
-            link = li.select_one("a[href]")
+            link = cast(Tag, li.select_one("a[href]"))
             chapters.append(
                 Chapter(
                     id=len(chapters) + 1,
@@ -277,7 +281,9 @@ class Kolnovel(MangaStreamTemplate):
         # No name in the title slot ("—", "631"): a special chapter can carry its
         # name in the number slot instead ("الرحمة والموت").
         number = li.select_one(".kol-series-chapter__number")
-        label = _clean(number.get("data-kol-chapter-number")) if number else ""
+        label = (
+            _clean(str(number.get("data-kol-chapter-number") or "")) if number else ""
+        )
         return label if _is_name(label) else ""
 
     def download_chapter_body_in_soup(self, chapter: Chapter) -> str:

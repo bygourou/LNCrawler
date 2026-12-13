@@ -10,9 +10,10 @@ are read from the post page.
 import html
 import logging
 import re
+from typing import Any
 from urllib.parse import urlencode
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult
@@ -34,8 +35,8 @@ class NovelCityCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _novel_categories(self, items) -> list[dict]:
-        out = []
+    def _novel_categories(self, items: Any) -> list[dict[str, Any]]:
+        out: list[Any] = []
         for cat in items or []:
             if not isinstance(cat, dict):
                 continue
@@ -47,7 +48,7 @@ class NovelCityCrawler(Crawler):
             out.append(cat)
         return out
 
-    def _novel_result(self, cat: dict) -> SearchResult:
+    def _novel_result(self, cat: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=html.unescape(cat.get("name") or "").strip(),
             url=f"{self.home_url}books/{cat['slug']}/",
@@ -83,7 +84,7 @@ class NovelCityCrawler(Crawler):
     # -- novel info ---------------------------------------------------- #
 
     @staticmethod
-    def _labelled(soup, selector: str, prefix: str) -> str:
+    def _labelled(soup: BeautifulSoup, selector: str, prefix: str) -> str:
         for node in soup.select(selector):
             text = node.get_text(" ", strip=True)
             if text.startswith(prefix):
@@ -139,7 +140,7 @@ class NovelCityCrawler(Crawler):
         else:
             desc = soup.select_one('meta[property="og:description"]')
             if isinstance(desc, Tag) and desc.get("content"):
-                self.novel_synopsis = desc["content"].strip()
+                self.novel_synopsis = str(desc["content"]).strip()
 
         self._read_chapters(slug)
 

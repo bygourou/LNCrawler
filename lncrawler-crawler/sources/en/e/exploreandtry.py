@@ -16,9 +16,10 @@ previous/next and table-of-contents links, patron and feed footers) is dropped.
 
 import logging
 import re
+from typing import ClassVar, cast
 from urllib.parse import urljoin, urlparse
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -32,9 +33,13 @@ _HOST_RE = re.compile(
 _INDEX_PATH = "p/novel-translation.html"
 # A novel's static page under /p/ (the index itself is excluded).
 _NOVEL_PAGE_RE = re.compile(r"^/p/([^/]+)\.html$")
+assert _NOVEL_PAGE_RE is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+assert _NOVEL_PAGE_RE is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 # Dated chapter posts: /YYYY/MM/<slug>.html
 _CHAPTER_RE = re.compile(r"^/\d{4}/\d{2}/([^/]+)\.html$")
 _NUM_RE = re.compile(r"-(\d+)$")
+assert _NUM_RE is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+assert _NUM_RE is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
 _MAX_CHAPTERS = 2000
 _FEED_MAX_PAGES = 20
 _SYNOPSIS_MAX_LEN = 4000
@@ -78,7 +83,7 @@ def _chapter_path(url: str) -> str | None:
 
 
 class ExploreAndTryCrawler(Crawler):
-    base_url = ["https://exploreandtry.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://exploreandtry.blogspot.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -97,7 +102,7 @@ class ExploreAndTryCrawler(Crawler):
         seen = set()
         candidates: list[str] = []
         for a in body.select("a[href]"):
-            url = _norm(a["href"], self.home_url)
+            url = _norm(str(a["href"]), self.home_url)
             if not url or url in seen:
                 continue
             if not _NOVEL_PAGE_RE.match(urlparse(url).path):
@@ -108,7 +113,7 @@ class ExploreAndTryCrawler(Crawler):
         for url in candidates:
             try:
                 soup = self.get_soup(url)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.warning("Skipped %s: %s", url, e)
                 continue
             if not self._chapter_links(soup, url):
@@ -117,39 +122,52 @@ class ExploreAndTryCrawler(Crawler):
         self._novels = novels
         return novels
 
-    def _page_title(self, soup, url: str) -> str:
+    def _page_title(self, soup: BeautifulSoup, url: str) -> str:
         """Title from the page heading (post title), else the slug."""
         h = soup.select_one("h3.post-title, h1.post-title, h2.post-title, .post-title")
         if h:
             t = re.sub(r"\s+", " ", h.get_text(" ", strip=True)).strip()
             if t:
                 return t
-        slug = _NOVEL_PAGE_RE.match(urlparse(url).path).group(1)
+        slug = cast("re.Match[str]", _NOVEL_PAGE_RE.match(urlparse(url).path)).group(1)
         return slug.replace("-", " ").title()
 
-    def _chapter_links(self, soup, page_url: str) -> list[tuple[str, str]]:
+    def _chapter_links(
+        self, soup: BeautifulSoup, page_url: str
+    ) -> list[tuple[str, str]]:
         """(title, url) of the chapter posts linked from a novel page, ordered by
         the chapter number in the slug when every link has one, else page order."""
         body = soup.select_one("div.post-body") or soup
         links: list[tuple[str, str]] = []
         seen = set()
         for a in body.select("a[href]"):
-            url = _norm(a["href"], page_url)
+            url = _norm(str(a["href"]), page_url)
             if not url or url in seen or _chapter_path(url) is None:
                 continue
             seen.add(url)
             title = re.sub(r"\s+", " ", a.get_text(" ", strip=True)).strip()
             links.append((title, url))
-        nums = [_NUM_RE.search(_chapter_path(u)) for _, u in links]
+        nums = [_NUM_RE.search(str(_chapter_path(u) or "")) for _, u in links]
         if links and all(nums):
-            links.sort(key=lambda x: int(_NUM_RE.search(_chapter_path(x[1])).group(1)))
+            links.sort(
+                key=str(
+                    lambda x: (
+                        int(
+                            cast(
+                                "re.Match[str]", _NUM_RE.search(_chapter_path(x[1]))
+                            ).group(1)
+                        )
+                        or ""
+                    )
+                )
+            )
         return links[:_MAX_CHAPTERS]
 
     # -- search / browse ----------------------------------------------- #
 
     def search_novel(self, query: str) -> list[SearchResult]:
         words = query.lower().split()
-        results = []
+        results: list[SearchResult] = []
         for title, url in self._catalog():
             if all(w in title.lower() for w in words):
                 results.append(SearchResult(title=title, url=url))
@@ -205,7 +223,7 @@ class ExploreAndTryCrawler(Crawler):
                 if re.fullmatch(
                     r"\s*next\s*", a.get_text(" ", strip=True), re.IGNORECASE
                 ):
-                    cand = _norm(a["href"], url)
+                    cand = _norm(str(a["href"]), url)
                     if cand and _chapter_path(cand) is not None:
                         nxt = cand
                         break
@@ -255,7 +273,7 @@ class ExploreAndTryCrawler(Crawler):
             )
         return [found[k] for k in sorted(found)]
 
-    def _read_fields(self, soup) -> None:
+    def _read_fields(self, soup: BeautifulSoup) -> None:
         """Author, alt title, status, tags, cover and synopsis from the novel page."""
         body = soup.select_one("div.post-body")
         if body is None:
@@ -263,7 +281,7 @@ class ExploreAndTryCrawler(Crawler):
         for img in body.select("img"):
             src = img.get("src", "")
             if src and "88x31" not in src:
-                self.novel_cover = src
+                self.novel_cover = str(src or "")
                 break
         fields: dict[str, str] = {}
         synopsis: list[str] = []
@@ -301,7 +319,10 @@ class ExploreAndTryCrawler(Crawler):
             if not isinstance(el, Tag):
                 continue
             text = el.get_text(" ", strip=True)
-            if len(text) <= _FOOTER_MAX_LEN and _FOOTER_RE.search(text):
-                if el.name != "div" or not el.find(["p", "div"]):
-                    el.decompose()
+            if (
+                len(text) <= _FOOTER_MAX_LEN
+                and _FOOTER_RE.search(text)
+                and (el.name != "div" or not el.find(["p", "div"]))
+            ):
+                el.decompose()
         return self.cleaner.extract_contents(body)

@@ -19,6 +19,7 @@ import logging
 import re
 from datetime import UTC, datetime
 from html import escape
+from typing import Any, ClassVar
 from urllib.parse import quote
 
 from bs4 import Tag
@@ -34,7 +35,7 @@ _NEXT_DATA = re.compile(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.DO
 _NOVEL_SLUG = re.compile(r"/novel/([^/?#]+)")
 
 
-def _as_json(value):
+def _as_json(value: Any) -> None:
     """Several pageProps values are JSON strings rather than objects."""
     if isinstance(value, str):
         try:
@@ -44,18 +45,18 @@ def _as_json(value):
     return value
 
 
-def _truthy(value) -> bool:
+def _truthy(value: Any) -> bool:
     return str(value).strip().lower() in ("true", "1", "yes")
 
 
-def _int(value) -> int:
+def _int(value: Any) -> int:
     try:
         return int(value)
     except TypeError, ValueError:
         return 0
 
 
-def _is_future(value, now: datetime) -> bool:
+def _is_future(value: Any, now: datetime) -> bool:
     try:
         when = datetime.fromisoformat(str(value))
     except ValueError:
@@ -65,7 +66,7 @@ def _is_future(value, now: datetime) -> bool:
     return when > now
 
 
-def _unique(values) -> list[str]:
+def _unique(values: Any) -> list[str]:
     out: list[str] = []
     for value in values:
         value = (value or "").strip()
@@ -75,7 +76,7 @@ def _unique(values) -> list[str]:
 
 
 class LotusScribeCrawler(Crawler):
-    base_url = ["https://lotusscribe.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://lotusscribe.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -85,25 +86,25 @@ class LotusScribeCrawler(Crawler):
         match = _NOVEL_SLUG.search(url or self.novel_url)
         return match.group(1) if match else ""
 
-    def _fetch(self, url: str):
+    def _fetch(self, url: str) -> tuple[Any, ...]:
         """HTML text and the ``pageProps`` from ``__NEXT_DATA__``."""
         html = self.get_response(url).text
         match = _NEXT_DATA.search(html)
-        props: dict = {}
+        props: dict[str, Any] = {}
         if match:
             try:
                 data = json.loads(match.group(1))
                 props = (data.get("props") or {}).get("pageProps") or {}
             except ValueError:
-                props = {}
+                props: dict[str, Any] = {}
         return html, props
 
-    def _catalog(self) -> list[dict]:
+    def _catalog(self) -> list[dict[str, Any]]:
         cached = getattr(self, "_catalog_cache", None)
         if cached is not None:
             return cached
         _, props = self._fetch(self.home_url)
-        rows: list[dict] = []
+        rows: list[dict[str, Any]] = []
         seen = set()
         for item in props.get("novelInfo") or []:
             slug = item.get("novel_title_slug")
@@ -114,7 +115,7 @@ class LotusScribeCrawler(Crawler):
         self._catalog_cache = rows
         return rows
 
-    def _result(self, item: dict) -> SearchResult:
+    def _result(self, item: dict[str, Any]) -> SearchResult:
         slug = item["novel_title_slug"]
         image = item.get("image_path")
         author = (item.get("author") or "").strip()
@@ -193,16 +194,16 @@ class LotusScribeCrawler(Crawler):
         )
         self.status = parse_status(key) or NovelStatus.unknown
 
-        links: dict = {}
+        links: dict[str, Any] = {}
         for anchor in soup.select(f'a[href*="/novel/{slug}/"]'):
             href = anchor.get("href") or ""
-            match = re.search(rf"/novel/{re.escape(slug)}/(\d+)-", href)
+            match = re.search(rf"/novel/{re.escape(slug)}/(\d+)-", str(href))
             if match:
                 links.setdefault(int(match.group(1)), self.absolute_url(href))
 
         rows = _as_json(props.get("novel_content")) or []
         if not isinstance(rows, list):
-            rows = []
+            rows: list[Any] = []
 
         now = datetime.now(UTC)
         paid = future = unlinked = 0

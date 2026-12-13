@@ -20,9 +20,10 @@ profiles and the blurb stay.
 
 import logging
 import re
+from typing import ClassVar, cast
 from urllib.parse import quote_plus
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
@@ -49,11 +50,11 @@ _STORY_HREF = re.compile(r"/stories/[^/?#]+/?$")
 # country-of-origin labels that the site files under genre taxonomy (e.g. KR)
 _ORIGIN_TAGS = {"kr", "cn", "jp", "tw"}
 # zero-width and word-joiner characters the site inserts into some titles
-_INVISIBLE = re.compile(r"[​-‍⁠-⁤﻿]")
+_INVISIBLE = re.compile(r"[\u200b-‍⁠-⁤﻿]")
 
 
 class TwoMoonsLibraryCrawler(FictioneerTemplate):
-    base_url = ["https://twomoonslibrary.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://twomoonslibrary.com/"]
     language = "en"
 
     stories_path = "stories/"
@@ -115,7 +116,7 @@ class TwoMoonsLibraryCrawler(FictioneerTemplate):
         results: list[SearchResult] = []
         seen = set()
         for a in soup.select("a.cover-card[href]"):
-            if not _STORY_HREF.search(a["href"]):
+            if not _STORY_HREF.search(str(a["href"])):
                 continue
             url = self.absolute_url(a["href"])
             if url in seen:
@@ -153,14 +154,17 @@ class TwoMoonsLibraryCrawler(FictioneerTemplate):
             if _SCHEDULE.match(text) or _BLOCK_LABEL.match(text):
                 el.decompose()
                 continue
-            label = next(
-                (
-                    s
-                    for s in el.select("strong, b")
-                    if s.get_text(" ", strip=True).endswith(":")
-                    and _META_LABEL.search(s.get_text(" ", strip=True))
+            label = cast(
+                Tag,
+                next(
+                    (
+                        s
+                        for s in el.select("strong, b")
+                        if s.get_text(" ", strip=True).endswith(":")
+                        and _META_LABEL.search(s.get_text(" ", strip=True))
+                    ),
+                    None,
                 ),
-                None,
             )
             if label is None:
                 continue
@@ -177,7 +181,7 @@ class TwoMoonsLibraryCrawler(FictioneerTemplate):
                 el.contents[-1].extract()
         return self.cleaner.extract_contents(root)
 
-    def parse_volumes(self, soup) -> None:
+    def parse_volumes(self, soup: BeautifulSoup) -> None:
         """Walk the chapter list in document order; each "Volume N" heading opens a volume."""
         heading_title: str | None = None
         need_volume = True

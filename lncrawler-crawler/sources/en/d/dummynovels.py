@@ -19,6 +19,7 @@ import re
 import time
 from datetime import timedelta
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup
@@ -63,7 +64,7 @@ def _is_promo(text: str) -> bool:
     return len(text) < 200 and bool(_SHORT_PROMO_RE.search(text))
 
 
-def _is_other_novel_links(p, slug: str) -> bool:
+def _is_other_novel_links(p: Any, slug: str) -> bool:
     # A paragraph made only of links to other novels on the site: a "related novels" list.
     links = p.find_all("a", href=True)
     if not links:
@@ -83,7 +84,7 @@ def _is_other_novel_links(p, slug: str) -> bool:
 
 
 class DummyNovelsCrawler(Crawler):
-    base_url = ["https://dummynovels.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://dummynovels.com/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -91,12 +92,12 @@ class DummyNovelsCrawler(Crawler):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _build_catalog(self) -> list[dict]:
+    def _build_catalog(self) -> list[dict[str, Any]]:
         """Union of the novel listing pages, keeping the first real title seen per slug."""
-        found: dict = {}
+        found: dict[str, Any] = {}
         for page in range(1, _LISTING_PAGES + 1):
             if page > 1:
-                time.sleep(random.uniform(1.0, 2.5))
+                time.sleep(random.uniform(1.0, 2.5))  # noqa: S311 -- sleep jitter only, not security-sensitive
             soup = self.get_soup(f"{self.home_url}novels/?{_LISTING_PARAM}={page}")
             new = 0
             for a in soup.select("a[href]"):
@@ -129,7 +130,7 @@ class DummyNovelsCrawler(Crawler):
             raise LNException("No novels found on the listing pages")
         return catalog
 
-    def _catalog(self, build: bool = False) -> list[dict]:
+    def _catalog(self, build: bool = False) -> list[dict[str, Any]]:
         return cached_catalog(
             _CATALOG_KEY,
             self._build_catalog,
@@ -144,7 +145,7 @@ class DummyNovelsCrawler(Crawler):
     # -- search / browse ----------------------------------------------- #
 
     @staticmethod
-    def _record(rec: dict) -> SearchResult:
+    def _record(rec: dict[str, Any]) -> SearchResult:
         return SearchResult(title=rec["title"], url=rec["url"], info="")
 
     def search_novel(self, query: str) -> list[SearchResult]:
@@ -174,7 +175,7 @@ class DummyNovelsCrawler(Crawler):
         starts = [i for i, l in enumerate(lines) if re.fullmatch(r"\W*Synopsis\W*", l)]
         if not starts:
             return ""
-        out = []
+        out: list[Any] = []
         for line in lines[starts[-1] + 1 :]:
             if re.match(
                 r"\W*(Table of Contents|Translators?\s*:|Editors?\s*:|Proofreaders?\s*:)",
@@ -185,7 +186,7 @@ class DummyNovelsCrawler(Crawler):
         return "\n".join(out).strip()
 
     @staticmethod
-    def _info_status(soup: BeautifulSoup):
+    def _info_status(soup: BeautifulSoup) -> None:
         # The info line reads "Chapters: N Translator: ... Editors: ... <Status> Schedule: ..."
         # across widgets, so the window after "Chapters:" is searched, up to "Schedule".
         full = soup.get_text(" ", strip=True)
@@ -206,7 +207,7 @@ class DummyNovelsCrawler(Crawler):
 
         og = soup.find("meta", property="og:image")
         if og and og.get("content"):
-            self.novel_cover = og["content"]
+            self.novel_cover = str(og["content"] or "")
 
         lines = [
             l.strip() for l in soup.get_text("\n", strip=True).split("\n") if l.strip()
@@ -252,20 +253,24 @@ class DummyNovelsCrawler(Crawler):
             logger.warning("No chapters found for %s", self.novel_url)
 
     @staticmethod
-    def _story_widgets(soup: BeautifulSoup) -> list:
+    def _story_widgets(soup: BeautifulSoup) -> list[Any]:
         # The chapter text is in the theme post-content widget; comments and the short
         # nav/credit widgets around it are not story text.
         widgets = [
             w
             for w in soup.select(".elementor-widget-container")
-            if (w.parent.get("data-widget_type") or "").startswith("theme-post-content")
+            if (str(w.parent).get("data-widget_type") or "").startswith(
+                "theme-post-content"
+            )
         ]
         if widgets:
             return widgets
         # Fallback: the non-comment text widget with the most paragraph text.
         best, best_len = None, 0
         for w in soup.select(".elementor-widget-container"):
-            if (w.parent.get("data-widget_type") or "").startswith("post-comments"):
+            if (str(w.parent).get("data-widget_type") or "").startswith(
+                "post-comments"
+            ):
                 continue
             n = sum(len(p.get_text(strip=True)) for p in w.find_all("p"))
             if n > best_len:

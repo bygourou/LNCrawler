@@ -7,11 +7,13 @@ credit. Coin-locked chapters (img[alt=Locked]) are skipped and counted by the
 shared base.
 """
 
+from typing import ClassVar
+
 from lncrawl.templates.mangastream import MangaStreamTLTemplate
 
 
 class BlumeVerseCrawler(MangaStreamTLTemplate):
     has_mtl = False
     has_manga = False
-    base_url = ["https://blume-verse.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://blume-verse.com/"]
     language = "en"

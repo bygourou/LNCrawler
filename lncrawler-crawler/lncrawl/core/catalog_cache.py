@@ -14,7 +14,7 @@ import tempfile
 import threading
 import time
 import zlib
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from datetime import timedelta
 from typing import Any
@@ -82,9 +82,8 @@ def _write(name: str, path: str, data: Any) -> None:
     cache_dir = os.path.dirname(path)
     fd, tmp_path = tempfile.mkstemp(dir=cache_dir, prefix=name + ".", suffix=".tmp")
     try:
-        with os.fdopen(fd, "wb") as raw:
-            with gzip.GzipFile(fileobj=raw, mode="wb") as gz:
-                gz.write(json.dumps(data).encode("utf-8"))
+        with os.fdopen(fd, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb") as gz:
+            gz.write(json.dumps(data).encode("utf-8"))
         os.replace(tmp_path, path)
     except BaseException:
         if os.path.exists(tmp_path):
@@ -97,10 +96,10 @@ def _write(name: str, path: str, data: Any) -> None:
 
 
 @contextmanager
-def _file_lock(lock_path: str) -> Iterator[OSError | None]:
+def _file_lock(lock_path: str) -> Generator[OSError | None]:
     """Yield None while holding the lock, or the OSError if the lock file is unusable."""
     try:
-        f = open(lock_path, "a")
+        f = open(lock_path, "a")  # noqa: SIM115 -- the file is closed by the surrounding with/finally block
     except OSError as e:
         yield e
         return
@@ -172,14 +171,15 @@ def cached_catalog(
             return hit
 
         stale = _load(name, path)
-        has_stale = (
-            stale is not None and time.time() - stale[1] < stale_ttl.total_seconds()
+        has_stale = stale is not None and (
+            time.time() - stale[1] < stale_ttl.total_seconds()
         )
 
         # A negative elapsed time (clock skew, future timestamp) counts as expired.
         last = _last_attempt(attempt_path)
         if last is not None and 0 <= time.time() - last < min_interval.total_seconds():
             if has_stale:
+                assert stale is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
                 logger.warning(
                     "Catalog %s: last build attempt is recent, using stale cache", name
                 )
@@ -198,6 +198,7 @@ def cached_catalog(
             data = builder()
         except Exception as e:
             if has_stale:
+                assert stale is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
                 logger.warning(
                     "Catalog %s rebuild failed, using stale cache: %s", name, e
                 )

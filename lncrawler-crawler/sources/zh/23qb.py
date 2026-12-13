@@ -1,4 +1,5 @@
 import logging
+from typing import cast
 from urllib.parse import quote
 
 from bs4 import Tag
@@ -15,7 +16,7 @@ class Qb23Crawler(Crawler):
 
     def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}search.html?searchkey={quote(query)}")
-        results = []
+        results: list[SearchResult] = []
         for item in soup.select(".module-search-item"):
             a = item.select_one("h3 a")
             if not isinstance(a, Tag):
@@ -24,7 +25,9 @@ class Qb23Crawler(Crawler):
                 SearchResult(
                     title=a.get_text(strip=True),
                     url=self.absolute_url(a["href"]),
-                    info=item.select_one(".novel-info-item").get_text(strip=True)[:80]
+                    info=cast(Tag, item.select_one(".novel-info-item")).get_text(
+                        strip=True
+                    )[:80]
                     if item.select_one(".novel-info-item")
                     else "",
                 )
@@ -34,7 +37,7 @@ class Qb23Crawler(Crawler):
     def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
 
-        def meta(prop: str):
+        def meta(prop: str) -> str | None:
             tag = soup.select_one(f'meta[property="{prop}"]')
             return tag.get("content") if isinstance(tag, Tag) else None
 
@@ -57,9 +60,11 @@ class Qb23Crawler(Crawler):
                 Chapter(
                     id=len(self.chapters) + 1,
                     title=(
-                        a.get("title")
-                        or a.get_text(strip=True)
-                        or f"Chapter {len(self.chapters) + 1}"
+                        str(
+                            a.get("title")
+                            or a.get_text(strip=True)
+                            or f"Chapter {len(self.chapters) + 1}"
+                        )
                     ).strip(),
                     url=self.absolute_url(href),
                 )

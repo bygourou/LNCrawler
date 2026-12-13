@@ -23,6 +23,7 @@ Cleaning: type labels ("Web Novel") are dropped from the tags.
 
 import logging
 import re
+from typing import Any, ClassVar
 
 from bs4 import BeautifulSoup
 
@@ -40,7 +41,7 @@ _PLACEHOLDER_RE = re.compile(r"dflazy|^data:", re.IGNORECASE)
 
 
 class NovelBikeCrawler(MadaraTLTemplate):
-    base_url = ["https://novelbike.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://novelbike.com/"]
     language = "en"
 
     _listing = "manga/"
@@ -50,7 +51,7 @@ class NovelBikeCrawler(MadaraTLTemplate):
     # -- chapter list -------------------------------------------------- #
 
     @staticmethod
-    def list_is_newest_first(entries) -> bool:
+    def list_is_newest_first(entries: Any) -> bool:
         # The ajax list is oldest-first on this site (checked: Chapter 1 is the
         # first row), so the base must never reverse it.
         return False
@@ -78,7 +79,7 @@ class NovelBikeCrawler(MadaraTLTemplate):
     def read_novel_info(self) -> None:
         super().read_novel_info()
         seen = set()
-        tags = []
+        tags: list[Any] = []
         for t in self.novel_tags:
             key = t.casefold()
             if _TYPE_LABEL.match(t) or key in seen:
@@ -101,7 +102,7 @@ class NovelBikeCrawler(MadaraTLTemplate):
             path = self._listing if page == 1 else f"{self._listing}page/{page}/"
             try:
                 soup = self.get_soup(f"{self.home_url}{path}?m_orderby=views")
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.warning("Browse page %d failed: %s", page, e)
                 break
             fresh = [c for c in self._parse_cards(soup) if c.url not in seen]
@@ -114,7 +115,7 @@ class NovelBikeCrawler(MadaraTLTemplate):
         return results[skip:wanted]
 
     def _parse_cards(self, soup: BeautifulSoup) -> list[SearchResult]:
-        out = []
+        out: list[SearchResult] = []
         for card in soup.select(".page-item-detail"):
             a = card.select_one(".post-title a[href]") or card.select_one(
                 ".item-thumb a[href]"

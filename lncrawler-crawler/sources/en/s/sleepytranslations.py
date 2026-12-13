@@ -12,7 +12,8 @@ The TOC comes back newest-first, so it is reversed before use.
 
 import logging
 import re
-from collections.abc import Generator
+from collections.abc import Generator, Iterable
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup, Tag
@@ -42,7 +43,7 @@ class SleepyTranslationsCrawler(MadaraTemplate):
     base_url = "https://sleepytranslations.com/"
     language = "en"
     version = 2
-    body_migrations = {2: "_migrate_v2"}
+    body_migrations: ClassVar[dict[Any, Any]] = {2: "_migrate_v2"}
 
     def change_user_agent(self) -> None:
         # curl_cffi's chrome impersonation already sends a matching User-Agent
@@ -87,7 +88,7 @@ class SleepyTranslationsCrawler(MadaraTemplate):
             page += 1
 
         seen = set()
-        unique = []
+        unique: list[Any] = []
         for item in results:
             if item.url in seen:
                 continue
@@ -100,12 +101,12 @@ class SleepyTranslationsCrawler(MadaraTemplate):
     ) -> Generator[SearchResult]:
         for a in scope.select(selector):
             href = a.get("href") or ""
-            if not _SERIES_LINK.search(href):
+            if not _SERIES_LINK.search(str(href)):
                 continue
             title = a.get_text(" ", strip=True)
             if not title:
                 img = a.find("img")
-                title = (img.get("alt") if isinstance(img, Tag) else "") or ""
+                title = str((img.get("alt") if isinstance(img, Tag) else "") or "")
             if title:
                 card = a.find_parent(class_="c-tabs-item__content")
                 yield SearchResult(
@@ -161,7 +162,7 @@ class SleepyTranslationsCrawler(MadaraTemplate):
 
     @staticmethod
     def _genre_list(soup: Tag) -> list[str]:
-        genres = []
+        genres: list[Any] = []
         for a in soup.select(".genres-content a"):
             name = a.get_text(" ", strip=True)
             if name and name not in genres:
@@ -170,7 +171,7 @@ class SleepyTranslationsCrawler(MadaraTemplate):
 
     def parse_title(self, soup: BeautifulSoup) -> str:
         tag = soup.select_one(".post-title h1") or soup.select_one("h1")
-        assert isinstance(tag, Tag)
+        assert isinstance(tag, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         return tag.get_text(" ", strip=True)
 
     def parse_cover(self, soup: BeautifulSoup) -> str:
@@ -205,7 +206,7 @@ class SleepyTranslationsCrawler(MadaraTemplate):
 
     # -- chapters ------------------------------------------------------ #
 
-    def select_chapter_tags(self, soup: BeautifulSoup):
+    def select_chapter_tags(self, soup: BeautifulSoup) -> Iterable[Tag]:
         toc_url = self.novel_url.rstrip("/") + "/ajax/chapters/"
         toc = self.post_soup(toc_url)
         rows = [li.select_one("a[href]") for li in toc.select("li.wp-manga-chapter")]
@@ -225,7 +226,7 @@ class SleepyTranslationsCrawler(MadaraTemplate):
         body = soup.select_one(".entry-content .reading-content")
         if not isinstance(body, Tag):
             body = soup.select_one(".entry-content")
-        assert isinstance(body, Tag)
+        assert isinstance(body, Tag)  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         # Patreon call added by the site to some chapters, not part of the text.
         for p in body.select("p"):
             if p.get_text(" ", strip=True).startswith(
@@ -234,7 +235,7 @@ class SleepyTranslationsCrawler(MadaraTemplate):
                 p.decompose()
         return body
 
-    def _migrate_v2(self, body, chapter):
+    def _migrate_v2(self, body: str, chapter: Chapter) -> Any:
         return body_migrations.drop_matching(
             body, r"^Want to read more chapters and support us\?"
         )

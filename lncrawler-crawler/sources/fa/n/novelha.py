@@ -18,9 +18,10 @@ inside the real paragraphs. Both are stripped before extraction.
 import json
 import logging
 import re
+from typing import Any, ClassVar, cast
 from urllib.parse import quote, urlencode
 
-from bs4 import Tag
+from bs4 import BeautifulSoup, Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
@@ -39,7 +40,7 @@ _STATUS_MAP = {
 
 
 class NovelhaCrawler(Crawler):
-    base_url = ["https://novelha.net/"]
+    base_url: ClassVar[str | list[str]] = ["https://novelha.net/"]
     language = "fa"
 
     # -- helpers ------------------------------------------------------- #
@@ -49,7 +50,7 @@ class NovelhaCrawler(Crawler):
         match = re.search(r"/novels/([^/?#]+)", url)
         return match.group(1) if match else ""
 
-    def _search_result(self, item: dict) -> SearchResult:
+    def _search_result(self, item: dict[str, Any]) -> SearchResult:
         info = " | ".join(
             str(value)
             for value in (
@@ -69,7 +70,7 @@ class NovelhaCrawler(Crawler):
         )
 
     @staticmethod
-    def _book_jsonld(soup) -> dict:
+    def _book_jsonld(soup: BeautifulSoup) -> dict[str, Any]:
         for script in soup.find_all("script", type="application/ld+json"):
             try:
                 data = json.loads(script.string or "")
@@ -158,9 +159,9 @@ class NovelhaCrawler(Crawler):
             self.rating_count = rating.get("ratingCount")
 
         # Translation status: the stat panel carries an English ``data-state``.
-        state = soup.select_one("[data-state]")
+        state = cast(Tag, soup.select_one("[data-state]"))
         self.status = _STATUS_MAP.get(
-            (state.get("data-state") or "").strip().lower(), NovelStatus.unknown
+            (str(state.get("data-state") or "")).strip().lower(), NovelStatus.unknown
         )
 
         self.is_rtl = True

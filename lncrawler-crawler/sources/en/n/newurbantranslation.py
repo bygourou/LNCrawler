@@ -21,7 +21,10 @@ from collections import Counter
 from datetime import timedelta
 from difflib import SequenceMatcher
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import quote, unquote, urlparse
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.catalog_cache import cached_catalog
 from lncrawl.core.crawler import Crawler
@@ -66,14 +69,14 @@ _NAV_MAX_LEN = 14
 _PERMALINK_PATH_RE = re.compile(r"/\d{4}/\d{2}/[^/]+\.html$")
 
 
-def _alt_link(entry: dict) -> str | None:
+def _alt_link(entry: dict[str, Any]) -> str | None:
     return next(
         (x["href"] for x in entry.get("link", []) if x.get("rel") == "alternate"),
         None,
     )
 
 
-def _publish(entry: dict) -> str:
+def _publish(entry: dict[str, Any]) -> str:
     return entry.get("published", {}).get("$t", "")
 
 
@@ -81,7 +84,7 @@ def _plain(html: str) -> str:
     return " ".join(unescape(re.sub(r"<[^>]+>", " ", html or "")).split())
 
 
-def _is_nav_link(a) -> bool:
+def _is_nav_link(a: Any) -> bool:
     text = " ".join(a.get_text(" ", strip=True).split()).lower()
     if not text or len(text) > _NAV_MAX_LEN:
         return False
@@ -90,7 +93,7 @@ def _is_nav_link(a) -> bool:
     return max(SequenceMatcher(None, text, w).ratio() for w in _NAV_WORDS) >= 0.6
 
 
-def _page_fields(page: dict, soup) -> dict:
+def _page_fields(page: dict[str, Any], soup: BeautifulSoup) -> dict[str, Any]:
     """title, author, status, synopsis from a static page's labelled lines."""
     out = {"title": "", "author": "", "status": "", "synopsis": ""}
     syn: list[str] = []
@@ -130,7 +133,7 @@ def _page_fields(page: dict, soup) -> dict:
 
 
 class NewUrbanTranslationCrawler(Crawler):
-    base_url = ["https://newurbantranslation.blogspot.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://newurbantranslation.blogspot.com/"]
     language = "en"
     body_selector = "div.post-body.entry-content, div.post-body, .entry-content"
     locked_re = re.compile(
@@ -142,9 +145,9 @@ class NewUrbanTranslationCrawler(Crawler):
 
     # -- catalog ------------------------------------------------------- #
 
-    def _feed(self, path: str) -> list[dict]:
+    def _feed(self, path: str) -> list[dict[str, Any]]:
         """Every entry of a Blogger feed, paged by ``start-index``."""
-        entries: list[dict] = []
+        entries: list[dict[str, Any]] = []
         start = 1
         for _ in range(_MAX_PAGES):
             data = self.get_json(
@@ -165,9 +168,9 @@ class NewUrbanTranslationCrawler(Crawler):
             )
         return entries
 
-    def _page_meta(self, path_key: dict[str, str]) -> dict[str, dict]:
+    def _page_meta(self, path_key: dict[str, str]) -> dict[str, dict[str, Any]]:
         """{code: static-page fields}; a page belongs to the code its links point to."""
-        meta: dict[str, dict] = {}
+        meta: dict[str, dict[str, Any]] = {}
         for page in self._feed("feeds/pages/default?alt=json"):
             html = page.get("content", {}).get("$t", "") or ""
             found = Counter(
@@ -182,8 +185,8 @@ class NewUrbanTranslationCrawler(Crawler):
                 meta[code] = _page_fields(page, self.make_soup(html))
         return meta
 
-    def _build_catalog(self) -> list[dict]:
-        groups: dict[str, dict] = {}
+    def _build_catalog(self) -> list[dict[str, Any]]:
+        groups: dict[str, dict[str, Any]] = {}
         path_key: dict[str, str] = {}
         for e in self._feed("feeds/posts/default?alt=json"):
             title = (e.get("title", {}).get("$t", "") or "").strip()
@@ -203,7 +206,7 @@ class NewUrbanTranslationCrawler(Crawler):
                 g["mtl"] = True
 
         meta = self._page_meta(path_key)
-        novels = []
+        novels: list[Any] = []
         for key, g in groups.items():
             if g["mtl"]:
                 logger.info("Left out machine-translated novel %s", key)
@@ -223,7 +226,7 @@ class NewUrbanTranslationCrawler(Crawler):
         logger.info("Catalog: %d novels, %d with a static page", len(novels), len(meta))
         return novels
 
-    def _catalog(self, build: bool = False) -> list[dict]:
+    def _catalog(self, build: bool = False) -> list[dict[str, Any]]:
         return cached_catalog(
             "newurbantranslation_novels",
             self._build_catalog,
@@ -240,7 +243,7 @@ class NewUrbanTranslationCrawler(Crawler):
 
     def search_novel(self, query: str) -> list[SearchResult]:
         words = (query or "").lower().split()
-        results = []
+        results: list[SearchResult] = []
         for n in self._catalog():
             text = f"{n['key']} {n['title']}".lower()
             if all(w in text for w in words):

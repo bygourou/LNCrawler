@@ -9,6 +9,9 @@ link have no in-site chapter list and are skipped.
 import logging
 import re
 import time
+from typing import Any, ClassVar
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -53,7 +56,7 @@ _catalog_cache: dict[str, tuple[float, dict[str, tuple[NovelStatus, str]]]] = {}
 
 
 class Translation5201314Crawler(Crawler):
-    base_url = ["https://5201314translation.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://5201314translation.wordpress.com/"]
     language = "en"
 
     # -- helpers ------------------------------------------------------- #
@@ -61,9 +64,9 @@ class Translation5201314Crawler(Crawler):
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _series_links(self, soup) -> list[tuple[str, str]]:
+    def _series_links(self, soup: BeautifulSoup) -> list[tuple[str, str]]:
         """(url, title) of the series entries on a completed/ongoing list page."""
-        out = []
+        out: list[Any] = []
         for article in soup.select("article"):
             one_shot = False
             for el in article.descendants:
@@ -91,7 +94,7 @@ class Translation5201314Crawler(Crawler):
         if content is None:
             return False
         for a in content.select("a[href]"):
-            href = a["href"].split("?")[0]
+            href = str(a["href"]).split("?")[0]
             if (
                 href != url
                 and href.startswith(self.home_url)
@@ -164,7 +167,7 @@ class Translation5201314Crawler(Crawler):
             self.novel_author = m.group(1).strip()
 
         # Blurb: paragraphs above the "Status :" line (the chapter links come after it).
-        blurb = []
+        blurb: list[Any] = []
         for p in content.find_all("p"):
             text = p.get_text(" ", strip=True)
             if re.match(r"Status\s*[:：]", text) or p.find("a", href=True):
@@ -187,7 +190,7 @@ class Translation5201314Crawler(Crawler):
                 continue
             if not el.get("href"):
                 continue
-            href = el["href"].split("?")[0]
+            href = str(el["href"]).split("?")[0]
             text = el.get_text(" ", strip=True)
             if not text or href in seen or href == novel_url:
                 continue

@@ -27,6 +27,7 @@ Catalog: the novels listed on ``/novels/`` that have an on-site chapter (built o
 
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import urlparse, urlunparse
 
 from bs4 import BeautifulSoup
@@ -65,7 +66,7 @@ _SYNOPSIS_END_RE = re.compile(
 )
 
 
-def _strip_promos(body) -> None:
+def _strip_promos(body: str) -> None:
     """Remove the author's recommendation lines and the line that introduces them."""
     for el in body.find_all("p"):
         if el.decomposed:
@@ -79,7 +80,7 @@ def _strip_promos(body) -> None:
             el.decompose()
 
 
-def _clean_body(body) -> None:
+def _clean_body(body: str) -> None:
     """Cut the comment thread and remove watermark, disclaimer and nav-only blocks."""
     _cut_comments(body)
     for el in body.find_all(["p", "div", "h1", "h2", "h3", "h4"]):
@@ -96,18 +97,18 @@ def _clean_body(body) -> None:
 
 
 class FluffyTranslationsCrawler(WPComHTMLTemplate):
-    base_url = ["https://fluffytranslations.home.blog/"]
+    base_url: ClassVar[str | list[str]] = ["https://fluffytranslations.home.blog/"]
     language = "en"
-    novel_index = ["https://fluffytranslations.home.blog/novels/"]
+    novel_index: ClassVar[list[str]] = ["https://fluffytranslations.home.blog/novels/"]
     novel_link_selector = "div.entry-content a[href]"
     # Chapter pages are named "<novel>-ch-<N>/" on this blog.
     chapter_link_re = r"-ch(?:apter)?-?\d+/?$"
     body_selector = "div.entry-content"
 
-    def _crawl_novels(self) -> list[dict]:
+    def _crawl_novels(self) -> list[dict[str, Any]]:
         # A novel with no on-site chapter link has nothing to read: it is left out of the catalog.
         # Its title is the novel page's h1: the index link text is often empty or a heading.
-        kept = []
+        kept: list[Any] = []
         for row in super()._crawl_novels():
             soup = self.get_soup(row["url"])
             if self._paged(row["url"], self._chapter_links, first_soup=soup):
@@ -201,6 +202,6 @@ class FluffyTranslationsCrawler(WPComHTMLTemplate):
             raise LNException(f"No post body at {chapter.url}")
         self._strip_chrome(body)
         _credit_lines(body)
-        _clean_body(body)
-        _strip_promos(body)
+        _clean_body(str(body))
+        _strip_promos(str(body))
         return self.cleaner.extract_contents(body)

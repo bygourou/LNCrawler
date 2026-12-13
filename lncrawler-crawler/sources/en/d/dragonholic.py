@@ -19,7 +19,10 @@ are fully free, others are mostly locked.
 import logging
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import quote_plus
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException, LockedChapter
@@ -35,7 +38,7 @@ _ZWSP = re.compile(r"\u200b")  # zero-width spaces the site puts in titles and b
 
 
 class DragonholicCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://dragonholictranslations.com/",
         "https://dragonholic.com/",
     ]
@@ -46,14 +49,14 @@ class DragonholicCrawler(Crawler):
 
     # -- listings ------------------------------------------------------ #
 
-    def _cards(self, soup) -> list[SearchResult]:
+    def _cards(self, soup: BeautifulSoup) -> list[SearchResult]:
         out, seen = [], set()
         for a in soup.select('a.group.flex[href^="/series/"]'):
             url = self.absolute_url(a["href"]).rstrip("/")
             if url in seen:
                 continue
             seen.add(url)
-            img = a.select_one("img")
+            img = str(a.select_one("img") or "")
             title = unescape((img.get("alt") if img else "") or "").strip()
             if not title:
                 title = a.get_text(" ", strip=True)
@@ -89,7 +92,7 @@ class DragonholicCrawler(Crawler):
 
     # -- novel --------------------------------------------------------- #
 
-    def _parse_page(self, soup) -> None:
+    def _parse_page(self, soup: BeautifulSoup) -> None:
         h1 = soup.select_one("h1")
         self.novel_title = h1.get_text(" ", strip=True) if h1 else ""
 
@@ -97,7 +100,7 @@ class DragonholicCrawler(Crawler):
         if author:
             self.novel_author = author.get_text(" ", strip=True)
 
-        tags = []
+        tags: list[Any] = []
         for a in soup.select('a[href*="/genre/"]'):
             name = a.get_text(" ", strip=True)
             if name and name.lower() not in {t.lower() for t in tags}:
@@ -115,7 +118,7 @@ class DragonholicCrawler(Crawler):
         if head is not None:
             # The blurb follows the heading as <p> tags or bare text nodes, up to
             # the next heading. Collect each non-empty text piece as a paragraph.
-            paras = []
+            paras: list[Any] = []
             for sib in head.next_siblings:
                 if getattr(sib, "name", None) in ("h1", "h2", "h3", "h4"):
                     break
@@ -132,7 +135,7 @@ class DragonholicCrawler(Crawler):
         # <div x-ref="synopsis"><p>...</p></div>. It takes precedence when present.
         box = soup.select_one('div[x-ref="synopsis"]')
         if box is not None:
-            blurb = []
+            blurb: list[Any] = []
             for p in box.find_all("p"):
                 text = re.sub(
                     r"\s+", " ", _ZWSP.sub("", " ".join(p.stripped_strings))
@@ -152,7 +155,9 @@ class DragonholicCrawler(Crawler):
                 break
 
         for img in soup.select("img[alt]"):
-            if img.get("alt", "").strip() == self.novel_title and img.get("src"):
+            if str(img.get("alt", "") or "").strip() == self.novel_title and img.get(
+                "src"
+            ):
                 self.novel_cover = self.image_url(img)
                 break
 
@@ -181,7 +186,7 @@ class DragonholicCrawler(Crawler):
         # inherit the most recent name (or the first one at the start).
         names = [(i.get("volume_name") or "").strip() for i in items]
         first_name = next((n for n in names if n), "")
-        vol_ids: dict = {}
+        vol_ids: dict[str, Any] = {}
         current = first_name
         locked = 0
         seen = set()

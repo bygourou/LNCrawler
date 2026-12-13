@@ -14,6 +14,7 @@
 
 import logging
 import re
+from typing import Any, cast
 
 from bs4 import BeautifulSoup, Comment, Tag
 
@@ -73,10 +74,12 @@ def _drop_title_heading(body: Tag, title: str) -> None:
     if first is None:
         return
     block = first.parent
+    assert block is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
     while (
         block is not body and block.name not in _BLOCK_TAGS and block.parent is not None
     ):
         block = block.parent
+        assert block is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
     if block is body:
         return
     text = " ".join(block.get_text(" ", strip=True).split())
@@ -106,7 +109,7 @@ class RavenArchivesCrawler(Crawler):
     # -- listings ------------------------------------------------------ #
 
     def _cards(self, soup: BeautifulSoup) -> list[SearchResult]:
-        results = []
+        results: list[SearchResult] = []
         for card in soup.select("a.sr-card[href^='/book/']"):
             title = card.select_one(".sr-title")
             img = card.select_one("img")
@@ -138,10 +141,11 @@ class RavenArchivesCrawler(Crawler):
 
     def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
-        info = soup.select_one(".book-info")
+        info = cast(Tag, soup.select_one(".book-info"))
+        assert info is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         if info is None or info.select_one("h1") is None:
             raise LNException(f"Not a Ravenarchives book page: {self.novel_url}")
-        self.novel_title = info.select_one("h1").get_text(" ", strip=True)
+        self.novel_title = cast(Tag, info.select_one("h1")).get_text(" ", strip=True)
 
         translator = info.select_one("h2 .author-link")
         if translator:
@@ -171,7 +175,7 @@ class RavenArchivesCrawler(Crawler):
         self._read_chapters(soup)
 
     def _read_chapters(self, soup: BeautifulSoup) -> None:
-        rows = []
+        rows: list[Any] = []
         locked = 0
         for a in soup.select("a.chapter-item[href^='/book/chapter/']"):
             if a.get("data-locked") == "true":
@@ -182,7 +186,7 @@ class RavenArchivesCrawler(Crawler):
             except ValueError:
                 number = 0
             title = a.get("data-title") or ""
-            title = re.sub(r"^Chapter\s+\d+:\s*", "", title).strip()
+            title = re.sub(r"^Chapter\s+\d+:\s*", "", str(title)).strip()
             rows.append((number, self.absolute_url(a["href"]), title))
         if locked:
             logger.info("Skipped %d locked chapter(s) of %s", locked, self.novel_url)

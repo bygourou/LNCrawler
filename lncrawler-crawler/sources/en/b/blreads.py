@@ -5,6 +5,7 @@ Scheduled rows are skipped by the base template.
 """
 
 import re
+from typing import ClassVar
 from urllib.parse import urlparse
 
 from lncrawl.models import Chapter
@@ -23,7 +24,7 @@ _WATERMARK = re.compile(r"^This site\b.*\bPermanent domain:", re.IGNORECASE)
 
 
 class BLReadsCrawler(FictioneerTemplate):
-    base_url = ["https://blreads.tech/"]
+    base_url: ClassVar[str | list[str]] = ["https://blreads.tech/"]
     language = "en"
     has_mtl = False
 

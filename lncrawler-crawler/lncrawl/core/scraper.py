@@ -5,16 +5,17 @@ import os
 import random
 import socket
 import time
-from collections.abc import Callable, MutableMapping
+from collections.abc import Callable, MutableMapping, Sequence
 from functools import lru_cache
 from io import BytesIO
-from typing import Any, get_args
+from typing import Any, ClassVar, cast, get_args
 from urllib.parse import ParseResult, quote, urlparse, urlsplit, urlunsplit
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 from curl_cffi import requests as cffi
 from PIL import Image, UnidentifiedImageError
 from tenacity import (
+    RetryCallState,
     retry,
     retry_if_exception,
     stop_after_attempt,
@@ -31,10 +32,10 @@ logger = logging.getLogger(__name__)
 
 try:  # curl_cffi versions differ in where RequestsError lives
     from curl_cffi.requests.errors import RequestsError as _CurlError
-except Exception:  # pragma: no cover
+except Exception:  # pragma: no cover  # noqa: BLE001 -- optional dependency/layout fallback: any import failure selects the fallback binding
     try:
         from curl_cffi.requests.exceptions import RequestException as _CurlError
-    except Exception:
+    except Exception:  # noqa: BLE001 -- optional dependency/layout fallback: any import failure selects the fallback binding
         _CurlError = Exception  # type: ignore[assignment,misc]
 
 
@@ -44,7 +45,7 @@ def _resolve_impersonate() -> str:
         from curl_cffi.requests.impersonate import BrowserTypeLiteral
 
         supported = get_args(BrowserTypeLiteral)
-    except Exception:  # pragma: no cover - curl_cffi layout changed
+    except Exception:  # pragma: no cover - curl_cffi layout changed  # noqa: BLE001 -- optional dependency/layout fallback: any import failure selects the fallback binding
         logger.warning(
             "Cannot validate LNCRAWL_IMPERSONATE (curl_cffi layout changed?); "
             "using 'chrome'"
@@ -60,9 +61,17 @@ def _resolve_impersonate() -> str:
 DEFAULT_IMPERSONATE = _resolve_impersonate()
 
 
-def _status_code(error: BaseException):
+def _status_code(error: BaseException) -> int | None:
     """The HTTP status a curl_cffi error carries, or None for a transport error."""
-    return getattr(getattr(error, "response", None), "status_code", None)
+    status = getattr(getattr(error, "response", None), "status_code", None)
+    return status if isinstance(status, int) else None
+
+
+def _first_str(value: str | Sequence[str] | None) -> str:
+    """A bs4 attribute value as the single string it stands for in an href/src."""
+    if isinstance(value, (list, tuple)):
+        return str(value[0]) if value else ""
+    return str(value or "")
 
 
 @lru_cache(maxsize=2048)
@@ -127,7 +136,7 @@ def _header_url(url: str) -> str:
 
 
 def merge_headers(
-    base: MutableMapping | None, extra: MutableMapping | None
+    base: MutableMapping[str, Any] | None, extra: MutableMapping[str, Any] | None
 ) -> dict[str, Any]:
     out: dict[str, Any] = dict(extra or {})
     lowered = {k.lower() for k in out}
@@ -137,7 +146,7 @@ def merge_headers(
     return out
 
 
-def _retry_wait(retry_state) -> float:
+def _retry_wait(retry_state: RetryCallState) -> float:
     """Wait per a ``Retry-After`` header, else random exponential backoff.
 
     LiteSpeed/Cloudflare throttle by IP and tell the client how long to hold
@@ -160,6 +169,8 @@ class Scraper(TaskManager, SoupMaker):
     """Native request backend built on curl_cffi (TLS impersonation)."""
 
     impersonating: bool = False
+    # Set by Crawler; read here for the deadline message on a plain scraper.
+    source_name: str = ""
 
     def __init__(
         self,
@@ -174,7 +185,7 @@ class Scraper(TaskManager, SoupMaker):
         if self.home_url and not self.home_url.endswith("/"):
             self.home_url += "/"
         self.last_soup_url = ""
-        self.last_soup = None
+        self.last_soup: BeautifulSoup | None = None
         self.use_proxy = os.getenv("use_proxy")
         # Per crawl, not global: set when a request still ended on 429/503 after
         # its retries, so the record says the crawl was throttled and the import's anomaly
@@ -202,17 +213,17 @@ class Scraper(TaskManager, SoupMaker):
             {},
         ):
             try:
-                self.scraper = cffi.Session(**kwargs)
+                self.scraper = cffi.Session(**kwargs)  # ty: ignore[invalid-argument-type]  # curl_cffi Session accepts dynamic kwargs (impersonate/verify); ty overloads reject dict[str, Any]
                 self.impersonating = "impersonate" in kwargs
                 return
-            except Exception:
+            except Exception:  # noqa: BLE001, S112 -- optional dependency/layout fallback: any import failure selects the fallback binding
                 continue
         logger.exception("Failed to initialize curl_cffi session")
         self.scraper = cffi.Session()
         self.impersonating = False
 
     def change_user_agent(self) -> None:
-        self.user_agent = random.choice(user_agents)
+        self.user_agent = random.choice(user_agents)  # noqa: S311 -- user-agent rotation only, not security-sensitive
         if self.impersonating:
             # curl_cffi's impersonation already sends a UA that matches its TLS
             # fingerprint. Overriding it here would create a detectable mismatch.
@@ -220,7 +231,7 @@ class Scraper(TaskManager, SoupMaker):
             return
         try:
             self.scraper.headers["User-Agent"] = self.user_agent
-        except Exception:
+        except Exception:  # noqa: BLE001, S110 -- best-effort session handling: a failure degrades to the plain request path
             pass
 
     def close(self) -> None:
@@ -234,7 +245,7 @@ class Scraper(TaskManager, SoupMaker):
         if scraper is not None:
             try:
                 scraper.close()
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 -- best-effort session handling: a failure degrades to the plain request path
                 pass
 
     # ------------------------------------------------------------------ #
@@ -249,13 +260,14 @@ class Scraper(TaskManager, SoupMaker):
     def __process_request(
         self,
         method: str,
-        url: str,
-        *args,
+        url: str | Sequence[str] | None,
+        *args: Any,
         max_retries: int | None = None,
-        headers: MutableMapping | None = None,
-        **kwargs,
-    ):
-        method_call: Callable = getattr(self.scraper, method)
+        headers: MutableMapping[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> Any:
+        url = _first_str(url)
+        method_call: Callable[..., Any] = getattr(self.scraper, method)
         # Space every request on sources that configured a rate limit. Applying
         # it at the HTTP funnel (not in the task submission) covers every submission
         # path: download chapters, TOC bursts and images alike. (Browser
@@ -265,11 +277,12 @@ class Scraper(TaskManager, SoupMaker):
             method_call = limiter.wrap(method_call)
         parsed = urlparse(url)
 
-        if parsed.scheme in ("http", "https"):
-            if not parsed.hostname or not _host_is_public(parsed.hostname):
-                raise LNException(
-                    f"Refusing to fetch non-public host: {parsed.hostname or url!r}"
-                )
+        if parsed.scheme in ("http", "https") and (
+            not parsed.hostname or not _host_is_public(parsed.hostname)
+        ):
+            raise LNException(
+                f"Refusing to fetch non-public host: {parsed.hostname or url!r}"
+            )
 
         kwargs = kwargs or {}
         kwargs.setdefault("allow_redirects", True)
@@ -303,7 +316,7 @@ class Scraper(TaskManager, SoupMaker):
             retry=retry_if_exception(_is_retryable),
             reraise=True,
         )
-        def _do_request():
+        def _do_request() -> Any:
             self._check_job_deadline()
             with self.domain_gate(parsed.hostname):
                 response = method_call(url, *args, **kwargs, headers=request_headers)
@@ -347,7 +360,7 @@ class Scraper(TaskManager, SoupMaker):
     def headers(self) -> dict[str, Any]:
         try:
             return dict(self.scraper.headers)
-        except Exception:
+        except Exception:  # noqa: BLE001 -- best-effort session handling: a failure degrades to the plain request path
             return {}
 
     def set_header(self, key: str, value: str) -> None:
@@ -359,20 +372,26 @@ class Scraper(TaskManager, SoupMaker):
         if hasattr(cookies, "get_dict"):
             try:
                 return dict(cookies.get_dict())
-            except Exception:
+            except Exception:  # noqa: BLE001, S110 -- best-effort session handling: a failure degrades to the plain request path
                 pass
         try:
             return {k: v for k, v in cookies.items()}
-        except Exception:
+        except Exception:  # noqa: BLE001 -- best-effort session handling: a failure degrades to the plain request path
             return {}
 
     def set_cookie(self, name: str, value: str) -> None:
         self.scraper.cookies.set(name, value)
 
-    def absolute_url(self, url: str, page_url: str | None = None) -> str:
+    def absolute_url(
+        self,
+        url: str | Sequence[str] | None,
+        page_url: str | Sequence[str] | None = None,
+    ) -> str:
         from urllib.parse import urljoin
 
-        url = str(url or "").strip()
+        url = _first_str(url).strip()
+        if page_url is not None:
+            page_url = _first_str(page_url)
         if not url:
             return url
         if url.startswith("data:") or len(url) >= 1024:
@@ -381,7 +400,7 @@ class Scraper(TaskManager, SoupMaker):
             page_url = str(self.last_soup_url or self.home_url)
         return urljoin(page_url, url).rstrip("/")
 
-    def image_url(self, tag, page_url: str | None = None) -> str | None:
+    def image_url(self, tag: Tag | None, page_url: str | None = None) -> str | None:
         """Absolute URL of an <img>, lazy-load attributes first. None when absent."""
         if tag is None:
             return None
@@ -397,31 +416,31 @@ class Scraper(TaskManager, SoupMaker):
 
     def get_response(
         self,
-        url: str,
+        url: str | Sequence[str] | None,
         timeout: float | tuple[float, float] | None = None,
-        **kwargs,
-    ):
+        **kwargs: Any,
+    ) -> Any:
         return self.__process_request("get", url, timeout=timeout, **kwargs)
 
     def post_response(
         self,
-        url: str,
-        data: MutableMapping | None = None,
+        url: str | Sequence[str] | None,
+        data: MutableMapping[str, Any] | None = None,
         max_retries: int | None = 0,
-        **kwargs,
-    ):
+        **kwargs: Any,
+    ) -> Any:
         return self.__process_request(
             "post", url, data=data, max_retries=max_retries, **kwargs
         )
 
     def submit_form(
         self,
-        url: str,
-        data: MutableMapping | None = None,
+        url: str | Sequence[str] | None,
+        data: MutableMapping[str, Any] | None = None,
         multipart: bool = False,
-        headers: MutableMapping | None = None,
-        **kwargs,
-    ):
+        headers: MutableMapping[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> Any:
         headers = merge_headers(
             {
                 "Content-Type": (
@@ -434,7 +453,9 @@ class Scraper(TaskManager, SoupMaker):
         )
         return self.post_response(url, data=data, headers=headers, **kwargs)
 
-    def download_image(self, url: str, headers: MutableMapping | None = None, **kwargs):
+    def download_image(
+        self, url: str, headers: MutableMapping[str, Any] | None = None, **kwargs: Any
+    ) -> Image.Image:
         if url.startswith("data:"):
             content = base64.b64decode(url.split("base64,")[-1])
             return Image.open(BytesIO(content))
@@ -454,17 +475,20 @@ class Scraper(TaskManager, SoupMaker):
             return Image.open(BytesIO(response.content))
 
     def get_json(
-        self, url: str, headers: MutableMapping | None = None, **kwargs
+        self,
+        url: str | Sequence[str] | None,
+        headers: MutableMapping[str, Any] | None = None,
+        **kwargs: Any,
     ) -> Any:
         headers = merge_headers({"Accept": "application/json,text/plain,*/*"}, headers)
         return self.get_response(url, headers=headers, **kwargs).json()
 
     def post_json(
         self,
-        url: str,
-        data: MutableMapping | None = None,
-        headers: MutableMapping | None = None,
-        **kwargs,
+        url: str | Sequence[str] | None,
+        data: MutableMapping[str, Any] | None = None,
+        headers: MutableMapping[str, Any] | None = None,
+        **kwargs: Any,
     ) -> Any:
         headers = merge_headers(
             {
@@ -477,27 +501,27 @@ class Scraper(TaskManager, SoupMaker):
 
     def get_soup(
         self,
-        url: str,
-        headers: MutableMapping | None = None,
+        url: str | Sequence[str] | None,
+        headers: MutableMapping[str, Any] | None = None,
         encoding: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> BeautifulSoup:
         headers = merge_headers(
             {"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9"}, headers
         )
         response = self.get_response(url, headers=headers, **kwargs)
-        self.last_soup_url = url
+        self.last_soup_url = _first_str(url)
         soup = self.make_soup(response, encoding)
         self.last_soup = soup
         return soup
 
     def post_soup(
         self,
-        url: str,
-        data: MutableMapping | None = None,
-        headers: MutableMapping | None = None,
+        url: str | Sequence[str] | None,
+        data: MutableMapping[str, Any] | None = None,
+        headers: MutableMapping[str, Any] | None = None,
         encoding: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> BeautifulSoup:
         headers = merge_headers(
             {"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9"}, headers
@@ -507,12 +531,12 @@ class Scraper(TaskManager, SoupMaker):
 
     def submit_form_for_soup(
         self,
-        url: str,
-        data: MutableMapping | None = None,
-        headers: MutableMapping | None = None,
+        url: str | Sequence[str] | None,
+        data: MutableMapping[str, Any] | None = None,
+        headers: MutableMapping[str, Any] | None = None,
         multipart: bool = False,
         encoding: str | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> BeautifulSoup:
         headers = merge_headers(
             {"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9"}, headers
@@ -529,20 +553,20 @@ __all__ = ["FallbackToBrowser", "LNException", "Scraper"]
 if __name__ == "__main__":
     # Run from lncrawler-crawler/: python -m lncrawl.core.scraper
     class _Resp:
-        headers = {"Retry-After": "7"}
+        headers: ClassVar[dict[str, str]] = {"Retry-After": "7"}
 
     class _Exc:
         response = _Resp()
 
     class _Outcome:
         @staticmethod
-        def exception():
+        def exception() -> _Exc:
             return _Exc()
 
     class _State:
         outcome = _Outcome()
 
-    assert _retry_wait(_State()) == 7.0
+    assert _retry_wait(cast(RetryCallState, _State())) == 7.0  # noqa: S101 -- module self-check, run as python -m <module>
     _Resp.headers = {"Retry-After": "999"}
-    assert _retry_wait(_State()) == 120.0
-    print("self-check OK")
+    assert _retry_wait(cast(RetryCallState, _State())) == 120.0  # noqa: S101 -- module self-check, run as python -m <module>
+    print("self-check OK")  # noqa: T201 -- self-check output

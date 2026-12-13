@@ -11,6 +11,7 @@ Non-novel categories (BC Novels, Blogging, Manga) are excluded.
 import logging
 import re
 from collections import Counter
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
 from lncrawl.core.exeptions import LockedChapter
@@ -38,7 +39,7 @@ _GENRES_RE = re.compile(
 
 
 class BCNovelsCrawler(WPCategoryTemplate):
-    base_url = ["https://bcnovels.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://bcnovels.com/"]
     language = "en"
     has_mtl = False
     excluded_categories = WPCategoryTemplate.excluded_categories | {
@@ -47,12 +48,12 @@ class BCNovelsCrawler(WPCategoryTemplate):
         "manga",
     }
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         # The project page /<slug>/ (same slug as the category) gives author, genres and cover.
         self.status = NovelStatus.unknown
         try:
             soup = self.get_soup(f"{self.home_url}{cat['slug']}/")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
             logger.info("No project page for %s: %s", cat["slug"], e)
             return
         body = soup.select_one(".entry-content") or soup
@@ -65,7 +66,7 @@ class BCNovelsCrawler(WPCategoryTemplate):
             self.novel_tags = [g.strip() for g in m.group(1).split(",") if g.strip()]
         og = soup.find("meta", property="og:image")
         if og and og.get("content"):
-            self.novel_cover = og["content"]
+            self.novel_cover = str(og["content"] or "")
 
     def read_novel_info(self) -> None:
         super().read_novel_info()
@@ -85,24 +86,29 @@ class BCNovelsCrawler(WPCategoryTemplate):
         # Every bcnovels.com link is a candidate: chapter slugs do not always contain "chapter".
         # download_chapter_body decides which candidates are chapter pages.
         soup = self.make_soup(html)
-        out = []
+        out: list[Any] = []
         for a in soup.select("a[href]"):
-            href = a["href"].split("#")[0]
+            href = str(a["href"]).split("#")[0]
             p = urlparse(href)
-            if p.netloc.endswith("bcnovels.com") and href != own and href not in out:
-                if "/category/" not in p.path and "/tag/" not in p.path:
-                    out.append(href)
+            if (
+                p.netloc.endswith("bcnovels.com")
+                and href != own
+                and href not in out
+                and "/category/" not in p.path
+                and "/tag/" not in p.path
+            ):
+                out.append(href)
         return out
 
     def download_chapter_body(self, chapter: Chapter) -> str:
         post_id = (getattr(chapter, "extra", None) or {}).get("post_id")
         data = self.get_json(f"{self.api}posts/{post_id}?_fields=content")
         links = self._chapter_links(data["content"]["rendered"], chapter.url)
-        pages = []
+        pages: list[Any] = []
         for href in links:
             try:
                 soup = self.get_soup(href)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.warning(
                     "Unreachable linked page %s of %s: %s", href, chapter.url, e
                 )
@@ -131,7 +137,7 @@ class BCNovelsCrawler(WPCategoryTemplate):
             raise LockedChapter(
                 f"No chapter page for {chapter.url} (announcement only)"
             )
-        parts = []
+        parts: list[Any] = []
         for _, _, body in keep:
             for el in list(body.find_all(["p", "div", "span", "a"])):
                 text = el.get_text(" ", strip=True)
@@ -139,6 +145,7 @@ class BCNovelsCrawler(WPCategoryTemplate):
                     el.decompose()
             parts.append(str(body))
         body = self.make_soup("".join(parts)).body
+        assert body is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
         # the page repeats the chapter heading; the downloader adds its own
         first = body.find(
             lambda t: t.name in ("p", "h1", "h2", "h3") and t.get_text(strip=True)

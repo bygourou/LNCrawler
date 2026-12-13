@@ -9,20 +9,22 @@ Some URLs answer 200 with a JS-only "Checking your browser" gate page: it is
 passed once in headless Chromium (no clicks), then the cookies are reused.
 """
 
-import logging
+import logging  # noqa: I001 -- see code
 import re
 from html import unescape
+from typing import Any, ClassVar, cast
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
 from lncrawl.templates.browser.challenge import PassiveChallengeMixin
+from bs4 import Tag
 
 logger = logging.getLogger(__name__)
 
 
 class BookEmpressCrawler(PassiveChallengeMixin, Crawler):
-    base_url = ["https://bookempress.org/"]
+    base_url: ClassVar[str | list[str]] = ["https://bookempress.org/"]
     language = "en"
 
     def initialize(self) -> None:
@@ -42,7 +44,7 @@ class BookEmpressCrawler(PassiveChallengeMixin, Crawler):
             }
         )
 
-    def get_response(self, url, *args, **kwargs):
+    def get_response(self, url: str, *args: Any, **kwargs: Any) -> Any:
         response = super().get_response(url, *args, **kwargs)
         if "Checking your browser" in response.text[:2000] and self._pass_challenge(
             url
@@ -50,8 +52,8 @@ class BookEmpressCrawler(PassiveChallengeMixin, Crawler):
             response = super().get_response(url, *args, **kwargs)
         return response
 
-    def _novels(self, query: str = "") -> list[dict]:
-        out = []
+    def _novels(self, query: str = "") -> list[dict[str, Any]]:
+        out: list[Any] = []
         for page in range(1, 6):
             data = self.get_json(
                 f"{self.home_url}wp-json/wp/v2/novel?per_page=100&page={page}"
@@ -64,7 +66,7 @@ class BookEmpressCrawler(PassiveChallengeMixin, Crawler):
                 break
         return out
 
-    def _result(self, n: dict) -> SearchResult:
+    def _result(self, n: dict[str, Any]) -> SearchResult:
         return SearchResult(
             title=unescape(n["title"]["rendered"]).strip(), url=n["link"]
         )
@@ -76,10 +78,11 @@ class BookEmpressCrawler(PassiveChallengeMixin, Crawler):
         return [self._result(n) for n in self._novels()][offset : offset + limit]
 
     def read_novel_info(self) -> None:
-        soup = self.get_soup(self.novel_url)
-        self.novel_title = soup.select_one("h1").get_text(" ", strip=True)
+        soup = cast(Tag, self.get_soup(self.novel_url))
+        assert soup is not None  # noqa: S101 -- invariant guard narrowing an Optional for the checker
+        self.novel_title = cast(Tag, soup.select_one("h1")).get_text(" ", strip=True)
 
-        fields = {}
+        fields: dict[str, Any] = {}
         for dt in soup.select("dl dt"):
             dd = dt.find_next_sibling("dd")
             if dd:
@@ -94,7 +97,7 @@ class BookEmpressCrawler(PassiveChallengeMixin, Crawler):
 
         self.novel_tags = [a.get_text(strip=True) for a in soup.select(".vui-genres a")]
         og = soup.select_one("meta[property='og:image']")
-        self.novel_cover = og.get("content") if og else None
+        self.novel_cover = str(og.get("content") if og else None or "")
         summary = soup.select_one("section[aria-label=Summary]")
         if summary:
             self.novel_synopsis = "\n".join(
@@ -133,8 +136,13 @@ class BookEmpressCrawler(PassiveChallengeMixin, Crawler):
                 if re.fullmatch(r"\d+(\.\d+)?", name):
                     name = f"Chapter {name}"
                 self.chapters.append(
-                    Chapter(
-                        id=len(self.chapters) + 1, volume=1, url=a["href"], title=name
+                    str(
+                        Chapter(
+                            id=len(self.chapters) + 1,
+                            volume=1,
+                            url=a["href"],
+                            title=name,
+                        )
                     )
                 )
             nxt = res["data"].get("next")

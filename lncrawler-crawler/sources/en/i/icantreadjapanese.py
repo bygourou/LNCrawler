@@ -9,6 +9,7 @@ synopsis and cover come from the novel's info page: the home-menu link, or
 
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import unquote, urlparse
 
 from slugify import slugify
@@ -46,7 +47,7 @@ def _same_name(a: str, b: str) -> bool:
     )
 
 
-def _words(text: str) -> frozenset:
+def _words(text: str) -> frozenset[Any]:
     return frozenset(re.findall(r"[a-z0-9]+", _R18.sub(" ", text.lower())))
 
 
@@ -55,10 +56,10 @@ def _letters(text: str) -> str:
 
 
 class ICanReadJapaneseCrawler(WordPressComBlogTemplate):
-    base_url = ["https://icantreadjapanese.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://icantreadjapanese.wordpress.com/"]
     language = "en"
 
-    def _categories(self):
+    def _categories(self) -> Any:
         url = f"https://public-api.wordpress.com/rest/v1.1/sites/{_SITE}/categories?number=100"
         return self.get_json(url).get("categories") or []
 
@@ -92,7 +93,7 @@ class ICanReadJapaneseCrawler(WordPressComBlogTemplate):
         self._cut_tail(root)
         return str(root)
 
-    def _cut_tail(self, node) -> bool:
+    def _cut_tail(self, node: Any) -> bool:
         """Remove the first nav or note block under ``node``, and everything after it.
 
         The block may sit inside wrapper divs, so the search recurses into any child
@@ -117,17 +118,17 @@ class ICanReadJapaneseCrawler(WordPressComBlogTemplate):
         return False
 
     @staticmethod
-    def _is_end(el) -> bool:
+    def _is_end(el: Any) -> bool:
         text = el.get_text(" ", strip=True)
         return bool(_END.match(text)) or (len(text) <= 300 and bool(_TOC.search(text)))
 
-    def _menu(self):
+    def _menu(self) -> Any:
         """(link text, url) of the home-menu links to series pages."""
         if getattr(self, "_menu_links", None) is None:
             self._menu_links = []
             base = self.home_url.rstrip("/")
             for a in self.get_soup(self.home_url).select("a[href]"):
-                href = a["href"].split("?")[0].split("#")[0].rstrip("/")
+                href = str(a["href"]).split("?")[0].split("#")[0].rstrip("/")
                 if (
                     not href.startswith(base + "/")
                     or "/category/" in href
@@ -137,7 +138,7 @@ class ICanReadJapaneseCrawler(WordPressComBlogTemplate):
                 self._menu_links.append((a.get_text(" ", strip=True), href + "/"))
         return self._menu_links
 
-    def _info_page(self):
+    def _info_page(self) -> None:
         """The novel's info page (a page with a Synopsis label), or None.
 
         Menu labels match the novel name by word set or by letters alone ("LittleBird"
@@ -150,7 +151,7 @@ class ICanReadJapaneseCrawler(WordPressComBlogTemplate):
         for url in dict.fromkeys(urls):
             try:
                 soup = self.get_soup(url)
-            except Exception as e:  # a dead link: the novel just has no info
+            except Exception as e:  # a dead link: the novel just has no info  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 logger.debug("No info page at %s: %s", url, e)
                 continue
             if soup.find(string=_SYNOPSIS):
@@ -162,7 +163,7 @@ class ICanReadJapaneseCrawler(WordPressComBlogTemplate):
         if page is None:
             return
         label = page.find(string=_SYNOPSIS).find_parent("p")
-        paras = []
+        paras: list[Any] = []
         head = label.get_text(" ", strip=True).split("Synopsis:", 1)[1].strip()
         if head:
             paras.append(head)
@@ -183,13 +184,13 @@ class ICanReadJapaneseCrawler(WordPressComBlogTemplate):
         if og and og.get("content"):
             self.novel_cover = og["content"]
 
-    def novel_key(self, post):
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         for c in (post.get("categories") or {}).values():
             if not _NON_NOVEL.search(c["name"]):
                 return c["name"]
         return None
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         rows = [
             c
             for c in self._categories()

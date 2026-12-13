@@ -12,6 +12,7 @@ removed from the body and recorded as the novel's translators and editors.
 
 import re
 from html import unescape
+from typing import Any, ClassVar
 
 from lncrawl.core.exeptions import LNException, LockedChapter
 from lncrawl.models import Chapter
@@ -64,7 +65,7 @@ _TEXT_TAGS = [
 
 
 class KitchenNovelCrawler(WPCategoryTemplate):
-    base_url = ["https://kitchennovel.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://kitchennovel.com/"]
     language = "en"
     has_mtl = False
     #: the lock emoji in a post title marks a membership post (skipped at list time)
@@ -82,10 +83,10 @@ class KitchenNovelCrawler(WPCategoryTemplate):
         self.translators: list[str] = []
         self.editors: list[str] = []
 
-    def _categories(self, query: str, pages: int) -> list[dict]:
+    def _categories(self, query: str, pages: int) -> list[dict[str, Any]]:
         cats = super()._categories(query, pages)
 
-        def is_non_novel(c: dict) -> bool:
+        def is_non_novel(c: dict[str, Any]) -> bool:
             return any(
                 _NON_NOVEL_RE.search(unescape(str(c.get(k) or "")))
                 for k in ("slug", "name")
@@ -95,7 +96,7 @@ class KitchenNovelCrawler(WPCategoryTemplate):
         # (fan works, the translator's opinion column) and are not listed
         return [c for c in cats if not c.get("parent") and not is_non_novel(c)]
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         """Author from the chapter headers on the novel's category page."""
         text = self.get_soup(cat["link"]).get_text(" ", strip=True)
         m = _AUTHOR_RE.search(text)

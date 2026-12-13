@@ -1,5 +1,6 @@
 import logging
 from html import escape
+from typing import Any, ClassVar
 
 from bs4.element import Tag
 
@@ -13,7 +14,12 @@ class TigerTranslations(Crawler):
     base_url = "https://tigertranslations.org/"
 
     # there's certain text within the .entry-content which can be removed
-    removable_texts = ["Page 1", "Page 2", "Next Chapter", "Previous Chapter"]
+    removable_texts: ClassVar[list[str]] = [
+        "Page 1",
+        "Page 2",
+        "Next Chapter",
+        "Previous Chapter",
+    ]
 
     def read_novel_info(self) -> None:
         soup = self.get_soup(self.novel_url)
@@ -21,7 +27,7 @@ class TigerTranslations(Crawler):
         content = soup.select_one("div.entry-content")
 
         entry_title = soup.select_one("h1.entry-title")
-        assert isinstance(
+        assert isinstance(  # noqa: S101 -- invariant guard narrowing an Optional for the checker
             entry_title, Tag
         )  # this must be here, is part of normal site structure/framework
         self.novel_title = entry_title.text
@@ -36,7 +42,7 @@ class TigerTranslations(Crawler):
             self.novel_synopsis = self._synopsis(content)
             first = content.find("p")
             if first:
-                titles = []
+                titles: list[Any] = []
                 for bit in first.strings:
                     text = str(bit).strip()
                     if text and text != self.novel_title and text not in titles:
@@ -81,7 +87,7 @@ class TigerTranslations(Crawler):
     @staticmethod
     def _synopsis(content: Tag) -> str:
         # The blurb sits between the "Author:" line and the chapter links.
-        paragraphs = []
+        paragraphs: list[Any] = []
         after_author = False
         for p in content.find_all("p", recursive=False):
             text = p.get_text(" ", strip=True)
@@ -91,10 +97,10 @@ class TigerTranslations(Crawler):
             if text.lower().startswith("chapter"):
                 break
             if text:
-                paragraphs.append("<p>{}</p>".format(escape(text)))
+                paragraphs.append(f"<p>{escape(text)}</p>")
         return "".join(paragraphs)
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
         contents_html = soup.select_one("div.entry-content")
         contents_str = self.cleaner.extract_contents(contents_html)
@@ -107,9 +113,9 @@ class TigerTranslations(Crawler):
 
         return contents_str
 
-    def search_novel(self, query: str):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}?s={query}")
-        results = []
+        results: list[SearchResult] = []
         seen = set()
 
         # WP search mixes chapter posts and novel overview pages; a novel page is
@@ -131,18 +137,20 @@ class TigerTranslations(Crawler):
                 continue
 
             results.append(
-                SearchResult(
-                    title=a.text,
-                    url=url,
-                    cover=self.image_url(content.select_one("img")),
+                str(
+                    SearchResult(
+                        title=a.text,
+                        url=url,
+                        cover=self.image_url(content.select_one("img")),
+                    )
                 )
             )
 
         return results
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         soup = self.get_soup(f"{self.home_url}novels/")
-        results = []
+        results: list[SearchResult] = []
         for a in soup.select("#primary-menu > li > a[href]"):
             title = a.get_text(strip=True)
             if not title or "donation" in title.lower():

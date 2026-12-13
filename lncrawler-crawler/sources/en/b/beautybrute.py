@@ -10,9 +10,10 @@ navigation lines, removed here.
 
 import logging
 import re
+from typing import Any, ClassVar
 
 from lncrawl.core.exeptions import LockedChapter
-from lncrawl.models import NovelStatus
+from lncrawl.models import Chapter, NovelStatus
 from lncrawl.templates.wp_categories import WPCategoryTemplate
 
 logger = logging.getLogger(__name__)
@@ -34,7 +35,7 @@ _NAV_TEXT = (
 
 
 class BeautyBruteCrawler(WPCategoryTemplate):
-    base_url = ["https://beautybrute.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://beautybrute.com/"]
     language = "en"
     has_mtl = False
 
@@ -45,17 +46,17 @@ class BeautyBruteCrawler(WPCategoryTemplate):
     # -- catalog ------------------------------------------------------- #
 
     @staticmethod
-    def _novel_page(cat: dict) -> str:
+    def _novel_page(cat: dict[str, Any]) -> str:
         m = _LINK_RE.search(cat.get("description") or "")
         return m.group(1) if m else ""
 
-    def _categories(self, query: str, pages: int) -> list[dict]:
+    def _categories(self, query: str, pages: int) -> list[dict[str, Any]]:
         cats = super()._categories(query, pages)
         return [c for c in cats if self._novel_page(c)]
 
     # -- novel --------------------------------------------------------- #
 
-    def download_chapter_body(self, chapter) -> str:
+    def download_chapter_body(self, chapter: Chapter) -> str:
         post_id = (getattr(chapter, "extra", None) or {}).get("post_id")
         data = self.get_json(f"{self.api}posts/{post_id}?_fields=content")
         html = data["content"]["rendered"]
@@ -82,7 +83,7 @@ class BeautyBruteCrawler(WPCategoryTemplate):
                 chapter.title = m.group(1)
         self.status = NovelStatus.unknown  # the site shows no status
 
-    def parse_novel_extras(self, cat: dict) -> None:
+    def parse_novel_extras(self, cat: dict[str, Any]) -> None:
         page = self._novel_page(cat)
         if not page:
             return
@@ -92,7 +93,7 @@ class BeautyBruteCrawler(WPCategoryTemplate):
             return
 
         lines = [x.strip() for x in body.get_text("\n").split("\n") if x.strip()]
-        meta = {}
+        meta: dict[str, Any] = {}
         for line in lines:
             m = _FIELD_RE.match(line)
             if m:

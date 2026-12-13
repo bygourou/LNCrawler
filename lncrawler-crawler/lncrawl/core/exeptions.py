@@ -31,16 +31,24 @@ ScraperNotSupported = FallbackToBrowser
 
 
 try:
-    from curl_cffi.requests.errors import RequestsError
-except Exception:  # pragma: no cover
+    from curl_cffi.requests.errors import RequestsError as _CurlRequestsError
+
+    RequestsError: type[Exception] = _CurlRequestsError
+except Exception:  # pragma: no cover  # noqa: BLE001 -- optional dependency/layout fallback: any import failure selects the fallback binding
     try:
-        from curl_cffi.requests.exceptions import RequestException as RequestsError
-    except Exception:
+        from curl_cffi.requests.exceptions import (
+            RequestException as _CurlRequestsError,
+        )
+
+        RequestsError = _CurlRequestsError
+    except Exception:  # noqa: BLE001 -- optional dependency/layout fallback: any import failure selects the fallback binding
         RequestsError = URLError
 
 try:
-    from PIL import UnidentifiedImageError
-except Exception:  # pragma: no cover
+    from PIL import UnidentifiedImageError as _PILUnidentifiedImageError
+
+    UnidentifiedImageError: type[Exception] = _PILUnidentifiedImageError
+except Exception:  # pragma: no cover  # noqa: BLE001 -- optional dependency/layout fallback: any import failure selects the fallback binding
     UnidentifiedImageError = OSError
 
 

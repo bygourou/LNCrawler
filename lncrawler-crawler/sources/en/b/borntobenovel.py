@@ -10,6 +10,7 @@ import html
 import json
 import logging
 import re
+from typing import Any, ClassVar
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
@@ -32,17 +33,17 @@ logger = logging.getLogger(__name__)
 
 
 class BornToBeNovelCrawler(Crawler):
-    base_url = [HOME]
+    base_url: ClassVar[list[Any]] = [HOME]
     language = "en"
 
     def initialize(self) -> None:
         self.init_executor(ratelimit=1)
 
-    def _catalog(self) -> list:
+    def _catalog(self) -> list[Any]:
         soup = self.get_soup(HOME + "library")
         out, seen = [], set()
         for a in soup.select('a[href^="/novel/"]'):
-            m = re.fullmatch(r"/novel/([a-z0-9-]+)/?", a["href"].split("?")[0])
+            m = re.fullmatch(r"/novel/([a-z0-9-]+)/?", str(a["href"]).split("?")[0])
             if not m or m.group(1) in seen:
                 continue
             seen.add(m.group(1))
@@ -53,13 +54,13 @@ class BornToBeNovelCrawler(Crawler):
             out.append(SearchResult(title=title, url=f"{HOME}novel/{m.group(1)}/"))
         return out
 
-    def search_novel(self, query: str):
+    def search_novel(self, query: str) -> list[SearchResult]:
         q = query.lower()
         return [
             r for r in self._catalog() if q in r.title.lower() or q in r.url.lower()
         ][:50]
 
-    def browse_novels(self, offset: int = 0, limit: int = 50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         return self._catalog()[offset : offset + limit]
 
     def read_novel_info(self) -> None:
@@ -70,9 +71,9 @@ class BornToBeNovelCrawler(Crawler):
         self.novel_title = re.split(r"\s+more\s+/", raw)[0].strip() or self.novel_url
         self.novel_author = ""  # the page names no author
         desc = soup.select_one('meta[name="description"]')
-        self.novel_synopsis = desc.get("content", "") if desc else ""
+        self.novel_synopsis = str(desc.get("content", "") if desc else "" or "")
         cover = soup.select_one('meta[property="og:image"]')
-        self.novel_cover = cover.get("content") if cover else None
+        self.novel_cover = str(cover.get("content") if cover else None or "")
         badge = soup.select_one(".status-tag")
         label = (
             " ".join(badge.get_text(" ", strip=True).split()).lower() if badge else ""

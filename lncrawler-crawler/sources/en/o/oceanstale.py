@@ -14,6 +14,7 @@
 
 import re
 from html import unescape
+from typing import ClassVar
 from urllib.parse import quote_plus
 
 from lncrawl.core.exeptions import LNException
@@ -25,7 +26,7 @@ _ITEM_RE = re.compile(r"<item>(.*?)</item>", re.DOTALL)
 
 
 class OceanTalesCrawler(PassiveChallengeMixin, WPWebnovelTemplate):
-    base_url = ["https://oceanstale.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://oceanstale.com/"]
     language = "en"
     empty_info = None
 
@@ -64,7 +65,7 @@ class OceanTalesCrawler(PassiveChallengeMixin, WPWebnovelTemplate):
             )
             try:
                 xml = self.get_response(url).text
-            except Exception:
+            except Exception:  # noqa: BLE001 -- source parsing is best-effort: any failure degrades to the documented fallback instead of failing the crawl
                 break  # a page past the end answers 404
             found = 0
             for block in _ITEM_RE.findall(xml):

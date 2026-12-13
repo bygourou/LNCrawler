@@ -8,6 +8,7 @@ line of each chapter names the translating group.
 
 import re
 from html import unescape
+from typing import Any, ClassVar
 from urllib.parse import unquote, urlparse
 
 from slugify import slugify
@@ -49,11 +50,11 @@ _TOC_LABELS = {"table of contents", "table of content"}
 _BLOCKS = ["p", "li", "div", "h1", "h2", "h3", "h4", "h5", "h6"]
 
 
-def _info_fields(root) -> dict[str, str]:
+def _info_fields(root: Any) -> dict[str, str]:
     """Label values of an info post. A label's value is the text after "Label:" or the
     following lines up to the next label; the synopsis ends at a separator line or at the
     table of contents. Without a synopsis label, the text after the author is the synopsis."""
-    parsed = []
+    parsed: list[Any] = []
     for el in root.find_all(_BLOCKS):
         if (
             el.find(_BLOCKS) is not None
@@ -71,7 +72,7 @@ def _info_fields(root) -> dict[str, str]:
             parsed.append((None, text))
 
     after_author = None if any(key == "synopsis" for key, _ in parsed) else "synopsis"
-    fields: dict[str, list] = {}
+    fields: dict[str, list[Any]] = {}
     current = None
     for key, value in parsed:
         if key is not None:
@@ -102,13 +103,15 @@ def _slug_of_url(url: str) -> str:
     return slugify(unquote(urlparse(url or "").path.rstrip("/").rsplit("/", 1)[-1]))
 
 
-def _is_info_post(post: dict, name: str, cat_slug: str, root_of) -> bool:
+def _is_info_post(post: dict[str, Any], name: str, cat_slug: str, root_of: Any) -> bool:
     """Info post: its title is the novel's name, or its URL slug is the category slug, or
     its text is a metadata block with Author and Synopsis labels. The last two rules catch
     titles that differ from the category name ("How Luck…", "…Protagonist Again")."""
     if slugify(unescape(post.get("title") or "")) == slugify(name):
         return True
-    if bool(cat_slug) and _slug_of_url(post.get("URL")) == slugify(unquote(cat_slug)):
+    if bool(cat_slug) and _slug_of_url(str(post.get("URL") or "")) == slugify(
+        unquote(cat_slug)
+    ):
         return True
     if not post.get("content"):
         return False
@@ -117,7 +120,7 @@ def _is_info_post(post: dict, name: str, cat_slug: str, root_of) -> bool:
 
 
 class YuriTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate):
-    base_url = ["https://yuritranslations.wordpress.com/"]
+    base_url: ClassVar[str | list[str]] = ["https://yuritranslations.wordpress.com/"]
     language = "en"
     category_fallback = True
     non_novel_re = re.compile(r"^(announcements?|no-category|uncategorized)$")
@@ -130,7 +133,7 @@ class YuriTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate
         self.cleaner.bad_text_regex.add(_PROMO)
         self.cleaner.bad_text_regex.add(_CREDIT_LABEL)
 
-    def novel_key(self, post: dict):
+    def novel_key(self, post: dict[str, Any]) -> str | None:
         for cat in (post.get("categories") or {}).values():
             name = unescape(cat.get("name") or "").strip()
             cat_slug = cat.get("slug", "")
@@ -146,10 +149,10 @@ class YuriTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate
             return name
         return None
 
-    def _is_info_post(self, post: dict, name: str, cat_slug: str) -> bool:
+    def _is_info_post(self, post: dict[str, Any], name: str, cat_slug: str) -> bool:
         return _is_info_post(post, name, cat_slug, self.make_soup)
 
-    def _page_for(self, cat, pages) -> str:
+    def _page_for(self, cat: dict[str, Any], pages: Any) -> str:
         # The novel's category page: menu links can point at a dated info post instead.
         return f"{self.home_url}category/{cat['slug']}/"
 
@@ -173,7 +176,9 @@ class YuriTranslationsCrawler(WordPressComCatalogMixin, WordPressComBlogTemplate
                 )
             img = root.find("img")
             if img is not None:
-                self.novel_cover = img.get("data-orig-file") or self.image_url(img)
+                self.novel_cover = str(
+                    img.get("data-orig-file") or self.image_url(img) or ""
+                )
         # Chapter titles without the novel name in front ("Name Chapter 3" -> "Chapter 3").
         prefix = re.compile(
             rf"^\s*{re.escape(self.novel_title)}\s*[-–:|]?\s*", re.IGNORECASE

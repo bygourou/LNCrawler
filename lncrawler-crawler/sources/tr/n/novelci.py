@@ -13,6 +13,7 @@ Chapter pages are ``/novel/<slug>/bolum-<n>``.
 import html as html_lib
 import logging
 import re
+from typing import Any, ClassVar
 from urllib.parse import urlencode
 
 from lncrawl.core.crawler import Crawler
@@ -37,7 +38,7 @@ _STATUSES = {
 
 
 class NovelciCrawler(Crawler):
-    base_url = [
+    base_url: ClassVar[str | list[str]] = [
         "https://novelci.com/",
         "https://www.novelci.com/",
     ]
@@ -47,7 +48,7 @@ class NovelciCrawler(Crawler):
 
     # -- helpers ------------------------------------------------------- #
 
-    def _rest(self, table: str, params: dict[str, str]):
+    def _rest(self, table: str, params: dict[str, str]) -> Any:
         url = f"{_SUPABASE_URL}/{table}?{urlencode(params)}"
         return self.get_json(
             url,
@@ -57,8 +58,10 @@ class NovelciCrawler(Crawler):
             },
         )
 
-    def _select_all(self, table: str, params: dict[str, str], page_size: int = 1000):
-        rows: list[dict] = []
+    def _select_all(
+        self, table: str, params: dict[str, str], page_size: int = 1000
+    ) -> Any:
+        rows: list[dict[str, Any]] = []
         while True:
             page = dict(params, limit=str(page_size), offset=str(len(rows)))
             chunk = self._rest(table, page) or []
@@ -71,7 +74,7 @@ class NovelciCrawler(Crawler):
         match = re.search(r"/novel/([^/?#]+)", url or "")
         return match.group(1) if match else ""
 
-    def _search_result(self, item: dict) -> SearchResult:
+    def _search_result(self, item: dict[str, Any]) -> SearchResult:
         info = " | ".join(str(x) for x in (item.get("durum"), item.get("tip")) if x)
         return SearchResult(
             title=(item.get("ad") or "").strip(),
@@ -164,7 +167,7 @@ class NovelciCrawler(Crawler):
         self._read_credits(novel)
         self._read_chapter_list(slug, novel.get("id"))
 
-    def _read_credits(self, novel: dict) -> None:
+    def _read_credits(self, novel: dict[str, Any]) -> None:
         roles = {
             "yazar_id": "author",
             "cevirmen_id": "translator",
@@ -191,7 +194,7 @@ class NovelciCrawler(Crawler):
         if ids.get("editor"):
             self.editors = [names[ids["editor"]]] if names.get(ids["editor"]) else []
 
-    def _read_chapter_list(self, slug: str, novel_id) -> None:
+    def _read_chapter_list(self, slug: str, novel_id: Any) -> None:
         rows = self._select_all(
             "bolumler",
             {

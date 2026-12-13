@@ -23,6 +23,7 @@ unmergeable.
 
 import re
 import unicodedata
+from typing import Any
 
 import numpy as np
 import xxhash
@@ -60,7 +61,7 @@ _TAG_RE = re.compile(r"<[^>]+>")
 _WHITESPACE_RE = re.compile(r"\s+")
 
 
-def normalize(body):
+def normalize(body: str | None) -> str:
     """The text the hash is taken over: no tags, no placeholder, letters and spaces only."""
     text = _TAG_RE.sub(" ", str(body or "")).replace(FAIL_MESSAGE, " ")
     text = unicodedata.normalize("NFKC", text).lower()
@@ -76,7 +77,7 @@ def normalize(body):
     return _WHITESPACE_RE.sub(" ", "".join(kept)).strip()
 
 
-def _script_width(text):
+def _script_width(text: str) -> tuple[bool, int]:
     """The shingle width for this normalized text: ``(is_character, n)``.
 
     Decided per chapter from the letters in it: the largest spaceless-script share at or
@@ -111,7 +112,7 @@ def _script_width(text):
     return False, 3
 
 
-def _elements(text):
+def _elements(text: str) -> tuple[list[str], int]:
     """The units a shingle window slides over: characters (spaces removed) or words."""
     is_character, width = _script_width(text)
     if is_character:
@@ -119,7 +120,7 @@ def _elements(text):
     return text.split(), width
 
 
-def tokens(body):
+def tokens(body: str | None) -> list[str]:
     """The fingerprint's shingles as strings, with their multiplicity kept.
 
     Word shingles join their words with a space; character shingles are substrings of the
@@ -140,7 +141,7 @@ def tokens(body):
     ]
 
 
-def _shingle_hashes(text):
+def _shingle_hashes(text: str) -> np.ndarray[Any, Any]:
     """One 64-bit hash per shingle of the normalized text.
 
     Each element (word or character) is hashed with ``xxh64``; a window's hashes are
@@ -152,7 +153,7 @@ def _shingle_hashes(text):
     elements, width = _elements(text)
     if len(elements) < width:
         return np.zeros(0, dtype=np.uint64)
-    cache = {}
+    cache: dict[str, int] = {}
     element_hashes = np.empty(len(elements), dtype=np.uint64)
     for index, element in enumerate(elements):
         hashed = cache.get(element)
@@ -172,7 +173,7 @@ def _shingle_hashes(text):
     return combined
 
 
-def _simhash(hashes):
+def _simhash(hashes: np.ndarray[Any, Any]) -> int:
     """The 64-bit simhash of ``hashes``: bit *i* is set when most tokens have bit *i*.
 
     Counted in blocks so the shingle × 64 bit matrix stays a few megabytes: a 100 k-shingle
@@ -187,7 +188,7 @@ def _simhash(hashes):
     return int(np.bitwise_or.reduce(weights << shifts))
 
 
-def fingerprint(body):
+def fingerprint(body: str | None) -> tuple[int, int] | None:
     """``(simhash, norm_length)`` for a body, or None under ``MIN_TOKENS`` shingles.
 
     ``norm_length`` is the shingle count: the same units the hash is taken over.
@@ -198,7 +199,7 @@ def fingerprint(body):
     return _simhash(hashes), int(hashes.size)
 
 
-def hamming(a, b):
+def hamming(a: int, b: int) -> int:
     """The number of differing bits of two 64-bit hashes, signed or unsigned.
 
     Masked to 64 bits: on a negative operand ``a ^ b`` has the sign bits of both two's
@@ -208,7 +209,9 @@ def hamming(a, b):
     return (int(a ^ b) & 0xFFFF_FFFF_FFFF_FFFF).bit_count()
 
 
-def near_duplicate(fp_a, len_a, fp_b, len_b):
+def near_duplicate(
+    fp_a: int | None, len_a: int | None, fp_b: int | None, len_b: int | None
+) -> bool:
     """Whether two fingerprinted bodies are the same text (the two rules above)."""
     if fp_a is None or fp_b is None or not len_a or not len_b:
         return False
@@ -217,11 +220,11 @@ def near_duplicate(fp_a, len_a, fp_b, len_b):
     return abs(len_a - len_b) <= LENGTH_TOLERANCE * max(len_a, len_b)
 
 
-def to_signed(value):
+def to_signed(value: int) -> int:
     """The signed ``BIGINT`` form of an unsigned 64-bit fingerprint."""
     return value - 2**64 if value >= 2**63 else value
 
 
-def from_signed(value):
+def from_signed(value: int) -> int:
     """The unsigned form of a fingerprint read back from the ``BIGINT`` column."""
     return value + 2**64 if value < 0 else value

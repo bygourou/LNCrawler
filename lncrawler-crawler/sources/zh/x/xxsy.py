@@ -1,7 +1,10 @@
 import json
 import logging
 import re
+from typing import cast
 from urllib.parse import quote
+
+from bs4 import Tag
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.models import Chapter, NovelStatus, SearchResult, Volume
@@ -14,14 +17,14 @@ class XxsyCrawler(Crawler):
     language = "zh"
     has_mtl = False
 
-    def search_novel(self, query):
+    def search_novel(self, query: str) -> list[SearchResult]:
         soup = self.get_soup(self.absolute_url("/search/" + quote(query)))
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("div.result-list a[href^='/book/']"):
             href = a["href"]
             title_a = (
-                a.find_parent("li").select_one(".info h4 a")
+                cast(Tag, a.find_parent("li")).select_one(".info h4 a")
                 if a.find_parent("li")
                 else None
             )
@@ -31,13 +34,13 @@ class XxsyCrawler(Crawler):
             seen.add(href)
             cover = self.image_url(a.select_one("img"))
             results.append(
-                {"title": title, "url": self.absolute_url(href), "cover": cover}
+                SearchResult(title=title, url=self.absolute_url(href), cover=cover)
             )
         return results
 
-    def browse_novels(self, offset=0, limit=50):
+    def browse_novels(self, offset: int = 0, limit: int = 50) -> list[SearchResult]:
         soup = self.get_soup(self.absolute_url("/rank"))
-        results = []
+        results: list[SearchResult] = []
         seen = set()
         for a in soup.select("ul.ranking-list a[href^='/book/']"):
             href = a["href"]
@@ -120,7 +123,7 @@ class XxsyCrawler(Crawler):
                 volume = None
                 continue
             href = a.get("href", "")
-            if not re.search(r"/chapter/\d+/\d+$", href) or href in seen:
+            if not re.search(r"/chapter/\d+/\d+$", str(href or "")) or href in seen:
                 continue
             seen.add(href)
             if volume is None:
@@ -136,7 +139,7 @@ class XxsyCrawler(Crawler):
             )
         logger.info("Skipped %d VIP-locked chapter(s)", vip_skipped)
 
-    def download_chapter_body(self, chapter):
+    def download_chapter_body(self, chapter: Chapter) -> str:
         soup = self.get_soup(chapter.url)
         container = soup.select_one("#reader-content")
         if not container:

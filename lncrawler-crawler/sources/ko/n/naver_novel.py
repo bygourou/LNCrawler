@@ -14,7 +14,10 @@ Search results carry the section label in ``info`` next to the author.
 import html
 import logging
 import re
+from typing import Any
 from urllib.parse import quote_plus, urlparse
+
+from bs4 import BeautifulSoup
 
 from lncrawl.core.crawler import Crawler
 from lncrawl.core.exeptions import LNException
@@ -38,7 +41,7 @@ _EMAIL_RE = re.compile(r"^작가\s*email", re.IGNORECASE)
 _SIGNATURE_RE = re.compile(r"^《[^《》]+》$")
 
 
-def _subject(node) -> str:
+def _subject(node: Any) -> str:
     """Chapter title text without the UP/NEW bullet labels."""
     if node is None:
         return ""
@@ -75,13 +78,13 @@ class NaverNovelCrawler(Crawler):
         return None
 
     @classmethod
-    def _cards(cls, soup) -> list[tuple[str, str, str]]:
+    def _cards(cls, soup: BeautifulSoup) -> list[tuple[str, str, str]]:
         """(section, novel_id, title) for every offered novel link on a listing page."""
         titles: dict[tuple[str, str], str] = {}
         for a in soup.select('a[href*="/list?novelId="]'):
             href = a.get("href", "")
-            prefix = cls._section(href)
-            novel_id = cls._novel_id(href)
+            prefix = cls._section(str(href or ""))
+            novel_id = cls._novel_id(str(href or ""))
             if prefix not in SECTIONS or not novel_id:
                 continue
             key = (prefix, novel_id)
@@ -92,7 +95,7 @@ class NaverNovelCrawler(Crawler):
                 if node is not None:
                     title = node.get_text(" ", strip=True)
             if not title:
-                img = a.select_one("img[alt]")
+                img = str(a.select_one("img[alt]"))
                 title = (img.get("alt") or "").strip() if img else ""
             if title and not titles.get(key):
                 titles[key] = title
@@ -115,8 +118,8 @@ class NaverNovelCrawler(Crawler):
                 if link is None:
                     continue
                 href = link.get("href", "")
-                novel_id = self._novel_id(href)
-                if not novel_id or self._section(href) != prefix:
+                novel_id = self._novel_id(str(href or ""))
+                if not novel_id or self._section(str(href or "")) != prefix:
                     continue
                 url = f"{SITE}{prefix}/list?novelId={novel_id}"
                 if url in seen:
@@ -231,7 +234,7 @@ class NaverNovelCrawler(Crawler):
             )
 
     def _episodes(self, prefix: str, novel_id: str) -> list[tuple[int, str]]:
-        found: dict = {}
+        found: dict[Any, Any] = {}
         for page in range(1, MAX_PAGES + 1):
             url = f"{SITE}{prefix}/list?novelId={novel_id}"
             if page > 1:
@@ -242,7 +245,7 @@ class NaverNovelCrawler(Crawler):
                 link = li.select_one('a[href*="/detail?novelId="]')
                 if link is None:
                     continue
-                match = _VOLUME_RE.search(link.get("href", ""))
+                match = _VOLUME_RE.search(str(link.get("href", "") or ""))
                 if not match:
                     continue
                 number = int(match.group(1))
