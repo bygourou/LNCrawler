@@ -11,8 +11,8 @@ from django.db import connection
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
+from lncrawler_api.routers.report_error import _IGNORABLE, _is_extension_error
 from lncrawler_api.services.rate_limit import hit_fixed_window
-from lncrawler_api.views.errors_views import _IGNORABLE, _is_extension_error
 
 _BROWSER_UA = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 "
@@ -24,7 +24,7 @@ def _post_report(
     client: Client, ip: str
 ) -> Any:  # test-client response (django-stubs gap, cf. helpers.payload)
     return client.post(
-        reverse("report_error"),
+        reverse("api:report_error"),
         json.dumps({"message": "boom"}),
         content_type="application/json",
         headers={"user-agent": _BROWSER_UA, "x-forwarded-for": ip},
@@ -142,7 +142,7 @@ class BotUserAgentTests(SimpleTestCase):
         self, user_agent: str
     ) -> Any:  # test-client response (django-stubs gap, cf. helpers.payload)
         return self.client.post(
-            reverse("report_error"),
+            reverse("api:report_error"),
             json.dumps({"message": "boom"}),
             content_type="application/json",
             headers={"user-agent": user_agent},
@@ -172,7 +172,7 @@ class BotUserAgentTests(SimpleTestCase):
 
     def test_render_seo_header_marks_a_bot_even_with_a_browser_user_agent(self) -> None:
         response = self.client.post(
-            reverse("report_error"),
+            reverse("api:report_error"),
             json.dumps({"message": "boom"}),
             content_type="application/json",
             headers={

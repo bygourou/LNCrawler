@@ -2136,7 +2136,9 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ReportErrorInputRequest'
+              allOf:
+              - $ref: '#/components/schemas/ReportErrorInputRequest'
+        required: false
       security:
       - {}
       responses:
