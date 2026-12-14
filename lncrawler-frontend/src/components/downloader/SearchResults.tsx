@@ -231,7 +231,10 @@ const SearchResults = () => {
                           component="img"
                           src={novel.cover || defaultCover}
                           alt=""
+                          width={200}
+                          height={300}
                           loading="lazy"
+                          decoding="async"
                           referrerPolicy="no-referrer"
                           onError={(e: SyntheticEvent<HTMLImageElement>) => {
                             e.currentTarget.onerror = null;
@@ -239,7 +242,7 @@ const SearchResults = () => {
                               e.currentTarget.src = defaultCover;
                             }
                           }}
-                          sx={{ width: 64, height: 96, objectFit: 'cover', flexShrink: 0 }}
+                          sx={{ width: 64, height: 96, aspectRatio: '2/3', objectFit: 'cover', flexShrink: 0 }}
                         />
                         <Box sx={{ p: 1.5, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>

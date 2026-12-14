@@ -77,7 +77,9 @@ const PinnedNovelsPicker: React.FC<PinnedNovelsPickerProps> = ({ username, pinne
                     <Chip
                         key={novel.id}
                         avatar={
-                            <Avatar src={novel.suggested_source?.cover_min_url || undefined}>
+                            <Avatar
+                                src={novel.suggested_source?.cover_min_url || undefined}
+                            >
                                 <BookIcon fontSize="small" />
                             </Avatar>
                         }
