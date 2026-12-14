@@ -6,8 +6,9 @@ URLconf and the merged OpenAPI schema. Add one import line per domain.
 """
 
 from api_project.ninja_api import ninja_api
-from lncrawler_api.routers import library_folders
+from lncrawler_api.routers import library_folders, report_error
 
 ninja_api.add_router("", library_folders.router)
+ninja_api.add_router("", report_error.router)
 
-__all__ = ["library_folders"]
+__all__ = ["library_folders", "report_error"]

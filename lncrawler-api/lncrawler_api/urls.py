@@ -18,7 +18,6 @@ from lncrawler_api.views import (
     users_views,
 )
 from lncrawler_api.views.csrf import get_csrf_token
-from lncrawler_api.views.errors_views import report_error
 from lncrawler_api.views.sitemap import (
     ChapterListSitemap,
     ImageGallerySitemap,
@@ -251,8 +250,9 @@ urlpatterns = [
     path("downloader/jobs/<uuid:job_id>/", views.job_details, name="job_details"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
     # CSRF token endpoint
     path("csrf-token/", get_csrf_token, name="csrf_token"),
-    # Frontend error reporting (browser -> backend -> GitHub issue)
-    path("report-error/", report_error, name="report_error"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
+    # Frontend error reporting (browser -> backend -> GitHub issue) lives in
+    # lncrawler_api/routers/report_error.py (Django Ninja, mounted first in
+    # api_project/urls.py).
     # sitemap - 100h cache on the per-process `sitemap` alias (settings.CACHES):
     # large, freely regenerable bodies that must not occupy the shared DB cache.
     path(

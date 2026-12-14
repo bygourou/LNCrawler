@@ -1,35 +1,40 @@
-"""Endpoint for the browser to report unexpected errors.
+"""Browser error reporting (POST /report-error/) as a Django Ninja operation.
 
-The GitHub token never reaches the browser: the frontend POSTs here and the
-backend raises the issue through the shared logging handler. Client (4xx)
-errors are filtered out in the frontend, so only unexpected errors arrive.
+Ported from DRF (``views/errors_views.report_error``): the GitHub token
+never reaches the browser, the frontend POSTs here and the backend
+raises the issue through the shared logging handler. The operation is
+fully public (``auth=None``, no CSRF) so the reporter works before
+login, exactly as the DRF view's ``authentication_classes([])`` did.
+
+The view function deliberately has no docstring: the DRF original had
+none, so spectacular emitted no ``description`` for the operation and
+adding one would churn the generated client. ``openapi_extra``
+likewise restores spectacular's ``security: [{}]`` for an
+unauthenticated operation, which Ninja omits for ``auth=None``. The
+payload is optional (``Body(default_factory=...)``) so an empty body
+still files the generic report, as it did under DRF, and the
+operation keeps a not-required request body.
 """
 
-import json
 import logging
 import re
-from typing import Any
+from typing import Annotated
 
-from rest_framework import serializers, status
-from rest_framework.decorators import (
-    api_view,
-    authentication_classes,
-    permission_classes,
-)
+from django.http import HttpRequest
+from ninja import Body, Router
 from rest_framework.exceptions import Throttled
-from rest_framework.permissions import AllowAny
-from rest_framework.request import Request
-from rest_framework.response import Response
 
 from api_project.github_issues import fingerprint
 from api_project.redaction import redact
-from api_project.schema import extend_schema
+from lncrawler_api.schemas.report_error import ReportErrorInputRequest
 from lncrawler_api.services.rate_limit import hit_fixed_window
 from lncrawler_api.utils import get_client_ip
 from lncrawler_api.utils.bot_detection import is_bot_request
 
 # ast-grep-ignore: logger-name -- browser-reported errors channel
 logger = logging.getLogger("frontend")
+
+router = Router()
 
 _RATE_LIMIT = 30  # requests per IP per fixed window
 _RATE_WINDOW = 3600  # seconds; aligned buckets, see services/rate_limit.py
@@ -90,30 +95,30 @@ def _is_extension_error(stack: str) -> bool:
     return bool(_EXTENSION_ORIGIN.search(top)) or _is_injected_script(stack)
 
 
-class ReportErrorInputSerializer(serializers.Serializer[Any]):
-    # Schema-only: the view reads these keys from the raw JSON body itself.
-    message = serializers.CharField(required=False, allow_blank=True)
-    stack = serializers.CharField(required=False, allow_blank=True)
-    url = serializers.CharField(required=False, allow_blank=True)
-    context: Any = serializers.CharField(
-        required=False, allow_blank=True
-    )  # declared field named context shadows Serializer.context (collected into _declared_fields)
-
-
-@extend_schema(
-    request={"application/json": ReportErrorInputSerializer}, responses={204: None}
+@router.post(
+    "report-error/",
+    response={204: None},
+    operation_id="report_error_create",
+    url_name="report_error",
+    tags=["report-error"],
+    auth=None,
+    openapi_extra={"security": [{}]},
 )
-@api_view(["POST"])
-@authentication_classes([])
-@permission_classes([AllowAny])
-def report_error(request: Request) -> Response:
-    try:
-        payload = json.loads(request.body or b"{}")
-    except ValueError, TypeError:
-        payload = {}
-
-    message = str(payload.get("message", "Unknown frontend error"))[:2000]
-    stack = str(payload.get("stack", ""))[:5000]
+def report_error(
+    request: HttpRequest,
+    payload: Annotated[
+        ReportErrorInputRequest,
+        Body(default_factory=ReportErrorInputRequest),  # ty: ignore[not-callable] -- Ninja Body() is a FieldInfo factory; ty resolves ninja.Body to a generic alias (mypy accepts)
+    ],
+) -> tuple[int, None]:
+    # A missing message keeps the old generic text; a present-but-blank
+    # one stays blank (model_fields_set tells the two apart).
+    message = (
+        payload.message
+        if "message" in payload.model_fields_set
+        else "Unknown frontend error"
+    )[:2000]
+    stack = payload.stack[:5000]
     # Drop non-actionable noise before it consumes the rate-limit budget, so a
     # browser extension in a loop can't get a real report from the same IP 429'd.
     if (
@@ -121,17 +126,20 @@ def report_error(request: Request) -> Response:
         or _is_extension_error(stack)
         or is_bot_request(request)
     ):
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        return 204, None
 
     ip = get_client_ip(request)
     # Fixed (aligned-bucket) window on the shared cache, so the limit holds
     # across workers; best-effort under racing increments (see the helper).
     if hit_fixed_window(f"report-error:{ip}", _RATE_WINDOW) > _RATE_LIMIT:
+        # Still DRF's Throttled for now: the Ninja foundation handler
+        # renders it identically (and would copy a wait to
+        # Retry-After); it is purged with DRF at the end.
         raise Throttled(detail="rate limited")
 
     # Drop the query string: it can carry tokens/emails/IDs into the tracker.
-    url = str(payload.get("url", "")).split("?")[0][:500]
-    context = str(payload.get("context", ""))[:500]
+    url = payload.url.split("?")[0][:500]
+    context = payload.context[:500]
 
     logger.error(
         "Frontend error: %s",
@@ -146,4 +154,4 @@ def report_error(request: Request) -> Response:
             "github_details": redact(f"url={url}\ncontext={context}\n\n{stack}"),
         },
     )
-    return Response(status=status.HTTP_204_NO_CONTENT)
+    return 204, None
