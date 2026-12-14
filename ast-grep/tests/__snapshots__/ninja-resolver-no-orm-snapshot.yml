@@ -1,0 +1,278 @@
+id: ninja-resolver-no-orm
+snapshots:
+  "class LibraryFolder(Schema):\n    @staticmethod\n    def resolve_count(obj):\n        return LibraryFolderModel.objects.get(id=obj.id)\n":
+    labels:
+    - source: LibraryFolderModel.objects.get(id=obj.id)
+      style: primary
+      start: 90
+      end: 131
+    - source: |-
+        def resolve_count(obj):
+                return LibraryFolderModel.objects.get(id=obj.id)
+      style: secondary
+      start: 51
+      end: 131
+  "class LibraryFolder(Schema):\n    def _tag_count(self):\n        return self.tags.count()\n":
+    labels:
+    - source: self.tags.count()
+      style: primary
+      start: 70
+      end: 87
+    - source: |-
+        def _tag_count(self):
+                return self.tags.count()
+      style: secondary
+      start: 33
+      end: 87
+  "class LibraryFolder(Schema):\n    def resolve_active_tags(self):\n        return obj.tags.filter(active=True)\n":
+    labels:
+    - source: obj.tags.filter(active=True)
+      style: primary
+      start: 79
+      end: 107
+    - source: |-
+        def resolve_active_tags(self):
+                return obj.tags.filter(active=True)
+      style: secondary
+      start: 33
+      end: 107
+  "class LibraryFolder(Schema):\n    def resolve_bookmark_count(self):\n        return Bookmark.objects.filter(folder=self.folder).count()\n":
+    labels:
+    - source: Bookmark.objects.filter(folder=self.folder)
+      style: primary
+      start: 82
+      end: 125
+    - source: |-
+        def resolve_bookmark_count(self):
+                return Bookmark.objects.filter(folder=self.folder).count()
+      style: secondary
+      start: 33
+      end: 133
+  "class LibraryFolder(Schema):\n    def resolve_bookmarks(self):\n        return obj.bookmarks.prefetch_related(\"folder\")\n":
+    labels:
+    - source: obj.bookmarks.prefetch_related("folder")
+      style: primary
+      start: 77
+      end: 117
+    - source: |-
+        def resolve_bookmarks(self):
+                return obj.bookmarks.prefetch_related("folder")
+      style: secondary
+      start: 33
+      end: 117
+  "class LibraryFolder(Schema):\n    def resolve_bookmarks(self):\n        return obj.bookmarks.select_related(\"folder\")\n":
+    labels:
+    - source: obj.bookmarks.select_related("folder")
+      style: primary
+      start: 77
+      end: 115
+    - source: |-
+        def resolve_bookmarks(self):
+                return obj.bookmarks.select_related("folder")
+      style: secondary
+      start: 33
+      end: 115
+  "class LibraryFolder(Schema):\n    def resolve_chapter_count(self):\n        return obj.chapters.count()\n":
+    labels:
+    - source: obj.chapters.count()
+      style: primary
+      start: 81
+      end: 101
+    - source: |-
+        def resolve_chapter_count(self):
+                return obj.chapters.count()
+      style: secondary
+      start: 33
+      end: 101
+  "class LibraryFolder(Schema):\n    def resolve_first_tag(self):\n        return folder_tags_qs(self.folder).first()\n":
+    labels:
+    - source: folder_tags_qs(self.folder).first()
+      style: primary
+      start: 77
+      end: 112
+    - source: |-
+        def resolve_first_tag(self):
+                return folder_tags_qs(self.folder).first()
+      style: secondary
+      start: 33
+      end: 112
+  "class LibraryFolder(Schema):\n    def resolve_first_tag(self):\n        return obj.tags.first()\n":
+    labels:
+    - source: obj.tags.first()
+      style: primary
+      start: 77
+      end: 93
+    - source: |-
+        def resolve_first_tag(self):
+                return obj.tags.first()
+      style: secondary
+      start: 33
+      end: 93
+  "class LibraryFolder(Schema):\n    def resolve_has_tags(self):\n        return folder_tags_qs(self.folder).distinct().exists()\n":
+    labels:
+    - source: folder_tags_qs(self.folder).distinct().exists()
+      style: primary
+      start: 76
+      end: 123
+    - source: |-
+        def resolve_has_tags(self):
+                return folder_tags_qs(self.folder).distinct().exists()
+      style: secondary
+      start: 33
+      end: 123
+  "class LibraryFolder(Schema):\n    def resolve_has_tags(self):\n        return obj.tags.exists()\n":
+    labels:
+    - source: obj.tags.exists()
+      style: primary
+      start: 76
+      end: 93
+    - source: |-
+        def resolve_has_tags(self):
+                return obj.tags.exists()
+      style: secondary
+      start: 33
+      end: 93
+  "class LibraryFolder(Schema):\n    def resolve_inactive_tags(self):\n        return obj.tags.exclude(active=False)\n":
+    labels:
+    - source: obj.tags.exclude(active=False)
+      style: primary
+      start: 81
+      end: 111
+    - source: |-
+        def resolve_inactive_tags(self):
+                return obj.tags.exclude(active=False)
+      style: secondary
+      start: 33
+      end: 111
+  "class LibraryFolder(Schema):\n    def resolve_rating(self):\n        return obj.ratings.aggregate(avg=Avg(\"score\"))\n":
+    labels:
+    - source: obj.ratings.aggregate(avg=Avg("score"))
+      style: primary
+      start: 74
+      end: 113
+    - source: |-
+        def resolve_rating(self):
+                return obj.ratings.aggregate(avg=Avg("score"))
+      style: secondary
+      start: 33
+      end: 113
+  "class LibraryFolder(Schema):\n    def resolve_tag_count(self):\n        return obj.tags.annotate(tag_count=Count(\"id\"))\n":
+    labels:
+    - source: obj.tags.annotate(tag_count=Count("id"))
+      style: primary
+      start: 77
+      end: 117
+    - source: |-
+        def resolve_tag_count(self):
+                return obj.tags.annotate(tag_count=Count("id"))
+      style: secondary
+      start: 33
+      end: 117
+  "class LibraryFolder(Schema):\n    def resolve_tag_names(self):\n        return obj.tags.defer(\"slug\")\n":
+    labels:
+    - source: obj.tags.defer("slug")
+      style: primary
+      start: 77
+      end: 99
+    - source: |-
+        def resolve_tag_names(self):
+                return obj.tags.defer("slug")
+      style: secondary
+      start: 33
+      end: 99
+  "class LibraryFolder(Schema):\n    def resolve_tag_names(self):\n        return obj.tags.only(\"name\")\n":
+    labels:
+    - source: obj.tags.only("name")
+      style: primary
+      start: 77
+      end: 98
+    - source: |-
+        def resolve_tag_names(self):
+                return obj.tags.only("name")
+      style: secondary
+      start: 33
+      end: 98
+  "class LibraryFolder(Schema):\n    def resolve_tag_names(self):\n        return obj.tags.values(\"name\")\n":
+    labels:
+    - source: obj.tags.values("name")
+      style: primary
+      start: 77
+      end: 100
+    - source: |-
+        def resolve_tag_names(self):
+                return obj.tags.values("name")
+      style: secondary
+      start: 33
+      end: 100
+  "class LibraryFolder(Schema):\n    def resolve_tag_names(self):\n        return obj.tags.values_list(\"name\", flat=True)\n":
+    labels:
+    - source: obj.tags.values_list("name", flat=True)
+      style: primary
+      start: 77
+      end: 116
+    - source: |-
+        def resolve_tag_names(self):
+                return obj.tags.values_list("name", flat=True)
+      style: secondary
+      start: 33
+      end: 116
+  "class LibraryFolder(Schema):\n    def resolve_tags(self):\n        return obj.tags.distinct()\n":
+    labels:
+    - source: obj.tags.distinct()
+      style: primary
+      start: 72
+      end: 91
+    - source: |-
+        def resolve_tags(self):
+                return obj.tags.distinct()
+      style: secondary
+      start: 33
+      end: 91
+  "class LibraryFolder(Schema):\n    def resolve_tags(self):\n        return obj.tags.iterator()\n":
+    labels:
+    - source: obj.tags.iterator()
+      style: primary
+      start: 72
+      end: 91
+    - source: |-
+        def resolve_tags(self):
+                return obj.tags.iterator()
+      style: secondary
+      start: 33
+      end: 91
+  "class LibraryFolder(Schema):\n    def resolve_tags(self):\n        return obj.tags.order_by(\"name\")\n":
+    labels:
+    - source: obj.tags.order_by("name")
+      style: primary
+      start: 72
+      end: 97
+    - source: |-
+        def resolve_tags(self):
+                return obj.tags.order_by("name")
+      style: secondary
+      start: 33
+      end: 97
+  "class LibraryFolder(Schema):\n    def resolve_tags(self):\n        return self.tags.all()\n":
+    labels:
+    - source: self.tags.all()
+      style: primary
+      start: 72
+      end: 87
+    - source: |-
+        def resolve_tags(self):
+                return self.tags.all()
+      style: secondary
+      start: 33
+      end: 87
+  "def folder_queryset(user):\n    return LibraryFolderModel.objects.filter(owner=user)\n":
+    labels:
+    - source: LibraryFolderModel.objects.filter(owner=user)
+      style: primary
+      start: 38
+      end: 83
+    - source: |-
+        def folder_queryset(user):
+            return LibraryFolderModel.objects.filter(owner=user)
+      style: secondary
+      start: 0
+      end: 83

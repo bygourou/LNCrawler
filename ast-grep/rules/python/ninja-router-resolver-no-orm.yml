@@ -1,0 +1,92 @@
+id: ninja-router-resolver-no-orm
+language: Python
+severity: error
+message: 'Do not run ORM queries inside a Ninja schema resolver defined in a router module (resolve_*): a resolver runs once per item.'
+note: |
+  A resolver runs once per serialized item, so a query in it is an N+1: one extra query for
+  every row in the response. Route functions are exactly where queries belong and are not
+  flagged; only resolve_* methods of classes defined in a router module are. Do the work
+  once in the route's query instead -- annotate the value
+  (annotate(bookmark_count=Count(...))) or Prefetch(..., to_attr="prefetched_tags") the
+  relation -- and read the plain attribute here (obj.bookmark_count, obj.prefetched_tags).
+  Even .all() on a prefetched relation, which Django serves from the prefetch cache, is
+  flagged: prefer the computed field, or suppress a genuine prefetched read with
+  `# ast-grep-ignore: ninja-router-resolver-no-orm -- <reason>`. A dict's .get(...) and
+  plain attribute reads are not queries and stay allowed; .get on a relation manager is
+  outside this rule because it cannot be told apart from a dict lookup. A two-level
+  .count(x) on a plain list attribute is a known false positive -- suppress it the same way.
+files:
+  - "lncrawler-api/lncrawler_api/routers/**"
+rule:
+  all:
+    - any:
+        # Any manager call: Folder.objects.filter(...), .get(...), .annotate(...),
+        # including the first link of a chain (Folder.objects.filter(...).count()).
+        - pattern: $MODEL.objects.$METHOD($$$ARGS)
+        # Queryset calls on a relation attribute: obj.tags.all(), self.chapters.count().
+        # The receiver must be an attribute access, so a plain variable's .count(x) or a
+        # dict's .get(...) never matches.
+        - pattern: $OBJ.$REL.all($$$ARGS)
+        - pattern: $OBJ.$REL.count($$$ARGS)
+        - pattern: $OBJ.$REL.exists($$$ARGS)
+        - pattern: $OBJ.$REL.filter($$$ARGS)
+        - pattern: $OBJ.$REL.first($$$ARGS)
+        - pattern: $OBJ.$REL.aggregate($$$ARGS)
+        - pattern: $OBJ.$REL.values($$$ARGS)
+        - pattern: $OBJ.$REL.values_list($$$ARGS)
+        - pattern: $OBJ.$REL.iterator($$$ARGS)
+        - pattern: $OBJ.$REL.annotate($$$ARGS)
+        - pattern: $OBJ.$REL.exclude($$$ARGS)
+        - pattern: $OBJ.$REL.order_by($$$ARGS)
+        - pattern: $OBJ.$REL.select_related($$$ARGS)
+        - pattern: $OBJ.$REL.prefetch_related($$$ARGS)
+        - pattern: $OBJ.$REL.distinct($$$ARGS)
+        - pattern: $OBJ.$REL.only($$$ARGS)
+        - pattern: $OBJ.$REL.defer($$$ARGS)
+        # Terminal calls on a call receiver: get_qs(folder).order_by("x").first(),
+        # qs.distinct().exists() -- the value being called need not be a relation
+        # attribute, so the terminal itself is flagged. The regex keeps a chain
+        # rooted in a relation attribute (or .objects) from being reported twice:
+        # its inner call already matches above.
+        - all:
+            - pattern: $FN($$$INNER).all($$$ARGS)
+            - not:
+                regex: "^[A-Za-z_][A-Za-z0-9_.]*\\.(all|count|exists|filter|first|aggregate|values|values_list|iterator|annotate|exclude|order_by|select_related|prefetch_related|distinct|only|defer)\\("
+        - all:
+            - pattern: $FN($$$INNER).count($$$ARGS)
+            - not:
+                regex: "^[A-Za-z_][A-Za-z0-9_.]*\\.(all|count|exists|filter|first|aggregate|values|values_list|iterator|annotate|exclude|order_by|select_related|prefetch_related|distinct|only|defer)\\("
+        - all:
+            - pattern: $FN($$$INNER).exists($$$ARGS)
+            - not:
+                regex: "^[A-Za-z_][A-Za-z0-9_.]*\\.(all|count|exists|filter|first|aggregate|values|values_list|iterator|annotate|exclude|order_by|select_related|prefetch_related|distinct|only|defer)\\("
+        - all:
+            - pattern: $FN($$$INNER).first($$$ARGS)
+            - not:
+                regex: "^[A-Za-z_][A-Za-z0-9_.]*\\.(all|count|exists|filter|first|aggregate|values|values_list|iterator|annotate|exclude|order_by|select_related|prefetch_related|distinct|only|defer)\\("
+        - all:
+            - pattern: $FN($$$INNER).aggregate($$$ARGS)
+            - not:
+                regex: "^[A-Za-z_][A-Za-z0-9_.]*\\.(all|count|exists|filter|first|aggregate|values|values_list|iterator|annotate|exclude|order_by|select_related|prefetch_related|distinct|only|defer)\\("
+        - all:
+            - pattern: $FN($$$INNER).values($$$ARGS)
+            - not:
+                regex: "^[A-Za-z_][A-Za-z0-9_.]*\\.(all|count|exists|filter|first|aggregate|values|values_list|iterator|annotate|exclude|order_by|select_related|prefetch_related|distinct|only|defer)\\("
+        - all:
+            - pattern: $FN($$$INNER).values_list($$$ARGS)
+            - not:
+                regex: "^[A-Za-z_][A-Za-z0-9_.]*\\.(all|count|exists|filter|first|aggregate|values|values_list|iterator|annotate|exclude|order_by|select_related|prefetch_related|distinct|only|defer)\\("
+        - all:
+            - pattern: $FN($$$INNER).iterator($$$ARGS)
+            - not:
+                regex: "^[A-Za-z_][A-Za-z0-9_.]*\\.(all|count|exists|filter|first|aggregate|values|values_list|iterator|annotate|exclude|order_by|select_related|prefetch_related|distinct|only|defer)\\("
+    - inside:
+        kind: function_definition
+        stopBy: end
+        has:
+          field: name
+          regex: '^resolve_'
+    # A resolver is a method of a Schema class defined in the router module.
+    - inside:
+        kind: class_definition
+        stopBy: end

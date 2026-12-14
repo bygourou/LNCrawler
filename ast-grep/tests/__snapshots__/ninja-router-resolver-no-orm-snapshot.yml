@@ -1,0 +1,72 @@
+id: ninja-router-resolver-no-orm
+snapshots:
+  "class LibraryFolderOut(Schema):\n    @staticmethod\n    def resolve_count(obj):\n        return LibraryFolderModel.objects.get(id=obj.id)\n":
+    labels:
+    - source: LibraryFolderModel.objects.get(id=obj.id)
+      style: primary
+      start: 93
+      end: 134
+    - source: resolve_count
+      style: secondary
+      start: 58
+      end: 71
+    - source: |-
+        def resolve_count(obj):
+                return LibraryFolderModel.objects.get(id=obj.id)
+      style: secondary
+      start: 54
+      end: 134
+    - source: |-
+        class LibraryFolderOut(Schema):
+            @staticmethod
+            def resolve_count(obj):
+                return LibraryFolderModel.objects.get(id=obj.id)
+      style: secondary
+      start: 0
+      end: 134
+  "class LibraryFolderOut(Schema):\n    def resolve_first_tag(self):\n        return folder_tags_qs(self.folder).first()\n":
+    labels:
+    - source: folder_tags_qs(self.folder).first()
+      style: primary
+      start: 80
+      end: 115
+    - source: resolve_first_tag
+      style: secondary
+      start: 40
+      end: 57
+    - source: |-
+        def resolve_first_tag(self):
+                return folder_tags_qs(self.folder).first()
+      style: secondary
+      start: 36
+      end: 115
+    - source: |-
+        class LibraryFolderOut(Schema):
+            def resolve_first_tag(self):
+                return folder_tags_qs(self.folder).first()
+      style: secondary
+      start: 0
+      end: 115
+  "class LibraryFolderOut(Schema):\n    def resolve_tags(self):\n        return self.tags.all()\n":
+    labels:
+    - source: self.tags.all()
+      style: primary
+      start: 75
+      end: 90
+    - source: resolve_tags
+      style: secondary
+      start: 40
+      end: 52
+    - source: |-
+        def resolve_tags(self):
+                return self.tags.all()
+      style: secondary
+      start: 36
+      end: 90
+    - source: |-
+        class LibraryFolderOut(Schema):
+            def resolve_tags(self):
+                return self.tags.all()
+      style: secondary
+      start: 0
+      end: 90
