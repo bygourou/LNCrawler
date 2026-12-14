@@ -10,7 +10,6 @@ import logging
 import re
 from typing import Any
 
-from django.core.cache import cache
 from rest_framework import serializers, status
 from rest_framework.decorators import (
     api_view,
@@ -25,14 +24,15 @@ from rest_framework.response import Response
 from api_project.github_issues import fingerprint
 from api_project.redaction import redact
 from api_project.schema import extend_schema
+from lncrawler_api.services.rate_limit import hit_fixed_window
 from lncrawler_api.utils import get_client_ip
 from lncrawler_api.utils.bot_detection import is_bot_request
 
 # ast-grep-ignore: logger-name -- browser-reported errors channel
 logger = logging.getLogger("frontend")
 
-_RATE_LIMIT = 30  # requests per IP per window
-_RATE_WINDOW = 3600
+_RATE_LIMIT = 30  # requests per IP per fixed window
+_RATE_WINDOW = 3600  # seconds; aligned buckets, see services/rate_limit.py
 
 # Not actionable by us: browser-extension injections, cross-origin scripts with
 # no usable detail, and transient network/asset failures. Kept in sync with the
@@ -124,24 +124,10 @@ def report_error(request: Request) -> Response:
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     ip = get_client_ip(request)
-    key = f"report-error:{ip}"
-    # add() starts the window (only the first request sets it), incr() then
-    # counts. Best-effort across workers: the shared DatabaseCache makes the
-    # first add() mutually exclusive, but its incr() is a get+set, so counts
-    # racing between workers can be lost -- enough to blunt accidental loops,
-    # not a strict limit (that would need Redis). DatabaseCache.incr() also
-    # re-arms the default 300 s TTL instead of keeping this window, so
-    # touch() restores _RATE_WINDOW from the last counted report.
-    if not cache.add(key, 1, _RATE_WINDOW):
-        try:
-            count = cache.incr(key)
-            cache.touch(key, _RATE_WINDOW)
-        except ValueError:
-            # Window expired between add and incr: start a fresh one.
-            cache.add(key, 1, _RATE_WINDOW)
-            count = 1
-        if count > _RATE_LIMIT:
-            raise Throttled(detail="rate limited")
+    # Fixed (aligned-bucket) window on the shared cache, so the limit holds
+    # across workers; best-effort under racing increments (see the helper).
+    if hit_fixed_window(f"report-error:{ip}", _RATE_WINDOW) > _RATE_LIMIT:
+        raise Throttled(detail="rate limited")
 
     # Drop the query string: it can carry tokens/emails/IDs into the tracker.
     url = str(payload.get("url", "")).split("?")[0][:500]

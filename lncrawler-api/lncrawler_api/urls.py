@@ -253,16 +253,17 @@ urlpatterns = [
     path("csrf-token/", get_csrf_token, name="csrf_token"),
     # Frontend error reporting (browser -> backend -> GitHub issue)
     path("report-error/", report_error, name="report_error"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-    # sitemap - 100h cache
+    # sitemap - 100h cache on the per-process `sitemap` alias (settings.CACHES):
+    # large, freely regenerable bodies that must not occupy the shared DB cache.
     path(
         "sitemap.xml",
-        cache_page(360000)(index),
+        cache_page(360000, cache="sitemap")(index),
         {"sitemaps": sitemaps},
         name="django.contrib.sitemaps.views.index",
     ),
     path(
         "sitemap-<section>.xml",
-        cache_page(360000)(sitemap),
+        cache_page(360000, cache="sitemap")(sitemap),
         {"sitemaps": sitemaps},
         name="django.contrib.sitemaps.views.sitemap",
     ),
