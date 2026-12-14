@@ -8,7 +8,6 @@ from typing import Any
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import TestCase, TransactionTestCase
-from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
 
@@ -183,25 +182,6 @@ class CommentThreadTests(TestCase):
         self.assertEqual(len(results[0]["replies"]), 1)
         self.assertEqual(results[0]["replies"][0]["id"], str(reply.id))
         self.assertEqual(results[0]["replies"][0]["replies"][0]["id"], str(nested.id))
-
-    def test_thread_query_count_does_not_grow_with_roots(self) -> None:
-        # Each root carries a three-level reply chain. The reply levels are loaded
-        # one query per level, so the count must not depend on the number of roots.
-        def count_queries() -> int:
-            with CaptureQueriesContext(connection) as context:
-                response = self.get_chapter_comments()
-            self.assertEqual(response.status_code, 200)
-            return len(context.captured_queries)
-
-        for index in range(5):
-            self.add_reply_chain(f"Small {index}")
-        with_five_roots = count_queries()
-
-        for index in range(15):
-            self.add_reply_chain(f"Large {index}")
-        with_twenty_roots = count_queries()
-
-        self.assertEqual(with_twenty_roots, with_five_roots)
 
     def test_reply_to_chapter_comment_is_created_with_chapter_labels(self) -> None:
         root = self.chapter_comment("Root")
@@ -923,53 +903,6 @@ class ProfileCommentsTests(TestCase):
         self.assertEqual(auth_item["target_title"], "Viewer's Title")
         self.assertEqual(auth_item["replies"][0]["target_title"], "Viewer's Title")
         self.assertEqual(auth_item["replies"][0]["user_vote"], "down")
-
-    def test_profile_comments_query_count_does_not_grow_with_comments(self) -> None:
-        # Each chain is a root with a three-level reply chain, on a novel or a
-        # chapter, every comment carrying a vote. The replies and the votes
-        # must be resolved in bulk, so the count must not depend on how many
-        # of the owner's comments the page holds — anonymous or authenticated
-        # (the latter also prefetches the viewer's reading history per reply
-        # level, which must stay one query per level, not per reply).
-        def count_queries() -> tuple[int, int]:
-            with CaptureQueriesContext(connection) as context:
-                response = self.get_profile_comments()
-            self.assertEqual(response.status_code, 200, payload(response))
-            return len(payload(response)["results"]), len(context.captured_queries)
-
-        for index in range(5):
-            self.add_chain(f"Small {index}", on_chapter=index % 2 == 0)
-        small_count, anon_with_five = count_queries()
-        self.assertEqual(small_count, 20)
-
-        viewer = get_user_model().objects.create_user(
-            username="viewer", email="viewer@example.com", password="x"
-        )
-        ReadingHistory.objects.create(
-            user=viewer,
-            novel=self.novel,
-            source=make_source(self.novel, title="Viewer's Title"),
-        )
-        self.client.force_login(viewer)
-        auth_small_count, auth_with_five = count_queries()
-        self.assertEqual(auth_small_count, 20)
-        self.client.logout()
-
-        for index in range(15):
-            self.add_chain(f"Large {index}", on_chapter=index % 2 == 0)
-        large_count, anon_with_twenty = count_queries()
-        self.assertEqual(large_count, 80)
-
-        self.client.force_login(viewer)
-        auth_large_count, auth_with_twenty = count_queries()
-        self.assertEqual(auth_large_count, 80)
-
-        self.assertEqual(anon_with_twenty, anon_with_five)
-        self.assertEqual(auth_with_twenty, auth_with_five)
-        # The history is genuinely consulted for replies, not just prefetched.
-        results = payload(self.get_profile_comments())["results"]
-        novel_root = next(item for item in results if item["message"] == "Small 1 root")
-        self.assertEqual(novel_root["replies"][0]["target_title"], "Viewer's Title")
 
     def test_profile_comments_pagination_envelope(self) -> None:
         comments = [

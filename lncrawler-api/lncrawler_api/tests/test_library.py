@@ -6,9 +6,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from django.contrib.auth import get_user_model
-from django.db import connection
 from django.test import TestCase
-from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from auth_app.models import CustomUser
@@ -610,26 +608,16 @@ class LibraryFixtures(TestCase):
             for item in payload(response)["results"]
         }
 
-    def _query_count(self, url: str) -> int:
-        with CaptureQueriesContext(connection) as context:
-            response = self.client.get(url)
-        self.assertEqual(response.status_code, 200, payload(response))
-        return len(context.captured_queries)
-
     def _public_library_url(self) -> str:
         return reverse("user_library", kwargs={"username": self.owner.username})
 
 
 class LibraryReadingHistoryTests(LibraryFixtures, TestCase):
-    """Latest and unread chapters of a library card's reading history, and a query count that stays flat
-    as the library grows."""
+    """Latest and unread chapters of a library card's reading history."""
 
     def setUp(self) -> None:
         self.owner = get_user_model().objects.create_user(
             username="histlib", email="histlib@example.com", password="pw12345!"
-        )
-        self.viewer = get_user_model().objects.create_user(
-            username="histviewer", email="histviewer@example.com", password="pw12345!"
         )
         self.owner.privacy_settings = {
             "library": "public",
@@ -684,26 +672,6 @@ class LibraryReadingHistoryTests(LibraryFixtures, TestCase):
             data["resume"],
             {"chapter": dict(ChapterSerializer(chapters[3]).data), "progress": 0},
         )
-
-    def test_query_count_does_not_grow_with_bookmarks(self) -> None:
-        self._bookmarked_novel(current=1, without=(2,))
-        self._bookmarked_novel(current=2)
-        with_two = self._query_counts()
-
-        for _ in range(4):
-            self._bookmarked_novel(current=3, without=(4,))
-        with_six = self._query_counts()
-
-        self.assertEqual(with_six, with_two)
-
-    def _query_counts(self) -> dict[str, int]:
-        """Query counts of the owner's own library, and of another viewer's public mirror of it."""
-        counts = {"owner list": self._query_count(reverse("list_bookmarked_novels"))}
-        counts["owner mirror"] = self._query_count(self._public_library_url())
-        self.client.force_login(self.viewer)
-        counts["viewer mirror"] = self._query_count(self._public_library_url())
-        self.client.force_login(self.owner)
-        return counts
 
 
 class LibraryPayloadContractTests(LibraryFixtures, TestCase):

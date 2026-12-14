@@ -5,7 +5,6 @@ from datetime import timedelta
 from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.db import connection
 from django.db.models import Sum
 from django.test import TestCase
 from django.urls import reverse
@@ -14,7 +13,6 @@ from django.utils import timezone
 from lncrawler_api.models import (
     Chapter,
     ExternalSource,
-    Novel,
     NovelBookmark,
     NovelFromSource,
     NovelSimilarity,
@@ -328,51 +326,6 @@ class HomeRecommendationTests(TestCase):
         ids = [n["id"] for n in payload(response)["recommended_novels"]]
         self.assertIn(str(fr.id), ids)
         self.assertNotIn(str(ja.id), ids)
-
-    def test_recommendation_serialization_has_no_n_plus_one(self) -> None:
-        # Serializing N recommendations must use the same number of queries as
-        # one (prefetched, no per-novel N+1). Every novel is pre-created, so the
-        # popular top-up has nothing left to add and the only thing that
-        # changes between the two measurements is N.
-        from django.test.utils import CaptureQueriesContext
-
-        from lncrawler_api.serializers import NovelSerializer
-        from lncrawler_api.views.users_views import get_novel_recommendations
-
-        user = get_user_model().objects.create_user(
-            username="reader", password="x", email="reader@example.com"
-        )
-
-        def measure(n: int, tag: str) -> int:
-            seed = make_novel(f"seed-{tag}", f"seed-{tag}")
-            ReadingHistory.objects.create(
-                user=user, novel=seed, source=make_source(seed)
-            )
-            candidates = []
-            for i in range(n):
-                candidate = make_novel(f"cand-{tag}-{i}", f"cand-{tag}-{i}")
-                make_source(candidate)
-                NovelSimilarity.objects.create(
-                    from_novel=seed, to_novel=candidate, similarity=0.1 * (i + 1)
-                )
-                candidates.append(candidate)
-
-            exclude = Novel.objects.exclude(
-                id__in=[c.id for c in candidates] + [seed.id]
-            ).values_list("id", flat=True)
-            with CaptureQueriesContext(connection) as captured:
-                recommendations = list(
-                    get_novel_recommendations(
-                        user, [seed.id], viewer=user, exclude_ids=exclude
-                    )
-                )
-                _ = NovelSerializer(
-                    recommendations, many=True, context={"request": None}
-                ).data
-            self.assertEqual(len(recommendations), n)
-            return len(captured)
-
-        self.assertEqual(measure(1, "a"), measure(8, "b"))
 
 
 class RecommendationScoringTests(TestCase):

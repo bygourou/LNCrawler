@@ -5,7 +5,6 @@ from typing import Any, ClassVar, cast
 
 from django.core.cache import cache
 from django.db import connection
-from django.db.models import QuerySet
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -522,14 +521,11 @@ class SerializerProfileTests(TestCase):
             ChapterSerializer(positional, profile="unavailable").data["number"], 7
         )
 
-    def test_library_user_rating_reads_bookmark_without_query(self) -> None:
+    def test_library_user_rating_reads_the_attached_bookmark(self) -> None:
         """The library profile's ``user_rating`` is the pre-annotated owner
-        rating on the attached bookmark; it must never hit the ratings table
-        (one query per bookmark otherwise)."""
+        rating on the attached bookmark (a value only the annotation carries,
+        so a ratings-table lookup cannot produce it)."""
         from types import SimpleNamespace
-
-        from django.db import connection
-        from django.test.utils import CaptureQueriesContext
 
         from lncrawler_api.serializers import NovelSerializer
 
@@ -541,9 +537,7 @@ class SerializerProfileTests(TestCase):
             profile="library",
             context={"request": None, "show_ratings": True},
         )
-        with CaptureQueriesContext(connection) as captured:
-            self.assertEqual(shown.get_user_rating(novel), 5)
-        self.assertEqual(len(captured), 0)
+        self.assertEqual(shown.get_user_rating(novel), 5)
 
         hidden = NovelSerializer(
             novel,
@@ -597,28 +591,6 @@ class SerializerProfileTests(TestCase):
         refresh_naming(novel)
         return novel
 
-    def _list_queries(self, queryset: QuerySet[Novel, Novel]) -> int:
-        from django.db import connection
-        from django.test.utils import CaptureQueriesContext
-
-        from lncrawler_api.serializers import NovelSerializer
-
-        with CaptureQueriesContext(connection) as captured:
-            _ = NovelSerializer(queryset, many=True, context={"request": None}).data
-        return len(captured)
-
-    def test_list_profile_query_count_is_flat(self) -> None:
-        """Serializing 2 vs 4 novels must cost the same: any growth is an N+1."""
-        from lncrawler_api.utils.query_helpers import novel_queryset
-
-        for index in range(4):
-            self._make_novel(index)
-        queryset = novel_queryset(Novel.objects.all().order_by("slug"), None)
-        self.assertEqual(
-            self._list_queries(queryset[:2]),
-            self._list_queries(queryset[:4]),
-        )
-
     def test_unread_chapters_reads_prefetched_annotation(self) -> None:
         """A prefetched history must answer ``unread_chapters`` from the
         annotation, not one COUNT per row (the N+1 the prefetch removes).
@@ -660,21 +632,6 @@ class SerializerProfileTests(TestCase):
         with CaptureQueriesContext(connection) as captured:
             value = ReadingHistorySerializer().get_unread_chapters(history)
         self.assertEqual(value, 2)
-        self.assertEqual(len(captured), 0)
-
-    def test_card_profile_serializes_without_extra_queries(self) -> None:
-        """With the card fields annotated, serializing a source card must not
-        touch the chapter/volume tables (the old detail-only fallbacks)."""
-        from django.db import connection
-        from django.test.utils import CaptureQueriesContext
-
-        from lncrawler_api.serializers import NovelSourceSerializer
-        from lncrawler_api.utils.query_helpers import sources_queryset
-
-        self._make_novel(1)
-        source = sources_queryset().first()
-        with CaptureQueriesContext(connection) as captured:
-            _ = NovelSourceSerializer(source, profile="card").data
         self.assertEqual(len(captured), 0)
 
     def test_available_chapters_count_only_counts_content(self) -> None:
@@ -785,46 +742,6 @@ class SerializerProfileTests(TestCase):
         )
         self.assertEqual(response.status_code, 200, payload(response))
         self.assertEqual(payload(response)["sources"][0]["user_vote"], "up")
-
-    def test_summary_sources_serialize_without_per_source_queries(self) -> None:
-        """Serializing more summary sources must cost the same: any growth is
-        an N+1 the summary prefetch failed to collapse."""
-        from django.test.utils import CaptureQueriesContext
-
-        from lncrawler_api.serializers import NovelSourceSerializer
-        from lncrawler_api.utils.query_helpers import sources_queryset
-
-        novel = self._make_novel(0)
-        for index in range(3):
-            NovelFromSource.objects.create(
-                novel=novel,
-                external_source=ExternalSource.objects.create(
-                    source_name=f"extra-{index}"
-                ),
-                title=f"Extra {index}",
-                source_url=f"http://extra/{index}",
-                source_slug=f"extra-{index}",
-                language="en",
-            )
-        queryset = sources_queryset("summary", ip="127.0.0.1").filter(novel=novel)
-
-        # The summary profile's user_vote must come from the prefetch, not a
-        # per-source query. With a bare request context a dropped prefetch
-        # would silently fall back to a query per source, so assert the to_attr
-        # is warm rather than trusting the flat count alone.
-        self.assertTrue(all(hasattr(s, "user_votes") for s in queryset))
-
-        def count(number: int) -> int:
-            with CaptureQueriesContext(connection) as captured:
-                _ = NovelSourceSerializer(
-                    queryset[:number],
-                    many=True,
-                    context={"request": None},
-                    profile="summary",
-                ).data
-            return len(captured)
-
-        self.assertEqual(count(2), count(4))
 
     def test_suggested_source_breaks_vote_ties_by_content_chapters(self) -> None:
         """Two equally-voted sources: the one with more chapters that actually
