@@ -357,7 +357,6 @@
   "chapterList": {
     "loadFailed": "Nie udało się wczytać rozdziałów. Spróbuj ponownie później.",
     "backToNovels": "Powrót do powieści",
-    "notFound": "Nie znaleziono rozdziałów",
     "chapters": "Rozdziały",
     "backToSource": "Powrót do źródła",
     "sourcePrefix": "Źródło:",
@@ -370,9 +369,7 @@
     "noChapters": "Brak dostępnych rozdziałów.",
     "dmcaNotice": "Ta praca została usunięta w wyniku żądania usunięcia DMCA. Rozdziały nie są już dostępne.",
     "metaTitle": "Lista rozdziałów - {novel} ({source}) | LNCrawler",
-    "metaLoadingTitle": "Wczytywanie rozdziałów | LNCrawler",
     "metaDescription": "Przeglądaj wszystkie {count} rozdziałów powieści {novel} ze źródła {source} w LNCrawler. Czytaj light novel online w przejrzystym interfejsie.",
-    "metaLoadingDescription": "Wczytywanie listy rozdziałów. Odkrywaj light novel w LNCrawler.",
     "keywords": "{novel}, {source}, lista rozdziałów, wszystkie rozdziały, rozdziały light novel, web novel"
   },
   "gallery": {
@@ -599,6 +596,7 @@
     "shareText": "Sprawdź tę listę czytelniczą!",
     "linkCopied": "Link skopiowany do schowka!",
     "notFound": "Nie znaleziono listy czytelniczej",
+    "loadFailed": "Nie udało się wczytać list do czytania. Spróbuj ponownie później.",
     "backToLists": "Powrót do list czytelniczych",
     "novelsCount": "{count} powieści",
     "empty": "Ta lista czytelnicza jest pusta",

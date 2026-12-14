@@ -1,8 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router-dom'
+import { QueryClientProvider } from '@tanstack/react-query'
 import '@fontsource-variable/inter/wght.css'
 import { router } from './router'
+import { queryClient } from './queryClient'
 import { AuthProvider } from './context/AuthContext'
 import { AdultContentProvider } from './context/AdultContentContext'
 import { LanguageProvider } from './context/LanguageContext'
@@ -21,13 +23,15 @@ window.addEventListener('unhandledrejection', (event) => {
 void i18nReady.finally(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <AuthProvider>
-        <AdultContentProvider>
-          <LanguageProvider>
-            <RouterProvider router={router} />
-          </LanguageProvider>
-        </AdultContentProvider>
-      </AuthProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <AdultContentProvider>
+            <LanguageProvider>
+              <RouterProvider router={router} />
+            </LanguageProvider>
+          </AdultContentProvider>
+        </AuthProvider>
+      </QueryClientProvider>
     </StrictMode>,
   )
 })

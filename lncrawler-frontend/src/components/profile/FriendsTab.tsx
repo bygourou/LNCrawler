@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
     Box,
     Typography,
@@ -11,11 +11,13 @@ import {
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@context/AuthContext';
-import { usersSearchList } from '../../generated/api/endpoints/users/users';
-import { friendsRequestsSendCreate } from '../../generated/api/endpoints/friends/friends';
+import { useUsersSearchList } from '../../generated/api/endpoints/users/users';
+import { useFriendsRequestsSendCreate } from '../../generated/api/endpoints/friends/friends';
 import type { UserCompact } from '../../generated/api/model/userCompact';
+import { useDebounce } from '@utils/useDebounce';
 import FriendRequestsPanel from './FriendRequestsPanel';
 import FriendsSection from './FriendsSection';
+import { invalidateFriendshipQueries } from './profileQueries';
 
 interface FriendsTabProps {
     username: string;
@@ -26,39 +28,22 @@ const FriendsTab: React.FC<FriendsTabProps> = ({ username }) => {
     const { user } = useAuth();
     const isOwner = user?.username === username;
 
-    const [options, setOptions] = useState<UserCompact[]>([]);
     const [search, setSearch] = useState('');
     const [selected, setSelected] = useState<UserCompact | null>(null);
-    const [sending, setSending] = useState(false);
-
-    useEffect(() => {
-        if (!isOwner || search.trim().length < 2) {
-            setOptions([]);
-            return;
-        }
-        const handle = setTimeout(() => {
-            usersSearchList({ q: search.trim() })
-                .then((response) => setOptions(response.data))
-                .catch((err) => {
-                    console.error('Error searching users:', err);
-                    setOptions([]);
-                });
-        }, 300);
-        return () => clearTimeout(handle);
-    }, [search, isOwner]);
+    const debouncedSearch = useDebounce(search.trim());
+    const searchActive = isOwner && debouncedSearch.length >= 2;
+    const { data: found } = useUsersSearchList({ q: debouncedSearch }, { query: { enabled: searchActive } });
+    const options: UserCompact[] = searchActive ? (found?.data ?? []) : [];
+    const sendRequest = useFriendsRequestsSendCreate({ mutation: { onSuccess: () => void invalidateFriendshipQueries() } });
 
     const handleSend = async (selected: UserCompact | null) => {
         if (!selected) return;
-        setSending(true);
         try {
-            await friendsRequestsSendCreate(selected.username);
+            await sendRequest.mutateAsync({ username: selected.username });
             setSearch('');
             setSelected(null);
-            setOptions([]);
         } catch (err) {
             console.error('Error sending friend request:', err);
-        } finally {
-            setSending(false);
         }
     };
 
@@ -87,8 +72,8 @@ const FriendsTab: React.FC<FriendsTabProps> = ({ username }) => {
                         <Button
                             variant="contained"
                             size="small"
-                            startIcon={sending ? <CircularProgress size={16} /> : <PersonAddIcon />}
-                            disabled={!selected || sending}
+                            startIcon={sendRequest.isPending ? <CircularProgress size={16} /> : <PersonAddIcon />}
+                            disabled={!selected || sendRequest.isPending}
                             onClick={() => void handleSend(selected)}
                             sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}
                         >

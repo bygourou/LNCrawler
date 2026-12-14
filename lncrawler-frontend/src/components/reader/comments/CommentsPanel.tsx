@@ -7,7 +7,7 @@ import CommentThreads, { type CommentThreadsHandle } from '@components/comments/
 import CommentComposer from '@components/comments/CommentComposer';
 import { useComments } from '@components/comments/useComments';
 import { useReplyTarget } from '@components/comments/useReplyTarget';
-import type { CommentTarget } from '@components/comments/commentsCache';
+import type { CommentTarget } from '@components/comments/comments';
 import type { ReaderLayoutMode } from '../hooks/useReaderLayout';
 import ReaderPanelFrame from '../panels/ReaderPanelFrame';
 import ReaderPanelHeader from '../panels/ReaderPanelHeader';

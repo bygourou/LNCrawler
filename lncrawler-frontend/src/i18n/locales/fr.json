@@ -357,7 +357,6 @@
   "chapterList": {
     "loadFailed": "Échec du chargement des chapitres. Veuillez réessayer plus tard.",
     "backToNovels": "Retour aux romans",
-    "notFound": "Chapitres introuvables",
     "chapters": "Chapitres",
     "backToSource": "Retour à la source",
     "sourcePrefix": "Source :",
@@ -370,9 +369,7 @@
     "noChapters": "Aucun chapitre disponible.",
     "dmcaNotice": "Cette œuvre a été supprimée à la suite d'une demande de retrait DMCA. Les chapitres ne sont plus disponibles.",
     "metaTitle": "Liste des chapitres - {novel} ({source}) | LNCrawler",
-    "metaLoadingTitle": "Chargement des chapitres | LNCrawler",
     "metaDescription": "Parcourez les {count} chapitres de {novel} depuis la source {source} sur LNCrawler. Lisez des light novels en ligne avec une expérience de lecture épurée.",
-    "metaLoadingDescription": "Chargement de la liste des chapitres. Découvrez des light novels sur LNCrawler.",
     "keywords": "{novel}, {source}, liste des chapitres, tous les chapitres, chapitres de light novel, web novel"
   },
   "gallery": {
@@ -599,6 +596,7 @@
     "shareText": "Découvrez cette liste de lecture !",
     "linkCopied": "Lien copié dans le presse-papiers !",
     "notFound": "Liste de lecture introuvable",
+    "loadFailed": "Impossible de charger les listes de lecture. Veuillez réessayer plus tard.",
     "backToLists": "Retour aux listes de lecture",
     "novelsCount": "{count} romans",
     "empty": "Cette liste de lecture est vide",

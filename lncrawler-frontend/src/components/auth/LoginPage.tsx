@@ -21,7 +21,7 @@ import {
 import Visibility from '@mui/icons-material/Visibility';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import { useAuth } from '../../context/AuthContext';
-import { authForgotPasswordCreate } from '../../generated/api/endpoints/auth/auth';
+import { useAuthForgotPasswordCreate } from '../../generated/api/endpoints/auth/auth';
 import { apiErrorMessage, apiFieldErrors, getApiErrorMessage } from '@utils/apiError';
 
 const LoginPage: React.FC = () => {
@@ -38,7 +38,7 @@ const LoginPage: React.FC = () => {
   // Forgot password state
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
-  const [forgotLoading, setForgotLoading] = useState(false);
+  const forgotPassword = useAuthForgotPasswordCreate();
   const [forgotSuccess, setForgotSuccess] = useState(false);
   const [forgotError, setForgotError] = useState<string | null>(null);
 
@@ -59,16 +59,13 @@ const LoginPage: React.FC = () => {
   };
 
   const handleForgotPassword = async () => {
-    setForgotLoading(true);
     setForgotError(null);
 
     try {
-      await authForgotPasswordCreate({ email: forgotEmail });
+      await forgotPassword.mutateAsync({ data: { email: forgotEmail } });
       setForgotSuccess(true);
     } catch (err) {
       setForgotError(apiFieldErrors(err).email || apiErrorMessage(err) || t('auth.resetEmailFailed'));
-    } finally {
-      setForgotLoading(false);
     }
   };
 
@@ -234,9 +231,9 @@ const LoginPage: React.FC = () => {
               <Button
                 onClick={() => void handleForgotPassword()}
                 variant="contained"
-                disabled={forgotLoading || !forgotEmail}
+                disabled={forgotPassword.isPending || !forgotEmail}
               >
-                {forgotLoading ? <CircularProgress size={24} /> : t('auth.sendResetLink')}
+                {forgotPassword.isPending ? <CircularProgress size={24} /> : t('auth.sendResetLink')}
               </Button>
             )}
           </DialogActions>

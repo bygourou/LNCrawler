@@ -357,7 +357,6 @@
   "chapterList": {
     "loadFailed": "Error al cargar los capítulos. Inténtalo de nuevo más tarde.",
     "backToNovels": "Volver a las novelas",
-    "notFound": "Capítulos no encontrados",
     "chapters": "Capítulos",
     "backToSource": "Volver a la fuente",
     "sourcePrefix": "Fuente:",
@@ -370,9 +369,7 @@
     "noChapters": "No hay capítulos disponibles.",
     "dmcaNotice": "Esta obra se ha eliminado tras una solicitud de retirada por DMCA. Los capítulos ya no están disponibles.",
     "metaTitle": "Lista de capítulos - {novel} ({source}) | LNCrawler",
-    "metaLoadingTitle": "Cargando capítulos | LNCrawler",
     "metaDescription": "Explora los {count} capítulos de {novel} de la fuente {source} en LNCrawler. Lee novelas ligeras en línea con una experiencia de lectura limpia.",
-    "metaLoadingDescription": "Cargando la lista de capítulos. Descubre novelas ligeras en LNCrawler.",
     "keywords": "{novel}, {source}, lista de capítulos, todos los capítulos, capítulos de novelas ligeras, web novel"
   },
   "gallery": {
@@ -599,6 +596,7 @@
     "shareText": "¡Echa un vistazo a esta lista de lectura!",
     "linkCopied": "¡Enlace copiado al portapapeles!",
     "notFound": "Lista de lectura no encontrada",
+    "loadFailed": "No se pudieron cargar las listas de lectura. Inténtalo de nuevo más tarde.",
     "backToLists": "Volver a las listas de lectura",
     "novelsCount": "{count} novelas",
     "empty": "Esta lista de lectura está vacía",

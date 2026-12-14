@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useQueryClient } from '@tanstack/react-query';
 import { ChapterContent as IChapterContent, UnavailableChapterInfo } from '@models/novels_types';
-import { useChapterCache } from './useChapterCache';
+import { bumpChapterCommentCount, chapterContentOptions } from './chapterContentQuery';
 import { isChapterOfNovel, withCommentAdded } from './chapterComments';
 import { handleChapterFailure } from './chapterErrors';
 
@@ -15,9 +16,10 @@ interface ChapterLoaderOptions {
   findOnPage?: (chapterNumber: number) => IChapterContent | null;
 }
 
-// Fetches the chapter for the route and preloads the next one
+// Fetches the chapter for the route and preloads the next one, through the query cache
 export function useChapterLoader({ novelSlug, sourceSlug, chapterNumber, onLoadStart, findOnPage }: ChapterLoaderOptions) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const [chapter, setChapter] = useState<IChapterContent | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -25,8 +27,11 @@ export function useChapterLoader({ novelSlug, sourceSlug, chapterNumber, onLoadS
   // Request id of the load that set `chapter`; an in-place switch keeps it
   const [loadId, setLoadId] = useState(0);
 
-  // Chapter content cache and preload
-  const { fetchChapterContent, preloadNextChapter, bumpCommentCount: bumpCachedCommentCount } = useChapterCache(novelSlug, sourceSlug);
+  // A chapter already cached (preloaded or read before) answers at once; a request in flight is shared
+  const fetchChapterContent = useCallback(async (novel: string, source: string, chapterNum: number): Promise<IChapterContent> => {
+    const response = await queryClient.fetchQuery(chapterContentOptions(novel, source, chapterNum));
+    return response.data;
+  }, [queryClient]);
 
   // Tags each chapter fetch so a slow older request can't overwrite a newer one
   const loadRequestIdRef = useRef(0);
@@ -56,19 +61,15 @@ export function useChapterLoader({ novelSlug, sourceSlug, chapterNumber, onLoadS
       setLoading(true);
       onLoadStart();
       try {
-        const chapterData = await fetchChapterContent(
-          novelSlug,
-          sourceSlug,
-          parseInt(chapterNumber)
-        );
+        const chapterData = await fetchChapterContent(novelSlug, sourceSlug, chapterNo);
         // Ignore a stale response if the user navigated to another chapter.
         if (requestId !== loadRequestIdRef.current) return;
         setChapter(chapterData);
         setLoadId(requestId);
 
-        // Preload next chapter if it exists
+        // Preloads the next chapter into the query cache, so reading on from here shows at once
         if (chapterData.next_chapter) {
-          void preloadNextChapter(chapterData.next_chapter);
+          void queryClient.prefetchQuery(chapterContentOptions(novelSlug, sourceSlug, chapterData.next_chapter));
         }
       } catch (err) {
         if (requestId !== loadRequestIdRef.current) return;
@@ -91,17 +92,17 @@ export function useChapterLoader({ novelSlug, sourceSlug, chapterNumber, onLoadS
     };
 
     void loadCurrentChapter();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- t/loader/onLoadStart intentionally omitted; route params are the inputs
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- t/loader/onLoadStart/queryClient intentionally omitted; route params are the inputs
   }, [novelSlug, sourceSlug, chapterNumber]);
 
   // A comment posted to a chapter of this novel: the cached payloads and the chapter on screen count it
   const bumpCommentCount = useCallback((chapterNumber: number) => {
     if (!novelSlug) return;
-    bumpCachedCommentCount(novelSlug, chapterNumber);
+    bumpChapterCommentCount(queryClient, novelSlug, chapterNumber);
     setChapter((current) => (current && isChapterOfNovel(current, novelSlug, chapterNumber)
       ? withCommentAdded(current)
       : current));
-  }, [novelSlug, bumpCachedCommentCount]);
+  }, [novelSlug, queryClient]);
 
   return { chapter, loading, error, unavailableChapter, loadId, bumpCommentCount, fetchChapterContent };
 }

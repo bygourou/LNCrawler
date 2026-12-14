@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { novelsAutocompleteList } from '../generated/api/endpoints/novels/novels';
+import { keepPreviousData } from '@tanstack/react-query';
+import { useNovelsAutocompleteList } from '../generated/api/endpoints/novels/novels';
 
 export interface AutocompleteOption {
   name: string;
@@ -7,28 +7,23 @@ export interface AutocompleteOption {
 }
 
 // Suggestions for a tag or author input. Pass a debounced value so each keystroke
-// does not hit the endpoint. An empty input clears the list.
+// does not hit the endpoint. An empty input clears the list. The previous suggestions
+// stay on screen until the next answer, so typing does not flicker.
 export function useAutocomplete(kind: 'tag' | 'author', input: string) {
-  const [options, setOptions] = useState<AutocompleteOption[]>([]);
-  const [loading, setLoading] = useState(false);
+  const enabled = input.length >= 1;
+  const query = useNovelsAutocompleteList(
+    { type: kind, query: input, limit: 10 },
+    {
+      query: {
+        enabled,
+        placeholderData: keepPreviousData,
+        select: (response): AutocompleteOption[] => (enabled ? response.data : []),
+      },
+    },
+  );
 
-  useEffect(() => {
-    if (input.length < 1) {
-      setOptions([]);
-      setLoading(false);
-      return;
-    }
-    let cancelled = false;
-    setLoading(true);
-    novelsAutocompleteList({ type: kind, query: input, limit: 10 })
-      .then(({ data: response }) => { if (!cancelled) setOptions(response); })
-      .catch((error) => {
-        console.error(`Error fetching ${kind} suggestions:`, error);
-        if (!cancelled) setOptions([]);
-      })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [kind, input]);
-
-  return { options, loading };
+  return {
+    options: enabled ? (query.data ?? []) : [],
+    loading: enabled && query.isFetching,
+  };
 }

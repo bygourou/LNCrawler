@@ -4,47 +4,46 @@ import PersonAddIcon from '@mui/icons-material/PersonAdd';
 import PersonRemoveIcon from '@mui/icons-material/PersonRemove';
 import CheckIcon from '@mui/icons-material/Check';
 import { useTranslation } from 'react-i18next';
-import { friendsRemoveDestroy, friendsRequestsRespondCreate, friendsRequestsSendCreate } from '../../generated/api/endpoints/friends/friends';
-import { usersProfileRetrieve } from '../../generated/api/endpoints/users/users';
+import { useFriendsRemoveDestroy, useFriendsRequestsRespondCreate, useFriendsRequestsSendCreate } from '../../generated/api/endpoints/friends/friends';
+import { getUsersProfileRetrieveQueryOptions } from '../../generated/api/endpoints/users/users';
+import { queryClient } from '../../queryClient';
 import { useAuth } from '@context/AuthContext';
 import { isFriendshipStatus, type FriendshipStatus } from '@models/user_types';
+import { invalidateFriendshipQueries } from './profileQueries';
 
 interface FriendButtonProps {
     username: string;
     initialStatus: FriendshipStatus;
     // The pending incoming friendship's id, as the public profile gives it
     friendshipId?: string | null;
-    onStatusChange?: (status: FriendshipStatus) => void;
 }
 
-const FriendButton: React.FC<FriendButtonProps> = ({ username, initialStatus, friendshipId, onStatusChange }) => {
+const FriendButton: React.FC<FriendButtonProps> = ({ username, initialStatus, friendshipId }) => {
     const { t } = useTranslation();
     const { isAuthenticated } = useAuth();
+    // Local status, so the button shows the new state while the profile refetches.
     const [status, setStatus] = useState<FriendshipStatus>(initialStatus);
-    const [loading, setLoading] = useState(false);
-
-    const update = (next: FriendshipStatus) => {
-        setStatus(next);
-        onStatusChange?.(next);
-    };
+    const sendRequest = useFriendsRequestsSendCreate({ mutation: { onSuccess: () => void invalidateFriendshipQueries() } });
+    const removeFriend = useFriendsRemoveDestroy({ mutation: { onSuccess: () => void invalidateFriendshipQueries() } });
+    const respond = useFriendsRequestsRespondCreate({ mutation: { onSuccess: () => void invalidateFriendshipQueries() } });
+    const loading = sendRequest.isPending || removeFriend.isPending || respond.isPending;
 
     const handleClick = async () => {
-        setLoading(true);
         try {
             if (status === 'none') {
-                const result = (await friendsRequestsSendCreate(username)).data;
-                update(result.status === 'accepted' ? 'friends' : 'request_sent');
+                const result = (await sendRequest.mutateAsync({ username })).data;
+                setStatus(result.status === 'accepted' ? 'friends' : 'request_sent');
             } else if (status === 'friends' || status === 'request_sent') {
-                await friendsRemoveDestroy(username);
-                update('none');
+                await removeFriend.mutateAsync({ username });
+                setStatus('none');
             } else if (status === 'request_received') {
                 // Accepting requires the friendship id, which the public
-                // profile carries directly; fetch the profile only when the
+                // profile carries directly; read the profile only when the
                 // caller did not hand it over.
-                const id = friendshipId ?? (await usersProfileRetrieve(username)).data.friendship_id;
+                const id = friendshipId ?? (await queryClient.fetchQuery(getUsersProfileRetrieveQueryOptions(username))).data.friendship_id;
                 if (id) {
-                    await friendsRequestsRespondCreate(id, { action: 'accept' });
-                    update('friends');
+                    await respond.mutateAsync({ friendshipId: id, data: { action: 'accept' } });
+                    setStatus('friends');
                 }
             }
         } catch (error) {
@@ -53,13 +52,11 @@ const FriendButton: React.FC<FriendButtonProps> = ({ username, initialStatus, fr
             // been rejected because the status was already stale), so
             // refetch rather than leaving the button showing the old state.
             try {
-                const profile = (await usersProfileRetrieve(username)).data;
-                if (isFriendshipStatus(profile.friendship_status)) update(profile.friendship_status);
+                const profile = (await queryClient.fetchQuery({ ...getUsersProfileRetrieveQueryOptions(username), staleTime: 0 })).data;
+                if (isFriendshipStatus(profile.friendship_status)) setStatus(profile.friendship_status);
             } catch (refreshError) {
                 console.error('Failed to refresh friendship status:', refreshError);
             }
-        } finally {
-            setLoading(false);
         }
     };
 

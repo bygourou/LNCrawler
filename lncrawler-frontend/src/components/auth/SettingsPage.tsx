@@ -7,7 +7,8 @@ import SaveIcon from '@mui/icons-material/Save';
 import CancelIcon from '@mui/icons-material/Cancel';
 import LockIcon from '@mui/icons-material/Lock';
 import { authService } from '../../services/auth.service';
-import { authProfileRetrieve } from '../../generated/api/endpoints/auth/auth';
+import { getAuthProfileRetrieveQueryKey, useAuthProfileRetrieve } from '../../generated/api/endpoints/auth/auth';
+import { queryClient } from '../../queryClient';
 import { apiErrorBody, apiErrorMessage, apiFieldErrors } from '@utils/apiError';
 import LanguagePreferences from '../profile/LanguagePreferences';
 import PrivacySettings from '../profile/PrivacySettings';
@@ -43,8 +44,10 @@ const readPreview = (file: File, setPreview: (url: string) => void) => {
 const SettingsPage: React.FC = () => {
   const { updateProfile, refreshUser } = useAuth();
   const { t, i18n } = useTranslation();
-  const [profileData, setProfileData] = useState<ProfileData | null>(null);
-  const [profileLoading, setProfileLoading] = useState(true);
+  const profileQuery = useAuthProfileRetrieve();
+  const profileData: ProfileData | null = profileQuery.data?.data ?? null;
+  const profileLoading = profileQuery.isPending;
+  const seededFromProfile = useRef(false);
   const [isEditing, setIsEditing] = useState(false);
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -71,34 +74,23 @@ const SettingsPage: React.FC = () => {
   const [passwordError, setPasswordError] = useState<string | null>(null);
 
   // Fetch profile data
+  // The form starts from the first profile the query returns; later refetches (after a save) leave it alone.
   useEffect(() => {
-    const fetchProfileData = async () => {
-      setProfileLoading(true);
-      try {
-        const data = (await authProfileRetrieve()).data;
-        setProfileData(data);
-        // Set form data with fresh profile data
-        setUsername(data.username || '');
-        setEmail(data.email || '');
-        setBio(data.bio || '');
-        setSocialLinks(data.social_links || {});
-        if (data.profile_pic) {
-          setPreviewUrl(data.profile_pic);
-        }
-        if (data.banner) {
-          setBannerPreview(data.banner);
-        }
-      } catch (err) {
-        console.error('Error fetching profile data:', err);
-        setError(t('profile.failedLoad'));
-      } finally {
-        setProfileLoading(false);
-      }
-    };
+    if (!profileData || seededFromProfile.current) return;
+    seededFromProfile.current = true;
+    setUsername(profileData.username || '');
+    setEmail(profileData.email || '');
+    setBio(profileData.bio || '');
+    setSocialLinks(profileData.social_links || {});
+    if (profileData.profile_pic) {
+      setPreviewUrl(profileData.profile_pic);
+    }
+    if (profileData.banner) {
+      setBannerPreview(profileData.banner);
+    }
+  }, [profileData]);
 
-    void fetchProfileData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally runs once on mount
-  }, []);
+  const loadError = profileQuery.isError ? t('profile.failedLoad') : null;
 
   const handleProfilePicChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     if (event.target.files && event.target.files[0]) {
@@ -136,9 +128,7 @@ const SettingsPage: React.FC = () => {
       setSuccess(t('profile.updatedSuccess'));
       setIsEditing(false);
 
-      // Fetch updated profile data
-      const updatedProfile = (await authProfileRetrieve()).data;
-      setProfileData(updatedProfile);
+      void queryClient.invalidateQueries({ queryKey: getAuthProfileRetrieveQueryKey() });
       void refreshUser();
     } catch (err) {
       setError(formatApiError(err) || t('profile.updateFailed'));
@@ -200,7 +190,7 @@ const SettingsPage: React.FC = () => {
           {t('header.settings')}
         </Typography>
 
-        {error && <Alert severity="error" sx={{ mb: 2, whiteSpace: 'pre-line' }}>{error}</Alert>}
+        {(error ?? loadError) && <Alert severity="error" sx={{ mb: 2, whiteSpace: 'pre-line' }}>{error ?? loadError}</Alert>}
         {success && <Alert severity="success" sx={{ mb: 2 }}>{success}</Alert>}
 
         <form onSubmit={(e) => void handleSubmit(e)}>

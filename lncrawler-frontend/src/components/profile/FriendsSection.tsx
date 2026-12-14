@@ -1,9 +1,7 @@
 import React from 'react';
 import { Box, Typography, Avatar, Grid, CircularProgress, Paper } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { usersProfileFriendsRetrieve } from '../../generated/api/endpoints/users/users';
-import type { UserCompactPage } from '../../generated/api/model';
-import { useAsync } from '@utils/useAsync';
+import { useUsersProfileFriendsRetrieve } from '../../generated/api/endpoints/users/users';
 import UserLink from './UserLink';
 
 interface FriendsSectionProps {
@@ -12,13 +10,10 @@ interface FriendsSectionProps {
 
 const FriendsSection: React.FC<FriendsSectionProps> = ({ username }) => {
     const { t } = useTranslation();
-    const { data, loading } = useAsync<UserCompactPage>(
-        async () => (await usersProfileFriendsRetrieve(username, { page_size: 100 })).data,
-        [username],
-    );
-    const friends = data?.results ?? [];
+    const { data, isPending } = useUsersProfileFriendsRetrieve(username, { page_size: 100 });
+    const friends = data?.data.results ?? [];
 
-    if (loading) {
+    if (isPending) {
         return (
             <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
                 <CircularProgress />

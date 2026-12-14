@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo, use } from 'react';
-import { useParams, useLoaderData, Link } from 'react-router-dom';
+import { useState, useEffect, useMemo } from 'react';
+import { useParams, Link } from 'react-router-dom';
 import { useUrlListState } from '@utils/useUrlListState';
 import { useTranslation } from 'react-i18next';
 import {
@@ -28,7 +28,8 @@ import BookIcon from '@mui/icons-material/Book';
 import ImageIcon from '@mui/icons-material/Image';
 import SeoMeta, { DEFAULT_OG_IMAGE } from '../common/SeoMeta';
 import PageNav from '@components/common/PageNav';
-import type { AsyncData, GalleryLoaderData, GalleryImage } from '../../router/loaders';
+import type { GalleryImage } from '../../router/loaders';
+import { useNovelsGalleryRetrieveSuspense } from '../../generated/api/endpoints/novels/novels';
 
 type ImageWithDimensions = GalleryImage & { width?: number; height?: number };
 
@@ -38,12 +39,15 @@ const ImageGallery = () => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 
-  const { data: galleryPromise } = useLoaderData<AsyncData<GalleryLoaderData>>();
-  const loaderData = use(galleryPromise);
   const { searchParams, setParams } = useUrlListState();
-  const gallery = loaderData.ok ? loaderData.data : null;
-  const error = loaderData.ok ? null : t('gallery.loadFailed');
   const page = Number(searchParams.get('page')) || 1;
+  // The route's loader prefetches this page. Suspends to the route skeleton; errors go to RouteError.
+  const { data: gallery } = useNovelsGalleryRetrieveSuspense(
+    novelSlug ?? '',
+    sourceSlug ?? '',
+    { page, page_size: 20 },
+    { query: { select: (response) => response.data } },
+  );
   const [selectedImage, setSelectedImage] = useState<ImageWithDimensions | null>(null);
   const [lightboxOpen, setLightboxOpen] = useState<boolean>(false);
 
@@ -131,39 +135,6 @@ const ImageGallery = () => {
     : "image gallery, light novel, illustrations, art";
   const ogImage = (gallery && gallery.results.length > 1) ? gallery.results[1].image_url : gallery?.results[0]?.image_url || DEFAULT_OG_IMAGE;
 
-
-  if (error || !gallery) {
-    return (
-      <Container>
-        <Button startIcon={<ArrowBackIcon />} component={Link} to={`/novels/${novelSlug}/${sourceSlug}`} sx={{ mt: 2 }}>
-          {t('gallery.backToSource')}
-        </Button>
-        <Paper
-          elevation={3}
-          sx={{
-            p: 4,
-            textAlign: 'center',
-            mt: 3,
-            borderRadius: 3,
-            background: `linear-gradient(135deg, ${alpha(theme.palette.error.dark, 0.05)} 0%, ${alpha(theme.palette.error.light, 0.1)} 100%)`,
-          }}
-        >
-          <Typography color="error" variant="h5" gutterBottom>
-            {error || t('gallery.notFound')}
-          </Typography>
-          <Button
-            variant="contained"
-            color="primary"
-            component={Link}
-            to={`/novels/${novelSlug}/${sourceSlug}`} // navigation using Link
-            sx={{ mt: 2 }}
-          >
-            {t('gallery.returnToSource')}
-          </Button>
-        </Paper>
-      </Container>
-    );
-  }
 
   return (
     <Container maxWidth="lg">

@@ -1,0 +1,20 @@
+id: server-state-via-query-tsx
+valid:
+  - |
+    import { useGetNovelDetail } from '../generated/api/endpoints/novels/novels';
+    export function NovelPage() {
+      const { data } = useGetNovelDetail(1);
+      return <h1>{data?.data.title}</h1>;
+    }
+  - |
+    import type { NovelsRateCreateResponse } from '../generated/api/endpoints/novels/novels';
+    export const Rate = (props: { value: NovelsRateCreateResponse }) => <span>{props.value.id}</span>;
+invalid:
+  - |
+    import { getNovelDetail } from '../generated/api/endpoints/novels/novels';
+    export function NovelPage() {
+      return <h1>{getNovelDetail(1).then((r) => r.data.title)}</h1>;
+    }
+  - |
+    import { novelsRateCreate } from '../generated/api/endpoints/novels/novels';
+    export const Rate = () => <button onClick={() => novelsRateCreate(1, { score: 5 })}>Rate</button>;

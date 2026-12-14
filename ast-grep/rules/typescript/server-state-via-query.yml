@@ -1,0 +1,41 @@
+id: server-state-via-query
+language: TypeScript
+severity: error
+message: "Components read and write server state through TanStack Query: use the generated use* hooks / get*QueryOptions; plain endpoint functions belong in services/ and router loaders."
+note: |
+  Importing a plain endpoint function (getNovelDetail, novelsRateCreate, ...) into a component fetches
+  outside the query cache: no deduplication, no loading/error state, no invalidation after a mutation.
+  Use the generated hook (useGetNovelDetail, useNovelsRateCreate, ...) or the queryOptions / queryKey
+  helpers (getNovelDetailQueryOptions, ...) with useQuery / useSuspenseQuery / prefetchQuery.
+  Plain endpoint calls belong in src/services/ (wrapped by the app's mutator) and in router loaders.
+  Type-only imports (import type, or an inline type specifier) are allowed.
+files:
+  - "lncrawler-frontend/src/**"
+ignores:
+  - "lncrawler-frontend/src/services/**"
+  - "lncrawler-frontend/src/router/**"
+  - "lncrawler-frontend/src/queryClient.ts"
+  - "lncrawler-frontend/src/generated/**"
+  - "**/*.test.ts"
+  - "**/*.test.tsx"
+rule:
+  all:
+    - kind: import_specifier
+    - not:
+        regex: '^type\s'
+    - has:
+        field: name
+        pattern: $NAME
+    - inside:
+        kind: import_statement
+        stopBy: end
+        all:
+          - not:
+              regex: '^import\s+type\b'
+          - has:
+              field: source
+              regex: 'generated/api/endpoints'
+constraints:
+  NAME:
+    not:
+      regex: '^(?:use[A-Z]\w*|get\w+Query(?:Options|Key)|get\w+(?:InfiniteQueryOptions|InfiniteQueryKey|SuspenseQueryOptions|SuspenseInfiniteQueryOptions)|get\w+Mutation(?:Options|Key))$'

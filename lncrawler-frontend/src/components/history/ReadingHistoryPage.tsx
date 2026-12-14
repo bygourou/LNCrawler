@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   Box,
   Typography,
@@ -9,8 +9,9 @@ import {
   Paper,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import { usersReadingHistoryDeleteDestroy, usersReadingHistoryRetrieve } from '../../generated/api/endpoints/users/users';
-import type { ReadingHistoryListItemCard as ReadingHistoryEntry, ReadingHistoryListItemCardPage } from '../../generated/api/model';
+import { useUsersReadingHistoryDeleteDestroy, useUsersReadingHistoryRetrieve } from '../../generated/api/endpoints/users/users';
+import type { ReadingHistoryListItemCard as ReadingHistoryEntry } from '../../generated/api/model';
+import { queryClient } from '../../queryClient';
 import { useAuth } from '@context/AuthContext';
 import BreadcrumbNav from '../common/BreadcrumbNav';
 import PageNav from '@components/common/PageNav';
@@ -20,43 +21,34 @@ import LoginRequiredPanel from '@components/common/LoginRequiredPanel';
 import ConfirmDialog from '@components/common/ConfirmDialog';
 import { useTranslation } from 'react-i18next';
 
-type ReadingHistoryResponse = ReadingHistoryListItemCardPage;
-
 const ReadingHistoryPage: React.FC = () => {
   const { t } = useTranslation();
-  const [historyItems, setHistoryItems] = useState<ReadingHistoryEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<ReadingHistoryEntry | null>(null);
   const theme = useTheme();
   const { isAuthenticated } = useAuth();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 
-  const fetchReadingHistory = async (pageNum = 1) => {
-    try {
-      setLoading(true);
-      setError(null);
-      const response: ReadingHistoryResponse = (await usersReadingHistoryRetrieve({ page: pageNum, page_size: 24 })).data;
-      setHistoryItems(response.results);
-      setTotalPages(response.total_pages);
-      setPage(pageNum);
-    } catch (err) {
-      console.error('Error fetching reading history:', err);
-      setError(t('history.loadFailed'));
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Each page is its own cached query: a page change shows the spinner until that page answers.
+  const history = useUsersReadingHistoryRetrieve(
+    { page, page_size: 24 },
+    { query: { enabled: isAuthenticated, select: (response) => response.data } },
+  );
+  const historyItems = history.data?.results ?? [];
+  const totalPages = history.data?.total_pages ?? 1;
+  const loading = history.isPending;
 
-  useEffect(() => {
-    if (isAuthenticated) {
-      void fetchReadingHistory(page);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- t intentionally omitted; page/auth are the inputs
-  }, [isAuthenticated, page]);
+  const deleteEntry = useUsersReadingHistoryDeleteDestroy({
+    mutation: {
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: ['/users/reading-history/'] });
+        closeDeleteDialog();
+      },
+      onError: (err) => console.error('Error deleting reading history:', err),
+    },
+  });
+  const error = history.isError ? t('history.loadFailed') : deleteEntry.isError ? t('history.deleteFailed') : null;
 
   const handlePageChange = (value: number) => {
     setPage(value);
@@ -73,20 +65,9 @@ const ReadingHistoryPage: React.FC = () => {
     setItemToDelete(null);
   };
 
-  const confirmDelete = async () => {
-    const target = itemToDelete;
-    if (target) {
-      try {
-        if (target.reading_history) {
-          await usersReadingHistoryDeleteDestroy(target.reading_history.id);
-          setHistoryItems(prevItems => prevItems.filter(item => item !== target));
-        }
-        closeDeleteDialog();
-      } catch (err) {
-        console.error('Error deleting reading history:', err);
-        setError(t('history.deleteFailed'));
-      }
-    }
+  const confirmDelete = () => {
+    const historyId = itemToDelete?.reading_history?.id;
+    if (historyId) deleteEntry.mutate({ historyId });
   };
 
   if (!isAuthenticated) {
@@ -180,7 +161,7 @@ const ReadingHistoryPage: React.FC = () => {
         message={t('history.removeBody')}
         confirmLabel={t('common.delete')}
         confirmColor="error"
-        onConfirm={() => void confirmDelete()}
+        onConfirm={confirmDelete}
         onClose={closeDeleteDialog}
       />
     </Box>

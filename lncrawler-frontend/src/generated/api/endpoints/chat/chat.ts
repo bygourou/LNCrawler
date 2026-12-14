@@ -4,6 +4,34 @@
  * LNCrawler API
  * OpenAPI spec version: 1.0.0
  */
+import {
+  queryOptions as queryOptionsBuilder,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useSuspenseQuery
+} from '@tanstack/react-query';
+import type {
+  DataTag,
+  DefinedInitialDataOptions,
+  DefinedUseInfiniteQueryResult,
+  DefinedUseQueryResult,
+  InfiniteData,
+  MutationFunction,
+  QueryClient,
+  QueryFunction,
+  QueryKey,
+  UndefinedInitialDataOptions,
+  UseInfiniteQueryOptions,
+  UseInfiniteQueryResult,
+  UseMutationOptions,
+  UseMutationResult,
+  UseQueryOptions,
+  UseQueryResult,
+  UseSuspenseQueryOptions,
+  UseSuspenseQueryResult
+} from '@tanstack/react-query';
+
 import type {
   AddChatMessageInputRequest,
   ChatMessage,
@@ -24,6 +52,27 @@ import type {
   ResponseOf
 } from '../runtime';
 
+import { orvalMutator } from '../../../../services/orvalMutator';
+
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
+  const result = { queryKey } as T & { queryKey: K };
+  for (const key of Object.keys(query)) {
+    // The explicit queryKey always wins, matching the previous
+    // `{ ...query, queryKey }` spread where it was set last.
+    if (key === 'queryKey') continue;
+    Object.defineProperty(result, key, {
+      enumerable: true,
+      configurable: true,
+      get: () => (query as Record<string, unknown>)[key],
+    });
+  }
+  return result;
+};
 
 export type chatRetrieveResponse = ResponseOf<{ 200: ChatMessagePage }>;
 
@@ -44,6 +93,214 @@ export const chatRetrieve = (params?: ChatRetrieveParams, options?: CallOptions)
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getChatRetrieveInfiniteQueryKey = (params?: ChatRetrieveParams,) => {
+    const queryKey = [
+    'infinite', `/chat/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof chatRetrieve>>, ChatRetrieveParams['page']>, unknown>;
+    }
+
+export const getChatRetrieveQueryKey = (params?: ChatRetrieveParams,) => {
+    const queryKey = [
+    `/chat/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof chatRetrieve>>, unknown>;
+    }
+
+
+export const getChatRetrieveInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof chatRetrieve>>, ChatRetrieveParams['page']>, TError = unknown>(params?: ChatRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof chatRetrieve>>, TError, TData, QueryKey, ChatRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getChatRetrieveInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof chatRetrieve>>, QueryKey, ChatRetrieveParams['page']> = ({ signal, pageParam }) => chatRetrieve({...params, 'page': pageParam ?? params?.['page']}, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof chatRetrieve>>, TError, TData, QueryKey, ChatRetrieveParams['page']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof chatRetrieve>>, ChatRetrieveParams['page']>, TError> }
+}
+
+export type ChatRetrieveInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof chatRetrieve>>>
+export type ChatRetrieveInfiniteQueryError = unknown
+
+
+/** List chat messages, newest first, in the shared paginated envelope. */
+export function useChatRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof chatRetrieve>>, ChatRetrieveParams['page']>, TError = unknown>(
+ params: undefined |  ChatRetrieveParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof chatRetrieve>>, TError, TData, QueryKey, ChatRetrieveParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof chatRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof chatRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof chatRetrieve>>, ChatRetrieveParams['page']>, TError> }
+/** List chat messages, newest first, in the shared paginated envelope. */
+export function useChatRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof chatRetrieve>>, ChatRetrieveParams['page']>, TError = unknown>(
+ params?: ChatRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof chatRetrieve>>, TError, TData, QueryKey, ChatRetrieveParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof chatRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof chatRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof chatRetrieve>>, ChatRetrieveParams['page']>, TError> }
+/** List chat messages, newest first, in the shared paginated envelope. */
+export function useChatRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof chatRetrieve>>, ChatRetrieveParams['page']>, TError = unknown>(
+ params?: ChatRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof chatRetrieve>>, TError, TData, QueryKey, ChatRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof chatRetrieve>>, ChatRetrieveParams['page']>, TError> }
+/** List chat messages, newest first, in the shared paginated envelope. */
+export function useChatRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof chatRetrieve>>, ChatRetrieveParams['page']>, TError = unknown>(
+ params?: ChatRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof chatRetrieve>>, TError, TData, QueryKey, ChatRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof chatRetrieve>>, ChatRetrieveParams['page']>, TError> } {
+
+  const queryOptions = getChatRetrieveInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof chatRetrieve>>, ChatRetrieveParams['page']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getChatRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof chatRetrieve>>, TError = unknown>(params?: ChatRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof chatRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getChatRetrieveQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof chatRetrieve>>> = ({ signal }) => chatRetrieve(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof chatRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof chatRetrieve>>, TError> }
+}
+
+export type ChatRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof chatRetrieve>>>
+export type ChatRetrieveQueryError = unknown
+
+
+/** List chat messages, newest first, in the shared paginated envelope. */
+export function useChatRetrieve<TData = Awaited<ReturnType<typeof chatRetrieve>>, TError = unknown>(
+ params: undefined |  ChatRetrieveParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof chatRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof chatRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof chatRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof chatRetrieve>>, TError> }
+/** List chat messages, newest first, in the shared paginated envelope. */
+export function useChatRetrieve<TData = Awaited<ReturnType<typeof chatRetrieve>>, TError = unknown>(
+ params?: ChatRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof chatRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof chatRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof chatRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof chatRetrieve>>, TError> }
+/** List chat messages, newest first, in the shared paginated envelope. */
+export function useChatRetrieve<TData = Awaited<ReturnType<typeof chatRetrieve>>, TError = unknown>(
+ params?: ChatRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof chatRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof chatRetrieve>>, TError> }
+/** List chat messages, newest first, in the shared paginated envelope. */
+export function useChatRetrieve<TData = Awaited<ReturnType<typeof chatRetrieve>>, TError = unknown>(
+ params?: ChatRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof chatRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof chatRetrieve>>, TError> } {
+
+  const queryOptions = getChatRetrieveQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof chatRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getChatRetrieveSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof chatRetrieve>>, TError = unknown>(params?: ChatRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof chatRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getChatRetrieveQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof chatRetrieve>>> = ({ signal }) => chatRetrieve(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof chatRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof chatRetrieve>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type ChatRetrieveSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof chatRetrieve>>>
+export type ChatRetrieveSuspenseQueryError = unknown
+
+
+/** List chat messages, newest first, in the shared paginated envelope. */
+export function useChatRetrieveSuspense<TData = Awaited<ReturnType<typeof chatRetrieve>>, TError = unknown>(
+ params: undefined |  ChatRetrieveParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof chatRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof chatRetrieve>>, TError> }
+/** List chat messages, newest first, in the shared paginated envelope. */
+export function useChatRetrieveSuspense<TData = Awaited<ReturnType<typeof chatRetrieve>>, TError = unknown>(
+ params?: ChatRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof chatRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof chatRetrieve>>, TError> }
+/** List chat messages, newest first, in the shared paginated envelope. */
+export function useChatRetrieveSuspense<TData = Awaited<ReturnType<typeof chatRetrieve>>, TError = unknown>(
+ params?: ChatRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof chatRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof chatRetrieve>>, TError> }
+/** List chat messages, newest first, in the shared paginated envelope. */
+export function useChatRetrieveSuspense<TData = Awaited<ReturnType<typeof chatRetrieve>>, TError = unknown>(
+ params?: ChatRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof chatRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof chatRetrieve>>, TError> } {
+
+  const queryOptions = getChatRetrieveSuspenseQueryOptions(params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof chatRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type chatEditUpdateResponse = ResponseOf<{ 200: ChatMessage }>;
 
@@ -68,7 +325,56 @@ export const chatEditUpdate = (messageId: string,
     ...(options !== undefined ? { options } : {}),
   });
 
-export type chatAddCreateResponse = ResponseOf<{ 201: ChatMessage }>;
+
+
+
+
+export const getChatEditUpdateMutationKey = () => ['chatEditUpdate'] as const;
+
+export const getChatEditUpdateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof chatEditUpdate>>, TError,ChatEditUpdateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof chatEditUpdate>>, TError,ChatEditUpdateMutationVariables, TContext> => {
+
+const mutationKey = getChatEditUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof chatEditUpdate>>, ChatEditUpdateMutationVariables> = (props) => {
+          const {messageId,data} = props ?? {};
+
+          return  chatEditUpdate(messageId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChatEditUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof chatEditUpdate>>>
+    export type ChatEditUpdateMutationBody = EditChatMessageInputRequest
+    export type ChatEditUpdateMutationError = unknown
+    export type ChatEditUpdateMutationVariables = {messageId: string;data: EditChatMessageInputRequest}
+
+    /** Edit the text of a chat message. Only the message's registered author can edit it. */
+export const useChatEditUpdate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof chatEditUpdate>>, TError,ChatEditUpdateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof chatEditUpdate>>,
+        TError,
+        ChatEditUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChatEditUpdateMutationOptions(options), queryClient);
+    }
+    export type chatAddCreateResponse = ResponseOf<{ 201: ChatMessage }>;
 
 export const getChatAddCreateUrl = () => {
 
@@ -90,3 +396,52 @@ export const chatAddCreate = (addChatMessageInputRequest: AddChatMessageInputReq
     ...(options !== undefined ? { options } : {}),
   });
 
+
+
+
+
+export const getChatAddCreateMutationKey = () => ['chatAddCreate'] as const;
+
+export const getChatAddCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof chatAddCreate>>, TError,ChatAddCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof chatAddCreate>>, TError,ChatAddCreateMutationVariables, TContext> => {
+
+const mutationKey = getChatAddCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof chatAddCreate>>, ChatAddCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  chatAddCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChatAddCreateMutationResult = NonNullable<Awaited<ReturnType<typeof chatAddCreate>>>
+    export type ChatAddCreateMutationBody = AddChatMessageInputRequest
+    export type ChatAddCreateMutationError = unknown
+    export type ChatAddCreateMutationVariables = {data: AddChatMessageInputRequest}
+
+    /** Post a chat message, optionally as a reply to an existing one. */
+export const useChatAddCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof chatAddCreate>>, TError,ChatAddCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof chatAddCreate>>,
+        TError,
+        ChatAddCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChatAddCreateMutationOptions(options), queryClient);
+    }

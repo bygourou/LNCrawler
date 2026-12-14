@@ -1,48 +1,50 @@
 import { useState } from 'react';
 import { TextField, Button, Box, Typography, Alert } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { downloaderDownloadStartDirectCreate, downloaderSearchStartCreate } from '../../generated/api/endpoints/downloader/downloader';
+import { useDownloaderDownloadStartDirectCreate, useDownloaderSearchStartCreate } from '../../generated/api/endpoints/downloader/downloader';
 import { getApiErrorMessage } from '@utils/apiError';
 import { useNavigate } from 'react-router-dom';
 
 const SearchForm = () => {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [tooShort, setTooShort] = useState(false);
   const navigate = useNavigate();
+  const startDirect = useDownloaderDownloadStartDirectCreate();
+  const startSearch = useDownloaderSearchStartCreate();
+  const loading = startDirect.isPending || startSearch.isPending;
+  const serverError = startDirect.error ?? startSearch.error;
+  const error = tooShort ? t('downloader.queryTooShort') : serverError ? getApiErrorMessage(serverError, t, 'downloader.genericError') : null;
 
   // Helper function to check if input is a URL
   const isUrl = (text: string): boolean => {
     return text.trim().toLowerCase().startsWith('http');
   };
 
-  const handleSearch = async (e: React.FormEvent) => {
+  const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!query || query.trim().length < 3) {
-      setError(t('downloader.queryTooShort'));
+      setTooShort(true);
       return;
     }
 
-    setLoading(true);
-    setError(null);
+    setTooShort(false);
+    startDirect.reset();
+    startSearch.reset();
 
-    try {
-      // If the query is a URL, start direct download instead of search
-      if (isUrl(query)) {
-        const { data: response } = await downloaderDownloadStartDirectCreate({ novel_url: query });
-        void navigate(`/download/status/${response.id}`);
-      } else {
-        // Regular search flow
-        const { data: response } = await downloaderSearchStartCreate({ query });
-        void navigate(`/download/search/${response.id}`);
-      }
-    } catch (err) {
-      console.error('Search error:', err);
-      setError(getApiErrorMessage(err, t, 'downloader.genericError'));
-    } finally {
-      setLoading(false);
+    // If the query is a URL, start direct download instead of search
+    if (isUrl(query)) {
+      startDirect.mutate(
+        { data: { novel_url: query } },
+        { onSuccess: ({ data: response }) => void navigate(`/download/status/${response.id}`) },
+      );
+    } else {
+      // Regular search flow
+      startSearch.mutate(
+        { data: { query } },
+        { onSuccess: ({ data: response }) => void navigate(`/download/search/${response.id}`) },
+      );
     }
   };
 

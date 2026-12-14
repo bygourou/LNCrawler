@@ -357,7 +357,6 @@
   "chapterList": {
     "loadFailed": "Bölümler yüklenemedi. Lütfen daha sonra tekrar deneyin.",
     "backToNovels": "Romanlara Dön",
-    "notFound": "Bölümler bulunamadı",
     "chapters": "Bölümler",
     "backToSource": "Kaynağa Dön",
     "sourcePrefix": "Kaynak:",
@@ -370,9 +369,7 @@
     "noChapters": "Kullanılabilir bölüm yok.",
     "dmcaNotice": "Bu eser, bir DMCA kaldırma talebi üzerine kaldırılmıştır. Bölümler artık kullanılamıyor.",
     "metaTitle": "Bölüm Listesi - {novel} ({source}) | LNCrawler",
-    "metaLoadingTitle": "Bölümler Yükleniyor | LNCrawler",
     "metaDescription": "LNCrawler'da {source} kaynağından {novel} için tüm {count} bölüme göz atın. Temiz bir okuma deneyimiyle light novel'ları çevrimiçi okuyun.",
-    "metaLoadingDescription": "Bölüm listesi yükleniyor. LNCrawler'da light novel'ları keşfedin.",
     "keywords": "{novel}, {source}, bölüm listesi, tüm bölümler, light novel bölümleri, web novel"
   },
   "gallery": {
@@ -599,6 +596,7 @@
     "shareText": "Bu okuma listesine göz atın!",
     "linkCopied": "Bağlantı panoya kopyalandı!",
     "notFound": "Okuma listesi bulunamadı",
+    "loadFailed": "Okuma listeleri yüklenemedi. Lütfen daha sonra tekrar deneyin.",
     "backToLists": "Okuma Listelerine Dön",
     "novelsCount": "{count} roman",
     "empty": "Bu okuma listesi boş",

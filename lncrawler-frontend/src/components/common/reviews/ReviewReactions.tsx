@@ -7,12 +7,14 @@ import {
   Chip,
   useTheme,
 } from '@mui/material';
-import { reviewsReactionsAddCreate, reviewsReactionsRemoveDestroy } from '../../../generated/api/endpoints/reviews/reviews';
+import { useReviewsReactionsAddCreate, useReviewsReactionsRemoveDestroy } from '../../../generated/api/endpoints/reviews/reviews';
+import { invalidateNovelQueries } from '../../../queryClient';
 import type { Reaction as ReviewReaction } from '../../../generated/api/model/reaction';
 import { ReviewReactionEnum } from '../../../generated/api/model/reviewReactionEnum';
 import { useTranslation } from 'react-i18next';
 
 interface ReviewReactionsProps {
+  novelSlug: string;
   reviewId: string;
   reactions: readonly ReviewReaction[];
   currentUserReaction: ReviewReaction | null;
@@ -45,12 +47,15 @@ const REVIEW_REACTIONS: readonly string[] = Object.values(ReviewReactionEnum);
 const isReviewReaction = (key: string): key is ReviewReactionEnum => REVIEW_REACTIONS.includes(key);
 
 const ReviewReactions: React.FC<ReviewReactionsProps> = ({
+  novelSlug,
   reviewId,
   reactions: initialReactions,
   currentUserReaction: initialUserReaction
 }) => {
   const theme = useTheme();
   const { t } = useTranslation();
+  const addReaction = useReviewsReactionsAddCreate();
+  const removeReaction = useReviewsReactionsRemoveDestroy();
   const [loading, setLoading] = useState<string | null>(null);
   const [reactions, setReactions] = useState<readonly ReviewReaction[]>(initialReactions);
   const [currentUserReaction, setCurrentUserReaction] = useState<ReviewReaction | null>(initialUserReaction);
@@ -95,7 +100,8 @@ const ReviewReactions: React.FC<ReviewReactionsProps> = ({
         ));
 
         // Make API call
-        await reviewsReactionsRemoveDestroy(reviewId);
+        await removeReaction.mutateAsync({ reviewId });
+        void invalidateNovelQueries(novelSlug);
       } else {
         // Store the previous reaction if it exists
         const previousReaction = currentUserReaction;
@@ -119,7 +125,8 @@ const ReviewReactions: React.FC<ReviewReactionsProps> = ({
         setReactions(updatedReactions);
 
         // Make API call
-        await reviewsReactionsAddCreate(reviewId, { reaction: reactionType });
+        await addReaction.mutateAsync({ reviewId, data: { reaction: reactionType } });
+        void invalidateNovelQueries(novelSlug);
       }
 
     } catch (error) {

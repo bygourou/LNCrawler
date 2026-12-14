@@ -1,5 +1,6 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
+import { keepPreviousData } from '@tanstack/react-query';
 import {
   Box,
   Paper,
@@ -23,8 +24,8 @@ import { formatTimeAgo } from '@utils/Misc';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
-import { novelsReviewsRetrieve } from '../../generated/api/endpoints/novels/novels';
-import { reviewsDestroy } from '../../generated/api/endpoints/reviews/reviews';
+import { useNovelsReviewsRetrieve } from '../../generated/api/endpoints/novels/novels';
+import { useReviewsDestroy } from '../../generated/api/endpoints/reviews/reviews';
 import type { ReviewDetail as Review } from '../../generated/api/model/reviewDetail';
 import ReviewReactions from '../common/reviews/ReviewReactions';
 import UserLink from '@components/profile/UserLink';
@@ -32,9 +33,13 @@ import PageNav from '@components/common/PageNav';
 import { useAuth } from '@context/AuthContext';
 import { Link, useNavigate } from 'react-router-dom';
 import ReviewContent from '../common/reviews/ReviewContent';
+import { invalidateNovelQueries } from '../../queryClient';
 
 // Lazy so the MDXEditor chunk only loads when the form is opened.
 const ReviewForm = lazy(() => import('../common/reviews/ReviewForm'));
+
+// The page size the reviews block has always shown.
+const REVIEWS_PAGE_SIZE = 4;
 
 interface ReviewsProps {
   novelSlug: string;
@@ -44,53 +49,31 @@ const Reviews: React.FC<ReviewsProps> = ({ novelSlug }) => {
   const { t } = useTranslation();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [reviews, setReviews] = useState<Review[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalReviews, setTotalReviews] = useState(0);
+  // The page is kept with the novel it belongs to, so another novel starts at page 1
+  const [pageState, setPageState] = useState({ novelSlug, page: 1 });
+  const currentPage = pageState.novelSlug === novelSlug ? pageState.page : 1;
+  const reviewsQuery = useNovelsReviewsRetrieve(
+    novelSlug,
+    { page: currentPage, page_size: REVIEWS_PAGE_SIZE },
+    { query: { placeholderData: keepPreviousData } },
+  );
+  const reviewsPage = reviewsQuery.data?.data;
+  const reviews: Review[] = reviewsPage?.results ?? [];
+  const totalPages = reviewsPage?.total_pages ?? 1;
+  const totalReviews = reviewsPage?.count ?? 0;
+  const deleteReview = useReviewsDestroy();
   const [showReviewForm, setShowReviewForm] = useState(false);
   const [editingReview, setEditingReview] = useState<Review | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null);
   const [selectedReview, setSelectedReview] = useState<Review | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const error = actionError ?? (reviewsQuery.isError ? t('reviews.loadFailed') : null);
 
-  const loadReviews = async (page = 1) => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      // The page size the reviews block has always shown.
-      const { data: response } = await novelsReviewsRetrieve(novelSlug, { page, page_size: 4 });
-      setReviews(response.results);
-      setCurrentPage(page);
-      setTotalPages(response.total_pages);
-      setTotalReviews(response.count);
-    } catch (err) {
-      console.error('Error loading reviews:', err);
-      setError(t('reviews.loadFailed'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    void loadReviews();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- t intentionally omitted; novelSlug is the input
-  }, [novelSlug]);
-
-  const handleReviewAdded = (newReview: Review) => {
-    if (editingReview) {
-      // Update existing review in the list
-      setReviews(reviews.map(r => r.id === editingReview.id ? newReview : r));
-      setEditingReview(null);
-    } else {
-      // Add new review to the list
-      setReviews([newReview, ...reviews]);
-      setTotalReviews(totalReviews + 1);
-    }
+  // The form has saved: the list refetches, so the new or edited review shows in place
+  const handleReviewAdded = () => {
     setShowReviewForm(false);
+    setEditingReview(null);
   };
 
   const handleMenuOpen = (event: React.MouseEvent<HTMLElement>, review: Review) => {
@@ -112,15 +95,15 @@ const Reviews: React.FC<ReviewsProps> = ({ novelSlug }) => {
   const handleDeleteReview = async () => {
     if (!selectedReview) return;
 
+    setActionError(null);
     try {
-      await reviewsDestroy(selectedReview.id);
-      setReviews(reviews.filter(r => r.id !== selectedReview.id));
-      setTotalReviews(totalReviews - 1);
+      await deleteReview.mutateAsync({ reviewId: selectedReview.id });
+      void invalidateNovelQueries(novelSlug);
       setDeleteDialogOpen(false);
       handleMenuClose();
     } catch (error) {
       console.error('Error deleting review:', error);
-      setError(t('reviews.deleteFailed'));
+      setActionError(t('reviews.deleteFailed'));
     }
   };
 
@@ -128,7 +111,7 @@ const Reviews: React.FC<ReviewsProps> = ({ novelSlug }) => {
     return <ReviewContent content={content} uniqueKey={`review-content-${content.substring(0, 50)}`} />;
   };
 
-  if (loading && !reviews.length) {
+  if (reviewsQuery.isPending) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
         <CircularProgress />
@@ -271,6 +254,7 @@ const Reviews: React.FC<ReviewsProps> = ({ novelSlug }) => {
               {renderReviewContent(review.content)}
 
               <ReviewReactions
+                novelSlug={novelSlug}
                 reviewId={review.id}
                 reactions={review.reactions}
                 currentUserReaction={review.current_user_reaction}
@@ -284,7 +268,10 @@ const Reviews: React.FC<ReviewsProps> = ({ novelSlug }) => {
           <PageNav
             page={currentPage}
             totalPages={totalPages}
-            onChange={(page) => void loadReviews(page)}
+            onChange={(page) => {
+              setActionError(null);
+              setPageState({ novelSlug, page });
+            }}
             size="large"
             sx={{ mt: 3 }}
           />

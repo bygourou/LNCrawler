@@ -3,8 +3,9 @@ import { Box, IconButton } from '@mui/material';
 import type { SxProps } from '@mui/material';
 import BookmarkIcon from '@mui/icons-material/Bookmark';
 import BookmarkBorderIcon from '@mui/icons-material/BookmarkBorder';
-import { usersBookmarksNovelsAddCreate, usersBookmarksNovelsRemoveDestroy } from '../../generated/api/endpoints/users/users';
+import { useUsersBookmarksNovelsAddCreate, useUsersBookmarksNovelsRemoveDestroy } from '../../generated/api/endpoints/users/users';
 import { useAuth } from '@context/AuthContext';
+import { invalidateBookmarkQueries } from './bookmarkQueries';
 
 interface BookmarkButtonProps {
   isBookmarked: boolean;
@@ -18,29 +19,36 @@ const BookmarkButton: React.FC<BookmarkButtonProps> = ({
   customSx = {}
 }) => {
   const { isAuthenticated } = useAuth();
+  // The icon follows the last confirmed toggle, so it does not flip back while the lists refetch.
   const [isBookmarked, setIsBookmarked] = useState<boolean>(initialIsBookmarked);
-  const [bookmarkLoading, setBookmarkLoading] = useState(false);
+  const onSuccess = (bookmarked: boolean) => {
+    setIsBookmarked(bookmarked);
+    invalidateBookmarkQueries(slug);
+  };
+  const addBookmark = useUsersBookmarksNovelsAddCreate({
+    mutation: {
+      onSuccess: () => onSuccess(true),
+      onError: (error) => console.error('Error toggling bookmark:', error),
+    },
+  });
+  const removeBookmark = useUsersBookmarksNovelsRemoveDestroy({
+    mutation: {
+      onSuccess: () => onSuccess(false),
+      onError: (error) => console.error('Error toggling bookmark:', error),
+    },
+  });
+  const bookmarkLoading = addBookmark.isPending || removeBookmark.isPending;
 
-  const handleBookmarkClick = async (e: React.MouseEvent) => {
+  const handleBookmarkClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     e.preventDefault();
 
     if (!isAuthenticated || bookmarkLoading) return;
 
-    try {
-      setBookmarkLoading(true);
-
-      if (isBookmarked) {
-        await usersBookmarksNovelsRemoveDestroy(slug);
-        setIsBookmarked(false);
-      } else {
-        await usersBookmarksNovelsAddCreate(slug);
-        setIsBookmarked(true);
-      }
-    } catch (error) {
-      console.error('Error toggling bookmark:', error);
-    } finally {
-      setBookmarkLoading(false);
+    if (isBookmarked) {
+      removeBookmark.mutate({ novelSlug: slug });
+    } else {
+      addBookmark.mutate({ novelSlug: slug });
     }
   };
 
@@ -50,7 +58,7 @@ const BookmarkButton: React.FC<BookmarkButtonProps> = ({
     <Box sx={customSx}>
       <IconButton
         size="small"
-        onClick={(e) => void handleBookmarkClick(e)}
+        onClick={handleBookmarkClick}
         sx={{
           bgcolor: 'rgba(0, 0, 0, 0.6)',
           color: 'white',

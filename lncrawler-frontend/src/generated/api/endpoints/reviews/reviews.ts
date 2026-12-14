@@ -4,6 +4,16 @@
  * LNCrawler API
  * OpenAPI spec version: 1.0.0
  */
+import {
+  useMutation
+} from '@tanstack/react-query';
+import type {
+  MutationFunction,
+  QueryClient,
+  UseMutationOptions,
+  UseMutationResult
+} from '@tanstack/react-query';
+
 import type {
   Reaction,
   ReactionCreateRequest,
@@ -19,6 +29,12 @@ import type {
   CallOptions,
   ResponseOf
 } from '../runtime';
+
+import { orvalMutator } from '../../../../services/orvalMutator';
+
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
 
 
 export type reviewsUpdateResponse = ResponseOf<{ 200: ReviewDetail }>;
@@ -44,7 +60,56 @@ export const reviewsUpdate = (reviewId: string,
     ...(options !== undefined ? { options } : {}),
   });
 
-export type reviewsDestroyResponse = ResponseOf<{ 204: void }>;
+
+
+
+
+export const getReviewsUpdateMutationKey = () => ['reviewsUpdate'] as const;
+
+export const getReviewsUpdateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewsUpdate>>, TError,ReviewsUpdateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof reviewsUpdate>>, TError,ReviewsUpdateMutationVariables, TContext> => {
+
+const mutationKey = getReviewsUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reviewsUpdate>>, ReviewsUpdateMutationVariables> = (props) => {
+          const {reviewId,data} = props ?? {};
+
+          return  reviewsUpdate(reviewId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReviewsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof reviewsUpdate>>>
+    export type ReviewsUpdateMutationBody = ReviewCreateRequest
+    export type ReviewsUpdateMutationError = unknown
+    export type ReviewsUpdateMutationVariables = {reviewId: string;data: ReviewCreateRequest}
+
+    /** Update or delete a specific review */
+export const useReviewsUpdate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewsUpdate>>, TError,ReviewsUpdateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reviewsUpdate>>,
+        TError,
+        ReviewsUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReviewsUpdateMutationOptions(options), queryClient);
+    }
+    export type reviewsDestroyResponse = ResponseOf<{ 204: void }>;
 
 export const getReviewsDestroyUrl = (reviewId: string,) => {
 
@@ -65,7 +130,56 @@ export const reviewsDestroy = (reviewId: string, options?: CallOptions) =>
     ...(options !== undefined ? { options } : {}),
   });
 
-export type reviewsReactionsAddCreateResponse = ResponseOf<{ 200: Reaction; 201: Reaction; 204: void }>;
+
+
+
+
+export const getReviewsDestroyMutationKey = () => ['reviewsDestroy'] as const;
+
+export const getReviewsDestroyMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewsDestroy>>, TError,ReviewsDestroyMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof reviewsDestroy>>, TError,ReviewsDestroyMutationVariables, TContext> => {
+
+const mutationKey = getReviewsDestroyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reviewsDestroy>>, ReviewsDestroyMutationVariables> = (props) => {
+          const {reviewId} = props ?? {};
+
+          return  reviewsDestroy(reviewId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReviewsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof reviewsDestroy>>>
+
+    export type ReviewsDestroyMutationError = unknown
+    export type ReviewsDestroyMutationVariables = {reviewId: string}
+
+    /** Update or delete a specific review */
+export const useReviewsDestroy = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewsDestroy>>, TError,ReviewsDestroyMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reviewsDestroy>>,
+        TError,
+        ReviewsDestroyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReviewsDestroyMutationOptions(options), queryClient);
+    }
+    export type reviewsReactionsAddCreateResponse = ResponseOf<{ 200: Reaction; 201: Reaction; 204: void }>;
 
 export const getReviewsReactionsAddCreateUrl = (reviewId: string,) => {
 
@@ -88,7 +202,56 @@ export const reviewsReactionsAddCreate = (reviewId: string,
     ...(options !== undefined ? { options } : {}),
   });
 
-export type reviewsReactionsRemoveDestroyResponse = ResponseOf<{ 204: void }>;
+
+
+
+
+export const getReviewsReactionsAddCreateMutationKey = () => ['reviewsReactionsAddCreate'] as const;
+
+export const getReviewsReactionsAddCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewsReactionsAddCreate>>, TError,ReviewsReactionsAddCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof reviewsReactionsAddCreate>>, TError,ReviewsReactionsAddCreateMutationVariables, TContext> => {
+
+const mutationKey = getReviewsReactionsAddCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reviewsReactionsAddCreate>>, ReviewsReactionsAddCreateMutationVariables> = (props) => {
+          const {reviewId,data} = props ?? {};
+
+          return  reviewsReactionsAddCreate(reviewId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReviewsReactionsAddCreateMutationResult = NonNullable<Awaited<ReturnType<typeof reviewsReactionsAddCreate>>>
+    export type ReviewsReactionsAddCreateMutationBody = ReactionCreateRequest
+    export type ReviewsReactionsAddCreateMutationError = unknown
+    export type ReviewsReactionsAddCreateMutationVariables = {reviewId: string;data: ReactionCreateRequest}
+
+    /** Add or update a reaction to a review */
+export const useReviewsReactionsAddCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewsReactionsAddCreate>>, TError,ReviewsReactionsAddCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reviewsReactionsAddCreate>>,
+        TError,
+        ReviewsReactionsAddCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReviewsReactionsAddCreateMutationOptions(options), queryClient);
+    }
+    export type reviewsReactionsRemoveDestroyResponse = ResponseOf<{ 204: void }>;
 
 export const getReviewsReactionsRemoveDestroyUrl = (reviewId: string,) => {
 
@@ -109,3 +272,52 @@ export const reviewsReactionsRemoveDestroy = (reviewId: string, options?: CallOp
     ...(options !== undefined ? { options } : {}),
   });
 
+
+
+
+
+export const getReviewsReactionsRemoveDestroyMutationKey = () => ['reviewsReactionsRemoveDestroy'] as const;
+
+export const getReviewsReactionsRemoveDestroyMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewsReactionsRemoveDestroy>>, TError,ReviewsReactionsRemoveDestroyMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof reviewsReactionsRemoveDestroy>>, TError,ReviewsReactionsRemoveDestroyMutationVariables, TContext> => {
+
+const mutationKey = getReviewsReactionsRemoveDestroyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reviewsReactionsRemoveDestroy>>, ReviewsReactionsRemoveDestroyMutationVariables> = (props) => {
+          const {reviewId} = props ?? {};
+
+          return  reviewsReactionsRemoveDestroy(reviewId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReviewsReactionsRemoveDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof reviewsReactionsRemoveDestroy>>>
+
+    export type ReviewsReactionsRemoveDestroyMutationError = unknown
+    export type ReviewsReactionsRemoveDestroyMutationVariables = {reviewId: string}
+
+    /** Remove a reaction from a review */
+export const useReviewsReactionsRemoveDestroy = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewsReactionsRemoveDestroy>>, TError,ReviewsReactionsRemoveDestroyMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reviewsReactionsRemoveDestroy>>,
+        TError,
+        ReviewsReactionsRemoveDestroyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReviewsReactionsRemoveDestroyMutationOptions(options), queryClient);
+    }

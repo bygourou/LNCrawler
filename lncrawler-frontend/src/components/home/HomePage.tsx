@@ -1,6 +1,5 @@
-import React, { useState, useEffect, useRef, use } from 'react';
-import { useLoaderData, useNavigation, useRevalidator } from 'react-router-dom';
-import type { AsyncData, HomeLoaderData } from '../../router/loaders';
+import React, { useState } from 'react';
+import { useNovelsHomeRetrieve } from '../../generated/api/endpoints/novels/novels';
 import {
   Container,
   Typography,
@@ -38,17 +37,14 @@ const HomePage: React.FC = () => {
   const { t } = useTranslation();
   const { contentLanguages, languageFilterEnabled } = useLanguage();
   const { isAuthenticated } = useAuth();
-  
-  const { data: homeDataPromise } = useLoaderData<AsyncData<HomeLoaderData>>();
-  const loaderData = use(homeDataPromise);
-  const navigation = useNavigation();
-  const revalidator = useRevalidator();
 
-  const homeData = loaderData.ok ? loaderData.data : null;
-  const error = loaderData.ok ? null : t('home.loadFailed');
-  // Cold load and navigation are covered by the route's HydrateFallback/Suspense
-  // skeleton; this only spins on a language-change revalidation.
-  const loading = navigation.state === 'loading' || revalidator.state === 'loading';
+  // The route's loader prefetches this query. A language change is a new key, so it reloads.
+  const languages = languageFilterEnabled ? contentLanguages : [];
+  const home = useNovelsHomeRetrieve({ languages }, { query: { select: (response) => response.data } });
+  const homeData = home.data ?? null;
+  const error = home.isError ? t('home.loadFailed') : null;
+  // Skeletons show while the first load or a language change is pending.
+  const loading = home.isPending;
   // Recommendations render above the trending section when shown, so they take the first priority covers
   const recommendationsFirst = isAuthenticated && (homeData?.recommended_novels?.length ?? 0) > 0;
 
@@ -59,22 +55,13 @@ const HomePage: React.FC = () => {
     setRankingTab(newValue);
   };
 
-  // The loader reads the content languages from storage, so re-run it when the
-  // preferences change (LanguageContext mirrors them to storage synchronously).
-  const prefsKey = `${languageFilterEnabled}|${contentLanguages.join(',')}`;
-  const lastPrefsKey = useRef(prefsKey);
-  useEffect(() => {
-    if (lastPrefsKey.current === prefsKey) return;
-    lastPrefsKey.current = prefsKey;
-    void revalidator.revalidate();
-  }, [prefsKey, revalidator]);
 
   // Helper function for error display
   const renderErrorMessage = (message: string) => (
-    <Paper 
-      sx={{ 
-        p: 3, 
-        textAlign: 'center', 
+    <Paper
+      sx={{
+        p: 3,
+        textAlign: 'center',
         color: 'error.main',
         backgroundColor: 'error.light',
         borderRadius: 2
@@ -94,7 +81,7 @@ const HomePage: React.FC = () => {
       </Container>
     );
   }
-  
+
   return (
     <Container maxWidth="xl">
       <Box sx={{ my: 2 }}>
@@ -160,15 +147,15 @@ const HomePage: React.FC = () => {
           </Button>
         </Box>
         <Divider sx={{ mb: 3 }} />
-        
+
         {loading ? (
           <TrendingSkeletonGrid />
         ) : (
           <Grid container spacing={3}>
             {homeData?.trending_novels?.slice(0, 4).map((novel, index) => (
               <Grid size={{ xs: 6, sm: 3 }} key={novel.id}>
-                <TrendingNovelCard 
-                  novel={novel} 
+                <TrendingNovelCard
+                  novel={novel}
                   {...getNovelSourceLink(novel)}
                   rank={index + 1}
                   priority={!recommendationsFirst && index < 2}
@@ -192,15 +179,15 @@ const HomePage: React.FC = () => {
           </Button>
         </Box>
         <Divider sx={{ mb: 3 }} />
-        
+
         {loading ? (
           <BestOfAllTimeSkeletonGrid />
         ) : (
           <Grid container spacing={2}>
             {homeData?.top_novels?.slice(0, 12).map((novel, rank) => (
               <Grid size={{ xs: 4, sm: 3, md: 2, lg: 2 }} key={novel.id}>
-                <NovelItemCard 
-                  novel={novel} 
+                <NovelItemCard
+                  novel={novel}
                   {...getNovelSourceLink(novel)}
                   rank={rank + 1}
                 />
@@ -231,7 +218,7 @@ const HomePage: React.FC = () => {
             <Tab label={t('home.userRated')} id="tab-user-rated" aria-controls="tabpanel-user-rated" />
           </Tabs>
         </Box>
-        
+
         {/* Most Read Tab Panel */}
         <Box
           role="tabpanel"
@@ -318,10 +305,10 @@ const HomePage: React.FC = () => {
           </Typography>
         </Box>
         <Divider sx={{ mb: 3 }} />
-        
+
         <OverviewReviewsSection
           dense
-          reviews={homeData?.recent_reviews} 
+          reviews={homeData?.recent_reviews}
           isLoading={loading}
           maxItems={4}
         />
@@ -361,7 +348,7 @@ const HomePage: React.FC = () => {
           </Typography>
         </Box>
         <Divider sx={{ mb: 3 }} />
-        
+
         {loading ? (
           <RecentlyUpdatedSkeletonGrid count={6} />
         ) : (

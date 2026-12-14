@@ -11,7 +11,7 @@ import {
   Alert,
   CircularProgress
 } from '@mui/material';
-import { authResetPasswordCreate } from '../../generated/api/endpoints/auth/auth';
+import { useAuthResetPasswordCreate } from '../../generated/api/endpoints/auth/auth';
 import { apiErrorMessage, apiFieldErrors } from '@utils/apiError';
 
 const ResetPasswordPage: React.FC = () => {
@@ -22,7 +22,8 @@ const ResetPasswordPage: React.FC = () => {
 
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [loading, setLoading] = useState(false);
+  const resetPassword = useAuthResetPasswordCreate();
+  const loading = resetPassword.isPending;
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
@@ -46,14 +47,11 @@ const ResetPasswordPage: React.FC = () => {
       return;
     }
 
-    setLoading(true);
     setError(null);
 
     try {
-      await authResetPasswordCreate({
-        token,
-        new_password: newPassword,
-        new_password2: confirmPassword
+      await resetPassword.mutateAsync({
+        data: { token, new_password: newPassword, new_password2: confirmPassword },
       });
       setSuccess(true);
       setTimeout(() => {
@@ -61,8 +59,6 @@ const ResetPasswordPage: React.FC = () => {
       }, 3000);
     } catch (err) {
       setError(apiErrorMessage(err) || apiFieldErrors(err).new_password || t('auth.resetFailed'));
-    } finally {
-      setLoading(false);
     }
   };
 

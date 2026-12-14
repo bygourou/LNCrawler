@@ -357,7 +357,6 @@
   "chapterList": {
     "loadFailed": "Det gick inte att ladda kapitel. Försök igen senare.",
     "backToNovels": "Tillbaka till romaner",
-    "notFound": "Kapitel hittades inte",
     "chapters": "Kapitel",
     "backToSource": "Tillbaka till källan",
     "sourcePrefix": "Källa:",
@@ -370,9 +369,7 @@
     "noChapters": "Inga kapitel tillgängliga.",
     "dmcaNotice": "Detta verk har tagits bort efter en DMCA-begäran om nedtagning. Kapitel är inte längre tillgängliga.",
     "metaTitle": "Kapitellista - {novel} ({source}) | LNCrawler",
-    "metaLoadingTitle": "Laddar kapitel | LNCrawler",
     "metaDescription": "Bläddra bland alla {count} kapitel för {novel} från källan {source} på LNCrawler. Läs light novels online med en ren läsupplevelse.",
-    "metaLoadingDescription": "Laddar kapitellistan. Upptäck light novels på LNCrawler.",
     "keywords": "{novel}, {source}, kapitellista, alla kapitel, light novel-kapitel, web novel"
   },
   "gallery": {
@@ -599,6 +596,7 @@
     "shareText": "Kolla in denna läslista!",
     "linkCopied": "Länken kopierades till urklipp!",
     "notFound": "Läslistan hittades inte",
+    "loadFailed": "Det gick inte att läsa in läslistor. Försök igen senare.",
     "backToLists": "Tillbaka till läslistor",
     "novelsCount": "{count} romaner",
     "empty": "Denna läslista är tom",

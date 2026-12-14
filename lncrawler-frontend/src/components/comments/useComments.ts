@@ -1,15 +1,15 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useMemo } from 'react';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import type { Comment, CommentFormData } from '@models/comments_types';
-import { novelsChapterCommentsAddCreate, novelsCommentsAddCreate } from '../../generated/api/endpoints/novels/novels';
-import { toCommentThread } from './commentTree';
-import { commentsCache } from './comments';
-import type { CommentTarget, CommentsState } from './commentsCache';
-
-// The target the hook shows; `id` tells one from another
-interface Shown {
-  id: string;
-  target: CommentTarget;
-}
+import {
+  getNovelsChapterCommentsRetrieveInfiniteQueryOptions,
+  getNovelsCommentsRetrieveInfiniteQueryOptions,
+  useNovelsChapterCommentsAddCreate,
+  useNovelsCommentsAddCreate,
+} from '../../generated/api/endpoints/novels/novels';
+import { nextPageOf } from '@utils/nextPage';
+import { insertReply, replaceComment, toCommentThread } from './commentTree';
+import type { CommentTarget } from './comments';
 
 export interface CommentsView {
   roots: Comment[];
@@ -27,109 +27,86 @@ export interface CommentsView {
 }
 
 const NO_ROOTS: Comment[] = [];
+const COMMENTS_PAGE_SIZE = 20;
 
-// The id of a target: the sources of a chapter have their own, as they are asked for separately
-const shownId = (target: CommentTarget): string =>
-  JSON.stringify(
-    target.kind === 'chapter'
-      ? [target.novelSlug, target.sourceSlug, target.chapterNumber]
-      : [target.novelSlug],
+// The roots of a target, read page by page. Each source of a chapter has its own list, as the server asks per source.
+const commentsOptions = (target: CommentTarget) => {
+  const params = { page_size: COMMENTS_PAGE_SIZE };
+  return target.kind === 'chapter'
+    ? getNovelsChapterCommentsRetrieveInfiniteQueryOptions(target.novelSlug, target.sourceSlug, target.chapterNumber, params, {
+        query: { initialPageParam: 1, getNextPageParam: (last) => nextPageOf(last.data.next) },
+      })
+    : getNovelsCommentsRetrieveInfiniteQueryOptions(target.novelSlug, params, {
+        query: { initialPageParam: 1, getNextPageParam: (last) => nextPageOf(last.data.next) },
+      });
+};
+
+// Comments of a chapter or a novel: the query cache holds them, so a target already loaded shows at once
+export function useComments(target: CommentTarget): CommentsView {
+  const queryClient = useQueryClient();
+  const options = commentsOptions(target);
+  const key = options.queryKey;
+  const query = useInfiniteQuery(options);
+  const addChapterComment = useNovelsChapterCommentsAddCreate();
+  const addNovelComment = useNovelsCommentsAddCreate();
+
+  const roots = useMemo(
+    () => (query.data ? query.data.pages.flatMap((page) => page.data.results) : NO_ROOTS),
+    [query.data],
   );
 
-// Comments of a chapter or a novel. The state comes from the shared cache, so a target already loaded shows at once.
-export function useComments(target: CommentTarget | null): CommentsView {
-  const id = target ? shownId(target) : null;
-  const shown = useMemo<Shown | null>(
-    () => (target && id ? { id, target } : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the id stands for the target
-    [id],
-  );
-
-  // Bumped after a change in the cache, so the state is read again
-  const [, refresh] = useReducer((version: number) => version + 1, 0);
-  // The id of the target shown: a response for an older target is dropped
-  const activeId = useRef<string | null>(null);
-  // The target whose load failed
-  const [failed, setFailed] = useState<{ id: string; error: unknown } | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-
-  useEffect(() => {
-    activeId.current = shown?.id ?? null;
-  }, [shown]);
-
-  // Requests the comments of a target; a response for a target no longer shown is dropped
-  const loadComments = useCallback((next: Shown) => {
-    const { id: nextId, target: nextTarget } = next;
-    commentsCache.load(nextTarget).then(
-      () => {
-        if (activeId.current === nextId) refresh();
-      },
-      (error: unknown) => {
-        if (activeId.current === nextId) setFailed({ id: nextId, error });
+  // Applies a change to the roots of every loaded page; a target not in the cache is left alone
+  const changeRoots = (change: (roots: Comment[]) => Comment[]) => {
+    queryClient.setQueryData(key, (old) =>
+      old && {
+        ...old,
+        pages: old.pages.map((page) => ({ ...page, data: { ...page.data, results: change(page.data.results) } })),
       },
     );
-  }, []);
+  };
 
-  useEffect(() => {
-    if (shown) loadComments(shown);
-  }, [shown, loadComments]);
+  // Puts a new root comment first on the first page, unless it is already there
+  const addRoot = (comment: Comment) => {
+    queryClient.setQueryData(key, (old) => {
+      if (!old || old.pages.length === 0) return old;
+      const [first, ...rest] = old.pages;
+      const results = first.data.results.some((c) => c.id === comment.id)
+        ? first.data.results
+        : [comment, ...first.data.results];
+      return { ...old, pages: [{ ...first, data: { ...first.data, results } }, ...rest] };
+    });
+  };
 
-  // A new attempt starts without the failure of the last one
-  const retry = useCallback(() => {
-    if (!shown) return;
-    setFailed(null);
-    loadComments(shown);
-  }, [shown, loadComments]);
-
-  // Read on every render: the cache holds the state of the target shown, whatever was shown before
-  const state: CommentsState | null = shown ? commentsCache.peek(shown.target) ?? null : null;
-  // A failure only blocks the list while nothing is loaded for the target: a state that exists is shown
-  const error = state === null && shown && failed?.id === shown.id ? failed.error : null;
-
-  // Loads the next page of roots and appends it; a failure leaves the button to try again
-  const loadMore = useCallback(() => {
-    if (!shown || loadingMore) return;
-    if (!commentsCache.peek(shown.target)?.hasMore) return;
-    setLoadingMore(true);
-    commentsCache.loadMore(shown.target).then(
-      () => {
-        setLoadingMore(false);
-        if (activeId.current === shown.id) refresh();
-      },
-      () => setLoadingMore(false),
-    );
-  }, [shown, loadingMore]);
-
-  // Posts a root comment or a reply to the target; the cache takes the created comment without a reload
-  const post = useCallback(async (data: CommentFormData): Promise<Comment> => {
-    if (!shown) throw new Error('No comments target to post to');
-    const { id: postedId, target: postedTarget } = shown;
-    const { data: created } = postedTarget.kind === 'chapter'
-      ? await novelsChapterCommentsAddCreate(postedTarget.novelSlug, postedTarget.sourceSlug, postedTarget.chapterNumber, data)
-      : await novelsCommentsAddCreate(postedTarget.novelSlug, data);
+  // Posts a root comment or a reply to the target; the created comment goes into the cache without a reload
+  const post = async (data: CommentFormData): Promise<Comment> => {
+    const created =
+      target.kind === 'chapter'
+        ? (await addChapterComment.mutateAsync({
+            novelSlug: target.novelSlug,
+            sourceSlug: target.sourceSlug,
+            chapterNumber: target.chapterNumber,
+            data,
+          })).data
+        : (await addNovelComment.mutateAsync({ novelSlug: target.novelSlug, data })).data;
     const comment = toCommentThread(created);
-    if (data.parent_id) commentsCache.addReply(postedTarget, data.parent_id, comment);
-    else commentsCache.addRoot(postedTarget, comment);
-    if (activeId.current === postedId) refresh();
+    const parentId = data.parent_id;
+    if (parentId) changeRoots((roots) => insertReply(roots, parentId, comment));
+    else addRoot(comment);
     return comment;
-  }, [shown]);
-
-  // Puts an updated comment (vote, edit) in place, keeping the replies shown
-  const update = useCallback((comment: Comment) => {
-    if (!shown) return;
-    commentsCache.replace(shown.target, comment);
-    refresh();
-  }, [shown]);
+  };
 
   return {
-    roots: state?.roots ?? NO_ROOTS,
-    loading: shown !== null && state === null && error === null,
-    error,
-    retry,
-    hasMore: state?.hasMore ?? false,
-    loadingMore,
-    loadMore,
+    roots,
+    loading: query.isPending,
+    error: query.isError && !query.data ? query.error : null,
+    retry: () => void query.refetch(),
+    hasMore: query.hasNextPage,
+    loadingMore: query.isFetchingNextPage,
+    loadMore: () => {
+      if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
+    },
     post,
-    update,
+    // Puts an updated comment (vote, edit) in place, keeping the replies shown
+    update: (comment: Comment) => changeRoots((roots) => replaceComment(roots, comment)),
   };
 }

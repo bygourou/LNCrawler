@@ -4,6 +4,34 @@
  * LNCrawler API
  * OpenAPI spec version: 1.0.0
  */
+import {
+  queryOptions as queryOptionsBuilder,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useSuspenseQuery
+} from '@tanstack/react-query';
+import type {
+  DataTag,
+  DefinedInitialDataOptions,
+  DefinedUseInfiniteQueryResult,
+  DefinedUseQueryResult,
+  InfiniteData,
+  MutationFunction,
+  QueryClient,
+  QueryFunction,
+  QueryKey,
+  UndefinedInitialDataOptions,
+  UseInfiniteQueryOptions,
+  UseInfiniteQueryResult,
+  UseMutationOptions,
+  UseMutationResult,
+  UseQueryOptions,
+  UseQueryResult,
+  UseSuspenseQueryOptions,
+  UseSuspenseQueryResult
+} from '@tanstack/react-query';
+
 import type {
   LibraryFolder,
   LibraryFolderInputRequest,
@@ -48,6 +76,27 @@ import type {
   ResponseOf
 } from '../runtime';
 
+import { orvalMutator } from '../../../../services/orvalMutator';
+
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
+  const result = { queryKey } as T & { queryKey: K };
+  for (const key of Object.keys(query)) {
+    // The explicit queryKey always wins, matching the previous
+    // `{ ...query, queryKey }` spread where it was set last.
+    if (key === 'queryKey') continue;
+    Object.defineProperty(result, key, {
+      enumerable: true,
+      configurable: true,
+      get: () => (query as Record<string, unknown>)[key],
+    });
+  }
+  return result;
+};
 
 export type usersBookmarksNovelsRetrieveResponse = ResponseOf<{ 200: NovelLibraryLibraryExtrasPage }>;
 
@@ -70,6 +119,250 @@ export const usersBookmarksNovelsRetrieve = (params?: UsersBookmarksNovelsRetrie
     ...(options !== undefined ? { options } : {}),
   });
 
+
+
+
+
+export const getUsersBookmarksNovelsRetrieveInfiniteQueryKey = (params?: UsersBookmarksNovelsRetrieveParams,) => {
+    const queryKey = [
+    'infinite', `/users/bookmarks/novels/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, UsersBookmarksNovelsRetrieveParams['page']>, unknown>;
+    }
+
+export const getUsersBookmarksNovelsRetrieveQueryKey = (params?: UsersBookmarksNovelsRetrieveParams,) => {
+    const queryKey = [
+    `/users/bookmarks/novels/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, unknown>;
+    }
+
+
+export const getUsersBookmarksNovelsRetrieveInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, UsersBookmarksNovelsRetrieveParams['page']>, TError = unknown>(params?: UsersBookmarksNovelsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError, TData, QueryKey, UsersBookmarksNovelsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersBookmarksNovelsRetrieveInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, QueryKey, UsersBookmarksNovelsRetrieveParams['page']> = ({ signal, pageParam }) => usersBookmarksNovelsRetrieve({...params, 'page': pageParam ?? params?.['page']}, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError, TData, QueryKey, UsersBookmarksNovelsRetrieveParams['page']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, UsersBookmarksNovelsRetrieveParams['page']>, TError> }
+}
+
+export type UsersBookmarksNovelsRetrieveInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>>
+export type UsersBookmarksNovelsRetrieveInfiniteQueryError = unknown
+
+
+/**
+ * List the authenticated user's library (bookmarks) with folders, custom
+ * order, notes and the user's own ratings.
+ */
+export function useUsersBookmarksNovelsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, UsersBookmarksNovelsRetrieveParams['page']>, TError = unknown>(
+ params: undefined |  UsersBookmarksNovelsRetrieveParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError, TData, QueryKey, UsersBookmarksNovelsRetrieveParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, UsersBookmarksNovelsRetrieveParams['page']>, TError> }
+/**
+ * List the authenticated user's library (bookmarks) with folders, custom
+ * order, notes and the user's own ratings.
+ */
+export function useUsersBookmarksNovelsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, UsersBookmarksNovelsRetrieveParams['page']>, TError = unknown>(
+ params?: UsersBookmarksNovelsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError, TData, QueryKey, UsersBookmarksNovelsRetrieveParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, UsersBookmarksNovelsRetrieveParams['page']>, TError> }
+/**
+ * List the authenticated user's library (bookmarks) with folders, custom
+ * order, notes and the user's own ratings.
+ */
+export function useUsersBookmarksNovelsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, UsersBookmarksNovelsRetrieveParams['page']>, TError = unknown>(
+ params?: UsersBookmarksNovelsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError, TData, QueryKey, UsersBookmarksNovelsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, UsersBookmarksNovelsRetrieveParams['page']>, TError> }
+/**
+ * List the authenticated user's library (bookmarks) with folders, custom
+ * order, notes and the user's own ratings.
+ */
+export function useUsersBookmarksNovelsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, UsersBookmarksNovelsRetrieveParams['page']>, TError = unknown>(
+ params?: UsersBookmarksNovelsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError, TData, QueryKey, UsersBookmarksNovelsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, UsersBookmarksNovelsRetrieveParams['page']>, TError> } {
+
+  const queryOptions = getUsersBookmarksNovelsRetrieveInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, UsersBookmarksNovelsRetrieveParams['page']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUsersBookmarksNovelsRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError = unknown>(params?: UsersBookmarksNovelsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersBookmarksNovelsRetrieveQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>> = ({ signal }) => usersBookmarksNovelsRetrieve(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError> }
+}
+
+export type UsersBookmarksNovelsRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>>
+export type UsersBookmarksNovelsRetrieveQueryError = unknown
+
+
+/**
+ * List the authenticated user's library (bookmarks) with folders, custom
+ * order, notes and the user's own ratings.
+ */
+export function useUsersBookmarksNovelsRetrieve<TData = Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError = unknown>(
+ params: undefined |  UsersBookmarksNovelsRetrieveParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError> }
+/**
+ * List the authenticated user's library (bookmarks) with folders, custom
+ * order, notes and the user's own ratings.
+ */
+export function useUsersBookmarksNovelsRetrieve<TData = Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError = unknown>(
+ params?: UsersBookmarksNovelsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError> }
+/**
+ * List the authenticated user's library (bookmarks) with folders, custom
+ * order, notes and the user's own ratings.
+ */
+export function useUsersBookmarksNovelsRetrieve<TData = Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError = unknown>(
+ params?: UsersBookmarksNovelsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError> }
+/**
+ * List the authenticated user's library (bookmarks) with folders, custom
+ * order, notes and the user's own ratings.
+ */
+export function useUsersBookmarksNovelsRetrieve<TData = Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError = unknown>(
+ params?: UsersBookmarksNovelsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError> } {
+
+  const queryOptions = getUsersBookmarksNovelsRetrieveQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUsersBookmarksNovelsRetrieveSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError = unknown>(params?: UsersBookmarksNovelsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersBookmarksNovelsRetrieveQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>> = ({ signal }) => usersBookmarksNovelsRetrieve(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type UsersBookmarksNovelsRetrieveSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>>
+export type UsersBookmarksNovelsRetrieveSuspenseQueryError = unknown
+
+
+/**
+ * List the authenticated user's library (bookmarks) with folders, custom
+ * order, notes and the user's own ratings.
+ */
+export function useUsersBookmarksNovelsRetrieveSuspense<TData = Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError = unknown>(
+ params: undefined |  UsersBookmarksNovelsRetrieveParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError> }
+/**
+ * List the authenticated user's library (bookmarks) with folders, custom
+ * order, notes and the user's own ratings.
+ */
+export function useUsersBookmarksNovelsRetrieveSuspense<TData = Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError = unknown>(
+ params?: UsersBookmarksNovelsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError> }
+/**
+ * List the authenticated user's library (bookmarks) with folders, custom
+ * order, notes and the user's own ratings.
+ */
+export function useUsersBookmarksNovelsRetrieveSuspense<TData = Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError = unknown>(
+ params?: UsersBookmarksNovelsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError> }
+/**
+ * List the authenticated user's library (bookmarks) with folders, custom
+ * order, notes and the user's own ratings.
+ */
+export function useUsersBookmarksNovelsRetrieveSuspense<TData = Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError = unknown>(
+ params?: UsersBookmarksNovelsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError> } {
+
+  const queryOptions = getUsersBookmarksNovelsRetrieveSuspenseQueryOptions(params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersBookmarksNovelsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 export type usersBookmarksNovelsAddCreateResponse = ResponseOf<{ 200: NovelBookmark; 201: NovelBookmark }>;
 
 export const getUsersBookmarksNovelsAddCreateUrl = (novelSlug: string,) => {
@@ -90,7 +383,56 @@ export const usersBookmarksNovelsAddCreate = (novelSlug: string, options?: CallO
     ...(options !== undefined ? { options } : {}),
   });
 
-export type usersBookmarksNovelsRemoveDestroyResponse = ResponseOf<{ 204: void }>;
+
+
+
+
+export const getUsersBookmarksNovelsAddCreateMutationKey = () => ['usersBookmarksNovelsAddCreate'] as const;
+
+export const getUsersBookmarksNovelsAddCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersBookmarksNovelsAddCreate>>, TError,UsersBookmarksNovelsAddCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof usersBookmarksNovelsAddCreate>>, TError,UsersBookmarksNovelsAddCreateMutationVariables, TContext> => {
+
+const mutationKey = getUsersBookmarksNovelsAddCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof usersBookmarksNovelsAddCreate>>, UsersBookmarksNovelsAddCreateMutationVariables> = (props) => {
+          const {novelSlug} = props ?? {};
+
+          return  usersBookmarksNovelsAddCreate(novelSlug,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UsersBookmarksNovelsAddCreateMutationResult = NonNullable<Awaited<ReturnType<typeof usersBookmarksNovelsAddCreate>>>
+
+    export type UsersBookmarksNovelsAddCreateMutationError = unknown
+    export type UsersBookmarksNovelsAddCreateMutationVariables = {novelSlug: string}
+
+    /** Bookmark a novel for the authenticated user. */
+export const useUsersBookmarksNovelsAddCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersBookmarksNovelsAddCreate>>, TError,UsersBookmarksNovelsAddCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof usersBookmarksNovelsAddCreate>>,
+        TError,
+        UsersBookmarksNovelsAddCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUsersBookmarksNovelsAddCreateMutationOptions(options), queryClient);
+    }
+    export type usersBookmarksNovelsRemoveDestroyResponse = ResponseOf<{ 204: void }>;
 
 export const getUsersBookmarksNovelsRemoveDestroyUrl = (novelSlug: string,) => {
 
@@ -111,7 +453,56 @@ export const usersBookmarksNovelsRemoveDestroy = (novelSlug: string, options?: C
     ...(options !== undefined ? { options } : {}),
   });
 
-export type usersLibraryFoldersListResponse = ResponseOf<{ 200: LibraryFolder[] }>;
+
+
+
+
+export const getUsersBookmarksNovelsRemoveDestroyMutationKey = () => ['usersBookmarksNovelsRemoveDestroy'] as const;
+
+export const getUsersBookmarksNovelsRemoveDestroyMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersBookmarksNovelsRemoveDestroy>>, TError,UsersBookmarksNovelsRemoveDestroyMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof usersBookmarksNovelsRemoveDestroy>>, TError,UsersBookmarksNovelsRemoveDestroyMutationVariables, TContext> => {
+
+const mutationKey = getUsersBookmarksNovelsRemoveDestroyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof usersBookmarksNovelsRemoveDestroy>>, UsersBookmarksNovelsRemoveDestroyMutationVariables> = (props) => {
+          const {novelSlug} = props ?? {};
+
+          return  usersBookmarksNovelsRemoveDestroy(novelSlug,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UsersBookmarksNovelsRemoveDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof usersBookmarksNovelsRemoveDestroy>>>
+
+    export type UsersBookmarksNovelsRemoveDestroyMutationError = unknown
+    export type UsersBookmarksNovelsRemoveDestroyMutationVariables = {novelSlug: string}
+
+    /** Remove a novel bookmark for the authenticated user. */
+export const useUsersBookmarksNovelsRemoveDestroy = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersBookmarksNovelsRemoveDestroy>>, TError,UsersBookmarksNovelsRemoveDestroyMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof usersBookmarksNovelsRemoveDestroy>>,
+        TError,
+        UsersBookmarksNovelsRemoveDestroyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUsersBookmarksNovelsRemoveDestroyMutationOptions(options), queryClient);
+    }
+    export type usersLibraryFoldersListResponse = ResponseOf<{ 200: LibraryFolder[] }>;
 
 export const getUsersLibraryFoldersListUrl = () => {
 
@@ -130,6 +521,140 @@ export const usersLibraryFoldersList = ( options?: CallOptions) =>
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getUsersLibraryFoldersListQueryKey = () => {
+    const queryKey = [
+    `/users/library/folders/`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof usersLibraryFoldersList>>, unknown>;
+    }
+
+
+export const getUsersLibraryFoldersListQueryOptions = <TData = Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersLibraryFoldersListQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersLibraryFoldersList>>> = ({ signal }) => usersLibraryFoldersList({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError> }
+}
+
+export type UsersLibraryFoldersListQueryResult = NonNullable<Awaited<ReturnType<typeof usersLibraryFoldersList>>>
+export type UsersLibraryFoldersListQueryError = unknown
+
+
+/** List or create the authenticated user's library folders. */
+export function useUsersLibraryFoldersList<TData = Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersLibraryFoldersList>>,
+          TError,
+          Awaited<ReturnType<typeof usersLibraryFoldersList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError> }
+/** List or create the authenticated user's library folders. */
+export function useUsersLibraryFoldersList<TData = Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersLibraryFoldersList>>,
+          TError,
+          Awaited<ReturnType<typeof usersLibraryFoldersList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError> }
+/** List or create the authenticated user's library folders. */
+export function useUsersLibraryFoldersList<TData = Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError> }
+/** List or create the authenticated user's library folders. */
+export function useUsersLibraryFoldersList<TData = Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError> } {
+
+  const queryOptions = getUsersLibraryFoldersListQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUsersLibraryFoldersListSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError = unknown>( options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersLibraryFoldersListQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersLibraryFoldersList>>> = ({ signal }) => usersLibraryFoldersList({ signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type UsersLibraryFoldersListSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof usersLibraryFoldersList>>>
+export type UsersLibraryFoldersListSuspenseQueryError = unknown
+
+
+/** List or create the authenticated user's library folders. */
+export function useUsersLibraryFoldersListSuspense<TData = Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError = unknown>(
+  options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError> }
+/** List or create the authenticated user's library folders. */
+export function useUsersLibraryFoldersListSuspense<TData = Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError = unknown>(
+  options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError> }
+/** List or create the authenticated user's library folders. */
+export function useUsersLibraryFoldersListSuspense<TData = Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError = unknown>(
+  options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError> }
+/** List or create the authenticated user's library folders. */
+export function useUsersLibraryFoldersListSuspense<TData = Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError = unknown>(
+  options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError> } {
+
+  const queryOptions = getUsersLibraryFoldersListSuspenseQueryOptions(options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersLibraryFoldersList>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type usersLibraryFoldersCreateResponse = ResponseOf<{ 201: LibraryFolder }>;
 
@@ -153,7 +678,56 @@ export const usersLibraryFoldersCreate = (libraryFolderInputRequest: LibraryFold
     ...(options !== undefined ? { options } : {}),
   });
 
-export type usersLibraryFoldersUpdateResponse = ResponseOf<{ 200: LibraryFolder }>;
+
+
+
+
+export const getUsersLibraryFoldersCreateMutationKey = () => ['usersLibraryFoldersCreate'] as const;
+
+export const getUsersLibraryFoldersCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersLibraryFoldersCreate>>, TError,UsersLibraryFoldersCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof usersLibraryFoldersCreate>>, TError,UsersLibraryFoldersCreateMutationVariables, TContext> => {
+
+const mutationKey = getUsersLibraryFoldersCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof usersLibraryFoldersCreate>>, UsersLibraryFoldersCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  usersLibraryFoldersCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UsersLibraryFoldersCreateMutationResult = NonNullable<Awaited<ReturnType<typeof usersLibraryFoldersCreate>>>
+    export type UsersLibraryFoldersCreateMutationBody = LibraryFolderInputRequest
+    export type UsersLibraryFoldersCreateMutationError = unknown
+    export type UsersLibraryFoldersCreateMutationVariables = {data: LibraryFolderInputRequest}
+
+    /** List or create the authenticated user's library folders. */
+export const useUsersLibraryFoldersCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersLibraryFoldersCreate>>, TError,UsersLibraryFoldersCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof usersLibraryFoldersCreate>>,
+        TError,
+        UsersLibraryFoldersCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUsersLibraryFoldersCreateMutationOptions(options), queryClient);
+    }
+    export type usersLibraryFoldersUpdateResponse = ResponseOf<{ 200: LibraryFolder }>;
 
 export const getUsersLibraryFoldersUpdateUrl = (folderId: string,) => {
 
@@ -176,7 +750,56 @@ export const usersLibraryFoldersUpdate = (folderId: string,
     ...(options !== undefined ? { options } : {}),
   });
 
-export type usersLibraryFoldersDestroyResponse = ResponseOf<{ 204: void }>;
+
+
+
+
+export const getUsersLibraryFoldersUpdateMutationKey = () => ['usersLibraryFoldersUpdate'] as const;
+
+export const getUsersLibraryFoldersUpdateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersLibraryFoldersUpdate>>, TError,UsersLibraryFoldersUpdateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof usersLibraryFoldersUpdate>>, TError,UsersLibraryFoldersUpdateMutationVariables, TContext> => {
+
+const mutationKey = getUsersLibraryFoldersUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof usersLibraryFoldersUpdate>>, UsersLibraryFoldersUpdateMutationVariables> = (props) => {
+          const {folderId,data} = props ?? {};
+
+          return  usersLibraryFoldersUpdate(folderId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UsersLibraryFoldersUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof usersLibraryFoldersUpdate>>>
+    export type UsersLibraryFoldersUpdateMutationBody = LibraryFolderInputRequest
+    export type UsersLibraryFoldersUpdateMutationError = unknown
+    export type UsersLibraryFoldersUpdateMutationVariables = {folderId: string;data: LibraryFolderInputRequest}
+
+    /** Rename or delete one of the authenticated user's library folders. */
+export const useUsersLibraryFoldersUpdate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersLibraryFoldersUpdate>>, TError,UsersLibraryFoldersUpdateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof usersLibraryFoldersUpdate>>,
+        TError,
+        UsersLibraryFoldersUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUsersLibraryFoldersUpdateMutationOptions(options), queryClient);
+    }
+    export type usersLibraryFoldersDestroyResponse = ResponseOf<{ 204: void }>;
 
 export const getUsersLibraryFoldersDestroyUrl = (folderId: string,) => {
 
@@ -197,7 +820,56 @@ export const usersLibraryFoldersDestroy = (folderId: string, options?: CallOptio
     ...(options !== undefined ? { options } : {}),
   });
 
-export type usersLibraryItemsUpdateResponse = ResponseOf<{ 200: NovelBookmark }>;
+
+
+
+
+export const getUsersLibraryFoldersDestroyMutationKey = () => ['usersLibraryFoldersDestroy'] as const;
+
+export const getUsersLibraryFoldersDestroyMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersLibraryFoldersDestroy>>, TError,UsersLibraryFoldersDestroyMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof usersLibraryFoldersDestroy>>, TError,UsersLibraryFoldersDestroyMutationVariables, TContext> => {
+
+const mutationKey = getUsersLibraryFoldersDestroyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof usersLibraryFoldersDestroy>>, UsersLibraryFoldersDestroyMutationVariables> = (props) => {
+          const {folderId} = props ?? {};
+
+          return  usersLibraryFoldersDestroy(folderId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UsersLibraryFoldersDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof usersLibraryFoldersDestroy>>>
+
+    export type UsersLibraryFoldersDestroyMutationError = unknown
+    export type UsersLibraryFoldersDestroyMutationVariables = {folderId: string}
+
+    /** Rename or delete one of the authenticated user's library folders. */
+export const useUsersLibraryFoldersDestroy = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersLibraryFoldersDestroy>>, TError,UsersLibraryFoldersDestroyMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof usersLibraryFoldersDestroy>>,
+        TError,
+        UsersLibraryFoldersDestroyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUsersLibraryFoldersDestroyMutationOptions(options), queryClient);
+    }
+    export type usersLibraryItemsUpdateResponse = ResponseOf<{ 200: NovelBookmark }>;
 
 export const getUsersLibraryItemsUpdateUrl = (bookmarkId: string,) => {
 
@@ -220,7 +892,56 @@ export const usersLibraryItemsUpdate = (bookmarkId: string,
     ...(options !== undefined ? { options } : {}),
   });
 
-export type usersLibraryItemsPartialUpdateResponse = ResponseOf<{ 200: NovelBookmark }>;
+
+
+
+
+export const getUsersLibraryItemsUpdateMutationKey = () => ['usersLibraryItemsUpdate'] as const;
+
+export const getUsersLibraryItemsUpdateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersLibraryItemsUpdate>>, TError,UsersLibraryItemsUpdateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof usersLibraryItemsUpdate>>, TError,UsersLibraryItemsUpdateMutationVariables, TContext> => {
+
+const mutationKey = getUsersLibraryItemsUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof usersLibraryItemsUpdate>>, UsersLibraryItemsUpdateMutationVariables> = (props) => {
+          const {bookmarkId,data} = props ?? {};
+
+          return  usersLibraryItemsUpdate(bookmarkId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UsersLibraryItemsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof usersLibraryItemsUpdate>>>
+    export type UsersLibraryItemsUpdateMutationBody = UpdateLibraryItemInputRequest | undefined
+    export type UsersLibraryItemsUpdateMutationError = unknown
+    export type UsersLibraryItemsUpdateMutationVariables = {bookmarkId: string;data?: UpdateLibraryItemInputRequest}
+
+    /** Update the note and/or folder of one of the user's library items. */
+export const useUsersLibraryItemsUpdate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersLibraryItemsUpdate>>, TError,UsersLibraryItemsUpdateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof usersLibraryItemsUpdate>>,
+        TError,
+        UsersLibraryItemsUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUsersLibraryItemsUpdateMutationOptions(options), queryClient);
+    }
+    export type usersLibraryItemsPartialUpdateResponse = ResponseOf<{ 200: NovelBookmark }>;
 
 export const getUsersLibraryItemsPartialUpdateUrl = (bookmarkId: string,) => {
 
@@ -243,7 +964,56 @@ export const usersLibraryItemsPartialUpdate = (bookmarkId: string,
     ...(options !== undefined ? { options } : {}),
   });
 
-export type usersLibraryReorderCreateResponse = ResponseOf<{ 204: void }>;
+
+
+
+
+export const getUsersLibraryItemsPartialUpdateMutationKey = () => ['usersLibraryItemsPartialUpdate'] as const;
+
+export const getUsersLibraryItemsPartialUpdateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersLibraryItemsPartialUpdate>>, TError,UsersLibraryItemsPartialUpdateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof usersLibraryItemsPartialUpdate>>, TError,UsersLibraryItemsPartialUpdateMutationVariables, TContext> => {
+
+const mutationKey = getUsersLibraryItemsPartialUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof usersLibraryItemsPartialUpdate>>, UsersLibraryItemsPartialUpdateMutationVariables> = (props) => {
+          const {bookmarkId,data} = props ?? {};
+
+          return  usersLibraryItemsPartialUpdate(bookmarkId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UsersLibraryItemsPartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof usersLibraryItemsPartialUpdate>>>
+    export type UsersLibraryItemsPartialUpdateMutationBody = PatchedUpdateLibraryItemInputRequest | undefined
+    export type UsersLibraryItemsPartialUpdateMutationError = unknown
+    export type UsersLibraryItemsPartialUpdateMutationVariables = {bookmarkId: string;data?: PatchedUpdateLibraryItemInputRequest}
+
+    /** Update the note and/or folder of one of the user's library items. */
+export const useUsersLibraryItemsPartialUpdate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersLibraryItemsPartialUpdate>>, TError,UsersLibraryItemsPartialUpdateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof usersLibraryItemsPartialUpdate>>,
+        TError,
+        UsersLibraryItemsPartialUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUsersLibraryItemsPartialUpdateMutationOptions(options), queryClient);
+    }
+    export type usersLibraryReorderCreateResponse = ResponseOf<{ 204: void }>;
 
 export const getUsersLibraryReorderCreateUrl = () => {
 
@@ -266,7 +1036,56 @@ export const usersLibraryReorderCreate = (reorderLibraryItemInputRequest: Reorde
     ...(options !== undefined ? { options } : {}),
   });
 
-export type usersProfileRetrieveResponse = ResponseOf<{ 200: UserPublic }>;
+
+
+
+
+export const getUsersLibraryReorderCreateMutationKey = () => ['usersLibraryReorderCreate'] as const;
+
+export const getUsersLibraryReorderCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersLibraryReorderCreate>>, TError,UsersLibraryReorderCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof usersLibraryReorderCreate>>, TError,UsersLibraryReorderCreateMutationVariables, TContext> => {
+
+const mutationKey = getUsersLibraryReorderCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof usersLibraryReorderCreate>>, UsersLibraryReorderCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  usersLibraryReorderCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UsersLibraryReorderCreateMutationResult = NonNullable<Awaited<ReturnType<typeof usersLibraryReorderCreate>>>
+    export type UsersLibraryReorderCreateMutationBody = ReorderLibraryItemInputRequest[]
+    export type UsersLibraryReorderCreateMutationError = unknown
+    export type UsersLibraryReorderCreateMutationVariables = {data: ReorderLibraryItemInputRequest[]}
+
+    /** Persist a global custom order for the user's library items. */
+export const useUsersLibraryReorderCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersLibraryReorderCreate>>, TError,UsersLibraryReorderCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof usersLibraryReorderCreate>>,
+        TError,
+        UsersLibraryReorderCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUsersLibraryReorderCreateMutationOptions(options), queryClient);
+    }
+    export type usersProfileRetrieveResponse = ResponseOf<{ 200: UserPublic }>;
 
 export const getUsersProfileRetrieveUrl = (username: string,) => {
 
@@ -287,6 +1106,164 @@ export const usersProfileRetrieve = (username: string, options?: CallOptions) =>
     ...(options !== undefined ? { options } : {}),
   });
 
+
+
+
+
+export const getUsersProfileRetrieveQueryKey = (username: string,) => {
+    const queryKey = [
+    `/users/profile/${username}/`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof usersProfileRetrieve>>, unknown>;
+    }
+
+
+export const getUsersProfileRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof usersProfileRetrieve>>, TError = unknown>(username: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersProfileRetrieveQueryKey(username);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersProfileRetrieve>>> = ({ signal }) => usersProfileRetrieve(username, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: username !== null && username !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof usersProfileRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileRetrieve>>, TError> }
+}
+
+export type UsersProfileRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof usersProfileRetrieve>>>
+export type UsersProfileRetrieveQueryError = unknown
+
+
+/**
+ * Public profile header for a user (bio, banner, socials, pinned novels,
+ * plus stats/genres/recent reads when visibility allows).
+ */
+export function useUsersProfileRetrieve<TData = Awaited<ReturnType<typeof usersProfileRetrieve>>, TError = unknown>(
+ username: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersProfileRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersProfileRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileRetrieve>>, TError> }
+/**
+ * Public profile header for a user (bio, banner, socials, pinned novels,
+ * plus stats/genres/recent reads when visibility allows).
+ */
+export function useUsersProfileRetrieve<TData = Awaited<ReturnType<typeof usersProfileRetrieve>>, TError = unknown>(
+ username: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersProfileRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersProfileRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileRetrieve>>, TError> }
+/**
+ * Public profile header for a user (bio, banner, socials, pinned novels,
+ * plus stats/genres/recent reads when visibility allows).
+ */
+export function useUsersProfileRetrieve<TData = Awaited<ReturnType<typeof usersProfileRetrieve>>, TError = unknown>(
+ username: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileRetrieve>>, TError> }
+/**
+ * Public profile header for a user (bio, banner, socials, pinned novels,
+ * plus stats/genres/recent reads when visibility allows).
+ */
+export function useUsersProfileRetrieve<TData = Awaited<ReturnType<typeof usersProfileRetrieve>>, TError = unknown>(
+ username: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileRetrieve>>, TError> } {
+
+  const queryOptions = getUsersProfileRetrieveQueryOptions(username,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUsersProfileRetrieveSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof usersProfileRetrieve>>, TError = unknown>(username: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersProfileRetrieveQueryKey(username);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersProfileRetrieve>>> = ({ signal }) => usersProfileRetrieve(username, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileRetrieve>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type UsersProfileRetrieveSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof usersProfileRetrieve>>>
+export type UsersProfileRetrieveSuspenseQueryError = unknown
+
+
+/**
+ * Public profile header for a user (bio, banner, socials, pinned novels,
+ * plus stats/genres/recent reads when visibility allows).
+ */
+export function useUsersProfileRetrieveSuspense<TData = Awaited<ReturnType<typeof usersProfileRetrieve>>, TError = unknown>(
+ username: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileRetrieve>>, TError> }
+/**
+ * Public profile header for a user (bio, banner, socials, pinned novels,
+ * plus stats/genres/recent reads when visibility allows).
+ */
+export function useUsersProfileRetrieveSuspense<TData = Awaited<ReturnType<typeof usersProfileRetrieve>>, TError = unknown>(
+ username: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileRetrieve>>, TError> }
+/**
+ * Public profile header for a user (bio, banner, socials, pinned novels,
+ * plus stats/genres/recent reads when visibility allows).
+ */
+export function useUsersProfileRetrieveSuspense<TData = Awaited<ReturnType<typeof usersProfileRetrieve>>, TError = unknown>(
+ username: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileRetrieve>>, TError> }
+/**
+ * Public profile header for a user (bio, banner, socials, pinned novels,
+ * plus stats/genres/recent reads when visibility allows).
+ */
+export function useUsersProfileRetrieveSuspense<TData = Awaited<ReturnType<typeof usersProfileRetrieve>>, TError = unknown>(
+ username: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileRetrieve>>, TError> } {
+
+  const queryOptions = getUsersProfileRetrieveSuspenseQueryOptions(username,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 export type usersProfileCommentsRetrieveResponse = ResponseOf<{ 200: ProfileCommentProfilePage }>;
 
 export const getUsersProfileCommentsRetrieveUrl = (username: string,
@@ -305,6 +1282,219 @@ export const usersProfileCommentsRetrieve = (username: string,
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getUsersProfileCommentsRetrieveInfiniteQueryKey = (username: string,
+    params?: UsersProfileCommentsRetrieveParams,) => {
+    const queryKey = [
+    'infinite', `/users/profile/${username}/comments/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, UsersProfileCommentsRetrieveParams['page']>, unknown>;
+    }
+
+export const getUsersProfileCommentsRetrieveQueryKey = (username: string,
+    params?: UsersProfileCommentsRetrieveParams,) => {
+    const queryKey = [
+    `/users/profile/${username}/comments/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, unknown>;
+    }
+
+
+export const getUsersProfileCommentsRetrieveInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, UsersProfileCommentsRetrieveParams['page']>, TError = unknown>(username: string,
+    params?: UsersProfileCommentsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError, TData, QueryKey, UsersProfileCommentsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersProfileCommentsRetrieveInfiniteQueryKey(username,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, QueryKey, UsersProfileCommentsRetrieveParams['page']> = ({ signal, pageParam }) => usersProfileCommentsRetrieve(username,{...params, 'page': pageParam ?? params?.['page']}, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: username !== null && username !== undefined, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError, TData, QueryKey, UsersProfileCommentsRetrieveParams['page']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, UsersProfileCommentsRetrieveParams['page']>, TError> }
+}
+
+export type UsersProfileCommentsRetrieveInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>>
+export type UsersProfileCommentsRetrieveInfiniteQueryError = unknown
+
+
+export function useUsersProfileCommentsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, UsersProfileCommentsRetrieveParams['page']>, TError = unknown>(
+ username: string,
+    params: undefined |  UsersProfileCommentsRetrieveParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError, TData, QueryKey, UsersProfileCommentsRetrieveParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, UsersProfileCommentsRetrieveParams['page']>, TError> }
+export function useUsersProfileCommentsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, UsersProfileCommentsRetrieveParams['page']>, TError = unknown>(
+ username: string,
+    params?: UsersProfileCommentsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError, TData, QueryKey, UsersProfileCommentsRetrieveParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, UsersProfileCommentsRetrieveParams['page']>, TError> }
+export function useUsersProfileCommentsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, UsersProfileCommentsRetrieveParams['page']>, TError = unknown>(
+ username: string,
+    params?: UsersProfileCommentsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError, TData, QueryKey, UsersProfileCommentsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, UsersProfileCommentsRetrieveParams['page']>, TError> }
+export function useUsersProfileCommentsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, UsersProfileCommentsRetrieveParams['page']>, TError = unknown>(
+ username: string,
+    params?: UsersProfileCommentsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError, TData, QueryKey, UsersProfileCommentsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, UsersProfileCommentsRetrieveParams['page']>, TError> } {
+
+  const queryOptions = getUsersProfileCommentsRetrieveInfiniteQueryOptions(username,params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, UsersProfileCommentsRetrieveParams['page']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUsersProfileCommentsRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError = unknown>(username: string,
+    params?: UsersProfileCommentsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersProfileCommentsRetrieveQueryKey(username,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>> = ({ signal }) => usersProfileCommentsRetrieve(username,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: username !== null && username !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError> }
+}
+
+export type UsersProfileCommentsRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>>
+export type UsersProfileCommentsRetrieveQueryError = unknown
+
+
+export function useUsersProfileCommentsRetrieve<TData = Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError = unknown>(
+ username: string,
+    params: undefined |  UsersProfileCommentsRetrieveParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError> }
+export function useUsersProfileCommentsRetrieve<TData = Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileCommentsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError> }
+export function useUsersProfileCommentsRetrieve<TData = Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileCommentsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError> }
+export function useUsersProfileCommentsRetrieve<TData = Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileCommentsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError> } {
+
+  const queryOptions = getUsersProfileCommentsRetrieveQueryOptions(username,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUsersProfileCommentsRetrieveSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError = unknown>(username: string,
+    params?: UsersProfileCommentsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersProfileCommentsRetrieveQueryKey(username,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>> = ({ signal }) => usersProfileCommentsRetrieve(username,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type UsersProfileCommentsRetrieveSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>>
+export type UsersProfileCommentsRetrieveSuspenseQueryError = unknown
+
+
+export function useUsersProfileCommentsRetrieveSuspense<TData = Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError = unknown>(
+ username: string,
+    params: undefined |  UsersProfileCommentsRetrieveParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError> }
+export function useUsersProfileCommentsRetrieveSuspense<TData = Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileCommentsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError> }
+export function useUsersProfileCommentsRetrieveSuspense<TData = Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileCommentsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError> }
+export function useUsersProfileCommentsRetrieveSuspense<TData = Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileCommentsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError> } {
+
+  const queryOptions = getUsersProfileCommentsRetrieveSuspenseQueryOptions(username,params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileCommentsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type usersProfileFriendsRetrieveResponse = ResponseOf<{ 200: UserCompactPage }>;
 
@@ -325,6 +1515,219 @@ export const usersProfileFriendsRetrieve = (username: string,
     ...(options !== undefined ? { options } : {}),
   });
 
+
+
+
+
+export const getUsersProfileFriendsRetrieveInfiniteQueryKey = (username: string,
+    params?: UsersProfileFriendsRetrieveParams,) => {
+    const queryKey = [
+    'infinite', `/users/profile/${username}/friends/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, UsersProfileFriendsRetrieveParams['page']>, unknown>;
+    }
+
+export const getUsersProfileFriendsRetrieveQueryKey = (username: string,
+    params?: UsersProfileFriendsRetrieveParams,) => {
+    const queryKey = [
+    `/users/profile/${username}/friends/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, unknown>;
+    }
+
+
+export const getUsersProfileFriendsRetrieveInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, UsersProfileFriendsRetrieveParams['page']>, TError = unknown>(username: string,
+    params?: UsersProfileFriendsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError, TData, QueryKey, UsersProfileFriendsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersProfileFriendsRetrieveInfiniteQueryKey(username,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, QueryKey, UsersProfileFriendsRetrieveParams['page']> = ({ signal, pageParam }) => usersProfileFriendsRetrieve(username,{...params, 'page': pageParam ?? params?.['page']}, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: username !== null && username !== undefined, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError, TData, QueryKey, UsersProfileFriendsRetrieveParams['page']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, UsersProfileFriendsRetrieveParams['page']>, TError> }
+}
+
+export type UsersProfileFriendsRetrieveInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>>
+export type UsersProfileFriendsRetrieveInfiniteQueryError = unknown
+
+
+export function useUsersProfileFriendsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, UsersProfileFriendsRetrieveParams['page']>, TError = unknown>(
+ username: string,
+    params: undefined |  UsersProfileFriendsRetrieveParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError, TData, QueryKey, UsersProfileFriendsRetrieveParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, UsersProfileFriendsRetrieveParams['page']>, TError> }
+export function useUsersProfileFriendsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, UsersProfileFriendsRetrieveParams['page']>, TError = unknown>(
+ username: string,
+    params?: UsersProfileFriendsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError, TData, QueryKey, UsersProfileFriendsRetrieveParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, UsersProfileFriendsRetrieveParams['page']>, TError> }
+export function useUsersProfileFriendsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, UsersProfileFriendsRetrieveParams['page']>, TError = unknown>(
+ username: string,
+    params?: UsersProfileFriendsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError, TData, QueryKey, UsersProfileFriendsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, UsersProfileFriendsRetrieveParams['page']>, TError> }
+export function useUsersProfileFriendsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, UsersProfileFriendsRetrieveParams['page']>, TError = unknown>(
+ username: string,
+    params?: UsersProfileFriendsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError, TData, QueryKey, UsersProfileFriendsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, UsersProfileFriendsRetrieveParams['page']>, TError> } {
+
+  const queryOptions = getUsersProfileFriendsRetrieveInfiniteQueryOptions(username,params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, UsersProfileFriendsRetrieveParams['page']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUsersProfileFriendsRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError = unknown>(username: string,
+    params?: UsersProfileFriendsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersProfileFriendsRetrieveQueryKey(username,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>> = ({ signal }) => usersProfileFriendsRetrieve(username,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: username !== null && username !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError> }
+}
+
+export type UsersProfileFriendsRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>>
+export type UsersProfileFriendsRetrieveQueryError = unknown
+
+
+export function useUsersProfileFriendsRetrieve<TData = Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError = unknown>(
+ username: string,
+    params: undefined |  UsersProfileFriendsRetrieveParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError> }
+export function useUsersProfileFriendsRetrieve<TData = Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileFriendsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError> }
+export function useUsersProfileFriendsRetrieve<TData = Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileFriendsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError> }
+export function useUsersProfileFriendsRetrieve<TData = Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileFriendsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError> } {
+
+  const queryOptions = getUsersProfileFriendsRetrieveQueryOptions(username,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUsersProfileFriendsRetrieveSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError = unknown>(username: string,
+    params?: UsersProfileFriendsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersProfileFriendsRetrieveQueryKey(username,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>> = ({ signal }) => usersProfileFriendsRetrieve(username,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type UsersProfileFriendsRetrieveSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>>
+export type UsersProfileFriendsRetrieveSuspenseQueryError = unknown
+
+
+export function useUsersProfileFriendsRetrieveSuspense<TData = Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError = unknown>(
+ username: string,
+    params: undefined |  UsersProfileFriendsRetrieveParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError> }
+export function useUsersProfileFriendsRetrieveSuspense<TData = Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileFriendsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError> }
+export function useUsersProfileFriendsRetrieveSuspense<TData = Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileFriendsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError> }
+export function useUsersProfileFriendsRetrieveSuspense<TData = Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileFriendsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError> } {
+
+  const queryOptions = getUsersProfileFriendsRetrieveSuspenseQueryOptions(username,params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileFriendsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 export type usersProfileLibraryRetrieveResponse = ResponseOf<{ 200: NovelLibraryLibraryExtrasPage }>;
 
 export const getUsersProfileLibraryRetrieveUrl = (username: string,
@@ -343,6 +1746,219 @@ export const usersProfileLibraryRetrieve = (username: string,
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getUsersProfileLibraryRetrieveInfiniteQueryKey = (username: string,
+    params?: UsersProfileLibraryRetrieveParams,) => {
+    const queryKey = [
+    'infinite', `/users/profile/${username}/library/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, UsersProfileLibraryRetrieveParams['page']>, unknown>;
+    }
+
+export const getUsersProfileLibraryRetrieveQueryKey = (username: string,
+    params?: UsersProfileLibraryRetrieveParams,) => {
+    const queryKey = [
+    `/users/profile/${username}/library/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, unknown>;
+    }
+
+
+export const getUsersProfileLibraryRetrieveInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, UsersProfileLibraryRetrieveParams['page']>, TError = unknown>(username: string,
+    params?: UsersProfileLibraryRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError, TData, QueryKey, UsersProfileLibraryRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersProfileLibraryRetrieveInfiniteQueryKey(username,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, QueryKey, UsersProfileLibraryRetrieveParams['page']> = ({ signal, pageParam }) => usersProfileLibraryRetrieve(username,{...params, 'page': pageParam ?? params?.['page']}, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: username !== null && username !== undefined, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError, TData, QueryKey, UsersProfileLibraryRetrieveParams['page']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, UsersProfileLibraryRetrieveParams['page']>, TError> }
+}
+
+export type UsersProfileLibraryRetrieveInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>>
+export type UsersProfileLibraryRetrieveInfiniteQueryError = unknown
+
+
+export function useUsersProfileLibraryRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, UsersProfileLibraryRetrieveParams['page']>, TError = unknown>(
+ username: string,
+    params: undefined |  UsersProfileLibraryRetrieveParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError, TData, QueryKey, UsersProfileLibraryRetrieveParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, UsersProfileLibraryRetrieveParams['page']>, TError> }
+export function useUsersProfileLibraryRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, UsersProfileLibraryRetrieveParams['page']>, TError = unknown>(
+ username: string,
+    params?: UsersProfileLibraryRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError, TData, QueryKey, UsersProfileLibraryRetrieveParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, UsersProfileLibraryRetrieveParams['page']>, TError> }
+export function useUsersProfileLibraryRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, UsersProfileLibraryRetrieveParams['page']>, TError = unknown>(
+ username: string,
+    params?: UsersProfileLibraryRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError, TData, QueryKey, UsersProfileLibraryRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, UsersProfileLibraryRetrieveParams['page']>, TError> }
+export function useUsersProfileLibraryRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, UsersProfileLibraryRetrieveParams['page']>, TError = unknown>(
+ username: string,
+    params?: UsersProfileLibraryRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError, TData, QueryKey, UsersProfileLibraryRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, UsersProfileLibraryRetrieveParams['page']>, TError> } {
+
+  const queryOptions = getUsersProfileLibraryRetrieveInfiniteQueryOptions(username,params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, UsersProfileLibraryRetrieveParams['page']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUsersProfileLibraryRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError = unknown>(username: string,
+    params?: UsersProfileLibraryRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersProfileLibraryRetrieveQueryKey(username,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>> = ({ signal }) => usersProfileLibraryRetrieve(username,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: username !== null && username !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError> }
+}
+
+export type UsersProfileLibraryRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>>
+export type UsersProfileLibraryRetrieveQueryError = unknown
+
+
+export function useUsersProfileLibraryRetrieve<TData = Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError = unknown>(
+ username: string,
+    params: undefined |  UsersProfileLibraryRetrieveParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError> }
+export function useUsersProfileLibraryRetrieve<TData = Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileLibraryRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError> }
+export function useUsersProfileLibraryRetrieve<TData = Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileLibraryRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError> }
+export function useUsersProfileLibraryRetrieve<TData = Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileLibraryRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError> } {
+
+  const queryOptions = getUsersProfileLibraryRetrieveQueryOptions(username,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUsersProfileLibraryRetrieveSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError = unknown>(username: string,
+    params?: UsersProfileLibraryRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersProfileLibraryRetrieveQueryKey(username,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>> = ({ signal }) => usersProfileLibraryRetrieve(username,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type UsersProfileLibraryRetrieveSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>>
+export type UsersProfileLibraryRetrieveSuspenseQueryError = unknown
+
+
+export function useUsersProfileLibraryRetrieveSuspense<TData = Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError = unknown>(
+ username: string,
+    params: undefined |  UsersProfileLibraryRetrieveParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError> }
+export function useUsersProfileLibraryRetrieveSuspense<TData = Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileLibraryRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError> }
+export function useUsersProfileLibraryRetrieveSuspense<TData = Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileLibraryRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError> }
+export function useUsersProfileLibraryRetrieveSuspense<TData = Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileLibraryRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError> } {
+
+  const queryOptions = getUsersProfileLibraryRetrieveSuspenseQueryOptions(username,params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileLibraryRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type usersProfileReadingListsRetrieveResponse = ResponseOf<{ 200: ReadingListCardPage }>;
 
@@ -363,6 +1979,219 @@ export const usersProfileReadingListsRetrieve = (username: string,
     ...(options !== undefined ? { options } : {}),
   });
 
+
+
+
+
+export const getUsersProfileReadingListsRetrieveInfiniteQueryKey = (username: string,
+    params?: UsersProfileReadingListsRetrieveParams,) => {
+    const queryKey = [
+    'infinite', `/users/profile/${username}/reading-lists/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, UsersProfileReadingListsRetrieveParams['page']>, unknown>;
+    }
+
+export const getUsersProfileReadingListsRetrieveQueryKey = (username: string,
+    params?: UsersProfileReadingListsRetrieveParams,) => {
+    const queryKey = [
+    `/users/profile/${username}/reading-lists/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, unknown>;
+    }
+
+
+export const getUsersProfileReadingListsRetrieveInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, UsersProfileReadingListsRetrieveParams['page']>, TError = unknown>(username: string,
+    params?: UsersProfileReadingListsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError, TData, QueryKey, UsersProfileReadingListsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersProfileReadingListsRetrieveInfiniteQueryKey(username,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, QueryKey, UsersProfileReadingListsRetrieveParams['page']> = ({ signal, pageParam }) => usersProfileReadingListsRetrieve(username,{...params, 'page': pageParam ?? params?.['page']}, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: username !== null && username !== undefined, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError, TData, QueryKey, UsersProfileReadingListsRetrieveParams['page']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, UsersProfileReadingListsRetrieveParams['page']>, TError> }
+}
+
+export type UsersProfileReadingListsRetrieveInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>>
+export type UsersProfileReadingListsRetrieveInfiniteQueryError = unknown
+
+
+export function useUsersProfileReadingListsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, UsersProfileReadingListsRetrieveParams['page']>, TError = unknown>(
+ username: string,
+    params: undefined |  UsersProfileReadingListsRetrieveParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError, TData, QueryKey, UsersProfileReadingListsRetrieveParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, UsersProfileReadingListsRetrieveParams['page']>, TError> }
+export function useUsersProfileReadingListsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, UsersProfileReadingListsRetrieveParams['page']>, TError = unknown>(
+ username: string,
+    params?: UsersProfileReadingListsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError, TData, QueryKey, UsersProfileReadingListsRetrieveParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, UsersProfileReadingListsRetrieveParams['page']>, TError> }
+export function useUsersProfileReadingListsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, UsersProfileReadingListsRetrieveParams['page']>, TError = unknown>(
+ username: string,
+    params?: UsersProfileReadingListsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError, TData, QueryKey, UsersProfileReadingListsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, UsersProfileReadingListsRetrieveParams['page']>, TError> }
+export function useUsersProfileReadingListsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, UsersProfileReadingListsRetrieveParams['page']>, TError = unknown>(
+ username: string,
+    params?: UsersProfileReadingListsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError, TData, QueryKey, UsersProfileReadingListsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, UsersProfileReadingListsRetrieveParams['page']>, TError> } {
+
+  const queryOptions = getUsersProfileReadingListsRetrieveInfiniteQueryOptions(username,params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, UsersProfileReadingListsRetrieveParams['page']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUsersProfileReadingListsRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError = unknown>(username: string,
+    params?: UsersProfileReadingListsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersProfileReadingListsRetrieveQueryKey(username,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>> = ({ signal }) => usersProfileReadingListsRetrieve(username,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: username !== null && username !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError> }
+}
+
+export type UsersProfileReadingListsRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>>
+export type UsersProfileReadingListsRetrieveQueryError = unknown
+
+
+export function useUsersProfileReadingListsRetrieve<TData = Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError = unknown>(
+ username: string,
+    params: undefined |  UsersProfileReadingListsRetrieveParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError> }
+export function useUsersProfileReadingListsRetrieve<TData = Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileReadingListsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError> }
+export function useUsersProfileReadingListsRetrieve<TData = Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileReadingListsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError> }
+export function useUsersProfileReadingListsRetrieve<TData = Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileReadingListsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError> } {
+
+  const queryOptions = getUsersProfileReadingListsRetrieveQueryOptions(username,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUsersProfileReadingListsRetrieveSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError = unknown>(username: string,
+    params?: UsersProfileReadingListsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersProfileReadingListsRetrieveQueryKey(username,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>> = ({ signal }) => usersProfileReadingListsRetrieve(username,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type UsersProfileReadingListsRetrieveSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>>
+export type UsersProfileReadingListsRetrieveSuspenseQueryError = unknown
+
+
+export function useUsersProfileReadingListsRetrieveSuspense<TData = Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError = unknown>(
+ username: string,
+    params: undefined |  UsersProfileReadingListsRetrieveParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError> }
+export function useUsersProfileReadingListsRetrieveSuspense<TData = Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileReadingListsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError> }
+export function useUsersProfileReadingListsRetrieveSuspense<TData = Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileReadingListsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError> }
+export function useUsersProfileReadingListsRetrieveSuspense<TData = Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileReadingListsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError> } {
+
+  const queryOptions = getUsersProfileReadingListsRetrieveSuspenseQueryOptions(username,params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileReadingListsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 export type usersProfileReviewsRetrieveResponse = ResponseOf<{ 200: ReviewDetailPage }>;
 
 export const getUsersProfileReviewsRetrieveUrl = (username: string,
@@ -381,6 +2210,219 @@ export const usersProfileReviewsRetrieve = (username: string,
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getUsersProfileReviewsRetrieveInfiniteQueryKey = (username: string,
+    params?: UsersProfileReviewsRetrieveParams,) => {
+    const queryKey = [
+    'infinite', `/users/profile/${username}/reviews/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, UsersProfileReviewsRetrieveParams['page']>, unknown>;
+    }
+
+export const getUsersProfileReviewsRetrieveQueryKey = (username: string,
+    params?: UsersProfileReviewsRetrieveParams,) => {
+    const queryKey = [
+    `/users/profile/${username}/reviews/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, unknown>;
+    }
+
+
+export const getUsersProfileReviewsRetrieveInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, UsersProfileReviewsRetrieveParams['page']>, TError = unknown>(username: string,
+    params?: UsersProfileReviewsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError, TData, QueryKey, UsersProfileReviewsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersProfileReviewsRetrieveInfiniteQueryKey(username,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, QueryKey, UsersProfileReviewsRetrieveParams['page']> = ({ signal, pageParam }) => usersProfileReviewsRetrieve(username,{...params, 'page': pageParam ?? params?.['page']}, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: username !== null && username !== undefined, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError, TData, QueryKey, UsersProfileReviewsRetrieveParams['page']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, UsersProfileReviewsRetrieveParams['page']>, TError> }
+}
+
+export type UsersProfileReviewsRetrieveInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>>
+export type UsersProfileReviewsRetrieveInfiniteQueryError = unknown
+
+
+export function useUsersProfileReviewsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, UsersProfileReviewsRetrieveParams['page']>, TError = unknown>(
+ username: string,
+    params: undefined |  UsersProfileReviewsRetrieveParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError, TData, QueryKey, UsersProfileReviewsRetrieveParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, UsersProfileReviewsRetrieveParams['page']>, TError> }
+export function useUsersProfileReviewsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, UsersProfileReviewsRetrieveParams['page']>, TError = unknown>(
+ username: string,
+    params?: UsersProfileReviewsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError, TData, QueryKey, UsersProfileReviewsRetrieveParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, UsersProfileReviewsRetrieveParams['page']>, TError> }
+export function useUsersProfileReviewsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, UsersProfileReviewsRetrieveParams['page']>, TError = unknown>(
+ username: string,
+    params?: UsersProfileReviewsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError, TData, QueryKey, UsersProfileReviewsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, UsersProfileReviewsRetrieveParams['page']>, TError> }
+export function useUsersProfileReviewsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, UsersProfileReviewsRetrieveParams['page']>, TError = unknown>(
+ username: string,
+    params?: UsersProfileReviewsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError, TData, QueryKey, UsersProfileReviewsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, UsersProfileReviewsRetrieveParams['page']>, TError> } {
+
+  const queryOptions = getUsersProfileReviewsRetrieveInfiniteQueryOptions(username,params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, UsersProfileReviewsRetrieveParams['page']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUsersProfileReviewsRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError = unknown>(username: string,
+    params?: UsersProfileReviewsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersProfileReviewsRetrieveQueryKey(username,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>> = ({ signal }) => usersProfileReviewsRetrieve(username,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: username !== null && username !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError> }
+}
+
+export type UsersProfileReviewsRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>>
+export type UsersProfileReviewsRetrieveQueryError = unknown
+
+
+export function useUsersProfileReviewsRetrieve<TData = Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError = unknown>(
+ username: string,
+    params: undefined |  UsersProfileReviewsRetrieveParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError> }
+export function useUsersProfileReviewsRetrieve<TData = Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileReviewsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError> }
+export function useUsersProfileReviewsRetrieve<TData = Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileReviewsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError> }
+export function useUsersProfileReviewsRetrieve<TData = Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileReviewsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError> } {
+
+  const queryOptions = getUsersProfileReviewsRetrieveQueryOptions(username,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUsersProfileReviewsRetrieveSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError = unknown>(username: string,
+    params?: UsersProfileReviewsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersProfileReviewsRetrieveQueryKey(username,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>> = ({ signal }) => usersProfileReviewsRetrieve(username,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type UsersProfileReviewsRetrieveSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>>
+export type UsersProfileReviewsRetrieveSuspenseQueryError = unknown
+
+
+export function useUsersProfileReviewsRetrieveSuspense<TData = Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError = unknown>(
+ username: string,
+    params: undefined |  UsersProfileReviewsRetrieveParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError> }
+export function useUsersProfileReviewsRetrieveSuspense<TData = Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileReviewsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError> }
+export function useUsersProfileReviewsRetrieveSuspense<TData = Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileReviewsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError> }
+export function useUsersProfileReviewsRetrieveSuspense<TData = Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError = unknown>(
+ username: string,
+    params?: UsersProfileReviewsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError> } {
+
+  const queryOptions = getUsersProfileReviewsRetrieveSuspenseQueryOptions(username,params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersProfileReviewsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type usersProfilePinnedCreateResponse = ResponseOf<{ 200: ProfilePinnedNovel; 201: ProfilePinnedNovel }>;
 
@@ -402,7 +2444,56 @@ export const usersProfilePinnedCreate = (novelId: string, options?: CallOptions)
     ...(options !== undefined ? { options } : {}),
   });
 
-export type usersProfilePinnedDestroyResponse = ResponseOf<{ 204: void }>;
+
+
+
+
+export const getUsersProfilePinnedCreateMutationKey = () => ['usersProfilePinnedCreate'] as const;
+
+export const getUsersProfilePinnedCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersProfilePinnedCreate>>, TError,UsersProfilePinnedCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof usersProfilePinnedCreate>>, TError,UsersProfilePinnedCreateMutationVariables, TContext> => {
+
+const mutationKey = getUsersProfilePinnedCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof usersProfilePinnedCreate>>, UsersProfilePinnedCreateMutationVariables> = (props) => {
+          const {novelId} = props ?? {};
+
+          return  usersProfilePinnedCreate(novelId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UsersProfilePinnedCreateMutationResult = NonNullable<Awaited<ReturnType<typeof usersProfilePinnedCreate>>>
+
+    export type UsersProfilePinnedCreateMutationError = unknown
+    export type UsersProfilePinnedCreateMutationVariables = {novelId: string}
+
+    /** Pin or unpin a novel on the authenticated user's own profile. */
+export const useUsersProfilePinnedCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersProfilePinnedCreate>>, TError,UsersProfilePinnedCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof usersProfilePinnedCreate>>,
+        TError,
+        UsersProfilePinnedCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUsersProfilePinnedCreateMutationOptions(options), queryClient);
+    }
+    export type usersProfilePinnedDestroyResponse = ResponseOf<{ 204: void }>;
 
 export const getUsersProfilePinnedDestroyUrl = (novelId: string,) => {
 
@@ -423,7 +2514,56 @@ export const usersProfilePinnedDestroy = (novelId: string, options?: CallOptions
     ...(options !== undefined ? { options } : {}),
   });
 
-export type listReaderSettingsResponse = ResponseOf<{ 200: ReaderSettingsSlotSummary[] }>;
+
+
+
+
+export const getUsersProfilePinnedDestroyMutationKey = () => ['usersProfilePinnedDestroy'] as const;
+
+export const getUsersProfilePinnedDestroyMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersProfilePinnedDestroy>>, TError,UsersProfilePinnedDestroyMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof usersProfilePinnedDestroy>>, TError,UsersProfilePinnedDestroyMutationVariables, TContext> => {
+
+const mutationKey = getUsersProfilePinnedDestroyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof usersProfilePinnedDestroy>>, UsersProfilePinnedDestroyMutationVariables> = (props) => {
+          const {novelId} = props ?? {};
+
+          return  usersProfilePinnedDestroy(novelId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UsersProfilePinnedDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof usersProfilePinnedDestroy>>>
+
+    export type UsersProfilePinnedDestroyMutationError = unknown
+    export type UsersProfilePinnedDestroyMutationVariables = {novelId: string}
+
+    /** Pin or unpin a novel on the authenticated user's own profile. */
+export const useUsersProfilePinnedDestroy = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersProfilePinnedDestroy>>, TError,UsersProfilePinnedDestroyMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof usersProfilePinnedDestroy>>,
+        TError,
+        UsersProfilePinnedDestroyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUsersProfilePinnedDestroyMutationOptions(options), queryClient);
+    }
+    export type listReaderSettingsResponse = ResponseOf<{ 200: ReaderSettingsSlotSummary[] }>;
 
 export const getListReaderSettingsUrl = () => {
 
@@ -442,6 +2582,140 @@ export const listReaderSettings = ( options?: CallOptions) =>
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getListReaderSettingsQueryKey = () => {
+    const queryKey = [
+    `/users/reader-settings/`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listReaderSettings>>, unknown>;
+    }
+
+
+export const getListReaderSettingsQueryOptions = <TData = Awaited<ReturnType<typeof listReaderSettings>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReaderSettings>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListReaderSettingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listReaderSettings>>> = ({ signal }) => listReaderSettings({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listReaderSettings>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listReaderSettings>>, TError> }
+}
+
+export type ListReaderSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof listReaderSettings>>>
+export type ListReaderSettingsQueryError = unknown
+
+
+/** The device types the user has saved reader settings for, without the settings themselves. */
+export function useListReaderSettings<TData = Awaited<ReturnType<typeof listReaderSettings>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReaderSettings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReaderSettings>>,
+          TError,
+          Awaited<ReturnType<typeof listReaderSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listReaderSettings>>, TError> }
+/** The device types the user has saved reader settings for, without the settings themselves. */
+export function useListReaderSettings<TData = Awaited<ReturnType<typeof listReaderSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReaderSettings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReaderSettings>>,
+          TError,
+          Awaited<ReturnType<typeof listReaderSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listReaderSettings>>, TError> }
+/** The device types the user has saved reader settings for, without the settings themselves. */
+export function useListReaderSettings<TData = Awaited<ReturnType<typeof listReaderSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReaderSettings>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listReaderSettings>>, TError> }
+/** The device types the user has saved reader settings for, without the settings themselves. */
+export function useListReaderSettings<TData = Awaited<ReturnType<typeof listReaderSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReaderSettings>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listReaderSettings>>, TError> } {
+
+  const queryOptions = getListReaderSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listReaderSettings>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListReaderSettingsSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof listReaderSettings>>, TError = unknown>( options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof listReaderSettings>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListReaderSettingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listReaderSettings>>> = ({ signal }) => listReaderSettings({ signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof listReaderSettings>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listReaderSettings>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type ListReaderSettingsSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof listReaderSettings>>>
+export type ListReaderSettingsSuspenseQueryError = unknown
+
+
+/** The device types the user has saved reader settings for, without the settings themselves. */
+export function useListReaderSettingsSuspense<TData = Awaited<ReturnType<typeof listReaderSettings>>, TError = unknown>(
+  options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof listReaderSettings>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listReaderSettings>>, TError> }
+/** The device types the user has saved reader settings for, without the settings themselves. */
+export function useListReaderSettingsSuspense<TData = Awaited<ReturnType<typeof listReaderSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof listReaderSettings>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listReaderSettings>>, TError> }
+/** The device types the user has saved reader settings for, without the settings themselves. */
+export function useListReaderSettingsSuspense<TData = Awaited<ReturnType<typeof listReaderSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof listReaderSettings>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listReaderSettings>>, TError> }
+/** The device types the user has saved reader settings for, without the settings themselves. */
+export function useListReaderSettingsSuspense<TData = Awaited<ReturnType<typeof listReaderSettings>>, TError = unknown>(
+  options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof listReaderSettings>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listReaderSettings>>, TError> } {
+
+  const queryOptions = getListReaderSettingsSuspenseQueryOptions(options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listReaderSettings>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type getReaderSettingsSlotResponse = ResponseOf<{ 200: ReaderSettingsSlot }>;
 
@@ -465,6 +2739,180 @@ export const getReaderSettingsSlot = (slot: string, options?: CallOptions) =>
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getGetReaderSettingsSlotQueryKey = (slot: string,) => {
+    const queryKey = [
+    `/users/reader-settings/${slot}/`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getReaderSettingsSlot>>, unknown>;
+    }
+
+
+export const getGetReaderSettingsSlotQueryOptions = <TData = Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError = unknown>(slot: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReaderSettingsSlotQueryKey(slot);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReaderSettingsSlot>>> = ({ signal }) => getReaderSettingsSlot(slot, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: slot !== null && slot !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError> }
+}
+
+export type GetReaderSettingsSlotQueryResult = NonNullable<Awaited<ReturnType<typeof getReaderSettingsSlot>>>
+export type GetReaderSettingsSlotQueryError = unknown
+
+
+/**
+ * GET: the saved reader settings for one device type, or 404.
+ * PUT: saves them. The write must start from the current revision (`base_revision`),
+ * or from null when nothing is saved yet; otherwise 409 with the current copy,
+ * so a device can never overwrite settings it has not seen.
+ */
+export function useGetReaderSettingsSlot<TData = Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError = unknown>(
+ slot: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReaderSettingsSlot>>,
+          TError,
+          Awaited<ReturnType<typeof getReaderSettingsSlot>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError> }
+/**
+ * GET: the saved reader settings for one device type, or 404.
+ * PUT: saves them. The write must start from the current revision (`base_revision`),
+ * or from null when nothing is saved yet; otherwise 409 with the current copy,
+ * so a device can never overwrite settings it has not seen.
+ */
+export function useGetReaderSettingsSlot<TData = Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError = unknown>(
+ slot: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReaderSettingsSlot>>,
+          TError,
+          Awaited<ReturnType<typeof getReaderSettingsSlot>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError> }
+/**
+ * GET: the saved reader settings for one device type, or 404.
+ * PUT: saves them. The write must start from the current revision (`base_revision`),
+ * or from null when nothing is saved yet; otherwise 409 with the current copy,
+ * so a device can never overwrite settings it has not seen.
+ */
+export function useGetReaderSettingsSlot<TData = Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError = unknown>(
+ slot: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError> }
+/**
+ * GET: the saved reader settings for one device type, or 404.
+ * PUT: saves them. The write must start from the current revision (`base_revision`),
+ * or from null when nothing is saved yet; otherwise 409 with the current copy,
+ * so a device can never overwrite settings it has not seen.
+ */
+export function useGetReaderSettingsSlot<TData = Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError = unknown>(
+ slot: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError> } {
+
+  const queryOptions = getGetReaderSettingsSlotQueryOptions(slot,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetReaderSettingsSlotSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError = unknown>(slot: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReaderSettingsSlotQueryKey(slot);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReaderSettingsSlot>>> = ({ signal }) => getReaderSettingsSlot(slot, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type GetReaderSettingsSlotSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getReaderSettingsSlot>>>
+export type GetReaderSettingsSlotSuspenseQueryError = unknown
+
+
+/**
+ * GET: the saved reader settings for one device type, or 404.
+ * PUT: saves them. The write must start from the current revision (`base_revision`),
+ * or from null when nothing is saved yet; otherwise 409 with the current copy,
+ * so a device can never overwrite settings it has not seen.
+ */
+export function useGetReaderSettingsSlotSuspense<TData = Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError = unknown>(
+ slot: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError> }
+/**
+ * GET: the saved reader settings for one device type, or 404.
+ * PUT: saves them. The write must start from the current revision (`base_revision`),
+ * or from null when nothing is saved yet; otherwise 409 with the current copy,
+ * so a device can never overwrite settings it has not seen.
+ */
+export function useGetReaderSettingsSlotSuspense<TData = Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError = unknown>(
+ slot: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError> }
+/**
+ * GET: the saved reader settings for one device type, or 404.
+ * PUT: saves them. The write must start from the current revision (`base_revision`),
+ * or from null when nothing is saved yet; otherwise 409 with the current copy,
+ * so a device can never overwrite settings it has not seen.
+ */
+export function useGetReaderSettingsSlotSuspense<TData = Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError = unknown>(
+ slot: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError> }
+/**
+ * GET: the saved reader settings for one device type, or 404.
+ * PUT: saves them. The write must start from the current revision (`base_revision`),
+ * or from null when nothing is saved yet; otherwise 409 with the current copy,
+ * so a device can never overwrite settings it has not seen.
+ */
+export function useGetReaderSettingsSlotSuspense<TData = Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError = unknown>(
+ slot: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError> } {
+
+  const queryOptions = getGetReaderSettingsSlotSuspenseQueryOptions(slot,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReaderSettingsSlot>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type updateReaderSettingsSlotResponse = ResponseOf<{ 200: ReaderSettingsSlot }>;
 
@@ -492,7 +2940,61 @@ export const updateReaderSettingsSlot = (slot: string,
     ...(options !== undefined ? { options } : {}),
   });
 
-export type usersReadingHistoryRetrieveResponse = ResponseOf<{ 200: ReadingHistoryListItemCardPage }>;
+
+
+
+
+export const getUpdateReaderSettingsSlotMutationKey = () => ['updateReaderSettingsSlot'] as const;
+
+export const getUpdateReaderSettingsSlotMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateReaderSettingsSlot>>, TError,UpdateReaderSettingsSlotMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateReaderSettingsSlot>>, TError,UpdateReaderSettingsSlotMutationVariables, TContext> => {
+
+const mutationKey = getUpdateReaderSettingsSlotMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateReaderSettingsSlot>>, UpdateReaderSettingsSlotMutationVariables> = (props) => {
+          const {slot,data} = props ?? {};
+
+          return  updateReaderSettingsSlot(slot,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateReaderSettingsSlotMutationResult = NonNullable<Awaited<ReturnType<typeof updateReaderSettingsSlot>>>
+    export type UpdateReaderSettingsSlotMutationBody = ReaderSettingsWriteRequest
+    export type UpdateReaderSettingsSlotMutationError = unknown
+    export type UpdateReaderSettingsSlotMutationVariables = {slot: string;data: ReaderSettingsWriteRequest}
+
+    /**
+ * GET: the saved reader settings for one device type, or 404.
+ * PUT: saves them. The write must start from the current revision (`base_revision`),
+ * or from null when nothing is saved yet; otherwise 409 with the current copy,
+ * so a device can never overwrite settings it has not seen.
+ */
+export const useUpdateReaderSettingsSlot = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateReaderSettingsSlot>>, TError,UpdateReaderSettingsSlotMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateReaderSettingsSlot>>,
+        TError,
+        UpdateReaderSettingsSlotMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateReaderSettingsSlotMutationOptions(options), queryClient);
+    }
+    export type usersReadingHistoryRetrieveResponse = ResponseOf<{ 200: ReadingHistoryListItemCardPage }>;
 
 export const getUsersReadingHistoryRetrieveUrl = (params?: UsersReadingHistoryRetrieveParams,) => {
 
@@ -512,6 +3014,250 @@ export const usersReadingHistoryRetrieve = (params?: UsersReadingHistoryRetrieve
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getUsersReadingHistoryRetrieveInfiniteQueryKey = (params?: UsersReadingHistoryRetrieveParams,) => {
+    const queryKey = [
+    'infinite', `/users/reading-history/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, UsersReadingHistoryRetrieveParams['page']>, unknown>;
+    }
+
+export const getUsersReadingHistoryRetrieveQueryKey = (params?: UsersReadingHistoryRetrieveParams,) => {
+    const queryKey = [
+    `/users/reading-history/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, unknown>;
+    }
+
+
+export const getUsersReadingHistoryRetrieveInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, UsersReadingHistoryRetrieveParams['page']>, TError = unknown>(params?: UsersReadingHistoryRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError, TData, QueryKey, UsersReadingHistoryRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersReadingHistoryRetrieveInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, QueryKey, UsersReadingHistoryRetrieveParams['page']> = ({ signal, pageParam }) => usersReadingHistoryRetrieve({...params, 'page': pageParam ?? params?.['page']}, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError, TData, QueryKey, UsersReadingHistoryRetrieveParams['page']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, UsersReadingHistoryRetrieveParams['page']>, TError> }
+}
+
+export type UsersReadingHistoryRetrieveInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>>
+export type UsersReadingHistoryRetrieveInfiniteQueryError = unknown
+
+
+/**
+ * The authenticated user's reading history, newest first. Any ``?kind=`` value is ignored.
+ * An item is a novel card with ``kind`` and ``at`` (last read).
+ */
+export function useUsersReadingHistoryRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, UsersReadingHistoryRetrieveParams['page']>, TError = unknown>(
+ params: undefined |  UsersReadingHistoryRetrieveParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError, TData, QueryKey, UsersReadingHistoryRetrieveParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, UsersReadingHistoryRetrieveParams['page']>, TError> }
+/**
+ * The authenticated user's reading history, newest first. Any ``?kind=`` value is ignored.
+ * An item is a novel card with ``kind`` and ``at`` (last read).
+ */
+export function useUsersReadingHistoryRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, UsersReadingHistoryRetrieveParams['page']>, TError = unknown>(
+ params?: UsersReadingHistoryRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError, TData, QueryKey, UsersReadingHistoryRetrieveParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, UsersReadingHistoryRetrieveParams['page']>, TError> }
+/**
+ * The authenticated user's reading history, newest first. Any ``?kind=`` value is ignored.
+ * An item is a novel card with ``kind`` and ``at`` (last read).
+ */
+export function useUsersReadingHistoryRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, UsersReadingHistoryRetrieveParams['page']>, TError = unknown>(
+ params?: UsersReadingHistoryRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError, TData, QueryKey, UsersReadingHistoryRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, UsersReadingHistoryRetrieveParams['page']>, TError> }
+/**
+ * The authenticated user's reading history, newest first. Any ``?kind=`` value is ignored.
+ * An item is a novel card with ``kind`` and ``at`` (last read).
+ */
+export function useUsersReadingHistoryRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, UsersReadingHistoryRetrieveParams['page']>, TError = unknown>(
+ params?: UsersReadingHistoryRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError, TData, QueryKey, UsersReadingHistoryRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, UsersReadingHistoryRetrieveParams['page']>, TError> } {
+
+  const queryOptions = getUsersReadingHistoryRetrieveInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, UsersReadingHistoryRetrieveParams['page']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUsersReadingHistoryRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError = unknown>(params?: UsersReadingHistoryRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersReadingHistoryRetrieveQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>> = ({ signal }) => usersReadingHistoryRetrieve(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError> }
+}
+
+export type UsersReadingHistoryRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>>
+export type UsersReadingHistoryRetrieveQueryError = unknown
+
+
+/**
+ * The authenticated user's reading history, newest first. Any ``?kind=`` value is ignored.
+ * An item is a novel card with ``kind`` and ``at`` (last read).
+ */
+export function useUsersReadingHistoryRetrieve<TData = Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError = unknown>(
+ params: undefined |  UsersReadingHistoryRetrieveParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError> }
+/**
+ * The authenticated user's reading history, newest first. Any ``?kind=`` value is ignored.
+ * An item is a novel card with ``kind`` and ``at`` (last read).
+ */
+export function useUsersReadingHistoryRetrieve<TData = Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError = unknown>(
+ params?: UsersReadingHistoryRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError> }
+/**
+ * The authenticated user's reading history, newest first. Any ``?kind=`` value is ignored.
+ * An item is a novel card with ``kind`` and ``at`` (last read).
+ */
+export function useUsersReadingHistoryRetrieve<TData = Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError = unknown>(
+ params?: UsersReadingHistoryRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError> }
+/**
+ * The authenticated user's reading history, newest first. Any ``?kind=`` value is ignored.
+ * An item is a novel card with ``kind`` and ``at`` (last read).
+ */
+export function useUsersReadingHistoryRetrieve<TData = Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError = unknown>(
+ params?: UsersReadingHistoryRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError> } {
+
+  const queryOptions = getUsersReadingHistoryRetrieveQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUsersReadingHistoryRetrieveSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError = unknown>(params?: UsersReadingHistoryRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersReadingHistoryRetrieveQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>> = ({ signal }) => usersReadingHistoryRetrieve(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type UsersReadingHistoryRetrieveSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>>
+export type UsersReadingHistoryRetrieveSuspenseQueryError = unknown
+
+
+/**
+ * The authenticated user's reading history, newest first. Any ``?kind=`` value is ignored.
+ * An item is a novel card with ``kind`` and ``at`` (last read).
+ */
+export function useUsersReadingHistoryRetrieveSuspense<TData = Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError = unknown>(
+ params: undefined |  UsersReadingHistoryRetrieveParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError> }
+/**
+ * The authenticated user's reading history, newest first. Any ``?kind=`` value is ignored.
+ * An item is a novel card with ``kind`` and ``at`` (last read).
+ */
+export function useUsersReadingHistoryRetrieveSuspense<TData = Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError = unknown>(
+ params?: UsersReadingHistoryRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError> }
+/**
+ * The authenticated user's reading history, newest first. Any ``?kind=`` value is ignored.
+ * An item is a novel card with ``kind`` and ``at`` (last read).
+ */
+export function useUsersReadingHistoryRetrieveSuspense<TData = Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError = unknown>(
+ params?: UsersReadingHistoryRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError> }
+/**
+ * The authenticated user's reading history, newest first. Any ``?kind=`` value is ignored.
+ * An item is a novel card with ``kind`` and ``at`` (last read).
+ */
+export function useUsersReadingHistoryRetrieveSuspense<TData = Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError = unknown>(
+ params?: UsersReadingHistoryRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError> } {
+
+  const queryOptions = getUsersReadingHistoryRetrieveSuspenseQueryOptions(params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersReadingHistoryRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type usersReadingHistoryDeleteDestroyResponse = ResponseOf<{ 204: void }>;
 
@@ -534,7 +3280,56 @@ export const usersReadingHistoryDeleteDestroy = (historyId: string, options?: Ca
     ...(options !== undefined ? { options } : {}),
   });
 
-export type usersReadingHistoryPositionChapterCreateResponse = ResponseOf<{ 200: ReadingHistoryDetail }>;
+
+
+
+
+export const getUsersReadingHistoryDeleteDestroyMutationKey = () => ['usersReadingHistoryDeleteDestroy'] as const;
+
+export const getUsersReadingHistoryDeleteDestroyMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersReadingHistoryDeleteDestroy>>, TError,UsersReadingHistoryDeleteDestroyMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof usersReadingHistoryDeleteDestroy>>, TError,UsersReadingHistoryDeleteDestroyMutationVariables, TContext> => {
+
+const mutationKey = getUsersReadingHistoryDeleteDestroyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof usersReadingHistoryDeleteDestroy>>, UsersReadingHistoryDeleteDestroyMutationVariables> = (props) => {
+          const {historyId} = props ?? {};
+
+          return  usersReadingHistoryDeleteDestroy(historyId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UsersReadingHistoryDeleteDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof usersReadingHistoryDeleteDestroy>>>
+
+    export type UsersReadingHistoryDeleteDestroyMutationError = unknown
+    export type UsersReadingHistoryDeleteDestroyMutationVariables = {historyId: string}
+
+    /** Delete a reading history entry for the authenticated user. */
+export const useUsersReadingHistoryDeleteDestroy = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersReadingHistoryDeleteDestroy>>, TError,UsersReadingHistoryDeleteDestroyMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof usersReadingHistoryDeleteDestroy>>,
+        TError,
+        UsersReadingHistoryDeleteDestroyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUsersReadingHistoryDeleteDestroyMutationOptions(options), queryClient);
+    }
+    export type usersReadingHistoryPositionChapterCreateResponse = ResponseOf<{ 200: ReadingHistoryDetail }>;
 
 export const getUsersReadingHistoryPositionChapterCreateUrl = (novelSlug: string,
     sourceSlug: string,
@@ -563,7 +3358,60 @@ export const usersReadingHistoryPositionChapterCreate = (novelSlug: string,
     ...(options !== undefined ? { options } : {}),
   });
 
-export type listUserReadingListsResponse = ResponseOf<{ 200: ReadingListCardPage }>;
+
+
+
+
+export const getUsersReadingHistoryPositionChapterCreateMutationKey = () => ['usersReadingHistoryPositionChapterCreate'] as const;
+
+export const getUsersReadingHistoryPositionChapterCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersReadingHistoryPositionChapterCreate>>, TError,UsersReadingHistoryPositionChapterCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof usersReadingHistoryPositionChapterCreate>>, TError,UsersReadingHistoryPositionChapterCreateMutationVariables, TContext> => {
+
+const mutationKey = getUsersReadingHistoryPositionChapterCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof usersReadingHistoryPositionChapterCreate>>, UsersReadingHistoryPositionChapterCreateMutationVariables> = (props) => {
+          const {novelSlug,sourceSlug,chapterNumber,data} = props ?? {};
+
+          return  usersReadingHistoryPositionChapterCreate(novelSlug,sourceSlug,chapterNumber,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UsersReadingHistoryPositionChapterCreateMutationResult = NonNullable<Awaited<ReturnType<typeof usersReadingHistoryPositionChapterCreate>>>
+    export type UsersReadingHistoryPositionChapterCreateMutationBody = SaveReadingPositionInputRequest
+    export type UsersReadingHistoryPositionChapterCreateMutationError = unknown
+    export type UsersReadingHistoryPositionChapterCreateMutationVariables = {novelSlug: string;sourceSlug: string;chapterNumber: number;data: SaveReadingPositionInputRequest}
+
+    /**
+ * Save where the authenticated user is in a chapter: ``{"progress": 0 to 1}``, 0 the top and 1 the end.
+ * This can move back, so a reader may return to an earlier chapter.
+ * A chapter without content is 409.
+ */
+export const useUsersReadingHistoryPositionChapterCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof usersReadingHistoryPositionChapterCreate>>, TError,UsersReadingHistoryPositionChapterCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof usersReadingHistoryPositionChapterCreate>>,
+        TError,
+        UsersReadingHistoryPositionChapterCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUsersReadingHistoryPositionChapterCreateMutationOptions(options), queryClient);
+    }
+    export type listUserReadingListsResponse = ResponseOf<{ 200: ReadingListCardPage }>;
 
 export const getListUserReadingListsUrl = (params?: ListUserReadingListsParams,) => {
 
@@ -584,6 +3432,250 @@ export const listUserReadingLists = (params?: ListUserReadingListsParams, option
     ...(options !== undefined ? { options } : {}),
   });
 
+
+
+
+
+export const getListUserReadingListsInfiniteQueryKey = (params?: ListUserReadingListsParams,) => {
+    const queryKey = [
+    'infinite', `/users/reading-lists/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof listUserReadingLists>>, ListUserReadingListsParams['page']>, unknown>;
+    }
+
+export const getListUserReadingListsQueryKey = (params?: ListUserReadingListsParams,) => {
+    const queryKey = [
+    `/users/reading-lists/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listUserReadingLists>>, unknown>;
+    }
+
+
+export const getListUserReadingListsInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof listUserReadingLists>>, ListUserReadingListsParams['page']>, TError = unknown>(params?: ListUserReadingListsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listUserReadingLists>>, TError, TData, QueryKey, ListUserReadingListsParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListUserReadingListsInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listUserReadingLists>>, QueryKey, ListUserReadingListsParams['page']> = ({ signal, pageParam }) => listUserReadingLists({...params, 'page': pageParam ?? params?.['page']}, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof listUserReadingLists>>, TError, TData, QueryKey, ListUserReadingListsParams['page']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listUserReadingLists>>, ListUserReadingListsParams['page']>, TError> }
+}
+
+export type ListUserReadingListsInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof listUserReadingLists>>>
+export type ListUserReadingListsInfiniteQueryError = unknown
+
+
+/**
+ * Get all reading lists the current user can edit or read: their own lists
+ * plus lists shared with them as editor or reader.
+ */
+export function useListUserReadingListsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listUserReadingLists>>, ListUserReadingListsParams['page']>, TError = unknown>(
+ params: undefined |  ListUserReadingListsParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listUserReadingLists>>, TError, TData, QueryKey, ListUserReadingListsParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listUserReadingLists>>,
+          TError,
+          Awaited<ReturnType<typeof listUserReadingLists>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listUserReadingLists>>, ListUserReadingListsParams['page']>, TError> }
+/**
+ * Get all reading lists the current user can edit or read: their own lists
+ * plus lists shared with them as editor or reader.
+ */
+export function useListUserReadingListsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listUserReadingLists>>, ListUserReadingListsParams['page']>, TError = unknown>(
+ params?: ListUserReadingListsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listUserReadingLists>>, TError, TData, QueryKey, ListUserReadingListsParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listUserReadingLists>>,
+          TError,
+          Awaited<ReturnType<typeof listUserReadingLists>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listUserReadingLists>>, ListUserReadingListsParams['page']>, TError> }
+/**
+ * Get all reading lists the current user can edit or read: their own lists
+ * plus lists shared with them as editor or reader.
+ */
+export function useListUserReadingListsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listUserReadingLists>>, ListUserReadingListsParams['page']>, TError = unknown>(
+ params?: ListUserReadingListsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listUserReadingLists>>, TError, TData, QueryKey, ListUserReadingListsParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listUserReadingLists>>, ListUserReadingListsParams['page']>, TError> }
+/**
+ * Get all reading lists the current user can edit or read: their own lists
+ * plus lists shared with them as editor or reader.
+ */
+export function useListUserReadingListsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listUserReadingLists>>, ListUserReadingListsParams['page']>, TError = unknown>(
+ params?: ListUserReadingListsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listUserReadingLists>>, TError, TData, QueryKey, ListUserReadingListsParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listUserReadingLists>>, ListUserReadingListsParams['page']>, TError> } {
+
+  const queryOptions = getListUserReadingListsInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listUserReadingLists>>, ListUserReadingListsParams['page']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListUserReadingListsQueryOptions = <TData = Awaited<ReturnType<typeof listUserReadingLists>>, TError = unknown>(params?: ListUserReadingListsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUserReadingLists>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListUserReadingListsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listUserReadingLists>>> = ({ signal }) => listUserReadingLists(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listUserReadingLists>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUserReadingLists>>, TError> }
+}
+
+export type ListUserReadingListsQueryResult = NonNullable<Awaited<ReturnType<typeof listUserReadingLists>>>
+export type ListUserReadingListsQueryError = unknown
+
+
+/**
+ * Get all reading lists the current user can edit or read: their own lists
+ * plus lists shared with them as editor or reader.
+ */
+export function useListUserReadingLists<TData = Awaited<ReturnType<typeof listUserReadingLists>>, TError = unknown>(
+ params: undefined |  ListUserReadingListsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUserReadingLists>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listUserReadingLists>>,
+          TError,
+          Awaited<ReturnType<typeof listUserReadingLists>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUserReadingLists>>, TError> }
+/**
+ * Get all reading lists the current user can edit or read: their own lists
+ * plus lists shared with them as editor or reader.
+ */
+export function useListUserReadingLists<TData = Awaited<ReturnType<typeof listUserReadingLists>>, TError = unknown>(
+ params?: ListUserReadingListsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUserReadingLists>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listUserReadingLists>>,
+          TError,
+          Awaited<ReturnType<typeof listUserReadingLists>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUserReadingLists>>, TError> }
+/**
+ * Get all reading lists the current user can edit or read: their own lists
+ * plus lists shared with them as editor or reader.
+ */
+export function useListUserReadingLists<TData = Awaited<ReturnType<typeof listUserReadingLists>>, TError = unknown>(
+ params?: ListUserReadingListsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUserReadingLists>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUserReadingLists>>, TError> }
+/**
+ * Get all reading lists the current user can edit or read: their own lists
+ * plus lists shared with them as editor or reader.
+ */
+export function useListUserReadingLists<TData = Awaited<ReturnType<typeof listUserReadingLists>>, TError = unknown>(
+ params?: ListUserReadingListsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listUserReadingLists>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUserReadingLists>>, TError> } {
+
+  const queryOptions = getListUserReadingListsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUserReadingLists>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListUserReadingListsSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof listUserReadingLists>>, TError = unknown>(params?: ListUserReadingListsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof listUserReadingLists>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListUserReadingListsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listUserReadingLists>>> = ({ signal }) => listUserReadingLists(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof listUserReadingLists>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUserReadingLists>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type ListUserReadingListsSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof listUserReadingLists>>>
+export type ListUserReadingListsSuspenseQueryError = unknown
+
+
+/**
+ * Get all reading lists the current user can edit or read: their own lists
+ * plus lists shared with them as editor or reader.
+ */
+export function useListUserReadingListsSuspense<TData = Awaited<ReturnType<typeof listUserReadingLists>>, TError = unknown>(
+ params: undefined |  ListUserReadingListsParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof listUserReadingLists>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUserReadingLists>>, TError> }
+/**
+ * Get all reading lists the current user can edit or read: their own lists
+ * plus lists shared with them as editor or reader.
+ */
+export function useListUserReadingListsSuspense<TData = Awaited<ReturnType<typeof listUserReadingLists>>, TError = unknown>(
+ params?: ListUserReadingListsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof listUserReadingLists>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUserReadingLists>>, TError> }
+/**
+ * Get all reading lists the current user can edit or read: their own lists
+ * plus lists shared with them as editor or reader.
+ */
+export function useListUserReadingListsSuspense<TData = Awaited<ReturnType<typeof listUserReadingLists>>, TError = unknown>(
+ params?: ListUserReadingListsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof listUserReadingLists>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUserReadingLists>>, TError> }
+/**
+ * Get all reading lists the current user can edit or read: their own lists
+ * plus lists shared with them as editor or reader.
+ */
+export function useListUserReadingListsSuspense<TData = Awaited<ReturnType<typeof listUserReadingLists>>, TError = unknown>(
+ params?: ListUserReadingListsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof listUserReadingLists>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUserReadingLists>>, TError> } {
+
+  const queryOptions = getListUserReadingListsSuspenseQueryOptions(params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUserReadingLists>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 export type usersSearchListResponse = ResponseOf<{ 200: UserCompact[] }>;
 
 export const getUsersSearchListUrl = (params?: UsersSearchListParams,) => {
@@ -603,4 +3695,138 @@ export const usersSearchList = (params?: UsersSearchListParams, options?: CallOp
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getUsersSearchListQueryKey = (params?: UsersSearchListParams,) => {
+    const queryKey = [
+    `/users/search/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof usersSearchList>>, unknown>;
+    }
+
+
+export const getUsersSearchListQueryOptions = <TData = Awaited<ReturnType<typeof usersSearchList>>, TError = unknown>(params?: UsersSearchListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersSearchList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersSearchListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersSearchList>>> = ({ signal }) => usersSearchList(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof usersSearchList>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersSearchList>>, TError> }
+}
+
+export type UsersSearchListQueryResult = NonNullable<Awaited<ReturnType<typeof usersSearchList>>>
+export type UsersSearchListQueryError = unknown
+
+
+/** Search users by username (case-insensitive), for adding list collaborators. */
+export function useUsersSearchList<TData = Awaited<ReturnType<typeof usersSearchList>>, TError = unknown>(
+ params: undefined |  UsersSearchListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersSearchList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersSearchList>>,
+          TError,
+          Awaited<ReturnType<typeof usersSearchList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersSearchList>>, TError> }
+/** Search users by username (case-insensitive), for adding list collaborators. */
+export function useUsersSearchList<TData = Awaited<ReturnType<typeof usersSearchList>>, TError = unknown>(
+ params?: UsersSearchListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersSearchList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersSearchList>>,
+          TError,
+          Awaited<ReturnType<typeof usersSearchList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersSearchList>>, TError> }
+/** Search users by username (case-insensitive), for adding list collaborators. */
+export function useUsersSearchList<TData = Awaited<ReturnType<typeof usersSearchList>>, TError = unknown>(
+ params?: UsersSearchListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersSearchList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersSearchList>>, TError> }
+/** Search users by username (case-insensitive), for adding list collaborators. */
+export function useUsersSearchList<TData = Awaited<ReturnType<typeof usersSearchList>>, TError = unknown>(
+ params?: UsersSearchListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof usersSearchList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersSearchList>>, TError> } {
+
+  const queryOptions = getUsersSearchListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersSearchList>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUsersSearchListSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof usersSearchList>>, TError = unknown>(params?: UsersSearchListParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersSearchList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getUsersSearchListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof usersSearchList>>> = ({ signal }) => usersSearchList(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersSearchList>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersSearchList>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type UsersSearchListSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof usersSearchList>>>
+export type UsersSearchListSuspenseQueryError = unknown
+
+
+/** Search users by username (case-insensitive), for adding list collaborators. */
+export function useUsersSearchListSuspense<TData = Awaited<ReturnType<typeof usersSearchList>>, TError = unknown>(
+ params: undefined |  UsersSearchListParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersSearchList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersSearchList>>, TError> }
+/** Search users by username (case-insensitive), for adding list collaborators. */
+export function useUsersSearchListSuspense<TData = Awaited<ReturnType<typeof usersSearchList>>, TError = unknown>(
+ params?: UsersSearchListParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersSearchList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersSearchList>>, TError> }
+/** Search users by username (case-insensitive), for adding list collaborators. */
+export function useUsersSearchListSuspense<TData = Awaited<ReturnType<typeof usersSearchList>>, TError = unknown>(
+ params?: UsersSearchListParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersSearchList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersSearchList>>, TError> }
+/** Search users by username (case-insensitive), for adding list collaborators. */
+export function useUsersSearchListSuspense<TData = Awaited<ReturnType<typeof usersSearchList>>, TError = unknown>(
+ params?: UsersSearchListParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof usersSearchList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersSearchList>>, TError> } {
+
+  const queryOptions = getUsersSearchListSuspenseQueryOptions(params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof usersSearchList>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 

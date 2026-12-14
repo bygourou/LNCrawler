@@ -1,9 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
 import { Button, Box, LinearProgress, Typography, Alert, Tooltip } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { downloaderDownloadStartDirectCreate, downloaderDownloadStatusRetrieve } from '../../../generated/api/endpoints/downloader/downloader';
+import { useDownloaderDownloadStartDirectCreate, useDownloaderDownloadStatusRetrieve } from '../../../generated/api/endpoints/downloader/downloader';
 import { getApiErrorMessage } from '@utils/apiError';
-import type { DownloadStatus } from '../../../generated/api/model/downloadStatus';
+import { pollDownloadStatus, pollRetry } from '@components/downloader/downloadPolling';
 import UpdateIcon from '@mui/icons-material/Update';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlined';
@@ -15,75 +14,40 @@ interface NovelUpdateButtonProps {
   disabled?: boolean; // No crawler for this source
 }
 
+const POLLING_INTERVAL = 3000; // 3 seconds
+
 const NovelUpdateButton: React.FC<NovelUpdateButtonProps> = ({ sourceUrl, novelTitle, sourceName, disabled = false }) => {
   const { t } = useTranslation();
-  const [updateJobId, setUpdateJobId] = useState<string | null>(null);
-  const [downloadStatus, setDownloadStatus] = useState<DownloadStatus | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(false); // For the initial startDownload call
-  const [isPolling, setIsPolling] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
-  const [updateComplete, setUpdateComplete] = useState<boolean>(false);
+  // Starting the update returns its job; the job's status is then polled every 3 s until it finishes.
+  const startUpdate = useDownloaderDownloadStartDirectCreate();
+  const updateJobId = startUpdate.data?.data.id ?? null;
+  const statusQuery = useDownloaderDownloadStatusRetrieve(updateJobId ?? '', {
+    query: {
+      enabled: Boolean(updateJobId),
+      refetchInterval: pollDownloadStatus(POLLING_INTERVAL),
+      refetchIntervalInBackground: true,
+      retry: pollRetry,
+    },
+  });
+  const downloadStatus = statusQuery.data?.data ?? null;
+  const updateComplete = downloadStatus?.download_completed === true;
+  const updateFailed = !updateComplete && downloadStatus?.job_status === 'failed';
 
-  const resetState = () => {
-    setUpdateJobId(null);
-    setDownloadStatus(null);
-    setIsLoading(false);
-    setIsPolling(false);
-    setError(null);
-    setUpdateComplete(false);
-  };
+  const isLoading = startUpdate.isPending;
+  const isPolling = Boolean(updateJobId) && !updateComplete && !updateFailed && !statusQuery.isError;
 
-  const handleUpdateClick = async () => {
-    resetState();
-    setIsLoading(true);
-    setError(null);
-    try {
-      const { data: response } = await downloaderDownloadStartDirectCreate({ novel_url: sourceUrl });
-      if (response.id) {
-        setUpdateJobId(response.id);
-        setIsPolling(true);
-      } else {
-        setError(t('updateButton.startFailed'));
-      }
-    } catch (err) {
-      console.error('Error starting direct download:', err);
-      setError(getApiErrorMessage(err, t, 'updateButton.unknownError'));
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const startFailed = startUpdate.isSuccess && !updateJobId;
+  const error = startUpdate.isError
+    ? getApiErrorMessage(startUpdate.error, t, 'updateButton.unknownError')
+    : startFailed
+      ? t('updateButton.startFailed')
+      : statusQuery.isError
+        ? getApiErrorMessage(statusQuery.error, t, 'updateButton.fetchFailed')
+        : updateFailed
+          ? t('updateButton.updateFailed')
+          : null;
 
-  const pollDownloadStatus = useCallback(async () => {
-    if (!updateJobId) return;
-
-    try {
-      const { data: statusData } = await downloaderDownloadStatusRetrieve(updateJobId);
-      setDownloadStatus(statusData);
-
-      if (statusData.download_completed) {
-        setIsPolling(false);
-        setUpdateComplete(true);
-        // Optionally, could reset after a delay or keep "Updated" state
-      }
-    } catch (err) {
-      console.error('Error fetching download status:', err);
-      setIsPolling(false);
-      setError(getApiErrorMessage(err, t, 'updateButton.fetchFailed'));
-    }
-  }, [updateJobId, t]);
-
-  useEffect(() => {
-    let intervalId: ReturnType<typeof setInterval> | null = null;
-    if (isPolling && updateJobId) {
-      void pollDownloadStatus(); // Initial call
-      intervalId = setInterval(() => void pollDownloadStatus(), 3000); // Poll every 3 seconds
-    }
-    return () => {
-      if (intervalId) {
-        clearInterval(intervalId);
-      }
-    };
-  }, [isPolling, updateJobId, pollDownloadStatus]);
+  const handleUpdateClick = () => startUpdate.mutate({ data: { novel_url: sourceUrl } });
 
   const isUpdating = isLoading || isPolling;
 

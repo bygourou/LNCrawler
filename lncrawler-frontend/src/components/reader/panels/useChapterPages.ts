@@ -1,8 +1,8 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { Chapter, NovelChaptersResponse } from '@models/novels_types';
-import type { ChapterPageRequest } from './chapterListCache';
-import { CHAPTER_PAGE_SIZE, chapterIndex, chapterListCache } from './chapterList';
 import type { ApiError } from '@services/api';
+import { CHAPTER_PAGE_SIZE, chapterIndex, loadChapterPage, peekChapterPage, type ChapterPageRequest } from './chapterList';
 
 // The list as loaded so far; `query` is the search it answers ('' for the whole list)
 interface ChapterPages {
@@ -41,9 +41,10 @@ const withPage = (view: ChapterPages, data: NovelChaptersResponse, page: number)
 
 // The chapter list page by page: the first page on open or on a search, then the pages the rows in view need
 export function useChapterPages({ novelSlug, sourceSlug, currentChapterId, query }: ChapterPagesOptions) {
+  const queryClient = useQueryClient();
   // The latest list loaded: it may answer an older query while the new one loads
   const [view, setView] = useState<ChapterPages | null>(() => {
-    const cached = chapterListCache.peek(firstRequest({ novelSlug, sourceSlug, currentChapterId }, ''));
+    const cached = peekChapterPage(queryClient, firstRequest({ novelSlug, sourceSlug, currentChapterId }, ''));
     return cached ? viewOf('', cached) : null;
   });
   const [failed, setFailed] = useState(false);
@@ -58,13 +59,13 @@ export function useChapterPages({ novelSlug, sourceSlug, currentChapterId, query
     const token = ++session.current;
     const request = firstRequest({ novelSlug, sourceSlug, currentChapterId }, search);
     setFailed(false);
-    const cached = chapterListCache.peek(request);
+    const cached = peekChapterPage(queryClient, request);
     if (cached) {
       setView(viewOf(search, cached));
       return;
     }
     try {
-      const data = await chapterListCache.load(request);
+      const data = await loadChapterPage(queryClient, request);
       if (token === session.current) {
         setView(viewOf(search, data));
         setFailed(false);
@@ -72,7 +73,7 @@ export function useChapterPages({ novelSlug, sourceSlug, currentChapterId, query
     } catch {
       if (token === session.current) setFailed(true);
     }
-  }, [novelSlug, sourceSlug, currentChapterId]);
+  }, [queryClient, novelSlug, sourceSlug, currentChapterId]);
 
   // A query the view does not answer yet is loaded; the view on screen stays until then.
   // Before paint, so a cached view replaces the old rows without showing them for a frame.
@@ -98,7 +99,7 @@ export function useChapterPages({ novelSlug, sourceSlug, currentChapterId, query
     if (viewQuery === undefined) return;
     const search = viewQuery;
     for (let page = first; page <= last; page++) {
-      chapterListCache.load({ novelSlug, sourceSlug, page, search })
+      loadChapterPage(queryClient, { novelSlug, sourceSlug, page, search })
         .then((data) => {
           // A page for a query the view no longer shows is dropped
           setView((previous) => (previous?.query === search ? withPage(previous, data, page) : previous));
@@ -113,7 +114,7 @@ export function useChapterPages({ novelSlug, sourceSlug, currentChapterId, query
           else setFailed(true);
         });
     }
-  }, [novelSlug, sourceSlug, viewQuery, loadFirst]);
+  }, [queryClient, novelSlug, sourceSlug, viewQuery, loadFirst]);
 
   // The chapter at a row of the unfiltered or search list, when its page is loaded
   const chapterAt = (index: number): Chapter | undefined =>

@@ -69,10 +69,10 @@ export const router = createBrowserRouter([
                     // Library and History routes
                     { path: '/library', element: S(LibraryPage) },
                     { path: '/history', element: S(ReadingHistoryPage) },
-                    // Loader routes hand back an un-awaited promise (see AsyncData
-                    // in router/loaders.ts): navigation commits instantly and the
-                    // page's skeleton shows until the request lands. The skeleton is
-                    // also the cold-load HydrateFallback.
+                    // Loader routes prefetch their query without awaiting it (see
+                    // router/loaders.ts): navigation commits instantly, and the page's
+                    // useSuspenseQuery suspends to the skeleton until the request lands.
+                    // The skeleton is also the cold-load HydrateFallback.
                     // Reading Lists routes
                     { path: '/reading-lists', element: <PageBoundary fallback={<ReadingListsSkeleton />}><ReadingListsPage /></PageBoundary>, loader: readingListsLoader, HydrateFallback: ReadingListsSkeleton, errorElement: <RouteError /> },
                     { path: '/reading-lists/:listId', element: <PageBoundary fallback={<ReadingListDetailSkeleton />}><ReadingListDetail /></PageBoundary>, loader: readingListDetailLoader, HydrateFallback: ReadingListDetailSkeleton, errorElement: <RouteError /> },

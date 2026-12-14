@@ -61,16 +61,16 @@ const SourceDetail = () => {
   const { startDownload, preparingKey } = useEpubDownload(novelSlug!, sourceSlug!);
   const { isAuthenticated } = useAuth();
   const { isBlurred, revealHandler } = useAdultContent();
-  const { source, setSource, sourceRoute, novel, loading, error, novelRating, isBookmarked, isDmca, bookmarking, handleToggleBookmark, handleShare } = useSourceDetail(novelSlug, sourceSlug);
+  const { source, updateSource, novel, loading, error, novelRating, isBookmarked, isDmca, bookmarking, handleToggleBookmark, handleShare } = useSourceDetail(novelSlug, sourceSlug);
   const navigate = useNavigate();
   const location = useLocation();
   // A renamed novel keeps its old link working: the URL moves to the canonical novel slug the payload names.
-  // Only a source loaded for this route counts; the one left from the previous page does not.
+  // The source comes from this route's query (or its own link preview), so it is never the previous page's.
   // The redirect costs one refetch: the new route loads the source again under the canonical slug.
   useEffect(() => {
-    if (!novelSlug || !sourceSlug || !source || sourceRoute !== `${novelSlug}/${sourceSlug}` || source.novel_slug === novelSlug) return;
+    if (!novelSlug || !sourceSlug || !source || source.novel_slug === novelSlug) return;
     void navigate(`/novels/${source.novel_slug}/${sourceSlug}${location.search}${location.hash}`, { replace: true, state: location.state });
-  }, [novelSlug, sourceSlug, source, sourceRoute, location.search, location.hash, location.state, navigate]);
+  }, [novelSlug, sourceSlug, source, location.search, location.hash, location.state, navigate]);
   // The full source (detail fetch, or a card's state); a library card's preview has none of its
   // authors, tags, counters or chapter stats, so the sections that need them wait for the fetch.
   const full = isFullSource(source) ? source : null;
@@ -248,7 +248,7 @@ const SourceDetail = () => {
                   bookmarking={bookmarking}
                   onToggleBookmark={() => void handleToggleBookmark()}
                   onAddToList={() => setAddToListOpen(true)}
-                  setSource={setSource}
+                  updateSource={updateSource}
                 />
                 <SourceHeroDetails source={full} novelSlug={novelSlug} novelRating={novelRating} />
                 <SourceHeroStats source={full} language={i18n.language} />

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
+import { keepPreviousData, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   Box,
@@ -13,7 +14,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { downloaderJobsCancelCreate, listJobs } from '../../generated/api/endpoints/downloader/downloader';
+import { getListJobsQueryKey, useDownloaderJobsCancelCreate, useListJobs } from '../../generated/api/endpoints/downloader/downloader';
 import type { Job } from '../../generated/api/model/job';
 import { getApiErrorMessage } from '@utils/apiError';
 import { formatDateTime } from '@utils/Misc';
@@ -24,40 +25,37 @@ const POLLING_INTERVAL = 3000; // 3 seconds
 
 const RunningJobsPage = () => {
   const { t, i18n } = useTranslation();
-  const [jobs, setJobs] = useState<Job[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
+  // Polled every 3 s; the previous page stays on screen while the next one loads.
+  const jobsQuery = useListJobs(
+    { active: true, job_type: 'download', page, page_size: 20 },
+    { query: { refetchInterval: POLLING_INTERVAL, refetchIntervalInBackground: true, placeholderData: keepPreviousData } },
+  );
+  const jobs = jobsQuery.data?.data.results ?? [];
+  const totalPages = jobsQuery.data?.data.total_pages ?? 1;
+  const loading = jobsQuery.isPending;
 
-  const fetchJobs = useCallback(async () => {
-    try {
-      const { data } = await listJobs({ active: true, job_type: 'download', page, page_size: 20 });
-      setJobs(data.results);
-      setTotalPages(data.total_pages);
-      setError(null);
-    } catch (err) {
-      console.error('Error fetching running jobs:', err);
-      setError(getApiErrorMessage(err, t, 'downloader.jobsLoadFailed'));
-    } finally {
-      setLoading(false);
-    }
-  }, [t, page]);
+  // The alert can be closed: remember which load error was dismissed.
+  const [dismissedError, setDismissedError] = useState<unknown>(null);
+  const listFailed = jobsQuery.isError && jobsQuery.error !== dismissedError;
 
-  useEffect(() => {
-    void fetchJobs();
-    const intervalId = setInterval(() => void fetchJobs(), POLLING_INTERVAL);
-    return () => clearInterval(intervalId);
-  }, [fetchJobs]);
+  const cancel = useDownloaderJobsCancelCreate({
+    mutation: {
+      onSuccess: () => {
+        void queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
+      },
+    },
+  });
 
-  const handleCancel = async (jobId: string) => {
-    try {
-      await downloaderJobsCancelCreate(jobId);
-      await fetchJobs();
-    } catch (err) {
-      console.error('Error cancelling job:', err);
-      setError(getApiErrorMessage(err, t, 'downloader.jobCancelFailed'));
-    }
+  const error = listFailed
+    ? getApiErrorMessage(jobsQuery.error, t, 'downloader.jobsLoadFailed')
+    : cancel.isError
+      ? getApiErrorMessage(cancel.error, t, 'downloader.jobCancelFailed')
+      : null;
+  const dismissError = () => {
+    if (listFailed) setDismissedError(jobsQuery.error);
+    else cancel.reset();
   };
 
   const jobTitle = (job: Job) =>
@@ -77,7 +75,7 @@ const RunningJobsPage = () => {
       </Box>
 
       {error && (
-        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
+        <Alert severity="error" sx={{ mb: 2 }} onClose={dismissError}>
           {error}
         </Alert>
       )}
@@ -140,7 +138,7 @@ const RunningJobsPage = () => {
                 <Button size="small" component={RouterLink} to={jobLink(job)}>
                   {t('downloader.jobView')}
                 </Button>
-                <Button size="small" color="error" onClick={() => void handleCancel(job.id)}>
+                <Button size="small" color="error" onClick={() => cancel.mutate({ jobId: job.id })}>
                   {t('downloader.jobCancel')}
                 </Button>
               </Stack>

@@ -4,6 +4,16 @@
  * LNCrawler API
  * OpenAPI spec version: 1.0.0
  */
+import {
+  useMutation
+} from '@tanstack/react-query';
+import type {
+  MutationFunction,
+  QueryClient,
+  UseMutationOptions,
+  UseMutationResult
+} from '@tanstack/react-query';
+
 import type {
   Comment,
   CommentVoteSummary,
@@ -19,6 +29,12 @@ import type {
   CallOptions,
   ResponseOf
 } from '../runtime';
+
+import { orvalMutator } from '../../../../services/orvalMutator';
+
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
 
 
 export type commentsEditUpdateResponse = ResponseOf<{ 200: Comment }>;
@@ -44,7 +60,56 @@ export const commentsEditUpdate = (commentId: string,
     ...(options !== undefined ? { options } : {}),
   });
 
-export type commentsVoteCreateResponse = ResponseOf<{ 200: CommentVoteSummary }>;
+
+
+
+
+export const getCommentsEditUpdateMutationKey = () => ['commentsEditUpdate'] as const;
+
+export const getCommentsEditUpdateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentsEditUpdate>>, TError,CommentsEditUpdateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof commentsEditUpdate>>, TError,CommentsEditUpdateMutationVariables, TContext> => {
+
+const mutationKey = getCommentsEditUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commentsEditUpdate>>, CommentsEditUpdateMutationVariables> = (props) => {
+          const {commentId,data} = props ?? {};
+
+          return  commentsEditUpdate(commentId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CommentsEditUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof commentsEditUpdate>>>
+    export type CommentsEditUpdateMutationBody = EditCommentInputRequest
+    export type CommentsEditUpdateMutationError = unknown
+    export type CommentsEditUpdateMutationVariables = {commentId: string;data: EditCommentInputRequest}
+
+    /** Edit a comment. Only the comment owner can edit it. */
+export const useCommentsEditUpdate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentsEditUpdate>>, TError,CommentsEditUpdateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof commentsEditUpdate>>,
+        TError,
+        CommentsEditUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCommentsEditUpdateMutationOptions(options), queryClient);
+    }
+    export type commentsVoteCreateResponse = ResponseOf<{ 200: CommentVoteSummary }>;
 
 export const getCommentsVoteCreateUrl = (commentId: string,) => {
 
@@ -67,3 +132,52 @@ export const commentsVoteCreate = (commentId: string,
     ...(options !== undefined ? { options } : {}),
   });
 
+
+
+
+
+export const getCommentsVoteCreateMutationKey = () => ['commentsVoteCreate'] as const;
+
+export const getCommentsVoteCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentsVoteCreate>>, TError,CommentsVoteCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof commentsVoteCreate>>, TError,CommentsVoteCreateMutationVariables, TContext> => {
+
+const mutationKey = getCommentsVoteCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commentsVoteCreate>>, CommentsVoteCreateMutationVariables> = (props) => {
+          const {commentId,data} = props ?? {};
+
+          return  commentsVoteCreate(commentId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CommentsVoteCreateMutationResult = NonNullable<Awaited<ReturnType<typeof commentsVoteCreate>>>
+    export type CommentsVoteCreateMutationBody = VoteOnCommentInputRequest
+    export type CommentsVoteCreateMutationError = unknown
+    export type CommentsVoteCreateMutationVariables = {commentId: string;data: VoteOnCommentInputRequest}
+
+    /** Vote on a comment (upvote or downvote). */
+export const useCommentsVoteCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commentsVoteCreate>>, TError,CommentsVoteCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof commentsVoteCreate>>,
+        TError,
+        CommentsVoteCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCommentsVoteCreateMutationOptions(options), queryClient);
+    }

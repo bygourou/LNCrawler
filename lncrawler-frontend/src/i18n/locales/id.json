@@ -357,7 +357,6 @@
   "chapterList": {
     "loadFailed": "Gagal memuat bab. Silakan coba lagi nanti.",
     "backToNovels": "Kembali ke Novel",
-    "notFound": "Bab tidak ditemukan",
     "chapters": "Bab",
     "backToSource": "Kembali ke Sumber",
     "sourcePrefix": "Sumber:",
@@ -370,9 +369,7 @@
     "noChapters": "Tidak ada bab tersedia.",
     "dmcaNotice": "Karya ini telah dihapus setelah permintaan penurunan DMCA. Bab tidak lagi tersedia.",
     "metaTitle": "Daftar Bab - {novel} ({source}) | LNCrawler",
-    "metaLoadingTitle": "Memuat Bab | LNCrawler",
     "metaDescription": "Jelajahi semua {count} bab untuk {novel} dari sumber {source} di LNCrawler. Baca light novel online dengan pengalaman membaca yang bersih.",
-    "metaLoadingDescription": "Memuat daftar bab. Temukan light novel di LNCrawler.",
     "keywords": "{novel}, {source}, daftar bab, semua bab, bab light novel, web novel"
   },
   "gallery": {
@@ -599,6 +596,7 @@
     "shareText": "Lihat daftar bacaan ini!",
     "linkCopied": "Tautan disalin ke papan klip!",
     "notFound": "Daftar bacaan tidak ditemukan",
+    "loadFailed": "Gagal memuat daftar bacaan. Silakan coba lagi nanti.",
     "backToLists": "Kembali ke Daftar Bacaan",
     "novelsCount": "{count} novel",
     "empty": "Daftar bacaan ini kosong",

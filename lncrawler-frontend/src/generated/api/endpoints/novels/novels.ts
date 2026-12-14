@@ -4,6 +4,34 @@
  * LNCrawler API
  * OpenAPI spec version: 1.0.0
  */
+import {
+  queryOptions as queryOptionsBuilder,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useSuspenseQuery
+} from '@tanstack/react-query';
+import type {
+  DataTag,
+  DefinedInitialDataOptions,
+  DefinedUseInfiniteQueryResult,
+  DefinedUseQueryResult,
+  InfiniteData,
+  MutationFunction,
+  QueryClient,
+  QueryFunction,
+  QueryKey,
+  UndefinedInitialDataOptions,
+  UseInfiniteQueryOptions,
+  UseInfiniteQueryResult,
+  UseMutationOptions,
+  UseMutationResult,
+  UseQueryOptions,
+  UseQueryResult,
+  UseSuspenseQueryOptions,
+  UseSuspenseQueryResult
+} from '@tanstack/react-query';
+
 import type {
   AddCommentInputRequest,
   AutocompleteSuggestion,
@@ -52,6 +80,27 @@ import type {
   ResponseOf
 } from '../runtime';
 
+import { orvalMutator } from '../../../../services/orvalMutator';
+
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
+  const result = { queryKey } as T & { queryKey: K };
+  for (const key of Object.keys(query)) {
+    // The explicit queryKey always wins, matching the previous
+    // `{ ...query, queryKey }` spread where it was set last.
+    if (key === 'queryKey') continue;
+    Object.defineProperty(result, key, {
+      enumerable: true,
+      configurable: true,
+      get: () => (query as Record<string, unknown>)[key],
+    });
+  }
+  return result;
+};
 
 export type listNovelsResponse = ResponseOf<{ 200: NovelCardPage }>;
 
@@ -72,6 +121,214 @@ export const listNovels = (params?: ListNovelsParams, options?: CallOptions) =>
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getListNovelsInfiniteQueryKey = (params?: ListNovelsParams,) => {
+    const queryKey = [
+    'infinite', `/novels/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof listNovels>>, ListNovelsParams['page']>, unknown>;
+    }
+
+export const getListNovelsQueryKey = (params?: ListNovelsParams,) => {
+    const queryKey = [
+    `/novels/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listNovels>>, unknown>;
+    }
+
+
+export const getListNovelsInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof listNovels>>, ListNovelsParams['page']>, TError = unknown>(params?: ListNovelsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listNovels>>, TError, TData, QueryKey, ListNovelsParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListNovelsInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listNovels>>, QueryKey, ListNovelsParams['page']> = ({ signal, pageParam }) => listNovels({...params, 'page': pageParam ?? params?.['page']}, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof listNovels>>, TError, TData, QueryKey, ListNovelsParams['page']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listNovels>>, ListNovelsParams['page']>, TError> }
+}
+
+export type ListNovelsInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof listNovels>>>
+export type ListNovelsInfiniteQueryError = unknown
+
+
+/** List all novels with pagination */
+export function useListNovelsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listNovels>>, ListNovelsParams['page']>, TError = unknown>(
+ params: undefined |  ListNovelsParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listNovels>>, TError, TData, QueryKey, ListNovelsParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listNovels>>,
+          TError,
+          Awaited<ReturnType<typeof listNovels>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listNovels>>, ListNovelsParams['page']>, TError> }
+/** List all novels with pagination */
+export function useListNovelsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listNovels>>, ListNovelsParams['page']>, TError = unknown>(
+ params?: ListNovelsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listNovels>>, TError, TData, QueryKey, ListNovelsParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listNovels>>,
+          TError,
+          Awaited<ReturnType<typeof listNovels>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listNovels>>, ListNovelsParams['page']>, TError> }
+/** List all novels with pagination */
+export function useListNovelsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listNovels>>, ListNovelsParams['page']>, TError = unknown>(
+ params?: ListNovelsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listNovels>>, TError, TData, QueryKey, ListNovelsParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listNovels>>, ListNovelsParams['page']>, TError> }
+/** List all novels with pagination */
+export function useListNovelsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listNovels>>, ListNovelsParams['page']>, TError = unknown>(
+ params?: ListNovelsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listNovels>>, TError, TData, QueryKey, ListNovelsParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listNovels>>, ListNovelsParams['page']>, TError> } {
+
+  const queryOptions = getListNovelsInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listNovels>>, ListNovelsParams['page']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListNovelsQueryOptions = <TData = Awaited<ReturnType<typeof listNovels>>, TError = unknown>(params?: ListNovelsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNovels>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListNovelsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listNovels>>> = ({ signal }) => listNovels(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listNovels>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listNovels>>, TError> }
+}
+
+export type ListNovelsQueryResult = NonNullable<Awaited<ReturnType<typeof listNovels>>>
+export type ListNovelsQueryError = unknown
+
+
+/** List all novels with pagination */
+export function useListNovels<TData = Awaited<ReturnType<typeof listNovels>>, TError = unknown>(
+ params: undefined |  ListNovelsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNovels>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listNovels>>,
+          TError,
+          Awaited<ReturnType<typeof listNovels>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listNovels>>, TError> }
+/** List all novels with pagination */
+export function useListNovels<TData = Awaited<ReturnType<typeof listNovels>>, TError = unknown>(
+ params?: ListNovelsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNovels>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listNovels>>,
+          TError,
+          Awaited<ReturnType<typeof listNovels>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listNovels>>, TError> }
+/** List all novels with pagination */
+export function useListNovels<TData = Awaited<ReturnType<typeof listNovels>>, TError = unknown>(
+ params?: ListNovelsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNovels>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listNovels>>, TError> }
+/** List all novels with pagination */
+export function useListNovels<TData = Awaited<ReturnType<typeof listNovels>>, TError = unknown>(
+ params?: ListNovelsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listNovels>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listNovels>>, TError> } {
+
+  const queryOptions = getListNovelsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listNovels>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListNovelsSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof listNovels>>, TError = unknown>(params?: ListNovelsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof listNovels>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListNovelsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listNovels>>> = ({ signal }) => listNovels(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof listNovels>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listNovels>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type ListNovelsSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof listNovels>>>
+export type ListNovelsSuspenseQueryError = unknown
+
+
+/** List all novels with pagination */
+export function useListNovelsSuspense<TData = Awaited<ReturnType<typeof listNovels>>, TError = unknown>(
+ params: undefined |  ListNovelsParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof listNovels>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listNovels>>, TError> }
+/** List all novels with pagination */
+export function useListNovelsSuspense<TData = Awaited<ReturnType<typeof listNovels>>, TError = unknown>(
+ params?: ListNovelsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof listNovels>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listNovels>>, TError> }
+/** List all novels with pagination */
+export function useListNovelsSuspense<TData = Awaited<ReturnType<typeof listNovels>>, TError = unknown>(
+ params?: ListNovelsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof listNovels>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listNovels>>, TError> }
+/** List all novels with pagination */
+export function useListNovelsSuspense<TData = Awaited<ReturnType<typeof listNovels>>, TError = unknown>(
+ params?: ListNovelsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof listNovels>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listNovels>>, TError> } {
+
+  const queryOptions = getListNovelsSuspenseQueryOptions(params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listNovels>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type getNovelDetailResponse = ResponseOf<{ 200: NovelDetail }>;
 
@@ -94,6 +351,151 @@ export const getNovelDetail = (novelSlug: string,
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getGetNovelDetailQueryKey = (novelSlug: string,
+    params?: GetNovelDetailParams,) => {
+    const queryKey = [
+    `/novels/${novelSlug}/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getNovelDetail>>, unknown>;
+    }
+
+
+export const getGetNovelDetailQueryOptions = <TData = Awaited<ReturnType<typeof getNovelDetail>>, TError = unknown>(novelSlug: string,
+    params?: GetNovelDetailParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNovelDetail>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNovelDetailQueryKey(novelSlug,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNovelDetail>>> = ({ signal }) => getNovelDetail(novelSlug,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: novelSlug !== null && novelSlug !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNovelDetail>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getNovelDetail>>, TError> }
+}
+
+export type GetNovelDetailQueryResult = NonNullable<Awaited<ReturnType<typeof getNovelDetail>>>
+export type GetNovelDetailQueryError = unknown
+
+
+/** Get details for a specific novel using its slug */
+export function useGetNovelDetail<TData = Awaited<ReturnType<typeof getNovelDetail>>, TError = unknown>(
+ novelSlug: string,
+    params: undefined |  GetNovelDetailParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNovelDetail>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNovelDetail>>,
+          TError,
+          Awaited<ReturnType<typeof getNovelDetail>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getNovelDetail>>, TError> }
+/** Get details for a specific novel using its slug */
+export function useGetNovelDetail<TData = Awaited<ReturnType<typeof getNovelDetail>>, TError = unknown>(
+ novelSlug: string,
+    params?: GetNovelDetailParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNovelDetail>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getNovelDetail>>,
+          TError,
+          Awaited<ReturnType<typeof getNovelDetail>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getNovelDetail>>, TError> }
+/** Get details for a specific novel using its slug */
+export function useGetNovelDetail<TData = Awaited<ReturnType<typeof getNovelDetail>>, TError = unknown>(
+ novelSlug: string,
+    params?: GetNovelDetailParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNovelDetail>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getNovelDetail>>, TError> }
+/** Get details for a specific novel using its slug */
+export function useGetNovelDetail<TData = Awaited<ReturnType<typeof getNovelDetail>>, TError = unknown>(
+ novelSlug: string,
+    params?: GetNovelDetailParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getNovelDetail>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getNovelDetail>>, TError> } {
+
+  const queryOptions = getGetNovelDetailQueryOptions(novelSlug,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getNovelDetail>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetNovelDetailSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof getNovelDetail>>, TError = unknown>(novelSlug: string,
+    params?: GetNovelDetailParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getNovelDetail>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNovelDetailQueryKey(novelSlug,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNovelDetail>>> = ({ signal }) => getNovelDetail(novelSlug,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getNovelDetail>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getNovelDetail>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type GetNovelDetailSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getNovelDetail>>>
+export type GetNovelDetailSuspenseQueryError = unknown
+
+
+/** Get details for a specific novel using its slug */
+export function useGetNovelDetailSuspense<TData = Awaited<ReturnType<typeof getNovelDetail>>, TError = unknown>(
+ novelSlug: string,
+    params: undefined |  GetNovelDetailParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getNovelDetail>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getNovelDetail>>, TError> }
+/** Get details for a specific novel using its slug */
+export function useGetNovelDetailSuspense<TData = Awaited<ReturnType<typeof getNovelDetail>>, TError = unknown>(
+ novelSlug: string,
+    params?: GetNovelDetailParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getNovelDetail>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getNovelDetail>>, TError> }
+/** Get details for a specific novel using its slug */
+export function useGetNovelDetailSuspense<TData = Awaited<ReturnType<typeof getNovelDetail>>, TError = unknown>(
+ novelSlug: string,
+    params?: GetNovelDetailParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getNovelDetail>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getNovelDetail>>, TError> }
+/** Get details for a specific novel using its slug */
+export function useGetNovelDetailSuspense<TData = Awaited<ReturnType<typeof getNovelDetail>>, TError = unknown>(
+ novelSlug: string,
+    params?: GetNovelDetailParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getNovelDetail>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getNovelDetail>>, TError> } {
+
+  const queryOptions = getGetNovelDetailSuspenseQueryOptions(novelSlug,params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getNovelDetail>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type getSourceDetailResponse = ResponseOf<{ 200: SourceDetail }>;
 
@@ -119,6 +521,162 @@ export const getSourceDetail = (novelSlug: string,
     ...(options !== undefined ? { options } : {}),
   });
 
+
+
+
+
+export const getGetSourceDetailQueryKey = (novelSlug: string,
+    sourceSlug: string,
+    params?: GetSourceDetailParams,) => {
+    const queryKey = [
+    `/novels/${novelSlug}/${sourceSlug}/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getSourceDetail>>, unknown>;
+    }
+
+
+export const getGetSourceDetailQueryOptions = <TData = Awaited<ReturnType<typeof getSourceDetail>>, TError = unknown>(novelSlug: string,
+    sourceSlug: string,
+    params?: GetSourceDetailParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSourceDetail>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSourceDetailQueryKey(novelSlug,sourceSlug,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSourceDetail>>> = ({ signal }) => getSourceDetail(novelSlug,sourceSlug,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: novelSlug !== null && novelSlug !== undefined && sourceSlug !== null && sourceSlug !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSourceDetail>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSourceDetail>>, TError> }
+}
+
+export type GetSourceDetailQueryResult = NonNullable<Awaited<ReturnType<typeof getSourceDetail>>>
+export type GetSourceDetailQueryError = unknown
+
+
+/** Get details for a specific novel source */
+export function useGetSourceDetail<TData = Awaited<ReturnType<typeof getSourceDetail>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params: undefined |  GetSourceDetailParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSourceDetail>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSourceDetail>>,
+          TError,
+          Awaited<ReturnType<typeof getSourceDetail>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSourceDetail>>, TError> }
+/** Get details for a specific novel source */
+export function useGetSourceDetail<TData = Awaited<ReturnType<typeof getSourceDetail>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: GetSourceDetailParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSourceDetail>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSourceDetail>>,
+          TError,
+          Awaited<ReturnType<typeof getSourceDetail>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSourceDetail>>, TError> }
+/** Get details for a specific novel source */
+export function useGetSourceDetail<TData = Awaited<ReturnType<typeof getSourceDetail>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: GetSourceDetailParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSourceDetail>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSourceDetail>>, TError> }
+/** Get details for a specific novel source */
+export function useGetSourceDetail<TData = Awaited<ReturnType<typeof getSourceDetail>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: GetSourceDetailParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSourceDetail>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSourceDetail>>, TError> } {
+
+  const queryOptions = getGetSourceDetailQueryOptions(novelSlug,sourceSlug,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSourceDetail>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetSourceDetailSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof getSourceDetail>>, TError = unknown>(novelSlug: string,
+    sourceSlug: string,
+    params?: GetSourceDetailParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getSourceDetail>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSourceDetailQueryKey(novelSlug,sourceSlug,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSourceDetail>>> = ({ signal }) => getSourceDetail(novelSlug,sourceSlug,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getSourceDetail>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSourceDetail>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type GetSourceDetailSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getSourceDetail>>>
+export type GetSourceDetailSuspenseQueryError = unknown
+
+
+/** Get details for a specific novel source */
+export function useGetSourceDetailSuspense<TData = Awaited<ReturnType<typeof getSourceDetail>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params: undefined |  GetSourceDetailParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getSourceDetail>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSourceDetail>>, TError> }
+/** Get details for a specific novel source */
+export function useGetSourceDetailSuspense<TData = Awaited<ReturnType<typeof getSourceDetail>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: GetSourceDetailParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getSourceDetail>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSourceDetail>>, TError> }
+/** Get details for a specific novel source */
+export function useGetSourceDetailSuspense<TData = Awaited<ReturnType<typeof getSourceDetail>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: GetSourceDetailParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getSourceDetail>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSourceDetail>>, TError> }
+/** Get details for a specific novel source */
+export function useGetSourceDetailSuspense<TData = Awaited<ReturnType<typeof getSourceDetail>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: GetSourceDetailParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getSourceDetail>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSourceDetail>>, TError> } {
+
+  const queryOptions = getGetSourceDetailSuspenseQueryOptions(novelSlug,sourceSlug,params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSourceDetail>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 export type novelsChapterRetrieveResponse = ResponseOf<{ 200: ChapterContent }>;
 
 export const getNovelsChapterRetrieveUrl = (novelSlug: string,
@@ -142,6 +700,162 @@ export const novelsChapterRetrieve = (novelSlug: string,
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getNovelsChapterRetrieveQueryKey = (novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number,) => {
+    const queryKey = [
+    `/novels/${novelSlug}/${sourceSlug}/chapter/${chapterNumber}/`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof novelsChapterRetrieve>>, unknown>;
+    }
+
+
+export const getNovelsChapterRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError = unknown>(novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNovelsChapterRetrieveQueryKey(novelSlug,sourceSlug,chapterNumber);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof novelsChapterRetrieve>>> = ({ signal }) => novelsChapterRetrieve(novelSlug,sourceSlug,chapterNumber, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: novelSlug !== null && novelSlug !== undefined && sourceSlug !== null && sourceSlug !== undefined && chapterNumber !== null && chapterNumber !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError> }
+}
+
+export type NovelsChapterRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof novelsChapterRetrieve>>>
+export type NovelsChapterRetrieveQueryError = unknown
+
+
+/** Get content for a specific chapter by its number */
+export function useNovelsChapterRetrieve<TData = Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsChapterRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsChapterRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError> }
+/** Get content for a specific chapter by its number */
+export function useNovelsChapterRetrieve<TData = Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsChapterRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsChapterRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError> }
+/** Get content for a specific chapter by its number */
+export function useNovelsChapterRetrieve<TData = Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError> }
+/** Get content for a specific chapter by its number */
+export function useNovelsChapterRetrieve<TData = Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError> } {
+
+  const queryOptions = getNovelsChapterRetrieveQueryOptions(novelSlug,sourceSlug,chapterNumber,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getNovelsChapterRetrieveSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError = unknown>(novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNovelsChapterRetrieveQueryKey(novelSlug,sourceSlug,chapterNumber);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof novelsChapterRetrieve>>> = ({ signal }) => novelsChapterRetrieve(novelSlug,sourceSlug,chapterNumber, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type NovelsChapterRetrieveSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof novelsChapterRetrieve>>>
+export type NovelsChapterRetrieveSuspenseQueryError = unknown
+
+
+/** Get content for a specific chapter by its number */
+export function useNovelsChapterRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError> }
+/** Get content for a specific chapter by its number */
+export function useNovelsChapterRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError> }
+/** Get content for a specific chapter by its number */
+export function useNovelsChapterRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError> }
+/** Get content for a specific chapter by its number */
+export function useNovelsChapterRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError> } {
+
+  const queryOptions = getNovelsChapterRetrieveSuspenseQueryOptions(novelSlug,sourceSlug,chapterNumber,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChapterRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type novelsChapterCommentsRetrieveResponse = ResponseOf<{ 200: CommentThreadPage }>;
 
@@ -168,6 +882,265 @@ export const novelsChapterCommentsRetrieve = (novelSlug: string,
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getNovelsChapterCommentsRetrieveInfiniteQueryKey = (novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number,
+    params?: NovelsChapterCommentsRetrieveParams,) => {
+    const queryKey = [
+    'infinite', `/novels/${novelSlug}/${sourceSlug}/chapter/${chapterNumber}/comments/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, NovelsChapterCommentsRetrieveParams['page']>, unknown>;
+    }
+
+export const getNovelsChapterCommentsRetrieveQueryKey = (novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number,
+    params?: NovelsChapterCommentsRetrieveParams,) => {
+    const queryKey = [
+    `/novels/${novelSlug}/${sourceSlug}/chapter/${chapterNumber}/comments/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, unknown>;
+    }
+
+
+export const getNovelsChapterCommentsRetrieveInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, NovelsChapterCommentsRetrieveParams['page']>, TError = unknown>(novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number,
+    params?: NovelsChapterCommentsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError, TData, QueryKey, NovelsChapterCommentsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNovelsChapterCommentsRetrieveInfiniteQueryKey(novelSlug,sourceSlug,chapterNumber,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, QueryKey, NovelsChapterCommentsRetrieveParams['page']> = ({ signal, pageParam }) => novelsChapterCommentsRetrieve(novelSlug,sourceSlug,chapterNumber,{...params, 'page': pageParam ?? params?.['page']}, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: novelSlug !== null && novelSlug !== undefined && sourceSlug !== null && sourceSlug !== undefined && chapterNumber !== null && chapterNumber !== undefined, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError, TData, QueryKey, NovelsChapterCommentsRetrieveParams['page']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, NovelsChapterCommentsRetrieveParams['page']>, TError> }
+}
+
+export type NovelsChapterCommentsRetrieveInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>>
+export type NovelsChapterCommentsRetrieveInfiniteQueryError = unknown
+
+
+/** Get comments for a specific chapter across all sources of the novel */
+export function useNovelsChapterCommentsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, NovelsChapterCommentsRetrieveParams['page']>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number,
+    params: undefined |  NovelsChapterCommentsRetrieveParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError, TData, QueryKey, NovelsChapterCommentsRetrieveParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, NovelsChapterCommentsRetrieveParams['page']>, TError> }
+/** Get comments for a specific chapter across all sources of the novel */
+export function useNovelsChapterCommentsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, NovelsChapterCommentsRetrieveParams['page']>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number,
+    params?: NovelsChapterCommentsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError, TData, QueryKey, NovelsChapterCommentsRetrieveParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, NovelsChapterCommentsRetrieveParams['page']>, TError> }
+/** Get comments for a specific chapter across all sources of the novel */
+export function useNovelsChapterCommentsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, NovelsChapterCommentsRetrieveParams['page']>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number,
+    params?: NovelsChapterCommentsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError, TData, QueryKey, NovelsChapterCommentsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, NovelsChapterCommentsRetrieveParams['page']>, TError> }
+/** Get comments for a specific chapter across all sources of the novel */
+export function useNovelsChapterCommentsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, NovelsChapterCommentsRetrieveParams['page']>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number,
+    params?: NovelsChapterCommentsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError, TData, QueryKey, NovelsChapterCommentsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, NovelsChapterCommentsRetrieveParams['page']>, TError> } {
+
+  const queryOptions = getNovelsChapterCommentsRetrieveInfiniteQueryOptions(novelSlug,sourceSlug,chapterNumber,params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, NovelsChapterCommentsRetrieveParams['page']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getNovelsChapterCommentsRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError = unknown>(novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number,
+    params?: NovelsChapterCommentsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNovelsChapterCommentsRetrieveQueryKey(novelSlug,sourceSlug,chapterNumber,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>> = ({ signal }) => novelsChapterCommentsRetrieve(novelSlug,sourceSlug,chapterNumber,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: novelSlug !== null && novelSlug !== undefined && sourceSlug !== null && sourceSlug !== undefined && chapterNumber !== null && chapterNumber !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError> }
+}
+
+export type NovelsChapterCommentsRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>>
+export type NovelsChapterCommentsRetrieveQueryError = unknown
+
+
+/** Get comments for a specific chapter across all sources of the novel */
+export function useNovelsChapterCommentsRetrieve<TData = Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number,
+    params: undefined |  NovelsChapterCommentsRetrieveParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError> }
+/** Get comments for a specific chapter across all sources of the novel */
+export function useNovelsChapterCommentsRetrieve<TData = Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number,
+    params?: NovelsChapterCommentsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError> }
+/** Get comments for a specific chapter across all sources of the novel */
+export function useNovelsChapterCommentsRetrieve<TData = Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number,
+    params?: NovelsChapterCommentsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError> }
+/** Get comments for a specific chapter across all sources of the novel */
+export function useNovelsChapterCommentsRetrieve<TData = Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number,
+    params?: NovelsChapterCommentsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError> } {
+
+  const queryOptions = getNovelsChapterCommentsRetrieveQueryOptions(novelSlug,sourceSlug,chapterNumber,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getNovelsChapterCommentsRetrieveSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError = unknown>(novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number,
+    params?: NovelsChapterCommentsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNovelsChapterCommentsRetrieveQueryKey(novelSlug,sourceSlug,chapterNumber,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>> = ({ signal }) => novelsChapterCommentsRetrieve(novelSlug,sourceSlug,chapterNumber,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type NovelsChapterCommentsRetrieveSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>>
+export type NovelsChapterCommentsRetrieveSuspenseQueryError = unknown
+
+
+/** Get comments for a specific chapter across all sources of the novel */
+export function useNovelsChapterCommentsRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number,
+    params: undefined |  NovelsChapterCommentsRetrieveParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError> }
+/** Get comments for a specific chapter across all sources of the novel */
+export function useNovelsChapterCommentsRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number,
+    params?: NovelsChapterCommentsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError> }
+/** Get comments for a specific chapter across all sources of the novel */
+export function useNovelsChapterCommentsRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number,
+    params?: NovelsChapterCommentsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError> }
+/** Get comments for a specific chapter across all sources of the novel */
+export function useNovelsChapterCommentsRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    chapterNumber: number,
+    params?: NovelsChapterCommentsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError> } {
+
+  const queryOptions = getNovelsChapterCommentsRetrieveSuspenseQueryOptions(novelSlug,sourceSlug,chapterNumber,params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChapterCommentsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type novelsChapterCommentsAddCreateResponse = ResponseOf<{ 201: Comment }>;
 
@@ -199,7 +1172,61 @@ export const novelsChapterCommentsAddCreate = (novelSlug: string,
     ...(options !== undefined ? { options } : {}),
   });
 
-export type novelsChaptersRetrieveResponse = ResponseOf<{ 200: ChapterCardSourceChaptersExtrasPage }>;
+
+
+
+
+export const getNovelsChapterCommentsAddCreateMutationKey = () => ['novelsChapterCommentsAddCreate'] as const;
+
+export const getNovelsChapterCommentsAddCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof novelsChapterCommentsAddCreate>>, TError,NovelsChapterCommentsAddCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof novelsChapterCommentsAddCreate>>, TError,NovelsChapterCommentsAddCreateMutationVariables, TContext> => {
+
+const mutationKey = getNovelsChapterCommentsAddCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof novelsChapterCommentsAddCreate>>, NovelsChapterCommentsAddCreateMutationVariables> = (props) => {
+          const {novelSlug,sourceSlug,chapterNumber,data} = props ?? {};
+
+          return  novelsChapterCommentsAddCreate(novelSlug,sourceSlug,chapterNumber,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type NovelsChapterCommentsAddCreateMutationResult = NonNullable<Awaited<ReturnType<typeof novelsChapterCommentsAddCreate>>>
+    export type NovelsChapterCommentsAddCreateMutationBody = AddCommentInputRequest
+    export type NovelsChapterCommentsAddCreateMutationError = unknown
+    export type NovelsChapterCommentsAddCreateMutationVariables = {novelSlug: string;sourceSlug: string;chapterNumber: number;data: AddCommentInputRequest}
+
+    /**
+ * Add a comment to a novel or a chapter.
+ * If source_slug and chapter_number are provided, it's a chapter comment.
+ * Otherwise, it's a novel comment. A ``parent_id`` makes it a reply, which
+ * must belong to the same novel.
+ */
+export const useNovelsChapterCommentsAddCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof novelsChapterCommentsAddCreate>>, TError,NovelsChapterCommentsAddCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof novelsChapterCommentsAddCreate>>,
+        TError,
+        NovelsChapterCommentsAddCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getNovelsChapterCommentsAddCreateMutationOptions(options), queryClient);
+    }
+    export type novelsChaptersRetrieveResponse = ResponseOf<{ 200: ChapterCardSourceChaptersExtrasPage }>;
 
 export const getNovelsChaptersRetrieveUrl = (novelSlug: string,
     sourceSlug: string,
@@ -222,6 +1249,248 @@ export const novelsChaptersRetrieve = (novelSlug: string,
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getNovelsChaptersRetrieveInfiniteQueryKey = (novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsChaptersRetrieveParams,) => {
+    const queryKey = [
+    'infinite', `/novels/${novelSlug}/${sourceSlug}/chapters/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, NovelsChaptersRetrieveParams['page']>, unknown>;
+    }
+
+export const getNovelsChaptersRetrieveQueryKey = (novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsChaptersRetrieveParams,) => {
+    const queryKey = [
+    `/novels/${novelSlug}/${sourceSlug}/chapters/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof novelsChaptersRetrieve>>, unknown>;
+    }
+
+
+export const getNovelsChaptersRetrieveInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, NovelsChaptersRetrieveParams['page']>, TError = unknown>(novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsChaptersRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError, TData, QueryKey, NovelsChaptersRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNovelsChaptersRetrieveInfiniteQueryKey(novelSlug,sourceSlug,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, QueryKey, NovelsChaptersRetrieveParams['page']> = ({ signal, pageParam }) => novelsChaptersRetrieve(novelSlug,sourceSlug,{...params, 'page': pageParam ?? params?.['page']}, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: novelSlug !== null && novelSlug !== undefined && sourceSlug !== null && sourceSlug !== undefined, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError, TData, QueryKey, NovelsChaptersRetrieveParams['page']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, NovelsChaptersRetrieveParams['page']>, TError> }
+}
+
+export type NovelsChaptersRetrieveInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof novelsChaptersRetrieve>>>
+export type NovelsChaptersRetrieveInfiniteQueryError = unknown
+
+
+/** Get all chapters for a specific novel source using slugs with pagination */
+export function useNovelsChaptersRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, NovelsChaptersRetrieveParams['page']>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params: undefined |  NovelsChaptersRetrieveParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError, TData, QueryKey, NovelsChaptersRetrieveParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsChaptersRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsChaptersRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, NovelsChaptersRetrieveParams['page']>, TError> }
+/** Get all chapters for a specific novel source using slugs with pagination */
+export function useNovelsChaptersRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, NovelsChaptersRetrieveParams['page']>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsChaptersRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError, TData, QueryKey, NovelsChaptersRetrieveParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsChaptersRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsChaptersRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, NovelsChaptersRetrieveParams['page']>, TError> }
+/** Get all chapters for a specific novel source using slugs with pagination */
+export function useNovelsChaptersRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, NovelsChaptersRetrieveParams['page']>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsChaptersRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError, TData, QueryKey, NovelsChaptersRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, NovelsChaptersRetrieveParams['page']>, TError> }
+/** Get all chapters for a specific novel source using slugs with pagination */
+export function useNovelsChaptersRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, NovelsChaptersRetrieveParams['page']>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsChaptersRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError, TData, QueryKey, NovelsChaptersRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, NovelsChaptersRetrieveParams['page']>, TError> } {
+
+  const queryOptions = getNovelsChaptersRetrieveInfiniteQueryOptions(novelSlug,sourceSlug,params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, NovelsChaptersRetrieveParams['page']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getNovelsChaptersRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError = unknown>(novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsChaptersRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNovelsChaptersRetrieveQueryKey(novelSlug,sourceSlug,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof novelsChaptersRetrieve>>> = ({ signal }) => novelsChaptersRetrieve(novelSlug,sourceSlug,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: novelSlug !== null && novelSlug !== undefined && sourceSlug !== null && sourceSlug !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError> }
+}
+
+export type NovelsChaptersRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof novelsChaptersRetrieve>>>
+export type NovelsChaptersRetrieveQueryError = unknown
+
+
+/** Get all chapters for a specific novel source using slugs with pagination */
+export function useNovelsChaptersRetrieve<TData = Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params: undefined |  NovelsChaptersRetrieveParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsChaptersRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsChaptersRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError> }
+/** Get all chapters for a specific novel source using slugs with pagination */
+export function useNovelsChaptersRetrieve<TData = Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsChaptersRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsChaptersRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsChaptersRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError> }
+/** Get all chapters for a specific novel source using slugs with pagination */
+export function useNovelsChaptersRetrieve<TData = Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsChaptersRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError> }
+/** Get all chapters for a specific novel source using slugs with pagination */
+export function useNovelsChaptersRetrieve<TData = Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsChaptersRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError> } {
+
+  const queryOptions = getNovelsChaptersRetrieveQueryOptions(novelSlug,sourceSlug,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getNovelsChaptersRetrieveSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError = unknown>(novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsChaptersRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNovelsChaptersRetrieveQueryKey(novelSlug,sourceSlug,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof novelsChaptersRetrieve>>> = ({ signal }) => novelsChaptersRetrieve(novelSlug,sourceSlug,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type NovelsChaptersRetrieveSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof novelsChaptersRetrieve>>>
+export type NovelsChaptersRetrieveSuspenseQueryError = unknown
+
+
+/** Get all chapters for a specific novel source using slugs with pagination */
+export function useNovelsChaptersRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params: undefined |  NovelsChaptersRetrieveParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError> }
+/** Get all chapters for a specific novel source using slugs with pagination */
+export function useNovelsChaptersRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsChaptersRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError> }
+/** Get all chapters for a specific novel source using slugs with pagination */
+export function useNovelsChaptersRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsChaptersRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError> }
+/** Get all chapters for a specific novel source using slugs with pagination */
+export function useNovelsChaptersRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsChaptersRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError> } {
+
+  const queryOptions = getNovelsChaptersRetrieveSuspenseQueryOptions(novelSlug,sourceSlug,params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsChaptersRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type downloadSourceEpubResponse = ResponseOf<{ 200: Blob; 202: EpubPrepare }>;
 
@@ -251,6 +1520,202 @@ export const downloadSourceEpub = (novelSlug: string,
     ...(options !== undefined ? { options } : {}),
   });
 
+
+
+
+
+export const getDownloadSourceEpubQueryKey = (novelSlug: string,
+    sourceSlug: string,
+    params?: DownloadSourceEpubParams,) => {
+    const queryKey = [
+    `/novels/${novelSlug}/${sourceSlug}/download/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof downloadSourceEpub>>, unknown>;
+    }
+
+
+export const getDownloadSourceEpubQueryOptions = <TData = Awaited<ReturnType<typeof downloadSourceEpub>>, TError = unknown>(novelSlug: string,
+    sourceSlug: string,
+    params?: DownloadSourceEpubParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadSourceEpub>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadSourceEpubQueryKey(novelSlug,sourceSlug,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadSourceEpub>>> = ({ signal }) => downloadSourceEpub(novelSlug,sourceSlug,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: novelSlug !== null && novelSlug !== undefined && sourceSlug !== null && sourceSlug !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadSourceEpub>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloadSourceEpub>>, TError> }
+}
+
+export type DownloadSourceEpubQueryResult = NonNullable<Awaited<ReturnType<typeof downloadSourceEpub>>>
+export type DownloadSourceEpubQueryError = unknown
+
+
+/**
+ * Download the source as an EPUB. Pass ?volume=N for a single volume,
+ * omit it for the full novel. If the cached book is fresh it is returned
+ * directly; otherwise a background build is queued and 202 is returned.
+ * Clients should call prepare_source_epub and poll the job first.
+ */
+export function useDownloadSourceEpub<TData = Awaited<ReturnType<typeof downloadSourceEpub>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params: undefined |  DownloadSourceEpubParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadSourceEpub>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadSourceEpub>>,
+          TError,
+          Awaited<ReturnType<typeof downloadSourceEpub>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloadSourceEpub>>, TError> }
+/**
+ * Download the source as an EPUB. Pass ?volume=N for a single volume,
+ * omit it for the full novel. If the cached book is fresh it is returned
+ * directly; otherwise a background build is queued and 202 is returned.
+ * Clients should call prepare_source_epub and poll the job first.
+ */
+export function useDownloadSourceEpub<TData = Awaited<ReturnType<typeof downloadSourceEpub>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: DownloadSourceEpubParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadSourceEpub>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadSourceEpub>>,
+          TError,
+          Awaited<ReturnType<typeof downloadSourceEpub>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloadSourceEpub>>, TError> }
+/**
+ * Download the source as an EPUB. Pass ?volume=N for a single volume,
+ * omit it for the full novel. If the cached book is fresh it is returned
+ * directly; otherwise a background build is queued and 202 is returned.
+ * Clients should call prepare_source_epub and poll the job first.
+ */
+export function useDownloadSourceEpub<TData = Awaited<ReturnType<typeof downloadSourceEpub>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: DownloadSourceEpubParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadSourceEpub>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloadSourceEpub>>, TError> }
+/**
+ * Download the source as an EPUB. Pass ?volume=N for a single volume,
+ * omit it for the full novel. If the cached book is fresh it is returned
+ * directly; otherwise a background build is queued and 202 is returned.
+ * Clients should call prepare_source_epub and poll the job first.
+ */
+export function useDownloadSourceEpub<TData = Awaited<ReturnType<typeof downloadSourceEpub>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: DownloadSourceEpubParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadSourceEpub>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloadSourceEpub>>, TError> } {
+
+  const queryOptions = getDownloadSourceEpubQueryOptions(novelSlug,sourceSlug,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloadSourceEpub>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getDownloadSourceEpubSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof downloadSourceEpub>>, TError = unknown>(novelSlug: string,
+    sourceSlug: string,
+    params?: DownloadSourceEpubParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloadSourceEpub>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadSourceEpubQueryKey(novelSlug,sourceSlug,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadSourceEpub>>> = ({ signal }) => downloadSourceEpub(novelSlug,sourceSlug,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloadSourceEpub>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloadSourceEpub>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type DownloadSourceEpubSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof downloadSourceEpub>>>
+export type DownloadSourceEpubSuspenseQueryError = unknown
+
+
+/**
+ * Download the source as an EPUB. Pass ?volume=N for a single volume,
+ * omit it for the full novel. If the cached book is fresh it is returned
+ * directly; otherwise a background build is queued and 202 is returned.
+ * Clients should call prepare_source_epub and poll the job first.
+ */
+export function useDownloadSourceEpubSuspense<TData = Awaited<ReturnType<typeof downloadSourceEpub>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params: undefined |  DownloadSourceEpubParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloadSourceEpub>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloadSourceEpub>>, TError> }
+/**
+ * Download the source as an EPUB. Pass ?volume=N for a single volume,
+ * omit it for the full novel. If the cached book is fresh it is returned
+ * directly; otherwise a background build is queued and 202 is returned.
+ * Clients should call prepare_source_epub and poll the job first.
+ */
+export function useDownloadSourceEpubSuspense<TData = Awaited<ReturnType<typeof downloadSourceEpub>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: DownloadSourceEpubParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloadSourceEpub>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloadSourceEpub>>, TError> }
+/**
+ * Download the source as an EPUB. Pass ?volume=N for a single volume,
+ * omit it for the full novel. If the cached book is fresh it is returned
+ * directly; otherwise a background build is queued and 202 is returned.
+ * Clients should call prepare_source_epub and poll the job first.
+ */
+export function useDownloadSourceEpubSuspense<TData = Awaited<ReturnType<typeof downloadSourceEpub>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: DownloadSourceEpubParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloadSourceEpub>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloadSourceEpub>>, TError> }
+/**
+ * Download the source as an EPUB. Pass ?volume=N for a single volume,
+ * omit it for the full novel. If the cached book is fresh it is returned
+ * directly; otherwise a background build is queued and 202 is returned.
+ * Clients should call prepare_source_epub and poll the job first.
+ */
+export function useDownloadSourceEpubSuspense<TData = Awaited<ReturnType<typeof downloadSourceEpub>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: DownloadSourceEpubParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloadSourceEpub>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloadSourceEpub>>, TError> } {
+
+  const queryOptions = getDownloadSourceEpubSuspenseQueryOptions(novelSlug,sourceSlug,params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloadSourceEpub>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 export type prepareSourceEpubResponse = ResponseOf<{ 200: EpubPrepare; 202: EpubPrepare }>;
 
 export const getPrepareSourceEpubUrl = (novelSlug: string,
@@ -277,7 +1742,60 @@ export const prepareSourceEpub = (novelSlug: string,
     ...(options !== undefined ? { options } : {}),
   });
 
-export type novelsGalleryRetrieveResponse = ResponseOf<{ 200: GalleryImageSourceGalleryExtrasPage }>;
+
+
+
+
+export const getPrepareSourceEpubMutationKey = () => ['prepareSourceEpub'] as const;
+
+export const getPrepareSourceEpubMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof prepareSourceEpub>>, TError,PrepareSourceEpubMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof prepareSourceEpub>>, TError,PrepareSourceEpubMutationVariables, TContext> => {
+
+const mutationKey = getPrepareSourceEpubMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof prepareSourceEpub>>, PrepareSourceEpubMutationVariables> = (props) => {
+          const {novelSlug,sourceSlug,params} = props ?? {};
+
+          return  prepareSourceEpub(novelSlug,sourceSlug,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PrepareSourceEpubMutationResult = NonNullable<Awaited<ReturnType<typeof prepareSourceEpub>>>
+
+    export type PrepareSourceEpubMutationError = unknown
+    export type PrepareSourceEpubMutationVariables = {novelSlug: string;sourceSlug: string;params?: PrepareSourceEpubParams}
+
+    /**
+ * Make sure the EPUB for this source (or ?volume=N) is ready.
+ * 200 {"state": "ready"} when the cache is fresh, otherwise
+ * 202 {"state": "pending", "job": {...}} with a queued build job to poll.
+ */
+export const usePrepareSourceEpub = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof prepareSourceEpub>>, TError,PrepareSourceEpubMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof prepareSourceEpub>>,
+        TError,
+        PrepareSourceEpubMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPrepareSourceEpubMutationOptions(options), queryClient);
+    }
+    export type novelsGalleryRetrieveResponse = ResponseOf<{ 200: GalleryImageSourceGalleryExtrasPage }>;
 
 export const getNovelsGalleryRetrieveUrl = (novelSlug: string,
     sourceSlug: string,
@@ -300,6 +1818,248 @@ export const novelsGalleryRetrieve = (novelSlug: string,
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getNovelsGalleryRetrieveInfiniteQueryKey = (novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsGalleryRetrieveParams,) => {
+    const queryKey = [
+    'infinite', `/novels/${novelSlug}/${sourceSlug}/gallery/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, NovelsGalleryRetrieveParams['page']>, unknown>;
+    }
+
+export const getNovelsGalleryRetrieveQueryKey = (novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsGalleryRetrieveParams,) => {
+    const queryKey = [
+    `/novels/${novelSlug}/${sourceSlug}/gallery/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof novelsGalleryRetrieve>>, unknown>;
+    }
+
+
+export const getNovelsGalleryRetrieveInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, NovelsGalleryRetrieveParams['page']>, TError = unknown>(novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsGalleryRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError, TData, QueryKey, NovelsGalleryRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNovelsGalleryRetrieveInfiniteQueryKey(novelSlug,sourceSlug,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, QueryKey, NovelsGalleryRetrieveParams['page']> = ({ signal, pageParam }) => novelsGalleryRetrieve(novelSlug,sourceSlug,{...params, 'page': pageParam ?? params?.['page']}, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: novelSlug !== null && novelSlug !== undefined && sourceSlug !== null && sourceSlug !== undefined, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError, TData, QueryKey, NovelsGalleryRetrieveParams['page']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, NovelsGalleryRetrieveParams['page']>, TError> }
+}
+
+export type NovelsGalleryRetrieveInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof novelsGalleryRetrieve>>>
+export type NovelsGalleryRetrieveInfiniteQueryError = unknown
+
+
+/** Get all images from a specific source for gallery display */
+export function useNovelsGalleryRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, NovelsGalleryRetrieveParams['page']>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params: undefined |  NovelsGalleryRetrieveParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError, TData, QueryKey, NovelsGalleryRetrieveParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsGalleryRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsGalleryRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, NovelsGalleryRetrieveParams['page']>, TError> }
+/** Get all images from a specific source for gallery display */
+export function useNovelsGalleryRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, NovelsGalleryRetrieveParams['page']>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsGalleryRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError, TData, QueryKey, NovelsGalleryRetrieveParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsGalleryRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsGalleryRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, NovelsGalleryRetrieveParams['page']>, TError> }
+/** Get all images from a specific source for gallery display */
+export function useNovelsGalleryRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, NovelsGalleryRetrieveParams['page']>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsGalleryRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError, TData, QueryKey, NovelsGalleryRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, NovelsGalleryRetrieveParams['page']>, TError> }
+/** Get all images from a specific source for gallery display */
+export function useNovelsGalleryRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, NovelsGalleryRetrieveParams['page']>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsGalleryRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError, TData, QueryKey, NovelsGalleryRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, NovelsGalleryRetrieveParams['page']>, TError> } {
+
+  const queryOptions = getNovelsGalleryRetrieveInfiniteQueryOptions(novelSlug,sourceSlug,params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, NovelsGalleryRetrieveParams['page']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getNovelsGalleryRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError = unknown>(novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsGalleryRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNovelsGalleryRetrieveQueryKey(novelSlug,sourceSlug,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof novelsGalleryRetrieve>>> = ({ signal }) => novelsGalleryRetrieve(novelSlug,sourceSlug,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: novelSlug !== null && novelSlug !== undefined && sourceSlug !== null && sourceSlug !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError> }
+}
+
+export type NovelsGalleryRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof novelsGalleryRetrieve>>>
+export type NovelsGalleryRetrieveQueryError = unknown
+
+
+/** Get all images from a specific source for gallery display */
+export function useNovelsGalleryRetrieve<TData = Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params: undefined |  NovelsGalleryRetrieveParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsGalleryRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsGalleryRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError> }
+/** Get all images from a specific source for gallery display */
+export function useNovelsGalleryRetrieve<TData = Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsGalleryRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsGalleryRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsGalleryRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError> }
+/** Get all images from a specific source for gallery display */
+export function useNovelsGalleryRetrieve<TData = Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsGalleryRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError> }
+/** Get all images from a specific source for gallery display */
+export function useNovelsGalleryRetrieve<TData = Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsGalleryRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError> } {
+
+  const queryOptions = getNovelsGalleryRetrieveQueryOptions(novelSlug,sourceSlug,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getNovelsGalleryRetrieveSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError = unknown>(novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsGalleryRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNovelsGalleryRetrieveQueryKey(novelSlug,sourceSlug,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof novelsGalleryRetrieve>>> = ({ signal }) => novelsGalleryRetrieve(novelSlug,sourceSlug,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type NovelsGalleryRetrieveSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof novelsGalleryRetrieve>>>
+export type NovelsGalleryRetrieveSuspenseQueryError = unknown
+
+
+/** Get all images from a specific source for gallery display */
+export function useNovelsGalleryRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params: undefined |  NovelsGalleryRetrieveParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError> }
+/** Get all images from a specific source for gallery display */
+export function useNovelsGalleryRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsGalleryRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError> }
+/** Get all images from a specific source for gallery display */
+export function useNovelsGalleryRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsGalleryRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError> }
+/** Get all images from a specific source for gallery display */
+export function useNovelsGalleryRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    sourceSlug: string,
+    params?: NovelsGalleryRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError> } {
+
+  const queryOptions = getNovelsGalleryRetrieveSuspenseQueryOptions(novelSlug,sourceSlug,params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsGalleryRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type novelsVoteCreateResponse = ResponseOf<{ 200: SourceVoteSummary }>;
 
@@ -326,7 +2086,56 @@ export const novelsVoteCreate = (novelSlug: string,
     ...(options !== undefined ? { options } : {}),
   });
 
-export type novelsCommentsRetrieveResponse = ResponseOf<{ 200: CommentThreadPage }>;
+
+
+
+
+export const getNovelsVoteCreateMutationKey = () => ['novelsVoteCreate'] as const;
+
+export const getNovelsVoteCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof novelsVoteCreate>>, TError,NovelsVoteCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof novelsVoteCreate>>, TError,NovelsVoteCreateMutationVariables, TContext> => {
+
+const mutationKey = getNovelsVoteCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof novelsVoteCreate>>, NovelsVoteCreateMutationVariables> = (props) => {
+          const {novelSlug,sourceSlug,data} = props ?? {};
+
+          return  novelsVoteCreate(novelSlug,sourceSlug,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type NovelsVoteCreateMutationResult = NonNullable<Awaited<ReturnType<typeof novelsVoteCreate>>>
+    export type NovelsVoteCreateMutationBody = VoteOnSourceInputRequest
+    export type NovelsVoteCreateMutationError = unknown
+    export type NovelsVoteCreateMutationVariables = {novelSlug: string;sourceSlug: string;data: VoteOnSourceInputRequest}
+
+    /** Upvote or downvote a specific novel source */
+export const useNovelsVoteCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof novelsVoteCreate>>, TError,NovelsVoteCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof novelsVoteCreate>>,
+        TError,
+        NovelsVoteCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getNovelsVoteCreateMutationOptions(options), queryClient);
+    }
+    export type novelsCommentsRetrieveResponse = ResponseOf<{ 200: CommentThreadPage }>;
 
 export const getNovelsCommentsRetrieveUrl = (novelSlug: string,
     params?: NovelsCommentsRetrieveParams,) => {
@@ -347,6 +2156,231 @@ export const novelsCommentsRetrieve = (novelSlug: string,
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getNovelsCommentsRetrieveInfiniteQueryKey = (novelSlug: string,
+    params?: NovelsCommentsRetrieveParams,) => {
+    const queryKey = [
+    'infinite', `/novels/${novelSlug}/comments/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, NovelsCommentsRetrieveParams['page']>, unknown>;
+    }
+
+export const getNovelsCommentsRetrieveQueryKey = (novelSlug: string,
+    params?: NovelsCommentsRetrieveParams,) => {
+    const queryKey = [
+    `/novels/${novelSlug}/comments/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof novelsCommentsRetrieve>>, unknown>;
+    }
+
+
+export const getNovelsCommentsRetrieveInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, NovelsCommentsRetrieveParams['page']>, TError = unknown>(novelSlug: string,
+    params?: NovelsCommentsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError, TData, QueryKey, NovelsCommentsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNovelsCommentsRetrieveInfiniteQueryKey(novelSlug,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, QueryKey, NovelsCommentsRetrieveParams['page']> = ({ signal, pageParam }) => novelsCommentsRetrieve(novelSlug,{...params, 'page': pageParam ?? params?.['page']}, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: novelSlug !== null && novelSlug !== undefined, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError, TData, QueryKey, NovelsCommentsRetrieveParams['page']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, NovelsCommentsRetrieveParams['page']>, TError> }
+}
+
+export type NovelsCommentsRetrieveInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof novelsCommentsRetrieve>>>
+export type NovelsCommentsRetrieveInfiniteQueryError = unknown
+
+
+/** Get comments for a specific novel and its chapters */
+export function useNovelsCommentsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, NovelsCommentsRetrieveParams['page']>, TError = unknown>(
+ novelSlug: string,
+    params: undefined |  NovelsCommentsRetrieveParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError, TData, QueryKey, NovelsCommentsRetrieveParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsCommentsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsCommentsRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, NovelsCommentsRetrieveParams['page']>, TError> }
+/** Get comments for a specific novel and its chapters */
+export function useNovelsCommentsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, NovelsCommentsRetrieveParams['page']>, TError = unknown>(
+ novelSlug: string,
+    params?: NovelsCommentsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError, TData, QueryKey, NovelsCommentsRetrieveParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsCommentsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsCommentsRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, NovelsCommentsRetrieveParams['page']>, TError> }
+/** Get comments for a specific novel and its chapters */
+export function useNovelsCommentsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, NovelsCommentsRetrieveParams['page']>, TError = unknown>(
+ novelSlug: string,
+    params?: NovelsCommentsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError, TData, QueryKey, NovelsCommentsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, NovelsCommentsRetrieveParams['page']>, TError> }
+/** Get comments for a specific novel and its chapters */
+export function useNovelsCommentsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, NovelsCommentsRetrieveParams['page']>, TError = unknown>(
+ novelSlug: string,
+    params?: NovelsCommentsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError, TData, QueryKey, NovelsCommentsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, NovelsCommentsRetrieveParams['page']>, TError> } {
+
+  const queryOptions = getNovelsCommentsRetrieveInfiniteQueryOptions(novelSlug,params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, NovelsCommentsRetrieveParams['page']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getNovelsCommentsRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError = unknown>(novelSlug: string,
+    params?: NovelsCommentsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNovelsCommentsRetrieveQueryKey(novelSlug,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof novelsCommentsRetrieve>>> = ({ signal }) => novelsCommentsRetrieve(novelSlug,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: novelSlug !== null && novelSlug !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError> }
+}
+
+export type NovelsCommentsRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof novelsCommentsRetrieve>>>
+export type NovelsCommentsRetrieveQueryError = unknown
+
+
+/** Get comments for a specific novel and its chapters */
+export function useNovelsCommentsRetrieve<TData = Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    params: undefined |  NovelsCommentsRetrieveParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsCommentsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsCommentsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError> }
+/** Get comments for a specific novel and its chapters */
+export function useNovelsCommentsRetrieve<TData = Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    params?: NovelsCommentsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsCommentsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsCommentsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError> }
+/** Get comments for a specific novel and its chapters */
+export function useNovelsCommentsRetrieve<TData = Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    params?: NovelsCommentsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError> }
+/** Get comments for a specific novel and its chapters */
+export function useNovelsCommentsRetrieve<TData = Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    params?: NovelsCommentsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError> } {
+
+  const queryOptions = getNovelsCommentsRetrieveQueryOptions(novelSlug,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getNovelsCommentsRetrieveSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError = unknown>(novelSlug: string,
+    params?: NovelsCommentsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNovelsCommentsRetrieveQueryKey(novelSlug,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof novelsCommentsRetrieve>>> = ({ signal }) => novelsCommentsRetrieve(novelSlug,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type NovelsCommentsRetrieveSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof novelsCommentsRetrieve>>>
+export type NovelsCommentsRetrieveSuspenseQueryError = unknown
+
+
+/** Get comments for a specific novel and its chapters */
+export function useNovelsCommentsRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    params: undefined |  NovelsCommentsRetrieveParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError> }
+/** Get comments for a specific novel and its chapters */
+export function useNovelsCommentsRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    params?: NovelsCommentsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError> }
+/** Get comments for a specific novel and its chapters */
+export function useNovelsCommentsRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    params?: NovelsCommentsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError> }
+/** Get comments for a specific novel and its chapters */
+export function useNovelsCommentsRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    params?: NovelsCommentsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError> } {
+
+  const queryOptions = getNovelsCommentsRetrieveSuspenseQueryOptions(novelSlug,params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsCommentsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type novelsCommentsAddCreateResponse = ResponseOf<{ 201: Comment }>;
 
@@ -374,7 +2408,61 @@ export const novelsCommentsAddCreate = (novelSlug: string,
     ...(options !== undefined ? { options } : {}),
   });
 
-export type novelsRateCreateResponse = ResponseOf<{ 200: RatingSummary }>;
+
+
+
+
+export const getNovelsCommentsAddCreateMutationKey = () => ['novelsCommentsAddCreate'] as const;
+
+export const getNovelsCommentsAddCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof novelsCommentsAddCreate>>, TError,NovelsCommentsAddCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof novelsCommentsAddCreate>>, TError,NovelsCommentsAddCreateMutationVariables, TContext> => {
+
+const mutationKey = getNovelsCommentsAddCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof novelsCommentsAddCreate>>, NovelsCommentsAddCreateMutationVariables> = (props) => {
+          const {novelSlug,data} = props ?? {};
+
+          return  novelsCommentsAddCreate(novelSlug,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type NovelsCommentsAddCreateMutationResult = NonNullable<Awaited<ReturnType<typeof novelsCommentsAddCreate>>>
+    export type NovelsCommentsAddCreateMutationBody = AddCommentInputRequest
+    export type NovelsCommentsAddCreateMutationError = unknown
+    export type NovelsCommentsAddCreateMutationVariables = {novelSlug: string;data: AddCommentInputRequest}
+
+    /**
+ * Add a comment to a novel or a chapter.
+ * If source_slug and chapter_number are provided, it's a chapter comment.
+ * Otherwise, it's a novel comment. A ``parent_id`` makes it a reply, which
+ * must belong to the same novel.
+ */
+export const useNovelsCommentsAddCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof novelsCommentsAddCreate>>, TError,NovelsCommentsAddCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof novelsCommentsAddCreate>>,
+        TError,
+        NovelsCommentsAddCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getNovelsCommentsAddCreateMutationOptions(options), queryClient);
+    }
+    export type novelsRateCreateResponse = ResponseOf<{ 200: RatingSummary }>;
 
 export const getNovelsRateCreateUrl = (novelSlug: string,) => {
 
@@ -397,7 +2485,56 @@ export const novelsRateCreate = (novelSlug: string,
     ...(options !== undefined ? { options } : {}),
   });
 
-export type novelsReviewsRetrieveResponse = ResponseOf<{ 200: ReviewDetailPage }>;
+
+
+
+
+export const getNovelsRateCreateMutationKey = () => ['novelsRateCreate'] as const;
+
+export const getNovelsRateCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof novelsRateCreate>>, TError,NovelsRateCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof novelsRateCreate>>, TError,NovelsRateCreateMutationVariables, TContext> => {
+
+const mutationKey = getNovelsRateCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof novelsRateCreate>>, NovelsRateCreateMutationVariables> = (props) => {
+          const {novelSlug,data} = props ?? {};
+
+          return  novelsRateCreate(novelSlug,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type NovelsRateCreateMutationResult = NonNullable<Awaited<ReturnType<typeof novelsRateCreate>>>
+    export type NovelsRateCreateMutationBody = RateNovelInputRequest
+    export type NovelsRateCreateMutationError = unknown
+    export type NovelsRateCreateMutationVariables = {novelSlug: string;data: RateNovelInputRequest}
+
+    /** Rate a novel from 1-5 stars */
+export const useNovelsRateCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof novelsRateCreate>>, TError,NovelsRateCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof novelsRateCreate>>,
+        TError,
+        NovelsRateCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getNovelsRateCreateMutationOptions(options), queryClient);
+    }
+    export type novelsReviewsRetrieveResponse = ResponseOf<{ 200: ReviewDetailPage }>;
 
 export const getNovelsReviewsRetrieveUrl = (novelSlug: string,
     params?: NovelsReviewsRetrieveParams,) => {
@@ -418,6 +2555,231 @@ export const novelsReviewsRetrieve = (novelSlug: string,
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getNovelsReviewsRetrieveInfiniteQueryKey = (novelSlug: string,
+    params?: NovelsReviewsRetrieveParams,) => {
+    const queryKey = [
+    'infinite', `/novels/${novelSlug}/reviews/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, NovelsReviewsRetrieveParams['page']>, unknown>;
+    }
+
+export const getNovelsReviewsRetrieveQueryKey = (novelSlug: string,
+    params?: NovelsReviewsRetrieveParams,) => {
+    const queryKey = [
+    `/novels/${novelSlug}/reviews/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof novelsReviewsRetrieve>>, unknown>;
+    }
+
+
+export const getNovelsReviewsRetrieveInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, NovelsReviewsRetrieveParams['page']>, TError = unknown>(novelSlug: string,
+    params?: NovelsReviewsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError, TData, QueryKey, NovelsReviewsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNovelsReviewsRetrieveInfiniteQueryKey(novelSlug,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, QueryKey, NovelsReviewsRetrieveParams['page']> = ({ signal, pageParam }) => novelsReviewsRetrieve(novelSlug,{...params, 'page': pageParam ?? params?.['page']}, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: novelSlug !== null && novelSlug !== undefined, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError, TData, QueryKey, NovelsReviewsRetrieveParams['page']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, NovelsReviewsRetrieveParams['page']>, TError> }
+}
+
+export type NovelsReviewsRetrieveInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof novelsReviewsRetrieve>>>
+export type NovelsReviewsRetrieveInfiniteQueryError = unknown
+
+
+/** Get all reviews for a novel, in the shared paginated envelope. */
+export function useNovelsReviewsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, NovelsReviewsRetrieveParams['page']>, TError = unknown>(
+ novelSlug: string,
+    params: undefined |  NovelsReviewsRetrieveParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError, TData, QueryKey, NovelsReviewsRetrieveParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsReviewsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsReviewsRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, NovelsReviewsRetrieveParams['page']>, TError> }
+/** Get all reviews for a novel, in the shared paginated envelope. */
+export function useNovelsReviewsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, NovelsReviewsRetrieveParams['page']>, TError = unknown>(
+ novelSlug: string,
+    params?: NovelsReviewsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError, TData, QueryKey, NovelsReviewsRetrieveParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsReviewsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsReviewsRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, NovelsReviewsRetrieveParams['page']>, TError> }
+/** Get all reviews for a novel, in the shared paginated envelope. */
+export function useNovelsReviewsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, NovelsReviewsRetrieveParams['page']>, TError = unknown>(
+ novelSlug: string,
+    params?: NovelsReviewsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError, TData, QueryKey, NovelsReviewsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, NovelsReviewsRetrieveParams['page']>, TError> }
+/** Get all reviews for a novel, in the shared paginated envelope. */
+export function useNovelsReviewsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, NovelsReviewsRetrieveParams['page']>, TError = unknown>(
+ novelSlug: string,
+    params?: NovelsReviewsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError, TData, QueryKey, NovelsReviewsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, NovelsReviewsRetrieveParams['page']>, TError> } {
+
+  const queryOptions = getNovelsReviewsRetrieveInfiniteQueryOptions(novelSlug,params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, NovelsReviewsRetrieveParams['page']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getNovelsReviewsRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError = unknown>(novelSlug: string,
+    params?: NovelsReviewsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNovelsReviewsRetrieveQueryKey(novelSlug,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof novelsReviewsRetrieve>>> = ({ signal }) => novelsReviewsRetrieve(novelSlug,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: novelSlug !== null && novelSlug !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError> }
+}
+
+export type NovelsReviewsRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof novelsReviewsRetrieve>>>
+export type NovelsReviewsRetrieveQueryError = unknown
+
+
+/** Get all reviews for a novel, in the shared paginated envelope. */
+export function useNovelsReviewsRetrieve<TData = Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    params: undefined |  NovelsReviewsRetrieveParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsReviewsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsReviewsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError> }
+/** Get all reviews for a novel, in the shared paginated envelope. */
+export function useNovelsReviewsRetrieve<TData = Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    params?: NovelsReviewsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsReviewsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsReviewsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError> }
+/** Get all reviews for a novel, in the shared paginated envelope. */
+export function useNovelsReviewsRetrieve<TData = Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    params?: NovelsReviewsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError> }
+/** Get all reviews for a novel, in the shared paginated envelope. */
+export function useNovelsReviewsRetrieve<TData = Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    params?: NovelsReviewsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError> } {
+
+  const queryOptions = getNovelsReviewsRetrieveQueryOptions(novelSlug,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getNovelsReviewsRetrieveSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError = unknown>(novelSlug: string,
+    params?: NovelsReviewsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNovelsReviewsRetrieveQueryKey(novelSlug,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof novelsReviewsRetrieve>>> = ({ signal }) => novelsReviewsRetrieve(novelSlug,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type NovelsReviewsRetrieveSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof novelsReviewsRetrieve>>>
+export type NovelsReviewsRetrieveSuspenseQueryError = unknown
+
+
+/** Get all reviews for a novel, in the shared paginated envelope. */
+export function useNovelsReviewsRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    params: undefined |  NovelsReviewsRetrieveParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError> }
+/** Get all reviews for a novel, in the shared paginated envelope. */
+export function useNovelsReviewsRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    params?: NovelsReviewsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError> }
+/** Get all reviews for a novel, in the shared paginated envelope. */
+export function useNovelsReviewsRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    params?: NovelsReviewsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError> }
+/** Get all reviews for a novel, in the shared paginated envelope. */
+export function useNovelsReviewsRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError = unknown>(
+ novelSlug: string,
+    params?: NovelsReviewsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError> } {
+
+  const queryOptions = getNovelsReviewsRetrieveSuspenseQueryOptions(novelSlug,params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsReviewsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type novelsReviewsAddCreateResponse = ResponseOf<{ 201: ReviewDetail }>;
 
@@ -442,7 +2804,56 @@ export const novelsReviewsAddCreate = (novelSlug: string,
     ...(options !== undefined ? { options } : {}),
   });
 
-export type novelsAutocompleteListResponse = ResponseOf<{ 200: AutocompleteSuggestion[] }>;
+
+
+
+
+export const getNovelsReviewsAddCreateMutationKey = () => ['novelsReviewsAddCreate'] as const;
+
+export const getNovelsReviewsAddCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof novelsReviewsAddCreate>>, TError,NovelsReviewsAddCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof novelsReviewsAddCreate>>, TError,NovelsReviewsAddCreateMutationVariables, TContext> => {
+
+const mutationKey = getNovelsReviewsAddCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof novelsReviewsAddCreate>>, NovelsReviewsAddCreateMutationVariables> = (props) => {
+          const {novelSlug,data} = props ?? {};
+
+          return  novelsReviewsAddCreate(novelSlug,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type NovelsReviewsAddCreateMutationResult = NonNullable<Awaited<ReturnType<typeof novelsReviewsAddCreate>>>
+    export type NovelsReviewsAddCreateMutationBody = ReviewCreateRequest
+    export type NovelsReviewsAddCreateMutationError = unknown
+    export type NovelsReviewsAddCreateMutationVariables = {novelSlug: string;data: ReviewCreateRequest}
+
+    /** Add a new review for a novel */
+export const useNovelsReviewsAddCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof novelsReviewsAddCreate>>, TError,NovelsReviewsAddCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof novelsReviewsAddCreate>>,
+        TError,
+        NovelsReviewsAddCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getNovelsReviewsAddCreateMutationOptions(options), queryClient);
+    }
+    export type novelsAutocompleteListResponse = ResponseOf<{ 200: AutocompleteSuggestion[] }>;
 
 export const getNovelsAutocompleteListUrl = (params: NovelsAutocompleteListParams,) => {
 
@@ -461,6 +2872,140 @@ export const novelsAutocompleteList = (params: NovelsAutocompleteListParams, opt
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getNovelsAutocompleteListQueryKey = (params?: NovelsAutocompleteListParams,) => {
+    const queryKey = [
+    `/novels/autocomplete/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof novelsAutocompleteList>>, unknown>;
+    }
+
+
+export const getNovelsAutocompleteListQueryOptions = <TData = Awaited<ReturnType<typeof novelsAutocompleteList>>, TError = unknown>(params: NovelsAutocompleteListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsAutocompleteList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNovelsAutocompleteListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof novelsAutocompleteList>>> = ({ signal }) => novelsAutocompleteList(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof novelsAutocompleteList>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsAutocompleteList>>, TError> }
+}
+
+export type NovelsAutocompleteListQueryResult = NonNullable<Awaited<ReturnType<typeof novelsAutocompleteList>>>
+export type NovelsAutocompleteListQueryError = unknown
+
+
+/** Get autocomplete suggestions for tags, or authors with novel counts */
+export function useNovelsAutocompleteList<TData = Awaited<ReturnType<typeof novelsAutocompleteList>>, TError = unknown>(
+ params: NovelsAutocompleteListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsAutocompleteList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsAutocompleteList>>,
+          TError,
+          Awaited<ReturnType<typeof novelsAutocompleteList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsAutocompleteList>>, TError> }
+/** Get autocomplete suggestions for tags, or authors with novel counts */
+export function useNovelsAutocompleteList<TData = Awaited<ReturnType<typeof novelsAutocompleteList>>, TError = unknown>(
+ params: NovelsAutocompleteListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsAutocompleteList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsAutocompleteList>>,
+          TError,
+          Awaited<ReturnType<typeof novelsAutocompleteList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsAutocompleteList>>, TError> }
+/** Get autocomplete suggestions for tags, or authors with novel counts */
+export function useNovelsAutocompleteList<TData = Awaited<ReturnType<typeof novelsAutocompleteList>>, TError = unknown>(
+ params: NovelsAutocompleteListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsAutocompleteList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsAutocompleteList>>, TError> }
+/** Get autocomplete suggestions for tags, or authors with novel counts */
+export function useNovelsAutocompleteList<TData = Awaited<ReturnType<typeof novelsAutocompleteList>>, TError = unknown>(
+ params: NovelsAutocompleteListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsAutocompleteList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsAutocompleteList>>, TError> } {
+
+  const queryOptions = getNovelsAutocompleteListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsAutocompleteList>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getNovelsAutocompleteListSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof novelsAutocompleteList>>, TError = unknown>(params: NovelsAutocompleteListParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsAutocompleteList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNovelsAutocompleteListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof novelsAutocompleteList>>> = ({ signal }) => novelsAutocompleteList(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsAutocompleteList>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsAutocompleteList>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type NovelsAutocompleteListSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof novelsAutocompleteList>>>
+export type NovelsAutocompleteListSuspenseQueryError = unknown
+
+
+/** Get autocomplete suggestions for tags, or authors with novel counts */
+export function useNovelsAutocompleteListSuspense<TData = Awaited<ReturnType<typeof novelsAutocompleteList>>, TError = unknown>(
+ params: NovelsAutocompleteListParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsAutocompleteList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsAutocompleteList>>, TError> }
+/** Get autocomplete suggestions for tags, or authors with novel counts */
+export function useNovelsAutocompleteListSuspense<TData = Awaited<ReturnType<typeof novelsAutocompleteList>>, TError = unknown>(
+ params: NovelsAutocompleteListParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsAutocompleteList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsAutocompleteList>>, TError> }
+/** Get autocomplete suggestions for tags, or authors with novel counts */
+export function useNovelsAutocompleteListSuspense<TData = Awaited<ReturnType<typeof novelsAutocompleteList>>, TError = unknown>(
+ params: NovelsAutocompleteListParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsAutocompleteList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsAutocompleteList>>, TError> }
+/** Get autocomplete suggestions for tags, or authors with novel counts */
+export function useNovelsAutocompleteListSuspense<TData = Awaited<ReturnType<typeof novelsAutocompleteList>>, TError = unknown>(
+ params: NovelsAutocompleteListParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsAutocompleteList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsAutocompleteList>>, TError> } {
+
+  const queryOptions = getNovelsAutocompleteListSuspenseQueryOptions(params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsAutocompleteList>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type novelsHomeRetrieveResponse = ResponseOf<{ 200: HomePage }>;
 
@@ -487,6 +3032,196 @@ export const novelsHomeRetrieve = (params?: NovelsHomeRetrieveParams, options?: 
     ...(options !== undefined ? { options } : {}),
   });
 
+
+
+
+
+export const getNovelsHomeRetrieveQueryKey = (params?: NovelsHomeRetrieveParams,) => {
+    const queryKey = [
+    `/novels/home/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof novelsHomeRetrieve>>, unknown>;
+    }
+
+
+export const getNovelsHomeRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError = unknown>(params?: NovelsHomeRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNovelsHomeRetrieveQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof novelsHomeRetrieve>>> = ({ signal }) => novelsHomeRetrieve(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError> }
+}
+
+export type NovelsHomeRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof novelsHomeRetrieve>>>
+export type NovelsHomeRetrieveQueryError = unknown
+
+
+/**
+ * Get all data needed for the home page in a single request.
+ *
+ * When the ``languages`` query parameter is present (and non-empty) every
+ * section is restricted to novels available in those content languages; the
+ * rankings merge the selected languages together. The frontend omits the
+ * parameter when the user disabled language segregation.
+ */
+export function useNovelsHomeRetrieve<TData = Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError = unknown>(
+ params: undefined |  NovelsHomeRetrieveParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsHomeRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsHomeRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError> }
+/**
+ * Get all data needed for the home page in a single request.
+ *
+ * When the ``languages`` query parameter is present (and non-empty) every
+ * section is restricted to novels available in those content languages; the
+ * rankings merge the selected languages together. The frontend omits the
+ * parameter when the user disabled language segregation.
+ */
+export function useNovelsHomeRetrieve<TData = Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError = unknown>(
+ params?: NovelsHomeRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsHomeRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsHomeRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError> }
+/**
+ * Get all data needed for the home page in a single request.
+ *
+ * When the ``languages`` query parameter is present (and non-empty) every
+ * section is restricted to novels available in those content languages; the
+ * rankings merge the selected languages together. The frontend omits the
+ * parameter when the user disabled language segregation.
+ */
+export function useNovelsHomeRetrieve<TData = Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError = unknown>(
+ params?: NovelsHomeRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError> }
+/**
+ * Get all data needed for the home page in a single request.
+ *
+ * When the ``languages`` query parameter is present (and non-empty) every
+ * section is restricted to novels available in those content languages; the
+ * rankings merge the selected languages together. The frontend omits the
+ * parameter when the user disabled language segregation.
+ */
+export function useNovelsHomeRetrieve<TData = Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError = unknown>(
+ params?: NovelsHomeRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError> } {
+
+  const queryOptions = getNovelsHomeRetrieveQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getNovelsHomeRetrieveSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError = unknown>(params?: NovelsHomeRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNovelsHomeRetrieveQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof novelsHomeRetrieve>>> = ({ signal }) => novelsHomeRetrieve(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type NovelsHomeRetrieveSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof novelsHomeRetrieve>>>
+export type NovelsHomeRetrieveSuspenseQueryError = unknown
+
+
+/**
+ * Get all data needed for the home page in a single request.
+ *
+ * When the ``languages`` query parameter is present (and non-empty) every
+ * section is restricted to novels available in those content languages; the
+ * rankings merge the selected languages together. The frontend omits the
+ * parameter when the user disabled language segregation.
+ */
+export function useNovelsHomeRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError = unknown>(
+ params: undefined |  NovelsHomeRetrieveParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError> }
+/**
+ * Get all data needed for the home page in a single request.
+ *
+ * When the ``languages`` query parameter is present (and non-empty) every
+ * section is restricted to novels available in those content languages; the
+ * rankings merge the selected languages together. The frontend omits the
+ * parameter when the user disabled language segregation.
+ */
+export function useNovelsHomeRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError = unknown>(
+ params?: NovelsHomeRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError> }
+/**
+ * Get all data needed for the home page in a single request.
+ *
+ * When the ``languages`` query parameter is present (and non-empty) every
+ * section is restricted to novels available in those content languages; the
+ * rankings merge the selected languages together. The frontend omits the
+ * parameter when the user disabled language segregation.
+ */
+export function useNovelsHomeRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError = unknown>(
+ params?: NovelsHomeRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError> }
+/**
+ * Get all data needed for the home page in a single request.
+ *
+ * When the ``languages`` query parameter is present (and non-empty) every
+ * section is restricted to novels available in those content languages; the
+ * rankings merge the selected languages together. The frontend omits the
+ * parameter when the user disabled language segregation.
+ */
+export function useNovelsHomeRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError = unknown>(
+ params?: NovelsHomeRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError> } {
+
+  const queryOptions = getNovelsHomeRetrieveSuspenseQueryOptions(params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsHomeRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 export type novelsSearchRetrieveResponse = ResponseOf<{ 200: NovelCardSearchNovelsExtrasPage }>;
 
 export const getNovelsSearchRetrieveUrl = (params?: NovelsSearchRetrieveParams,) => {
@@ -506,4 +3241,212 @@ export const novelsSearchRetrieve = (params?: NovelsSearchRetrieveParams, option
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getNovelsSearchRetrieveInfiniteQueryKey = (params?: NovelsSearchRetrieveParams,) => {
+    const queryKey = [
+    'infinite', `/novels/search/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof novelsSearchRetrieve>>, NovelsSearchRetrieveParams['page']>, unknown>;
+    }
+
+export const getNovelsSearchRetrieveQueryKey = (params?: NovelsSearchRetrieveParams,) => {
+    const queryKey = [
+    `/novels/search/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof novelsSearchRetrieve>>, unknown>;
+    }
+
+
+export const getNovelsSearchRetrieveInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof novelsSearchRetrieve>>, NovelsSearchRetrieveParams['page']>, TError = unknown>(params?: NovelsSearchRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError, TData, QueryKey, NovelsSearchRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNovelsSearchRetrieveInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof novelsSearchRetrieve>>, QueryKey, NovelsSearchRetrieveParams['page']> = ({ signal, pageParam }) => novelsSearchRetrieve({...params, 'page': pageParam ?? params?.['page']}, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError, TData, QueryKey, NovelsSearchRetrieveParams['page']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsSearchRetrieve>>, NovelsSearchRetrieveParams['page']>, TError> }
+}
+
+export type NovelsSearchRetrieveInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof novelsSearchRetrieve>>>
+export type NovelsSearchRetrieveInfiniteQueryError = unknown
+
+
+/** Search novels with various filters */
+export function useNovelsSearchRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof novelsSearchRetrieve>>, NovelsSearchRetrieveParams['page']>, TError = unknown>(
+ params: undefined |  NovelsSearchRetrieveParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError, TData, QueryKey, NovelsSearchRetrieveParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsSearchRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsSearchRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsSearchRetrieve>>, NovelsSearchRetrieveParams['page']>, TError> }
+/** Search novels with various filters */
+export function useNovelsSearchRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof novelsSearchRetrieve>>, NovelsSearchRetrieveParams['page']>, TError = unknown>(
+ params?: NovelsSearchRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError, TData, QueryKey, NovelsSearchRetrieveParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsSearchRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsSearchRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsSearchRetrieve>>, NovelsSearchRetrieveParams['page']>, TError> }
+/** Search novels with various filters */
+export function useNovelsSearchRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof novelsSearchRetrieve>>, NovelsSearchRetrieveParams['page']>, TError = unknown>(
+ params?: NovelsSearchRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError, TData, QueryKey, NovelsSearchRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsSearchRetrieve>>, NovelsSearchRetrieveParams['page']>, TError> }
+/** Search novels with various filters */
+export function useNovelsSearchRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof novelsSearchRetrieve>>, NovelsSearchRetrieveParams['page']>, TError = unknown>(
+ params?: NovelsSearchRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError, TData, QueryKey, NovelsSearchRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsSearchRetrieve>>, NovelsSearchRetrieveParams['page']>, TError> } {
+
+  const queryOptions = getNovelsSearchRetrieveInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof novelsSearchRetrieve>>, NovelsSearchRetrieveParams['page']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getNovelsSearchRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError = unknown>(params?: NovelsSearchRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNovelsSearchRetrieveQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof novelsSearchRetrieve>>> = ({ signal }) => novelsSearchRetrieve(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError> }
+}
+
+export type NovelsSearchRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof novelsSearchRetrieve>>>
+export type NovelsSearchRetrieveQueryError = unknown
+
+
+/** Search novels with various filters */
+export function useNovelsSearchRetrieve<TData = Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError = unknown>(
+ params: undefined |  NovelsSearchRetrieveParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsSearchRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsSearchRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError> }
+/** Search novels with various filters */
+export function useNovelsSearchRetrieve<TData = Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError = unknown>(
+ params?: NovelsSearchRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof novelsSearchRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof novelsSearchRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError> }
+/** Search novels with various filters */
+export function useNovelsSearchRetrieve<TData = Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError = unknown>(
+ params?: NovelsSearchRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError> }
+/** Search novels with various filters */
+export function useNovelsSearchRetrieve<TData = Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError = unknown>(
+ params?: NovelsSearchRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError> } {
+
+  const queryOptions = getNovelsSearchRetrieveQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getNovelsSearchRetrieveSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError = unknown>(params?: NovelsSearchRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNovelsSearchRetrieveQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof novelsSearchRetrieve>>> = ({ signal }) => novelsSearchRetrieve(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type NovelsSearchRetrieveSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof novelsSearchRetrieve>>>
+export type NovelsSearchRetrieveSuspenseQueryError = unknown
+
+
+/** Search novels with various filters */
+export function useNovelsSearchRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError = unknown>(
+ params: undefined |  NovelsSearchRetrieveParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError> }
+/** Search novels with various filters */
+export function useNovelsSearchRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError = unknown>(
+ params?: NovelsSearchRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError> }
+/** Search novels with various filters */
+export function useNovelsSearchRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError = unknown>(
+ params?: NovelsSearchRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError> }
+/** Search novels with various filters */
+export function useNovelsSearchRetrieveSuspense<TData = Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError = unknown>(
+ params?: NovelsSearchRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError> } {
+
+  const queryOptions = getNovelsSearchRetrieveSuspenseQueryOptions(params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof novelsSearchRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 

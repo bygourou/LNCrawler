@@ -16,29 +16,25 @@ import {
 import CheckIcon from '@mui/icons-material/Check';
 import CloseIcon from '@mui/icons-material/Close';
 import { useTranslation } from 'react-i18next';
-import { friendsRequestsRespondCreate, friendsRequestsRetrieve } from '../../generated/api/endpoints/friends/friends';
-import type { FriendshipPage } from '../../generated/api/model';
-import { useAsync } from '@utils/useAsync';
+import { useFriendsRequestsRespondCreate, useFriendsRequestsRetrieve } from '../../generated/api/endpoints/friends/friends';
 import PageNav from '@components/common/PageNav';
 import UserLink from './UserLink';
+import { invalidateFriendshipQueries } from './profileQueries';
 
 const FriendRequestsPanel: React.FC = () => {
     const { t } = useTranslation();
     const [direction, setDirection] = useState<'incoming' | 'outgoing'>('incoming');
     const [page, setPage] = useState(1);
-    const { data, loading, reload } = useAsync<FriendshipPage>(
-        async () => (await friendsRequestsRetrieve({ type: direction, page, page_size: 20 })).data,
-        [direction, page],
-    );
-    const requests = data?.results ?? [];
+    const { data, isPending } = useFriendsRequestsRetrieve({ type: direction, page, page_size: 20 });
+    const requests = data?.data.results ?? [];
+    const respond = useFriendsRequestsRespondCreate({ mutation: { onSuccess: () => void invalidateFriendshipQueries() } });
 
     const handleRespond = async (id: string, action: 'accept' | 'decline') => {
         try {
-            await friendsRequestsRespondCreate(id, { action });
+            await respond.mutateAsync({ friendshipId: id, data: { action } });
             // Refilling from the previous page when this one emptied avoids
             // landing past the last page (a 404 now).
             if (requests.length === 1 && page > 1) setPage(page - 1);
-            else reload();
         } catch (error) {
             console.error('Error responding to friend request:', error);
         }
@@ -58,7 +54,7 @@ const FriendRequestsPanel: React.FC = () => {
                 <Tab value="incoming" label={t('friends.incoming')} />
                 <Tab value="outgoing" label={t('friends.outgoing')} />
             </Tabs>
-            {loading ? (
+            {isPending ? (
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
                     <CircularProgress />
                 </Box>
@@ -100,7 +96,7 @@ const FriendRequestsPanel: React.FC = () => {
                         );
                     })}
                 </List>
-                <PageNav page={page} totalPages={data?.total_pages ?? 1} onChange={setPage} sx={{ mt: 2 }} />
+                <PageNav page={page} totalPages={data?.data.total_pages ?? 1} onChange={setPage} sx={{ mt: 2 }} />
                 </>
             )}
         </Box>

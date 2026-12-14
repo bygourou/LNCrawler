@@ -357,7 +357,6 @@
   "chapterList": {
     "loadFailed": "加载章节失败。请稍后重试。",
     "backToNovels": "返回小说",
-    "notFound": "未找到章节",
     "chapters": "章节",
     "backToSource": "返回来源",
     "sourcePrefix": "来源：",
@@ -370,9 +369,7 @@
     "noChapters": "暂无可用章节。",
     "dmcaNotice": "本作品已根据 DMCA 下架请求移除。章节不再可用。",
     "metaTitle": "章节列表 - {novel}（{source}）| LNCrawler",
-    "metaLoadingTitle": "正在加载章节 | LNCrawler",
     "metaDescription": "在 LNCrawler 上浏览来源“{source}”的 {novel} 的全部 {count} 章。以清爽的阅读体验在线阅读轻小说。",
-    "metaLoadingDescription": "正在加载章节列表。到 LNCrawler 发现轻小说。",
     "keywords": "{novel}, {source}, 章节列表, 全部章节, 轻小说章节, 网络小说"
   },
   "gallery": {
@@ -599,6 +596,7 @@
     "shareText": "快来看看这个阅读列表！",
     "linkCopied": "链接已复制到剪贴板！",
     "notFound": "未找到阅读列表",
+    "loadFailed": "加载阅读列表失败，请稍后再试。",
     "backToLists": "返回阅读列表",
     "novelsCount": "{count} 部小说",
     "empty": "此阅读列表是空的",

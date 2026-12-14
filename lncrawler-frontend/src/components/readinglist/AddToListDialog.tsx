@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Box, Dialog, DialogTitle, DialogContent, List, ListItem, ListItemText,
   ListItemButton, DialogActions, TextField, CircularProgress, Typography,
@@ -7,10 +7,17 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import BookIcon from '@mui/icons-material/Book';
-import { getReadingList, readingListsAddNovelCreate, readingListsCreateCreate, readingListsItemsRemoveDestroy } from '../../generated/api/endpoints/reading-lists/reading-lists';
-import { listUserReadingLists } from '../../generated/api/endpoints/users/users';
+import {
+  getGetReadingListQueryOptions,
+  useReadingListsAddNovelCreate,
+  useReadingListsCreateCreate,
+  useReadingListsItemsRemoveDestroy,
+} from '../../generated/api/endpoints/reading-lists/reading-lists';
+import { useListUserReadingLists } from '../../generated/api/endpoints/users/users';
 import { ReadingList } from '@models/readinglist_types';
 import { useTranslation } from 'react-i18next';
+import { queryClient } from '../../queryClient';
+import { invalidateReadingListQueries } from './readingListQueries';
 
 interface AddToListDialogProps {
   open: boolean;
@@ -22,27 +29,21 @@ interface AddToListDialogProps {
 
 const AddToListDialog: React.FC<AddToListDialogProps> = ({ open, onClose, novelId, displayTitle }) => {
   const { t } = useTranslation();
-  const [userLists, setUserLists] = useState<ReadingList[]>([]);
-  const [loading, setLoading] = useState(false);
   const [newListTitle, setNewListTitle] = useState('');
   const [showCreateForm, setShowCreateForm] = useState(false);
+  // Removing a novel first reads the list's detail to find the item: true while that runs.
+  const [removing, setRemoving] = useState(false);
 
-  const fetchUserLists = async () => {
-    try {
-      setLoading(true);
-      const { data } = await listUserReadingLists({ page: 1, page_size: 20 });
-      setUserLists(data.results.filter(
-        (list) => !list.user_role || list.user_role === 'owner' || list.user_role === 'editor'
-      ));
-    } catch (error) {
-      console.error('Error fetching user reading lists:', error);
-    }
-    setLoading(false);
-  };
+  const userListsQuery = useListUserReadingLists({ page: 1, page_size: 20 }, { query: { enabled: open } });
+  const userLists: ReadingList[] = (userListsQuery.data?.data.results ?? []).filter(
+    (list) => !list.user_role || list.user_role === 'owner' || list.user_role === 'editor'
+  );
 
-  useEffect(() => {
-    if (open) void fetchUserLists();
-  }, [open]);
+  const createList = useReadingListsCreateCreate({ mutation: { onSuccess: invalidateReadingListQueries } });
+  const addNovel = useReadingListsAddNovelCreate({ mutation: { onSuccess: invalidateReadingListQueries } });
+  const removeItem = useReadingListsItemsRemoveDestroy({ mutation: { onSuccess: invalidateReadingListQueries } });
+
+  const loading = userListsQuery.isPending || removing || createList.isPending || addNovel.isPending;
 
   const handleClose = () => {
     setShowCreateForm(false);
@@ -50,23 +51,9 @@ const AddToListDialog: React.FC<AddToListDialogProps> = ({ open, onClose, novelI
     onClose();
   };
 
-  const handleCreateList = async () => {
-    if (!newListTitle.trim()) return;
-
-    try {
-      setLoading(true);
-      const { data: newList } = await readingListsCreateCreate({ title: newListTitle, is_public: true });
-      await addNovelToList(newList.id);
-      handleClose();
-    } catch (error) {
-      console.error('Error creating list:', error);
-      setLoading(false);
-    }
-  };
-
   const addNovelToList = async (listId: string) => {
     try {
-      await readingListsAddNovelCreate(listId, { novel_id: novelId });
+      await addNovel.mutateAsync({ listId, data: { novel_id: novelId } });
       return true;
     } catch (error) {
       console.error('Error adding novel to list:', error);
@@ -74,13 +61,22 @@ const AddToListDialog: React.FC<AddToListDialogProps> = ({ open, onClose, novelI
     }
   };
 
+  const handleCreateList = async () => {
+    if (!newListTitle.trim()) return;
+
+    try {
+      const { data: newList } = await createList.mutateAsync({ data: { title: newListTitle, is_public: true } });
+      await addNovelToList(newList.id);
+      handleClose();
+    } catch (error) {
+      console.error('Error creating list:', error);
+    }
+  };
+
   const handleAddToList = async (listId: string) => {
-    setLoading(true);
     const success = await addNovelToList(listId);
     if (success) {
       handleClose();
-    } else {
-      setLoading(false);
     }
   };
 
@@ -88,25 +84,22 @@ const AddToListDialog: React.FC<AddToListDialogProps> = ({ open, onClose, novelI
     e.stopPropagation();
     e.preventDefault();
 
+    // The list card's items_ids say whether the novel is in the list at all: no detail read when it is not
+    const list = userLists.find(l => l.id === listId);
+    if (list && !isNovelInList(list)) return;
+
+    setRemoving(true);
     try {
-      setLoading(true);
-
-      // The list card's items_ids say whether the novel is in the list at all: no detail read when it is not
-      const list = userLists.find(l => l.id === listId);
-      if (list && !isNovelInList(list)) return;
-
-      // The list card carries no item IDs: read the detail to find the novel's item ID
-      const { data: listDetails } = await getReadingList(listId);
+      // The list card carries no item IDs: read the detail, not a cached copy, to find the novel's item ID
+      const { data: listDetails } = await queryClient.fetchQuery({ ...getGetReadingListQueryOptions(listId), staleTime: 0 });
       const item = listDetails.items.find(item => item.novel.id === novelId);
       if (item) {
-        await readingListsItemsRemoveDestroy(listId, item.id);
-        // Update the lists to reflect removal
-        void fetchUserLists();
+        await removeItem.mutateAsync({ listId, itemId: item.id });
       }
     } catch (error) {
       console.error('Error removing novel from list:', error);
     } finally {
-      setLoading(false);
+      setRemoving(false);
     }
   };
 

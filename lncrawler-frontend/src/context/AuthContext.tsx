@@ -1,10 +1,9 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { authService } from '../services/auth.service';
-import { authProfileRetrieve } from '../generated/api/endpoints/auth/auth';
+import { getAuthProfileRetrieveQueryOptions } from '../generated/api/endpoints/auth/auth';
 import type { UserMe } from '../generated/api/model';
 import { AUTH_TOKEN_KEY, AUTH_USER_KEY } from '../utils/storage';
-import { clearHistoryCache } from '../router/loaders';
-import { clearSourceDetailCache } from '../components/novels/sourceDetail/useSourceDetail';
+import { queryClient, resetServerState } from '../queryClient';
 
 interface AuthContextType {
   isAuthenticated: boolean;
@@ -26,11 +25,14 @@ const AuthContext = createContext<AuthContextType>({
 
 export const useAuth = () => useContext(AuthContext);
 
-// Pages kept for back/forward carry the account's bookmarks, ratings and
-// recommendations, so they are dropped whenever the account changes.
-const forgetAccountPages = () => {
-  clearHistoryCache();
-  clearSourceDetailCache();
+// The id of the user stored in a raw AUTH_USER_KEY value, or null when there is none.
+const storedUserId = (raw: string | null): unknown => {
+  if (!raw) return null;
+  try {
+    return (JSON.parse(raw) as { id?: unknown } | null)?.id ?? null;
+  } catch {
+    return null;
+  }
 };
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -55,10 +57,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     // Listen for storage events (for when user logs in/out in another tab)
     const handleStorage = (event: StorageEvent) => {
-      if (event.key === AUTH_TOKEN_KEY || event.key === AUTH_USER_KEY) {
-        forgetAccountPages();
-        checkAuthStatus();
-      }
+      if (event.key !== AUTH_TOKEN_KEY && event.key !== AUTH_USER_KEY) return;
+      // A profile save rewrites the user key with the same account: only a new token or user id resets the cache.
+      const accountChanged = event.key === AUTH_TOKEN_KEY
+        ? event.oldValue !== event.newValue
+        : storedUserId(event.oldValue) !== storedUserId(event.newValue);
+      // Sync the auth header first: the reset refetches under it.
+      checkAuthStatus();
+      if (accountChanged) void resetServerState();
     };
     window.addEventListener('storage', handleStorage);
 
@@ -69,21 +75,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const login = async (username: string, password: string) => {
     await authService._login({ username, password });
-    forgetAccountPages();
     checkAuthStatus();
+    void resetServerState();
   };
 
   const logout = async () => {
-    forgetAccountPages();
     setIsAuthenticated(false);
     setUser(null);
-    await authService._logout();
+    try {
+      await authService._logout();
+    } finally {
+      // The token is gone once _logout returns (even when the server call failed), so the refetch runs anonymously.
+      void resetServerState();
+    }
   };
 
   const refreshUser = async () => {
     if (isAuthenticated) {
       try {
-        const userData = (await authProfileRetrieve()).data;
+        // Read through the query cache, bypassing its freshness window so the user is current.
+        const userData = (await queryClient.fetchQuery({ ...getAuthProfileRetrieveQueryOptions(), staleTime: 0 })).data;
         setUser(userData);
         localStorage.setItem(AUTH_USER_KEY, JSON.stringify(userData));
       } catch (error) {

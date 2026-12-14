@@ -15,16 +15,17 @@ import {
 } from '@mui/material';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { usersProfileRetrieve, usersProfileReviewsRetrieve } from '../../generated/api/endpoints/users/users';
+import {
+    useUsersProfileRetrieve,
+    useUsersProfileReviewsRetrieve,
+    useUsersProfileCommentsRetrieve,
+    useUsersProfileReadingListsRetrieve,
+} from '../../generated/api/endpoints/users/users';
 import type { UserPublic } from '../../generated/api/model';
 import { isFriendshipStatus } from '@models/user_types';
-import type { ReadingListCardPage } from '../../generated/api/model/readingListCardPage';
-import type { NovelCard } from '../../generated/api/model';
 import type { ProfileComment } from '@models/comments_types';
-import { usersProfileCommentsRetrieve, usersProfileReadingListsRetrieve } from '../../generated/api/endpoints/users/users';
 import type { ReviewDetail as Review } from '../../generated/api/model/reviewDetail';
 import { useAuth } from '@context/AuthContext';
-import { useAsync } from '@utils/useAsync';
 import FriendButton from './FriendButton';
 import FriendsTab from './FriendsTab';
 import { BaseNovelCard } from '@components/common/novelcardtypes/BaseNovelCard';
@@ -51,19 +52,16 @@ const PublicProfilePage: React.FC = () => {
     const navigate = useNavigate();
     const { user } = useAuth();
 
-    const {
-        data: profile,
-        loading,
-        error,
-        setData: setProfile,
-    } = useAsync<UserPublic>(async () => (await usersProfileRetrieve(username)).data, [username]);
+    // Keyed by username, so another user's profile is never shown while this one loads.
+    const profileQuery = useUsersProfileRetrieve(username);
+    const profile = profileQuery.data?.data;
     const [tab, setTab] = useState(0);
 
     useEffect(() => {
         setTab(0);
     }, [username]);
 
-    if (loading) {
+    if (profileQuery.isPending) {
         return (
             <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
                 <CircularProgress />
@@ -72,7 +70,7 @@ const PublicProfilePage: React.FC = () => {
     }
 
     // A failed load must not keep showing the previous username's profile.
-    if (error || !profile) {
+    if (profileQuery.isError || !profile) {
         return <Alert severity="error">{t('profile.notFound')}</Alert>;
     }
 
@@ -147,10 +145,10 @@ const PublicProfilePage: React.FC = () => {
                             </Button>
                         ) : (
                             <FriendButton
+                                key={profile.username}
                                 username={profile.username}
                                 initialStatus={isFriendshipStatus(profile.friendship_status) ? profile.friendship_status : 'none'}
                                 friendshipId={profile.friendship_id}
-                                onStatusChange={(status) => setProfile({ ...profile, friendship_status: status, friendship_id: status === 'request_received' ? profile.friendship_id : null })}
                             />
                         )}
                     </Box>
@@ -168,7 +166,6 @@ const PublicProfilePage: React.FC = () => {
                     profile={profile}
                     showFriends={canSee('friends')}
                     isOwner={isOwner}
-                    onPinnedChange={(novels) => setProfile({ ...profile, pinned_novels: novels })}
                 />
             )}
             {tabs[tab]?.key === 'library' && (
@@ -189,8 +186,7 @@ const OverviewTab: React.FC<{
     profile: UserPublic;
     showFriends: boolean;
     isOwner: boolean;
-    onPinnedChange: (novels: NovelCard[]) => void;
-}> = ({ profile, showFriends, isOwner, onPinnedChange }) => {
+}> = ({ profile, showFriends, isOwner }) => {
     const { t, i18n } = useTranslation();
     const hasGatedContent =
         profile.stats ||
@@ -245,7 +241,7 @@ const OverviewTab: React.FC<{
 
             {isOwner && (
                 <Paper sx={{ p: 3, mb: 3 }}>
-                    <PinnedNovelsPicker pinnedNovels={profile.pinned_novels} onChange={onPinnedChange} />
+                    <PinnedNovelsPicker username={profile.username} pinnedNovels={profile.pinned_novels} />
                 </Paper>
             )}
 
@@ -283,15 +279,11 @@ const OverviewTab: React.FC<{
 const ReadingListsTab: React.FC<{ username: string }> = ({ username }) => {
     const { t } = useTranslation();
     const [page, setPage] = useState(1);
-    // A failed page keeps the last loaded results, as before.
-    const { data, loading } = useAsync<ReadingListCardPage>(
-        () => usersProfileReadingListsRetrieve(username, { page, page_size: 20 }).then((response) => response.data),
-        [username, page],
-    );
-    const lists = data?.results ?? [];
-    const totalPages = data?.total_pages ?? 1;
+    const { data, isPending } = useUsersProfileReadingListsRetrieve(username, { page, page_size: 20 });
+    const lists = data?.data.results ?? [];
+    const totalPages = data?.data.total_pages ?? 1;
 
-    if (loading) return <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress /></Box>;
+    if (isPending) return <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress /></Box>;
     if (lists.length === 0) return <Alert severity="info">{t('profile.emptySection')}</Alert>;
 
     return (
@@ -311,20 +303,16 @@ const ReadingListsTab: React.FC<{ username: string }> = ({ username }) => {
 const ReviewsTab: React.FC<{ username: string }> = ({ username }) => {
     const { t } = useTranslation();
     const [page, setPage] = useState(1);
-    // A failed page keeps the last loaded results, as before.
-    const { data, loading } = useAsync(
-        async () => (await usersProfileReviewsRetrieve(username, { page, page_size: 20 })).data,
-        [username, page],
-    );
-    const reviews: Review[] = data?.results ?? [];
-    const totalPages = data?.total_pages ?? 1;
+    const { data, isPending, isFetching } = useUsersProfileReviewsRetrieve(username, { page, page_size: 20 });
+    const reviews: Review[] = data?.data.results ?? [];
+    const totalPages = data?.data.total_pages ?? 1;
 
-    if (loading) return <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress /></Box>;
+    if (isPending) return <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress /></Box>;
     if (reviews.length === 0) return <Alert severity="info">{t('profile.emptySection')}</Alert>;
 
     return (
         <Box>
-            <OverviewReviewsSection reviews={reviews} isLoading={loading} />
+            <OverviewReviewsSection reviews={reviews} isLoading={isFetching} />
             <PageNav page={page} totalPages={totalPages} onChange={setPage} sx={{ my: 4 }} />
         </Box>
     );
@@ -343,15 +331,11 @@ const commentTargetPath = (comment: ProfileComment): string | null => {
 const CommentsTab: React.FC<{ username: string }> = ({ username }) => {
     const { t, i18n } = useTranslation();
     const [page, setPage] = useState(1);
-    // A failed page keeps the last loaded results, as before.
-    const { data, loading } = useAsync(
-        () => usersProfileCommentsRetrieve(username, { page, page_size: 20 }).then((response) => response.data),
-        [username, page],
-    );
-    const comments: ProfileComment[] = data?.results ?? [];
-    const totalPages = data?.total_pages ?? 1;
+    const { data, isPending } = useUsersProfileCommentsRetrieve(username, { page, page_size: 20 });
+    const comments: ProfileComment[] = data?.data.results ?? [];
+    const totalPages = data?.data.total_pages ?? 1;
 
-    if (loading) return <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress /></Box>;
+    if (isPending) return <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress /></Box>;
     if (comments.length === 0) return <Alert severity="info">{t('profile.emptySection')}</Alert>;
 
     return (

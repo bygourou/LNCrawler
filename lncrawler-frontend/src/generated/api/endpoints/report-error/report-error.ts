@@ -4,6 +4,16 @@
  * LNCrawler API
  * OpenAPI spec version: 1.0.0
  */
+import {
+  useMutation
+} from '@tanstack/react-query';
+import type {
+  MutationFunction,
+  QueryClient,
+  UseMutationOptions,
+  UseMutationResult
+} from '@tanstack/react-query';
+
 import type {
   ReportErrorInputRequest
 } from '../../model';
@@ -16,6 +26,12 @@ import type {
   CallOptions,
   ResponseOf
 } from '../runtime';
+
+import { orvalMutator } from '../../../../services/orvalMutator';
+
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
 
 
 export type reportErrorCreateResponse = ResponseOf<{ 204: void }>;
@@ -38,3 +54,51 @@ export const reportErrorCreate = (reportErrorInputRequest?: ReportErrorInputRequ
     ...(options !== undefined ? { options } : {}),
   });
 
+
+
+
+
+export const getReportErrorCreateMutationKey = () => ['reportErrorCreate'] as const;
+
+export const getReportErrorCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportErrorCreate>>, TError,ReportErrorCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof reportErrorCreate>>, TError,ReportErrorCreateMutationVariables, TContext> => {
+
+const mutationKey = getReportErrorCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reportErrorCreate>>, ReportErrorCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  reportErrorCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReportErrorCreateMutationResult = NonNullable<Awaited<ReturnType<typeof reportErrorCreate>>>
+    export type ReportErrorCreateMutationBody = ReportErrorInputRequest | undefined
+    export type ReportErrorCreateMutationError = unknown
+    export type ReportErrorCreateMutationVariables = {data?: ReportErrorInputRequest}
+
+    export const useReportErrorCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportErrorCreate>>, TError,ReportErrorCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reportErrorCreate>>,
+        TError,
+        ReportErrorCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReportErrorCreateMutationOptions(options), queryClient);
+    }

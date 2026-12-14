@@ -357,7 +357,6 @@
   "chapterList": {
     "loadFailed": "โหลดบทไม่สำเร็จ กรุณาลองใหม่ภายหลัง",
     "backToNovels": "กลับไปที่นิยาย",
-    "notFound": "ไม่พบบท",
     "chapters": "บท",
     "backToSource": "กลับไปที่แหล่ง",
     "sourcePrefix": "แหล่ง:",
@@ -370,9 +369,7 @@
     "noChapters": "ไม่มีบทให้ใช้งาน",
     "dmcaNotice": "ผลงานนี้ถูกลบออกตามคำขอ DMCA บทต่างๆ ไม่พร้อมใช้งานอีกต่อไป",
     "metaTitle": "รายการบท - {novel} ({source}) | LNCrawler",
-    "metaLoadingTitle": "กำลังโหลดบท | LNCrawler",
     "metaDescription": "เรียกดูทั้งหมด {count} บทของ {novel} จากแหล่ง {source} บน LNCrawler อ่านไลต์โนเวลออนไลน์ด้วยประสบการณ์การอ่านที่สะอาดตา",
-    "metaLoadingDescription": "กำลังโหลดรายการบท ค้นพบไลต์โนเวลบน LNCrawler",
     "keywords": "{novel}, {source}, รายการบท, ทุกบท, บทไลต์โนเวล, นิยายเว็บ"
   },
   "gallery": {
@@ -599,6 +596,7 @@
     "shareText": "ลองดูรายการอ่านนี้สิ!",
     "linkCopied": "คัดลอกลิงก์ไปยังคลิปบอร์ดแล้ว!",
     "notFound": "ไม่พบรายการอ่าน",
+    "loadFailed": "ไม่สามารถโหลดรายการอ่านได้ กรุณาลองใหม่อีกครั้งภายหลัง",
     "backToLists": "กลับไปที่รายการอ่าน",
     "novelsCount": "{count} เรื่อง",
     "empty": "รายการอ่านนี้ว่างเปล่า",

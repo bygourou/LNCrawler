@@ -1,4 +1,5 @@
-import React, { useEffect, useState, use } from 'react';
+import React, { useEffect, useState } from 'react';
+import { keepPreviousData } from '@tanstack/react-query';
 import {
   Box, Container, Typography, TextField, Paper,
   FormControl, InputLabel, Select, MenuItem, Checkbox,
@@ -8,7 +9,7 @@ import {
   ToggleButton, ToggleButtonGroup,
   Grid as Grid,
 } from '@mui/material';
-import { useSearchParams, useLoaderData } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import SearchIcon from '@mui/icons-material/Search';
 import TuneIcon from '@mui/icons-material/Tune';
@@ -28,7 +29,12 @@ import { useLanguage } from '@context/LanguageContext';
 import { useAuth } from '@context/AuthContext';
 import SeoMeta from '../common/SeoMeta';
 import { SearchResultsSkeleton } from './SearchSkeleton';
-import type { AsyncData, SearchLoaderData } from '../../router/loaders';
+import { searchRequestFromUrl } from '../../router/loaders';
+import type { SearchData } from '../../router/loaders';
+import {
+  useNovelsSearchRetrieve,
+  useNovelsSearchRetrieveSuspense,
+} from '../../generated/api/endpoints/novels/novels';
 
 type AdultFilter = 'hide' | 'show' | 'only';
 // Filter state as the key stores it: adult is 'default' while it matches the account default.
@@ -49,27 +55,6 @@ interface Suggestion {
   alias?: string;
 }
 
-// Suspends only for the first results (the page skeleton). A later search keeps
-// the page and its filters on screen and reports `pending` until its results
-// arrive, so only the result grid swaps to a skeleton.
-const useSearchResults = (promise: Promise<SearchLoaderData>) => {
-  const [first] = useState(promise);
-  const firstData = use(first);
-  const [settled, setSettled] = useState({ promise: first, data: firstData });
-  useEffect(() => {
-    if (promise === settled.promise) return;
-    let live = true;
-    void promise.then((data) => { if (live) setSettled({ promise, data }); });
-    return () => { live = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [promise]);
-  // Results reused on back/forward are already fulfilled (see reuseOnHistory):
-  // show them in this render, so the scroll restore sees the full grid.
-  const ready = promise as Promise<SearchLoaderData> & { status?: string; value?: SearchLoaderData };
-  if (promise !== settled.promise && ready.status === 'fulfilled') return { data: ready.value!, pending: false };
-  return { data: settled.data, pending: promise !== settled.promise };
-};
-
 const SearchPage: React.FC = () => {
   const { t } = useTranslation();
   const { contentLanguages, languageFilterEnabled } = useLanguage();
@@ -82,21 +67,28 @@ const SearchPage: React.FC = () => {
   const defaultAdult: AdultFilter =
     user?.show_r18 === 'yes' || user?.show_r18 === 'blur' ? 'show' : 'hide';
 
-  // Results are owned by the route loader (started before the i18n gate).
-  const { data: searchDataPromise } = useLoaderData<AsyncData<SearchLoaderData>>();
-  const { data: loaderData, pending } = useSearchResults(searchDataPromise);
-  const novels = loaderData.ok ? loaderData.data.results : [];
-  const totalCount = loaderData.ok ? loaderData.data.count : 0;
-  const hiddenAdult = loaderData.ok ? loaderData.data.hidden_adult ?? 0 : 0;
-  const totalPages = loaderData.ok ? loaderData.data.total_pages : 1;
+  // The route's loader prefetches the first results. The first read suspends to the page
+  // skeleton; a later search keeps the page and filters on screen until its results arrive.
+  const defaultLanguages = languageFilterEnabled ? contentLanguages : [];
+  const [initialParams] = useState(() => searchRequestFromUrl(searchParams, defaultLanguages));
+  const initial = useNovelsSearchRetrieveSuspense(initialParams, { query: { select: (response) => response.data } });
+  const current = useNovelsSearchRetrieve(searchRequestFromUrl(searchParams, defaultLanguages), {
+    query: { placeholderData: keepPreviousData, select: (response) => response.data },
+  });
+  const loaderData: SearchData = current.data ?? initial.data;
+  const pending = current.isPlaceholderData;
+  const novels = loaderData.results;
+  const totalCount = loaderData.count;
+  const hiddenAdult = loaderData.hidden_adult ?? 0;
+  const totalPages = loaderData.total_pages;
   const currentPage = Number(searchParams.get('page')) || 1;
 
   // Filter options
   const filterOptions: FilterOptions = {
-    tags: loaderData.ok ? loaderData.data.tags || [] : [],
-    authors: loaderData.ok ? loaderData.data.authors || [] : [],
-    statuses: loaderData.ok ? loaderData.data.filters.statuses || [] : [],
-    languages: loaderData.ok ? loaderData.data.languages || availableLanguages : availableLanguages,
+    tags: loaderData.tags || [],
+    authors: loaderData.authors || [],
+    statuses: loaderData.filters.statuses || [],
+    languages: loaderData.languages || availableLanguages,
   };
 
   // State for current filters

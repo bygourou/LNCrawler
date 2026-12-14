@@ -1,7 +1,8 @@
-import { useMemo, use } from 'react';
+import { Component, useMemo, type ReactNode } from 'react';
 import { useUrlListState, useUrlSearch } from '@utils/useUrlListState';
-import { useParams, useLoaderData, Link } from 'react-router-dom';
+import { useParams, useLocation, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import {
   Container,
   Typography,
@@ -33,22 +34,62 @@ import BookIcon from '@mui/icons-material/Book';
 import LanguageIcon from '@mui/icons-material/Language';
 import ListAltIcon from '@mui/icons-material/ListAlt';
 import { getVolumeHeading } from '@utils/Misc';
+import { reportError } from '@services/errorReporter';
 import SeoMeta, { DEFAULT_OG_IMAGE } from '../common/SeoMeta';
-import type { AsyncData, ChapterListLoaderData } from '../../router/loaders';
+import { CHAPTER_PAGE_SIZE, chapterPageOptions } from '../reader/panels/chapterList';
+import { chapterListRequestFromUrl } from './chapterListRequest';
 
-const ChapterList = () => {
+// A failed chapter page shows the list's own message in place of the page. A new `resetKey` (the URL's
+// query string) clears it, so the next page is tried; the page itself stays mounted while the search is typed.
+interface ErrorBoundaryProps {
+  resetKey: string;
+  fallback: ReactNode;
+  children: ReactNode;
+}
+
+class ChapterListErrorBoundary extends Component<ErrorBoundaryProps, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: unknown) {
+    reportError(error, { context: 'chapter list query' });
+  }
+
+  componentDidUpdate(previous: ErrorBoundaryProps) {
+    if (this.state.failed && previous.resetKey !== this.props.resetKey) this.setState({ failed: false });
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+const ChapterListFailed = () => {
   const { t } = useTranslation();
-  const { novelSlug, sourceSlug } = useParams<{ novelSlug: string; sourceSlug: string }>();
-  const { data: chapterListPromise } = useLoaderData<AsyncData<ChapterListLoaderData>>();
-  const loaderData = use(chapterListPromise);
+  return (
+    <Container>
+      <Button startIcon={<ArrowBackIcon />} component={Link} to={`/`} sx={{ mt: 2 }}>
+        {t('chapterList.backToNovels')}
+      </Button>
+      <Paper elevation={3} sx={{ p: 3, textAlign: 'center', mt: 3 }}>
+        <Typography color="error">{t('chapterList.loadFailed')}</Typography>
+      </Paper>
+    </Container>
+  );
+};
+
+const ChapterListContent = ({ novelSlug, sourceSlug }: { novelSlug: string; sourceSlug: string }) => {
+  const { t } = useTranslation();
   const { searchParams, setParams } = useUrlListState();
+  const request = chapterListRequestFromUrl(searchParams, novelSlug, sourceSlug);
+  // The loader prefetched this query: the page suspends only while that request is still running.
+  const { data: chapterData } = useSuspenseQuery(chapterPageOptions(request));
+  const { page = 1, pageSize = CHAPTER_PAGE_SIZE } = request;
 
-  const chapterData = loaderData.ok ? loaderData.data : null;
-  const error = loaderData.ok ? null : t('chapterList.loadFailed');
-  const pageSize = Number(searchParams.get('page_size')) || 100;
-  const page = Number(searchParams.get('page')) || 1;
-
-  // The debounced search is mirrored into the URL so the loader owns the request.
+  // The debounced search is mirrored into the URL, which the query reads.
   const [searchTerm, setSearchTerm] = useUrlSearch('q');
 
   // Organize chapters by volume
@@ -56,7 +97,7 @@ const ChapterList = () => {
     const chaptersByVolume: { [key: number]: Chapter[] } = {};
     const volumeList: Set<number> = new Set();
 
-    (chapterData?.results ?? []).forEach((chapter: Chapter) => {
+    chapterData.results.forEach((chapter: Chapter) => {
       const volume = chapter.volume || 0;
       volumeList.add(volume);
       if (!chaptersByVolume[volume]) {
@@ -78,29 +119,10 @@ const ChapterList = () => {
 
   const pageUrl = window.location.href;
 
-  const metaTitle = chapterData
-    ? t('chapterList.metaTitle', { novel: chapterData.novel_title, source: chapterData.source_name })
-    : t('chapterList.metaLoadingTitle');
-  const metaDescription = chapterData
-    ? t('chapterList.metaDescription', { count: chapterData.count, novel: chapterData.novel_title, source: chapterData.source_name })
-    : t('chapterList.metaLoadingDescription');
-  // i18n-missing: no catalog key for the chapter-list fallback keywords
-  const metaKeywords = chapterData
-    ? t('chapterList.keywords', { novel: chapterData.novel_title, source: chapterData.source_name })
-    : "chapter list, light novel, web novel";
-  const ogImage = chapterData?.source_overview_image_url || DEFAULT_OG_IMAGE;
-  if (error || !chapterData) {
-    return (
-      <Container>
-        <Button startIcon={<ArrowBackIcon />} component={Link} to={`/`} sx={{ mt: 2 }}>
-          {t('chapterList.backToNovels')}
-        </Button>
-        <Paper elevation={3} sx={{ p: 3, textAlign: 'center', mt: 3 }}>
-          <Typography color="error">{error || t('chapterList.notFound')}</Typography>
-        </Paper>
-      </Container>
-    );
-  }
+  const metaTitle = t('chapterList.metaTitle', { novel: chapterData.novel_title, source: chapterData.source_name });
+  const metaDescription = t('chapterList.metaDescription', { count: chapterData.count, novel: chapterData.novel_title, source: chapterData.source_name });
+  const metaKeywords = t('chapterList.keywords', { novel: chapterData.novel_title, source: chapterData.source_name });
+  const ogImage = chapterData.source_overview_image_url || DEFAULT_OG_IMAGE;
 
   return (
     <Container maxWidth="md">
@@ -275,6 +297,17 @@ const ChapterList = () => {
         />
       </Paper>
     </Container>
+  );
+};
+
+const ChapterList = () => {
+  const { novelSlug, sourceSlug } = useParams<{ novelSlug: string; sourceSlug: string }>();
+  const { search } = useLocation();
+  if (!novelSlug || !sourceSlug) return <ChapterListFailed />;
+  return (
+    <ChapterListErrorBoundary resetKey={search} fallback={<ChapterListFailed />}>
+      <ChapterListContent novelSlug={novelSlug} sourceSlug={sourceSlug} />
+    </ChapterListErrorBoundary>
   );
 };
 

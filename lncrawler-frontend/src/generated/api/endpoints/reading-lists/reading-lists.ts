@@ -4,6 +4,34 @@
  * LNCrawler API
  * OpenAPI spec version: 1.0.0
  */
+import {
+  queryOptions as queryOptionsBuilder,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useSuspenseQuery
+} from '@tanstack/react-query';
+import type {
+  DataTag,
+  DefinedInitialDataOptions,
+  DefinedUseInfiniteQueryResult,
+  DefinedUseQueryResult,
+  InfiniteData,
+  MutationFunction,
+  QueryClient,
+  QueryFunction,
+  QueryKey,
+  UndefinedInitialDataOptions,
+  UseInfiniteQueryOptions,
+  UseInfiniteQueryResult,
+  UseMutationOptions,
+  UseMutationResult,
+  UseQueryOptions,
+  UseQueryResult,
+  UseSuspenseQueryOptions,
+  UseSuspenseQueryResult
+} from '@tanstack/react-query';
+
 import type {
   AddCollaboratorInputRequest,
   AddNovelToListInputRequest,
@@ -31,6 +59,27 @@ import type {
   ResponseOf
 } from '../runtime';
 
+import { orvalMutator } from '../../../../services/orvalMutator';
+
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
+  const result = { queryKey } as T & { queryKey: K };
+  for (const key of Object.keys(query)) {
+    // The explicit queryKey always wins, matching the previous
+    // `{ ...query, queryKey }` spread where it was set last.
+    if (key === 'queryKey') continue;
+    Object.defineProperty(result, key, {
+      enumerable: true,
+      configurable: true,
+      get: () => (query as Record<string, unknown>)[key],
+    });
+  }
+  return result;
+};
 
 export type listReadingListsResponse = ResponseOf<{ 200: ReadingListCardPage }>;
 
@@ -52,6 +101,214 @@ export const listReadingLists = (params?: ListReadingListsParams, options?: Call
     ...(options !== undefined ? { options } : {}),
   });
 
+
+
+
+
+export const getListReadingListsInfiniteQueryKey = (params?: ListReadingListsParams,) => {
+    const queryKey = [
+    'infinite', `/reading-lists/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof listReadingLists>>, ListReadingListsParams['page']>, unknown>;
+    }
+
+export const getListReadingListsQueryKey = (params?: ListReadingListsParams,) => {
+    const queryKey = [
+    `/reading-lists/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listReadingLists>>, unknown>;
+    }
+
+
+export const getListReadingListsInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof listReadingLists>>, ListReadingListsParams['page']>, TError = unknown>(params?: ListReadingListsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listReadingLists>>, TError, TData, QueryKey, ListReadingListsParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListReadingListsInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listReadingLists>>, QueryKey, ListReadingListsParams['page']> = ({ signal, pageParam }) => listReadingLists({...params, 'page': pageParam ?? params?.['page']}, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof listReadingLists>>, TError, TData, QueryKey, ListReadingListsParams['page']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listReadingLists>>, ListReadingListsParams['page']>, TError> }
+}
+
+export type ListReadingListsInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof listReadingLists>>>
+export type ListReadingListsInfiniteQueryError = unknown
+
+
+/** List all public reading lists, with optional title/description search. */
+export function useListReadingListsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listReadingLists>>, ListReadingListsParams['page']>, TError = unknown>(
+ params: undefined |  ListReadingListsParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listReadingLists>>, TError, TData, QueryKey, ListReadingListsParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReadingLists>>,
+          TError,
+          Awaited<ReturnType<typeof listReadingLists>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listReadingLists>>, ListReadingListsParams['page']>, TError> }
+/** List all public reading lists, with optional title/description search. */
+export function useListReadingListsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listReadingLists>>, ListReadingListsParams['page']>, TError = unknown>(
+ params?: ListReadingListsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listReadingLists>>, TError, TData, QueryKey, ListReadingListsParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReadingLists>>,
+          TError,
+          Awaited<ReturnType<typeof listReadingLists>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listReadingLists>>, ListReadingListsParams['page']>, TError> }
+/** List all public reading lists, with optional title/description search. */
+export function useListReadingListsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listReadingLists>>, ListReadingListsParams['page']>, TError = unknown>(
+ params?: ListReadingListsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listReadingLists>>, TError, TData, QueryKey, ListReadingListsParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listReadingLists>>, ListReadingListsParams['page']>, TError> }
+/** List all public reading lists, with optional title/description search. */
+export function useListReadingListsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listReadingLists>>, ListReadingListsParams['page']>, TError = unknown>(
+ params?: ListReadingListsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listReadingLists>>, TError, TData, QueryKey, ListReadingListsParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listReadingLists>>, ListReadingListsParams['page']>, TError> } {
+
+  const queryOptions = getListReadingListsInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listReadingLists>>, ListReadingListsParams['page']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListReadingListsQueryOptions = <TData = Awaited<ReturnType<typeof listReadingLists>>, TError = unknown>(params?: ListReadingListsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReadingLists>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListReadingListsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listReadingLists>>> = ({ signal }) => listReadingLists(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listReadingLists>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listReadingLists>>, TError> }
+}
+
+export type ListReadingListsQueryResult = NonNullable<Awaited<ReturnType<typeof listReadingLists>>>
+export type ListReadingListsQueryError = unknown
+
+
+/** List all public reading lists, with optional title/description search. */
+export function useListReadingLists<TData = Awaited<ReturnType<typeof listReadingLists>>, TError = unknown>(
+ params: undefined |  ListReadingListsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReadingLists>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReadingLists>>,
+          TError,
+          Awaited<ReturnType<typeof listReadingLists>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listReadingLists>>, TError> }
+/** List all public reading lists, with optional title/description search. */
+export function useListReadingLists<TData = Awaited<ReturnType<typeof listReadingLists>>, TError = unknown>(
+ params?: ListReadingListsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReadingLists>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listReadingLists>>,
+          TError,
+          Awaited<ReturnType<typeof listReadingLists>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listReadingLists>>, TError> }
+/** List all public reading lists, with optional title/description search. */
+export function useListReadingLists<TData = Awaited<ReturnType<typeof listReadingLists>>, TError = unknown>(
+ params?: ListReadingListsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReadingLists>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listReadingLists>>, TError> }
+/** List all public reading lists, with optional title/description search. */
+export function useListReadingLists<TData = Awaited<ReturnType<typeof listReadingLists>>, TError = unknown>(
+ params?: ListReadingListsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReadingLists>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listReadingLists>>, TError> } {
+
+  const queryOptions = getListReadingListsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listReadingLists>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListReadingListsSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof listReadingLists>>, TError = unknown>(params?: ListReadingListsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof listReadingLists>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListReadingListsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listReadingLists>>> = ({ signal }) => listReadingLists(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof listReadingLists>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listReadingLists>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type ListReadingListsSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof listReadingLists>>>
+export type ListReadingListsSuspenseQueryError = unknown
+
+
+/** List all public reading lists, with optional title/description search. */
+export function useListReadingListsSuspense<TData = Awaited<ReturnType<typeof listReadingLists>>, TError = unknown>(
+ params: undefined |  ListReadingListsParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof listReadingLists>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listReadingLists>>, TError> }
+/** List all public reading lists, with optional title/description search. */
+export function useListReadingListsSuspense<TData = Awaited<ReturnType<typeof listReadingLists>>, TError = unknown>(
+ params?: ListReadingListsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof listReadingLists>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listReadingLists>>, TError> }
+/** List all public reading lists, with optional title/description search. */
+export function useListReadingListsSuspense<TData = Awaited<ReturnType<typeof listReadingLists>>, TError = unknown>(
+ params?: ListReadingListsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof listReadingLists>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listReadingLists>>, TError> }
+/** List all public reading lists, with optional title/description search. */
+export function useListReadingListsSuspense<TData = Awaited<ReturnType<typeof listReadingLists>>, TError = unknown>(
+ params?: ListReadingListsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof listReadingLists>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listReadingLists>>, TError> } {
+
+  const queryOptions = getListReadingListsSuspenseQueryOptions(params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listReadingLists>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 export type getReadingListResponse = ResponseOf<{ 200: ReadingListDetail }>;
 
 export const getGetReadingListUrl = (listId: string,) => {
@@ -72,6 +329,164 @@ export const getReadingList = (listId: string, options?: CallOptions) =>
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getGetReadingListQueryKey = (listId: string,) => {
+    const queryKey = [
+    `/reading-lists/${listId}/`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getReadingList>>, unknown>;
+    }
+
+
+export const getGetReadingListQueryOptions = <TData = Awaited<ReturnType<typeof getReadingList>>, TError = unknown>(listId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReadingList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReadingListQueryKey(listId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReadingList>>> = ({ signal }) => getReadingList(listId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: listId !== null && listId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReadingList>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReadingList>>, TError> }
+}
+
+export type GetReadingListQueryResult = NonNullable<Awaited<ReturnType<typeof getReadingList>>>
+export type GetReadingListQueryError = unknown
+
+
+/**
+ * Get details of a specific reading list including all its items.
+ * Private lists are only visible to their owner and collaborators.
+ */
+export function useGetReadingList<TData = Awaited<ReturnType<typeof getReadingList>>, TError = unknown>(
+ listId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReadingList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReadingList>>,
+          TError,
+          Awaited<ReturnType<typeof getReadingList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReadingList>>, TError> }
+/**
+ * Get details of a specific reading list including all its items.
+ * Private lists are only visible to their owner and collaborators.
+ */
+export function useGetReadingList<TData = Awaited<ReturnType<typeof getReadingList>>, TError = unknown>(
+ listId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReadingList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReadingList>>,
+          TError,
+          Awaited<ReturnType<typeof getReadingList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReadingList>>, TError> }
+/**
+ * Get details of a specific reading list including all its items.
+ * Private lists are only visible to their owner and collaborators.
+ */
+export function useGetReadingList<TData = Awaited<ReturnType<typeof getReadingList>>, TError = unknown>(
+ listId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReadingList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReadingList>>, TError> }
+/**
+ * Get details of a specific reading list including all its items.
+ * Private lists are only visible to their owner and collaborators.
+ */
+export function useGetReadingList<TData = Awaited<ReturnType<typeof getReadingList>>, TError = unknown>(
+ listId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReadingList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReadingList>>, TError> } {
+
+  const queryOptions = getGetReadingListQueryOptions(listId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReadingList>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetReadingListSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof getReadingList>>, TError = unknown>(listId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getReadingList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReadingListQueryKey(listId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReadingList>>> = ({ signal }) => getReadingList(listId, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getReadingList>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReadingList>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type GetReadingListSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getReadingList>>>
+export type GetReadingListSuspenseQueryError = unknown
+
+
+/**
+ * Get details of a specific reading list including all its items.
+ * Private lists are only visible to their owner and collaborators.
+ */
+export function useGetReadingListSuspense<TData = Awaited<ReturnType<typeof getReadingList>>, TError = unknown>(
+ listId: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getReadingList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReadingList>>, TError> }
+/**
+ * Get details of a specific reading list including all its items.
+ * Private lists are only visible to their owner and collaborators.
+ */
+export function useGetReadingListSuspense<TData = Awaited<ReturnType<typeof getReadingList>>, TError = unknown>(
+ listId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getReadingList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReadingList>>, TError> }
+/**
+ * Get details of a specific reading list including all its items.
+ * Private lists are only visible to their owner and collaborators.
+ */
+export function useGetReadingListSuspense<TData = Awaited<ReturnType<typeof getReadingList>>, TError = unknown>(
+ listId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getReadingList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReadingList>>, TError> }
+/**
+ * Get details of a specific reading list including all its items.
+ * Private lists are only visible to their owner and collaborators.
+ */
+export function useGetReadingListSuspense<TData = Awaited<ReturnType<typeof getReadingList>>, TError = unknown>(
+ listId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getReadingList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReadingList>>, TError> } {
+
+  const queryOptions = getGetReadingListSuspenseQueryOptions(listId,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getReadingList>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type readingListsAddNovelCreateResponse = ResponseOf<{ 201: ReadingListItem }>;
 
@@ -96,7 +511,56 @@ export const readingListsAddNovelCreate = (listId: string,
     ...(options !== undefined ? { options } : {}),
   });
 
-export type readingListsCollaboratorsListResponse = ResponseOf<{ 200: ReadingListCollaborator[] }>;
+
+
+
+
+export const getReadingListsAddNovelCreateMutationKey = () => ['readingListsAddNovelCreate'] as const;
+
+export const getReadingListsAddNovelCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readingListsAddNovelCreate>>, TError,ReadingListsAddNovelCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof readingListsAddNovelCreate>>, TError,ReadingListsAddNovelCreateMutationVariables, TContext> => {
+
+const mutationKey = getReadingListsAddNovelCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof readingListsAddNovelCreate>>, ReadingListsAddNovelCreateMutationVariables> = (props) => {
+          const {listId,data} = props ?? {};
+
+          return  readingListsAddNovelCreate(listId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReadingListsAddNovelCreateMutationResult = NonNullable<Awaited<ReturnType<typeof readingListsAddNovelCreate>>>
+    export type ReadingListsAddNovelCreateMutationBody = AddNovelToListInputRequest
+    export type ReadingListsAddNovelCreateMutationError = unknown
+    export type ReadingListsAddNovelCreateMutationVariables = {listId: string;data: AddNovelToListInputRequest}
+
+    /** Add a novel to a reading list. The owner and editors can add items. */
+export const useReadingListsAddNovelCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readingListsAddNovelCreate>>, TError,ReadingListsAddNovelCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof readingListsAddNovelCreate>>,
+        TError,
+        ReadingListsAddNovelCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReadingListsAddNovelCreateMutationOptions(options), queryClient);
+    }
+    export type readingListsCollaboratorsListResponse = ResponseOf<{ 200: ReadingListCollaborator[] }>;
 
 export const getReadingListsCollaboratorsListUrl = (listId: string,) => {
 
@@ -115,6 +579,140 @@ export const readingListsCollaboratorsList = (listId: string, options?: CallOpti
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getReadingListsCollaboratorsListQueryKey = (listId: string,) => {
+    const queryKey = [
+    `/reading-lists/${listId}/collaborators/`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof readingListsCollaboratorsList>>, unknown>;
+    }
+
+
+export const getReadingListsCollaboratorsListQueryOptions = <TData = Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError = unknown>(listId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getReadingListsCollaboratorsListQueryKey(listId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof readingListsCollaboratorsList>>> = ({ signal }) => readingListsCollaboratorsList(listId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: listId !== null && listId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError> }
+}
+
+export type ReadingListsCollaboratorsListQueryResult = NonNullable<Awaited<ReturnType<typeof readingListsCollaboratorsList>>>
+export type ReadingListsCollaboratorsListQueryError = unknown
+
+
+/** List collaborators (any user with read access) or add one (owner only). */
+export function useReadingListsCollaboratorsList<TData = Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError = unknown>(
+ listId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof readingListsCollaboratorsList>>,
+          TError,
+          Awaited<ReturnType<typeof readingListsCollaboratorsList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError> }
+/** List collaborators (any user with read access) or add one (owner only). */
+export function useReadingListsCollaboratorsList<TData = Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError = unknown>(
+ listId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof readingListsCollaboratorsList>>,
+          TError,
+          Awaited<ReturnType<typeof readingListsCollaboratorsList>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError> }
+/** List collaborators (any user with read access) or add one (owner only). */
+export function useReadingListsCollaboratorsList<TData = Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError = unknown>(
+ listId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError> }
+/** List collaborators (any user with read access) or add one (owner only). */
+export function useReadingListsCollaboratorsList<TData = Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError = unknown>(
+ listId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError> } {
+
+  const queryOptions = getReadingListsCollaboratorsListQueryOptions(listId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getReadingListsCollaboratorsListSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError = unknown>(listId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getReadingListsCollaboratorsListQueryKey(listId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof readingListsCollaboratorsList>>> = ({ signal }) => readingListsCollaboratorsList(listId, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type ReadingListsCollaboratorsListSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof readingListsCollaboratorsList>>>
+export type ReadingListsCollaboratorsListSuspenseQueryError = unknown
+
+
+/** List collaborators (any user with read access) or add one (owner only). */
+export function useReadingListsCollaboratorsListSuspense<TData = Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError = unknown>(
+ listId: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError> }
+/** List collaborators (any user with read access) or add one (owner only). */
+export function useReadingListsCollaboratorsListSuspense<TData = Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError = unknown>(
+ listId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError> }
+/** List collaborators (any user with read access) or add one (owner only). */
+export function useReadingListsCollaboratorsListSuspense<TData = Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError = unknown>(
+ listId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError> }
+/** List collaborators (any user with read access) or add one (owner only). */
+export function useReadingListsCollaboratorsListSuspense<TData = Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError = unknown>(
+ listId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError> } {
+
+  const queryOptions = getReadingListsCollaboratorsListSuspenseQueryOptions(listId,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readingListsCollaboratorsList>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type readingListsCollaboratorsCreateResponse = ResponseOf<{ 200: ReadingListCollaborator; 201: ReadingListCollaborator }>;
 
@@ -139,7 +737,56 @@ export const readingListsCollaboratorsCreate = (listId: string,
     ...(options !== undefined ? { options } : {}),
   });
 
-export type readingListsCollaboratorsUpdateResponse = ResponseOf<{ 200: ReadingListCollaborator }>;
+
+
+
+
+export const getReadingListsCollaboratorsCreateMutationKey = () => ['readingListsCollaboratorsCreate'] as const;
+
+export const getReadingListsCollaboratorsCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readingListsCollaboratorsCreate>>, TError,ReadingListsCollaboratorsCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof readingListsCollaboratorsCreate>>, TError,ReadingListsCollaboratorsCreateMutationVariables, TContext> => {
+
+const mutationKey = getReadingListsCollaboratorsCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof readingListsCollaboratorsCreate>>, ReadingListsCollaboratorsCreateMutationVariables> = (props) => {
+          const {listId,data} = props ?? {};
+
+          return  readingListsCollaboratorsCreate(listId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReadingListsCollaboratorsCreateMutationResult = NonNullable<Awaited<ReturnType<typeof readingListsCollaboratorsCreate>>>
+    export type ReadingListsCollaboratorsCreateMutationBody = AddCollaboratorInputRequest | undefined
+    export type ReadingListsCollaboratorsCreateMutationError = unknown
+    export type ReadingListsCollaboratorsCreateMutationVariables = {listId: string;data?: AddCollaboratorInputRequest}
+
+    /** List collaborators (any user with read access) or add one (owner only). */
+export const useReadingListsCollaboratorsCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readingListsCollaboratorsCreate>>, TError,ReadingListsCollaboratorsCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof readingListsCollaboratorsCreate>>,
+        TError,
+        ReadingListsCollaboratorsCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReadingListsCollaboratorsCreateMutationOptions(options), queryClient);
+    }
+    export type readingListsCollaboratorsUpdateResponse = ResponseOf<{ 200: ReadingListCollaborator }>;
 
 export const getReadingListsCollaboratorsUpdateUrl = (listId: string,
     collaboratorId: string,) => {
@@ -164,7 +811,56 @@ export const readingListsCollaboratorsUpdate = (listId: string,
     ...(options !== undefined ? { options } : {}),
   });
 
-export type readingListsCollaboratorsDestroyResponse = ResponseOf<{ 204: void }>;
+
+
+
+
+export const getReadingListsCollaboratorsUpdateMutationKey = () => ['readingListsCollaboratorsUpdate'] as const;
+
+export const getReadingListsCollaboratorsUpdateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readingListsCollaboratorsUpdate>>, TError,ReadingListsCollaboratorsUpdateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof readingListsCollaboratorsUpdate>>, TError,ReadingListsCollaboratorsUpdateMutationVariables, TContext> => {
+
+const mutationKey = getReadingListsCollaboratorsUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof readingListsCollaboratorsUpdate>>, ReadingListsCollaboratorsUpdateMutationVariables> = (props) => {
+          const {listId,collaboratorId,data} = props ?? {};
+
+          return  readingListsCollaboratorsUpdate(listId,collaboratorId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReadingListsCollaboratorsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof readingListsCollaboratorsUpdate>>>
+    export type ReadingListsCollaboratorsUpdateMutationBody = UpdateCollaboratorInputRequest
+    export type ReadingListsCollaboratorsUpdateMutationError = unknown
+    export type ReadingListsCollaboratorsUpdateMutationVariables = {listId: string;collaboratorId: string;data: UpdateCollaboratorInputRequest}
+
+    /** Change a collaborator's role or remove them. Owner only. */
+export const useReadingListsCollaboratorsUpdate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readingListsCollaboratorsUpdate>>, TError,ReadingListsCollaboratorsUpdateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof readingListsCollaboratorsUpdate>>,
+        TError,
+        ReadingListsCollaboratorsUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReadingListsCollaboratorsUpdateMutationOptions(options), queryClient);
+    }
+    export type readingListsCollaboratorsDestroyResponse = ResponseOf<{ 204: void }>;
 
 export const getReadingListsCollaboratorsDestroyUrl = (listId: string,
     collaboratorId: string,) => {
@@ -187,7 +883,56 @@ export const readingListsCollaboratorsDestroy = (listId: string,
     ...(options !== undefined ? { options } : {}),
   });
 
-export type readingListsDeleteDestroyResponse = ResponseOf<{ 204: void }>;
+
+
+
+
+export const getReadingListsCollaboratorsDestroyMutationKey = () => ['readingListsCollaboratorsDestroy'] as const;
+
+export const getReadingListsCollaboratorsDestroyMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readingListsCollaboratorsDestroy>>, TError,ReadingListsCollaboratorsDestroyMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof readingListsCollaboratorsDestroy>>, TError,ReadingListsCollaboratorsDestroyMutationVariables, TContext> => {
+
+const mutationKey = getReadingListsCollaboratorsDestroyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof readingListsCollaboratorsDestroy>>, ReadingListsCollaboratorsDestroyMutationVariables> = (props) => {
+          const {listId,collaboratorId} = props ?? {};
+
+          return  readingListsCollaboratorsDestroy(listId,collaboratorId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReadingListsCollaboratorsDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof readingListsCollaboratorsDestroy>>>
+
+    export type ReadingListsCollaboratorsDestroyMutationError = unknown
+    export type ReadingListsCollaboratorsDestroyMutationVariables = {listId: string;collaboratorId: string}
+
+    /** Change a collaborator's role or remove them. Owner only. */
+export const useReadingListsCollaboratorsDestroy = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readingListsCollaboratorsDestroy>>, TError,ReadingListsCollaboratorsDestroyMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof readingListsCollaboratorsDestroy>>,
+        TError,
+        ReadingListsCollaboratorsDestroyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReadingListsCollaboratorsDestroyMutationOptions(options), queryClient);
+    }
+    export type readingListsDeleteDestroyResponse = ResponseOf<{ 204: void }>;
 
 export const getReadingListsDeleteDestroyUrl = (listId: string,) => {
 
@@ -208,7 +953,56 @@ export const readingListsDeleteDestroy = (listId: string, options?: CallOptions)
     ...(options !== undefined ? { options } : {}),
   });
 
-export type readingListsItemsRemoveDestroyResponse = ResponseOf<{ 204: void }>;
+
+
+
+
+export const getReadingListsDeleteDestroyMutationKey = () => ['readingListsDeleteDestroy'] as const;
+
+export const getReadingListsDeleteDestroyMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readingListsDeleteDestroy>>, TError,ReadingListsDeleteDestroyMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof readingListsDeleteDestroy>>, TError,ReadingListsDeleteDestroyMutationVariables, TContext> => {
+
+const mutationKey = getReadingListsDeleteDestroyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof readingListsDeleteDestroy>>, ReadingListsDeleteDestroyMutationVariables> = (props) => {
+          const {listId} = props ?? {};
+
+          return  readingListsDeleteDestroy(listId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReadingListsDeleteDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof readingListsDeleteDestroy>>>
+
+    export type ReadingListsDeleteDestroyMutationError = unknown
+    export type ReadingListsDeleteDestroyMutationVariables = {listId: string}
+
+    /** Delete a reading list. Only the creator can delete the list. */
+export const useReadingListsDeleteDestroy = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readingListsDeleteDestroy>>, TError,ReadingListsDeleteDestroyMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof readingListsDeleteDestroy>>,
+        TError,
+        ReadingListsDeleteDestroyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReadingListsDeleteDestroyMutationOptions(options), queryClient);
+    }
+    export type readingListsItemsRemoveDestroyResponse = ResponseOf<{ 204: void }>;
 
 export const getReadingListsItemsRemoveDestroyUrl = (listId: string,
     itemId: string,) => {
@@ -231,7 +1025,56 @@ export const readingListsItemsRemoveDestroy = (listId: string,
     ...(options !== undefined ? { options } : {}),
   });
 
-export type readingListsItemsUpdateUpdateResponse = ResponseOf<{ 200: ReadingListItem }>;
+
+
+
+
+export const getReadingListsItemsRemoveDestroyMutationKey = () => ['readingListsItemsRemoveDestroy'] as const;
+
+export const getReadingListsItemsRemoveDestroyMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readingListsItemsRemoveDestroy>>, TError,ReadingListsItemsRemoveDestroyMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof readingListsItemsRemoveDestroy>>, TError,ReadingListsItemsRemoveDestroyMutationVariables, TContext> => {
+
+const mutationKey = getReadingListsItemsRemoveDestroyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof readingListsItemsRemoveDestroy>>, ReadingListsItemsRemoveDestroyMutationVariables> = (props) => {
+          const {listId,itemId} = props ?? {};
+
+          return  readingListsItemsRemoveDestroy(listId,itemId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReadingListsItemsRemoveDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof readingListsItemsRemoveDestroy>>>
+
+    export type ReadingListsItemsRemoveDestroyMutationError = unknown
+    export type ReadingListsItemsRemoveDestroyMutationVariables = {listId: string;itemId: string}
+
+    /** Remove a novel from a reading list. The owner and editors can remove items. */
+export const useReadingListsItemsRemoveDestroy = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readingListsItemsRemoveDestroy>>, TError,ReadingListsItemsRemoveDestroyMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof readingListsItemsRemoveDestroy>>,
+        TError,
+        ReadingListsItemsRemoveDestroyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReadingListsItemsRemoveDestroyMutationOptions(options), queryClient);
+    }
+    export type readingListsItemsUpdateUpdateResponse = ResponseOf<{ 200: ReadingListItem }>;
 
 export const getReadingListsItemsUpdateUpdateUrl = (listId: string,
     itemId: string,) => {
@@ -257,7 +1100,59 @@ export const readingListsItemsUpdateUpdate = (listId: string,
     ...(options !== undefined ? { options } : {}),
   });
 
-export type readingListsReorderCreateResponse = ResponseOf<{ 200: ReadingListDetail }>;
+
+
+
+
+export const getReadingListsItemsUpdateUpdateMutationKey = () => ['readingListsItemsUpdateUpdate'] as const;
+
+export const getReadingListsItemsUpdateUpdateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readingListsItemsUpdateUpdate>>, TError,ReadingListsItemsUpdateUpdateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof readingListsItemsUpdateUpdate>>, TError,ReadingListsItemsUpdateUpdateMutationVariables, TContext> => {
+
+const mutationKey = getReadingListsItemsUpdateUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof readingListsItemsUpdateUpdate>>, ReadingListsItemsUpdateUpdateMutationVariables> = (props) => {
+          const {listId,itemId,data} = props ?? {};
+
+          return  readingListsItemsUpdateUpdate(listId,itemId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReadingListsItemsUpdateUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof readingListsItemsUpdateUpdate>>>
+    export type ReadingListsItemsUpdateUpdateMutationBody = UpdateListItemInputRequest | undefined
+    export type ReadingListsItemsUpdateUpdateMutationError = unknown
+    export type ReadingListsItemsUpdateUpdateMutationVariables = {listId: string;itemId: string;data?: UpdateListItemInputRequest}
+
+    /**
+ * Update a novel's note or position in a reading list.
+ * The owner and editors can edit items.
+ */
+export const useReadingListsItemsUpdateUpdate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readingListsItemsUpdateUpdate>>, TError,ReadingListsItemsUpdateUpdateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof readingListsItemsUpdateUpdate>>,
+        TError,
+        ReadingListsItemsUpdateUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReadingListsItemsUpdateUpdateMutationOptions(options), queryClient);
+    }
+    export type readingListsReorderCreateResponse = ResponseOf<{ 200: ReadingListDetail }>;
 
 export const getReadingListsReorderCreateUrl = (listId: string,) => {
 
@@ -281,7 +1176,59 @@ export const readingListsReorderCreate = (listId: string,
     ...(options !== undefined ? { options } : {}),
   });
 
-export type readingListsUpdateUpdateResponse = ResponseOf<{ 200: ReadingListCard }>;
+
+
+
+
+export const getReadingListsReorderCreateMutationKey = () => ['readingListsReorderCreate'] as const;
+
+export const getReadingListsReorderCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readingListsReorderCreate>>, TError,ReadingListsReorderCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof readingListsReorderCreate>>, TError,ReadingListsReorderCreateMutationVariables, TContext> => {
+
+const mutationKey = getReadingListsReorderCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof readingListsReorderCreate>>, ReadingListsReorderCreateMutationVariables> = (props) => {
+          const {listId,data} = props ?? {};
+
+          return  readingListsReorderCreate(listId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReadingListsReorderCreateMutationResult = NonNullable<Awaited<ReturnType<typeof readingListsReorderCreate>>>
+    export type ReadingListsReorderCreateMutationBody = ReorderListItemsInputRequest[]
+    export type ReadingListsReorderCreateMutationError = unknown
+    export type ReadingListsReorderCreateMutationVariables = {listId: string;data: ReorderListItemsInputRequest[]}
+
+    /**
+ * Reorder items in a reading list.
+ * Expects a list of {id: uuid, position: number} objects.
+ */
+export const useReadingListsReorderCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readingListsReorderCreate>>, TError,ReadingListsReorderCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof readingListsReorderCreate>>,
+        TError,
+        ReadingListsReorderCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReadingListsReorderCreateMutationOptions(options), queryClient);
+    }
+    export type readingListsUpdateUpdateResponse = ResponseOf<{ 200: ReadingListCard }>;
 
 export const getReadingListsUpdateUpdateUrl = (listId: string,) => {
 
@@ -305,7 +1252,59 @@ export const readingListsUpdateUpdate = (listId: string,
     ...(options !== undefined ? { options } : {}),
   });
 
-export type readingListsCreateCreateResponse = ResponseOf<{ 201: ReadingListCard }>;
+
+
+
+
+export const getReadingListsUpdateUpdateMutationKey = () => ['readingListsUpdateUpdate'] as const;
+
+export const getReadingListsUpdateUpdateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readingListsUpdateUpdate>>, TError,ReadingListsUpdateUpdateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof readingListsUpdateUpdate>>, TError,ReadingListsUpdateUpdateMutationVariables, TContext> => {
+
+const mutationKey = getReadingListsUpdateUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof readingListsUpdateUpdate>>, ReadingListsUpdateUpdateMutationVariables> = (props) => {
+          const {listId,data} = props ?? {};
+
+          return  readingListsUpdateUpdate(listId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReadingListsUpdateUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof readingListsUpdateUpdate>>>
+    export type ReadingListsUpdateUpdateMutationBody = ReadingListCardRequest
+    export type ReadingListsUpdateUpdateMutationError = unknown
+    export type ReadingListsUpdateUpdateMutationVariables = {listId: string;data: ReadingListCardRequest}
+
+    /**
+ * Update a reading list's title and description. Editors and the owner can
+ * edit metadata; only the owner can change visibility.
+ */
+export const useReadingListsUpdateUpdate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readingListsUpdateUpdate>>, TError,ReadingListsUpdateUpdateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof readingListsUpdateUpdate>>,
+        TError,
+        ReadingListsUpdateUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReadingListsUpdateUpdateMutationOptions(options), queryClient);
+    }
+    export type readingListsCreateCreateResponse = ResponseOf<{ 201: ReadingListCard }>;
 
 export const getReadingListsCreateCreateUrl = () => {
 
@@ -327,3 +1326,52 @@ export const readingListsCreateCreate = (readingListCardRequest: ReadingListCard
     ...(options !== undefined ? { options } : {}),
   });
 
+
+
+
+
+export const getReadingListsCreateCreateMutationKey = () => ['readingListsCreateCreate'] as const;
+
+export const getReadingListsCreateCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readingListsCreateCreate>>, TError,ReadingListsCreateCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof readingListsCreateCreate>>, TError,ReadingListsCreateCreateMutationVariables, TContext> => {
+
+const mutationKey = getReadingListsCreateCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof readingListsCreateCreate>>, ReadingListsCreateCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  readingListsCreateCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReadingListsCreateCreateMutationResult = NonNullable<Awaited<ReturnType<typeof readingListsCreateCreate>>>
+    export type ReadingListsCreateCreateMutationBody = ReadingListCardRequest
+    export type ReadingListsCreateCreateMutationError = unknown
+    export type ReadingListsCreateCreateMutationVariables = {data: ReadingListCardRequest}
+
+    /** Create a new reading list. */
+export const useReadingListsCreateCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readingListsCreateCreate>>, TError,ReadingListsCreateCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof readingListsCreateCreate>>,
+        TError,
+        ReadingListsCreateCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReadingListsCreateCreateMutationOptions(options), queryClient);
+    }

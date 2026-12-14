@@ -7,7 +7,7 @@ import { TOUCH_MIN_HEIGHT } from '@components/reader/touchTarget';
 import DirectionalIcon from '@components/reader/DirectionalIcon';
 import { commentAuthorName } from './commentAuthor';
 import { findPath } from './commentTree';
-import type { CommentTarget } from './commentsCache';
+import type { CommentTarget } from './comments';
 import type { CommentsView } from './useComments';
 import ThreadComment from './ThreadComment';
 import CenteredNote from './CenteredNote';

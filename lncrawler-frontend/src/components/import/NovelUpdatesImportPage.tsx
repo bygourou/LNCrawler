@@ -16,8 +16,11 @@ import LibraryBooksIcon from '@mui/icons-material/LibraryBooks';
 import BookIcon from '@mui/icons-material/Book';
 import { Link as RouterLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { novelService } from '@services/novel.service';
-import { importsNovelupdatesApplyCreate, importsNovelupdatesParseCreate } from '../../generated/api/endpoints/imports/imports';
+import { useImportsNovelupdatesApplyCreate, useImportsNovelupdatesParseCreate } from '../../generated/api/endpoints/imports/imports';
+import { getNovelsSearchRetrieveQueryKey } from '../../generated/api/endpoints/novels/novels';
+import { invalidateBookmarkLists } from '@components/common/bookmarkQueries';
 import { getApiErrorMessage } from '@utils/apiError';
 import { getNovelDisplayTitle } from '@utils/Misc';
 import type { NuImportEntryOutput } from '../../generated/api/model/nuImportEntryOutput';
@@ -35,27 +38,22 @@ interface NovelSelectProps {
 
 const NovelSelect: React.FC<NovelSelectProps> = ({ value, initialOptions, onChange }) => {
   const { t } = useTranslation();
-  const [options, setOptions] = useState<readonly NovelCard[]>(initialOptions);
-  const [searching, setSearching] = useState(false);
-  const requestId = useRef(0);
-
-  const search = async (query: string) => {
-    if (query.trim().length < 2) {
-      requestId.current += 1;
-      setOptions([]);
-      return;
-    }
-    const id = ++requestId.current;
-    setSearching(true);
-    try {
-      const data = await novelService.searchNovels({ query, page_size: 20 });
-      if (id === requestId.current) setOptions(data.results || []);
-    } catch (err) {
-      console.error('Error searching novels:', err);
-    } finally {
-      if (id === requestId.current) setSearching(false);
-    }
-  };
+  // null until the user types: the initial options show first, then each search replaces them.
+  const [typed, setTyped] = useState<string | null>(null);
+  const trimmed = (typed ?? '').trim();
+  const searchEnabled = trimmed.length >= 2;
+  // Stale responses are dropped by the query itself, so no request-id guard is needed.
+  const searchParams = { query: trimmed, page_size: 20 };
+  const search = useQuery({
+    queryKey: getNovelsSearchRetrieveQueryKey(searchParams),
+    queryFn: () => novelService.searchNovels(searchParams),
+    enabled: searchEnabled,
+    placeholderData: keepPreviousData,
+  });
+  const options = useMemo<readonly NovelCard[]>(
+    () => (typed === null ? initialOptions : searchEnabled ? (search.data?.results ?? []) : []),
+    [typed, initialOptions, searchEnabled, search.data]
+  );
 
   const optionsWithValue = useMemo(() => {
     if (!value) return options;
@@ -69,9 +67,9 @@ const NovelSelect: React.FC<NovelSelectProps> = ({ value, initialOptions, onChan
       value={value}
       getOptionLabel={(option) => getNovelDisplayTitle(option)}
       isOptionEqualToValue={(a, b) => a.id === b.id}
-      loading={searching}
+      loading={searchEnabled && search.isFetching}
       onChange={(_, novel) => onChange(novel)}
-      onInputChange={(_, query) => void search(query)}
+      onInputChange={(_, text) => setTyped(text)}
       renderOption={(props, option) => (
         <Box component="li" {...props} key={option.id} sx={{ gap: 1 }}>
           <Avatar
@@ -108,31 +106,47 @@ const NovelUpdatesImportPage: React.FC = () => {
 
   const [rows, setRows] = useState<RowState[]>([]);
   const [parseId, setParseId] = useState(0);
-  const [parsing, setParsing] = useState(false);
-  const [applying, setApplying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<NuImportApplyOutput | null>(null);
 
-  const handleFile = async (file: File) => {
+  const parse = useImportsNovelupdatesParseCreate({
+    mutation: {
+      onSuccess: ({ data }) => {
+        setRows(
+          data.entries.map((entry) => ({
+            entry,
+            novel: entry.novel,
+            folder: entry.folder,
+            include: entry.status === 'matched',
+          }))
+        );
+        setParseId((id) => id + 1);
+      },
+      onError: (err) => setError(getApiErrorMessage(err, t, 'importNu.parseFailed')),
+    },
+  });
+  const parsing = parse.isPending;
+
+  const apply = useImportsNovelupdatesApplyCreate({
+    mutation: {
+      onSuccess: ({ data }) => {
+        setResult(data);
+        setRows([]);
+        // The import adds novels to the library, so refresh the lists that show them.
+        void invalidateBookmarkLists();
+      },
+      onError: (err) => {
+        console.error('Error applying NovelUpdates import:', err);
+        setError(t('importNu.applyFailed'));
+      },
+    },
+  });
+  const applying = apply.isPending;
+
+  const handleFile = (file: File) => {
     setError(null);
     setResult(null);
-    setParsing(true);
-    try {
-      const { data } = await importsNovelupdatesParseCreate({ file });
-      setRows(
-        data.entries.map((entry) => ({
-          entry,
-          novel: entry.novel,
-          folder: entry.folder,
-          include: entry.status === 'matched',
-        }))
-      );
-      setParseId((id) => id + 1);
-    } catch (err) {
-      setError(getApiErrorMessage(err, t, 'importNu.parseFailed'));
-    } finally {
-      setParsing(false);
-    }
+    parse.mutate({ data: { file } });
   };
 
   const updateRow = (index: number, patch: Partial<RowState>) =>
@@ -148,7 +162,7 @@ const NovelUpdatesImportPage: React.FC = () => {
     return t('importNu.noProgress');
   };
 
-  const handleApply = async () => {
+  const handleApply = () => {
     const payload = rows.flatMap((row) =>
       row.include && row.novel
         ? [{
@@ -160,18 +174,8 @@ const NovelUpdatesImportPage: React.FC = () => {
         : []
     );
     if (payload.length === 0) return;
-    setApplying(true);
     setError(null);
-    try {
-      const { data } = await importsNovelupdatesApplyCreate({ entries: payload });
-      setResult(data);
-      setRows([]);
-    } catch (err) {
-      console.error('Error applying NovelUpdates import:', err);
-      setError(t('importNu.applyFailed'));
-    } finally {
-      setApplying(false);
-    }
+    apply.mutate({ data: { entries: payload } });
   };
 
   if (!isAuthenticated) {

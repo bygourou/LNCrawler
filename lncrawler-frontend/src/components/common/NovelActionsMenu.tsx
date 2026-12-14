@@ -5,10 +5,11 @@ import MoreVertIcon from '@mui/icons-material/MoreVert';
 import BookmarkIcon from '@mui/icons-material/Bookmark';
 import BookmarkBorderIcon from '@mui/icons-material/BookmarkBorder';
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
-import { usersBookmarksNovelsAddCreate, usersBookmarksNovelsRemoveDestroy } from '../../generated/api/endpoints/users/users';
+import { useUsersBookmarksNovelsAddCreate, useUsersBookmarksNovelsRemoveDestroy } from '../../generated/api/endpoints/users/users';
 import { useAuth } from '@context/AuthContext';
 import { useTranslation } from 'react-i18next';
 import AddToListDialog from '@components/readinglist/AddToListDialog';
+import { invalidateBookmarkQueries } from './bookmarkQueries';
 
 interface NovelActionsMenuProps {
   novelId: string;
@@ -36,30 +37,38 @@ const NovelActionsMenu: React.FC<NovelActionsMenuProps> = ({
   const { isAuthenticated } = useAuth();
   const { t } = useTranslation();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
+  // The label follows the last confirmed toggle, so it does not flip back while the lists refetch.
   const [bookmarked, setBookmarked] = useState<boolean>(!!isBookmarked);
-  const [bookmarkLoading, setBookmarkLoading] = useState(false);
   const [listOpen, setListOpen] = useState(false);
+  const onSuccess = (value: boolean) => {
+    setBookmarked(value);
+    invalidateBookmarkQueries(slug);
+  };
+  const addBookmark = useUsersBookmarksNovelsAddCreate({
+    mutation: {
+      onSuccess: () => onSuccess(true),
+      onError: (error) => console.error('Error toggling bookmark:', error),
+    },
+  });
+  const removeBookmark = useUsersBookmarksNovelsRemoveDestroy({
+    mutation: {
+      onSuccess: () => onSuccess(false),
+      onError: (error) => console.error('Error toggling bookmark:', error),
+    },
+  });
+  const bookmarkLoading = addBookmark.isPending || removeBookmark.isPending;
 
   if (!isAuthenticated) return null;
 
   const closeMenu = () => setAnchorEl(null);
 
-  const handleToggleBookmark = async () => {
+  const handleToggleBookmark = () => {
     closeMenu();
     if (bookmarkLoading) return;
-    try {
-      setBookmarkLoading(true);
-      if (bookmarked) {
-        await usersBookmarksNovelsRemoveDestroy(slug);
-        setBookmarked(false);
-      } else {
-        await usersBookmarksNovelsAddCreate(slug);
-        setBookmarked(true);
-      }
-    } catch (error) {
-      console.error('Error toggling bookmark:', error);
-    } finally {
-      setBookmarkLoading(false);
+    if (bookmarked) {
+      removeBookmark.mutate({ novelSlug: slug });
+    } else {
+      addBookmark.mutate({ novelSlug: slug });
     }
   };
 
@@ -99,7 +108,7 @@ const NovelActionsMenu: React.FC<NovelActionsMenuProps> = ({
         open={Boolean(anchorEl)}
         onClose={closeMenu}
       >
-        <MenuItem onClick={() => void handleToggleBookmark()} disabled={bookmarkLoading}>
+        <MenuItem onClick={handleToggleBookmark} disabled={bookmarkLoading}>
           <ListItemIcon>
             {bookmarked ? <BookmarkIcon fontSize="small" /> : <BookmarkBorderIcon fontSize="small" />}
           </ListItemIcon>

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { authService } from '@services/auth.service';
-import { authProfileRetrieve } from '../generated/api/endpoints/auth/auth';
+import { getAuthProfileRetrieveQueryKey, useAuthProfileRetrieve } from '../generated/api/endpoints/auth/auth';
+import { queryClient } from '../queryClient';
 import { availableLanguages } from '@utils/Misc';
 import { AUTH_TOKEN_KEY, readLocalStorage, writeLocalStorage } from '@utils/storage';
 import i18n, { isRtl } from '../i18n';
@@ -74,52 +75,55 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     // Reconcile with the account whenever a token appears (login, or reload
     // while logged in). The server is the source of truth for logged-in users.
+    const [signedIn, setSignedIn] = useState<boolean>(() => authService.isAuthenticated());
+    const accountQuery = useAuthProfileRetrieve({ query: { enabled: signedIn } });
+    const accountProfile = accountQuery.data?.data;
     useEffect(() => {
-        const syncFromServer = async () => {
-            if (!authService.isAuthenticated()) return;
-            try {
-                const profile: ServerPreference = (await authProfileRetrieve()).data;
-                const serverUi = profile.preferred_ui_language ?? '';
-                const serverContent = onlySupported(profile.preferred_languages ?? []);
-                const serverFilter = profile.language_filter_enabled ?? true;
+        if (accountQuery.error) console.error('Failed to load language preferences:', accountQuery.error);
+    }, [accountQuery.error]);
+    useEffect(() => {
+        if (!signedIn || !accountProfile) return;
+        const profile: ServerPreference = accountProfile;
+        const serverUi = profile.preferred_ui_language ?? '';
+        const serverContent = onlySupported(profile.preferred_languages ?? []);
+        const serverFilter = profile.language_filter_enabled ?? true;
 
-                const hasServerPreference =
-                    !!serverUi || serverContent.length > 0 ||
-                    profile.language_filter_enabled === false;
+        const hasServerPreference =
+            !!serverUi || serverContent.length > 0 ||
+            profile.language_filter_enabled === false;
 
-                if (hasServerPreference) {
-                    // Adopt the account preferences
-                    setUiLanguageState(serverUi);
-                    setContentLanguagesState(serverContent);
-                    setLanguageFilterEnabledState(serverFilter);
-                    // Mirror synchronously so route loaders see them immediately.
-                    writeLocalStorage(CONTENT_LANGUAGES_KEY, serverContent);
-                    writeLocalStorage(LANGUAGE_FILTER_KEY, serverFilter);
-                } else {
-                    // First login: seed the empty account from what the browser knew
-                    const localUi = readStoredUiLanguage();
-                    const localContent = onlySupported(
-                        readLocalStorage(CONTENT_LANGUAGES_KEY, browserLanguages())
-                    );
-                    const localFilter = readLocalStorage(LANGUAGE_FILTER_KEY, true);
-                    authService._updateProfile({
-                        [UI_LANGUAGE_KEY]: localUi,
-                        [CONTENT_LANGUAGES_KEY]: localContent,
-                        [LANGUAGE_FILTER_KEY]: localFilter,
-                    }).catch((e) => console.error('Failed to seed language preferences:', e));
-                }
-            } catch (e) {
-                console.error('Failed to load language preferences:', e);
-            }
-        };
+        if (hasServerPreference) {
+            // Adopt the account preferences
+            setUiLanguageState(serverUi);
+            setContentLanguagesState(serverContent);
+            setLanguageFilterEnabledState(serverFilter);
+            // Mirror synchronously so route loaders see them immediately.
+            writeLocalStorage(CONTENT_LANGUAGES_KEY, serverContent);
+            writeLocalStorage(LANGUAGE_FILTER_KEY, serverFilter);
+        } else {
+            // First login: seed the empty account from what the browser knew
+            const localUi = readStoredUiLanguage();
+            const localContent = onlySupported(
+                readLocalStorage(CONTENT_LANGUAGES_KEY, browserLanguages())
+            );
+            const localFilter = readLocalStorage(LANGUAGE_FILTER_KEY, true);
+            authService._updateProfile({
+                [UI_LANGUAGE_KEY]: localUi,
+                [CONTENT_LANGUAGES_KEY]: localContent,
+                [LANGUAGE_FILTER_KEY]: localFilter,
+            }).catch((e) => console.error('Failed to seed language preferences:', e));
+        }
+    }, [signedIn, accountProfile]);
 
-        void syncFromServer();
+    useEffect(() => {
         // Only a login in another tab matters here. This listener runs before AuthContext's, so the API
         // header must be synced first: a request without it gets a 401, which logs every tab out.
         const handleStorage = (event: StorageEvent) => {
             if (event.key !== AUTH_TOKEN_KEY) return;
             authService.syncAuthHeader();
-            void syncFromServer();
+            setSignedIn(authService.isAuthenticated());
+            // A token change under the same account re-reads its preferences.
+            void queryClient.invalidateQueries({ queryKey: getAuthProfileRetrieveQueryKey() });
         };
         window.addEventListener('storage', handleStorage);
         return () => window.removeEventListener('storage', handleStorage);

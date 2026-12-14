@@ -1,11 +1,10 @@
-import type { Dispatch, SetStateAction } from 'react';
 import { Box, Chip, IconButton, Tooltip, Typography, alpha, useTheme } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import BookmarkBorderIcon from '@mui/icons-material/BookmarkBorder';
 import BookmarkIcon from '@mui/icons-material/Bookmark';
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
 import MarkAsReadButton from '../../common/MarkAsReadButton';
-import { SourceView, NovelDetail as INovelDetail } from '@models/novels_types';
+import { SourceView, NovelDetail as INovelDetail, NovelFromSource } from '@models/novels_types';
 import { isFullSource } from './sourceView';
 
 const SourceTitleBar = ({
@@ -17,7 +16,7 @@ const SourceTitleBar = ({
   bookmarking,
   onToggleBookmark,
   onAddToList,
-  setSource,
+  updateSource,
 }: {
   source: SourceView;
   novel: INovelDetail | null;
@@ -27,7 +26,7 @@ const SourceTitleBar = ({
   bookmarking: boolean;
   onToggleBookmark: () => void;
   onAddToList: () => void;
-  setSource: Dispatch<SetStateAction<SourceView | null>>;
+  updateSource: (update: (prev: NovelFromSource) => NovelFromSource) => void;
 }) => {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -39,10 +38,10 @@ const SourceTitleBar = ({
   const pageTarget = pageLatest && full ? { sourceSlug: full.source_slug, chapterNumber: pageLatest.chapter_id } : null;
   return (
     <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
-      <Typography 
-        variant="h3" 
-        gutterBottom 
-        sx={{ 
+      <Typography
+        variant="h3"
+        gutterBottom
+        sx={{
           color: 'common.white',
           textShadow: '0 2px 4px rgba(0,0,0,0.2)',
           fontWeight: 700,
@@ -101,7 +100,7 @@ const SourceTitleBar = ({
               }}
               target={rowOnOtherSource ? pageTarget : undefined}
               onMarkAsRead={() =>
-                setSource(prev =>
+                updateSource(prev =>
                   isFullSource(prev) && prev.reading_history
                     ? {
                         ...prev,

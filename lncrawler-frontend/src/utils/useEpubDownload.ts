@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNotification } from '@context/NotificationContext';
 import { novelService } from '@services/novel.service';
-import { prepareSourceEpub } from '../generated/api/endpoints/novels/novels';
-import { getJob } from '../generated/api/endpoints/downloader/downloader';
-import { apiErrorMessage, isClientError } from '@utils/apiError';
+import { usePrepareSourceEpub } from '../generated/api/endpoints/novels/novels';
+import { useGetJob } from '../generated/api/endpoints/downloader/downloader';
+import { apiErrorMessage } from '@utils/apiError';
+import { pollJob, pollRetry } from '@components/downloader/downloadPolling';
 
 const POLL_INTERVAL_MS = 2000;
 
@@ -18,29 +19,38 @@ const triggerDownload = (url: string) => {
   link.remove();
 };
 
+// A background build being polled: its download starts once the job completes.
+interface PendingBuild {
+  key: string;
+  url: string;
+  jobId: string;
+}
+
 // Downloads a source as EPUB. The backend either serves a fresh file right away
 // (state "ready") or queues a background job (state "pending") that we poll until it completes.
 // preparingKey is 'full' or the volume number of the build in progress, or null.
 export function useEpubDownload(novelSlug: string, sourceSlug: string) {
   const { t } = useTranslation();
   const { notify, update, dismiss } = useNotification();
+  const { mutateAsync: prepareSourceEpubAsync } = usePrepareSourceEpub();
   const [preparingKey, setPreparingKey] = useState<string | null>(null);
+  const [pending, setPending] = useState<PendingBuild | null>(null);
 
+  // Synchronous guard against double clicks, before the state above has rendered.
   const activeKeyRef = useRef<string | null>(null);
-  // Identifies the build currently being polled, so a late response from an
-  // ended build is ignored.
-  const runRef = useRef<object | null>(null);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastRef = useRef<number | null>(null);
   const mountedRef = useRef(false);
 
-  const stopPolling = useCallback(() => {
-    runRef.current = null;
-    if (timerRef.current !== null) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-  }, []);
+  // Polled every 2 s until the job completes or fails; the effect below reacts to its state.
+  const jobQuery = useGetJob(pending?.jobId ?? '', {
+    query: {
+      enabled: pending !== null,
+      refetchInterval: pollJob(POLL_INTERVAL_MS),
+      refetchIntervalInBackground: true,
+      retry: pollRetry,
+    },
+  });
+  const job = pending ? jobQuery.data?.data : undefined;
 
   const closeToast = useCallback(() => {
     if (toastRef.current !== null) {
@@ -74,20 +84,42 @@ export function useEpubDownload(novelSlug: string, sourceSlug: string) {
 
   // Reset the in-progress state once a build has ended (success, failure or error).
   const finish = useCallback(() => {
-    stopPolling();
+    setPending(null);
     closeToast();
     activeKeyRef.current = null;
     if (mountedRef.current) setPreparingKey(null);
-  }, [stopPolling, closeToast]);
+  }, [closeToast]);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      stopPolling();
       closeToast();
     };
-  }, [stopPolling, closeToast]);
+  }, [closeToast]);
+
+  // React to each polled state of the background build.
+  useEffect(() => {
+    if (!pending) return;
+    if (jobQuery.isError) {
+      finish();
+      notify({
+        message: apiErrorMessage(jobQuery.error) ?? t('sourceDetail.epubFailed'),
+        severity: 'error',
+      });
+    } else if (job?.status === 'download_completed') {
+      finish();
+      triggerDownload(pending.url);
+    } else if (job?.status === 'failed') {
+      finish();
+      notify({
+        message: job.error_message || t('sourceDetail.epubFailed'),
+        severity: 'error',
+      });
+    } else if (job) {
+      showJob(job);
+    }
+  }, [pending, job, jobQuery.isError, jobQuery.error, finish, notify, showJob, t]);
 
   const startDownload = useCallback(
     async (volume?: number) => {
@@ -100,7 +132,7 @@ export function useEpubDownload(novelSlug: string, sourceSlug: string) {
       setPreparingKey(key);
 
       try {
-        const { data: result } = await prepareSourceEpub(novelSlug, sourceSlug, { volume });
+        const { data: result } = await prepareSourceEpubAsync({ novelSlug, sourceSlug, params: { volume } });
         if (!mountedRef.current) return;
 
         if (result.state !== 'pending') {
@@ -115,43 +147,8 @@ export function useEpubDownload(novelSlug: string, sourceSlug: string) {
           notify({ message: t('sourceDetail.epubFailed'), severity: 'error' });
           return;
         }
-        const jobId = String(preparedJob.id);
         showJob(preparedJob);
-
-        // Poll with chained timeouts so requests never overlap.
-        const run = {};
-        runRef.current = run;
-        const poll = async () => {
-          let job;
-          try {
-            job = (await getJob(jobId)).data;
-          } catch (err) {
-            if (runRef.current !== run) return;
-            if (isClientError(err)) {
-              // A 4xx is definitive (e.g. the job is gone): it will never report a final state.
-              finish();
-              notify({ message: apiErrorMessage(err) ?? t('sourceDetail.epubFailed'), severity: 'error' });
-              return;
-            }
-            // Transient network error: keep polling until the job reports a final state.
-          }
-          if (runRef.current !== run) return;
-
-          if (job?.status === 'download_completed') {
-            finish();
-            triggerDownload(url);
-          } else if (job?.status === 'failed') {
-            finish();
-            notify({
-              message: job.error_message || t('sourceDetail.epubFailed'),
-              severity: 'error',
-            });
-          } else {
-            if (job) showJob(job);
-            timerRef.current = setTimeout(() => void poll(), POLL_INTERVAL_MS);
-          }
-        };
-        timerRef.current = setTimeout(() => void poll(), POLL_INTERVAL_MS);
+        setPending({ key, url, jobId: String(preparedJob.id) });
       } catch (err) {
         finish();
         notify({
@@ -160,7 +157,7 @@ export function useEpubDownload(novelSlug: string, sourceSlug: string) {
         });
       }
     },
-    [novelSlug, sourceSlug, notify, showJob, t, finish],
+    [novelSlug, sourceSlug, prepareSourceEpubAsync, notify, showJob, t, finish],
   );
 
   return { startDownload, preparingKey };

@@ -1,22 +1,12 @@
-import { novelsChapterCommentsRetrieve, novelsCommentsRetrieve } from '../../generated/api/endpoints/novels/novels';
-import { createCommentsCache, type CommentTarget } from './commentsCache';
-
-const COMMENTS_PAGE_SIZE = 20;
-
-// Shared by every visit: comments reopened in the same session make no request
-export const commentsCache = createCommentsCache(async (target, page) => {
-  const params = { page, page_size: COMMENTS_PAGE_SIZE };
-  const response =
-    target.kind === 'chapter'
-      ? await novelsChapterCommentsRetrieve(target.novelSlug, target.sourceSlug, target.chapterNumber, params)
-      : await novelsCommentsRetrieve(target.novelSlug, params);
-  return response.data;
-});
+// The target of a comments list: one chapter of one source, or a novel
+export type CommentTarget =
+  | { kind: 'chapter'; novelSlug: string; sourceSlug: string; chapterNumber: number }
+  | { kind: 'novel'; novelSlug: string };
 
 // Unsent comment text per target and parent, kept while the reader moves between chapters
 const drafts = new Map<string, string>();
 
-// The slot of a target's drafts: every source of a chapter shares them, as it shares its comments
+// The slot of a target's drafts: every source of a chapter shares them
 export const targetSlot = (target: CommentTarget): string =>
   JSON.stringify(target.kind === 'chapter' ? [target.novelSlug, target.chapterNumber] : [target.novelSlug, 'novel']);
 

@@ -357,7 +357,6 @@
   "chapterList": {
     "loadFailed": "Kunne ikke indlæse kapitler. Prøv igen senere.",
     "backToNovels": "Tilbage til romaner",
-    "notFound": "Kapitler ikke fundet",
     "chapters": "Kapitler",
     "backToSource": "Tilbage til kilden",
     "sourcePrefix": "Kilde:",
@@ -370,9 +369,7 @@
     "noChapters": "Ingen kapitler tilgængelige.",
     "dmcaNotice": "Dette værk er blevet fjernet efter en DMCA-nedtagningsanmodning. Kapitler er ikke længere tilgængelige.",
     "metaTitle": "Kapitelliste - {novel} ({source}) | LNCrawler",
-    "metaLoadingTitle": "Indlæser kapitler | LNCrawler",
     "metaDescription": "Gennemse alle {count} kapitler for {novel} fra kilden {source} på LNCrawler. Læs light novels online med en ren læseoplevelse.",
-    "metaLoadingDescription": "Indlæser kapitelliste. Opdag light novels på LNCrawler.",
     "keywords": "{novel}, {source}, kapitelliste, alle kapitler, light novel-kapitler, web novel"
   },
   "gallery": {
@@ -599,6 +596,7 @@
     "shareText": "Tjek denne læseliste ud!",
     "linkCopied": "Link kopieret til udklipsholderen!",
     "notFound": "Læselisten blev ikke fundet",
+    "loadFailed": "Kunne ikke indlæse læselister. Prøv igen senere.",
     "backToLists": "Tilbage til læselister",
     "novelsCount": "{count} romaner",
     "empty": "Denne læseliste er tom",

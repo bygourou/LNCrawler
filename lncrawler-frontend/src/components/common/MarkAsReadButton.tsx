@@ -2,11 +2,13 @@ import React, { useState } from 'react';
 import { Box, IconButton, Tooltip } from '@mui/material';
 import type { SxProps } from '@mui/material';
 import DoneAllIcon from '@mui/icons-material/DoneAll';
-import { userService } from '@services/user.service';
+import { useUsersReadingHistoryPositionChapterCreate } from '../../generated/api/endpoints/users/users';
+import { queryClient } from '../../queryClient';
 import { useAuth } from '@context/AuthContext';
 import type { NovelTitleSources } from '@utils/Misc';
 import { useTranslation } from 'react-i18next';
 import MarkAsReadConfirmDialog from './MarkAsReadConfirmDialog';
+import { invalidateBookmarkQueries } from './bookmarkQueries';
 import { getMarkAsReadTarget, hasUnreadChapters } from './markAsRead';
 import type { MarkableNovel, MarkAsReadTarget } from './markAsRead';
 
@@ -28,8 +30,19 @@ const MarkAsReadButton: React.FC<MarkAsReadButtonProps> = ({
 }) => {
   const { isAuthenticated } = useAuth();
   const { t } = useTranslation();
-  const [isLoading, setIsLoading] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
+  const markAsRead = useUsersReadingHistoryPositionChapterCreate({
+    mutation: {
+      onSuccess: () => {
+        // The reading position feeds the novel pages, the lists and the reading history.
+        invalidateBookmarkQueries(novel.slug);
+        void queryClient.invalidateQueries({ queryKey: ['/users/reading-history/'] });
+        onMarkAsRead?.();
+      },
+      onError: (error) => console.error('Error marking novel as read:', error),
+    },
+  });
+  const isLoading = markAsRead.isPending;
 
   const hasGivenTarget = givenTarget !== undefined;
   const target = hasGivenTarget ? givenTarget : getMarkAsReadTarget(novel);
@@ -44,21 +57,16 @@ const MarkAsReadButton: React.FC<MarkAsReadButtonProps> = ({
     setShowConfirmation(true);
   };
 
-  const handleConfirmMarkAsRead = async () => {
-    try {
-      setIsLoading(true);
-      setShowConfirmation(false);
-
-      if (target) {
-        // Marking all as read moves the position to the latest chapter
-        await userService.saveReadingPosition(novel.slug, target.sourceSlug, target.chapterNumber, 1);
-        onMarkAsRead?.();
-      }
-    } catch (error) {
-      console.error('Error marking novel as read:', error);
-    } finally {
-      setIsLoading(false);
-    }
+  const handleConfirmMarkAsRead = () => {
+    setShowConfirmation(false);
+    if (!target) return;
+    // Marking all as read moves the position to the latest chapter
+    markAsRead.mutate({
+      novelSlug: novel.slug,
+      sourceSlug: target.sourceSlug,
+      chapterNumber: target.chapterNumber,
+      data: { progress: 1 },
+    });
   };
 
   const handleCancelConfirmation = () => {
@@ -98,7 +106,7 @@ const MarkAsReadButton: React.FC<MarkAsReadButtonProps> = ({
         open={showConfirmation}
         novel={novel}
         loading={isLoading}
-        onConfirm={() => void handleConfirmMarkAsRead()}
+        onConfirm={handleConfirmMarkAsRead}
         onClose={handleCancelConfirmation}
       />
     </>

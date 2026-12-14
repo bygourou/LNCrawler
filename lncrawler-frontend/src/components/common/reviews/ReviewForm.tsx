@@ -10,8 +10,9 @@ import {
   CircularProgress,
 } from '@mui/material';
 import EditableMDXEditor from './EditableMDXEditor';
-import { novelsReviewsAddCreate } from '../../../generated/api/endpoints/novels/novels';
-import { reviewsUpdate } from '../../../generated/api/endpoints/reviews/reviews';
+import { useNovelsReviewsAddCreate } from '../../../generated/api/endpoints/novels/novels';
+import { useReviewsUpdate } from '../../../generated/api/endpoints/reviews/reviews';
+import { invalidateNovelQueries } from '../../../queryClient';
 import { getApiErrorMessage } from '@utils/apiError';
 import type { ReviewCreateRequest } from '../../../generated/api/model/reviewCreateRequest';
 import type { ReviewDetail as Review } from '../../../generated/api/model/reviewDetail';
@@ -37,6 +38,8 @@ const ReviewForm: React.FC<ReviewFormProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [editorKey, setEditorKey] = useState(0);
   const { t } = useTranslation();
+  const addReview = useNovelsReviewsAddCreate();
+  const updateReview = useReviewsUpdate();
 
   // Pre-populate form when editing
   useEffect(() => {
@@ -72,15 +75,12 @@ const ReviewForm: React.FC<ReviewFormProps> = ({
         rating: rating,
       };
 
-      let updatedReview;
-      if (editingReview) {
-        // Update existing review
-        updatedReview = (await reviewsUpdate(editingReview.id, reviewData)).data;
-      } else {
-        // Create new review
-        updatedReview = (await novelsReviewsAddCreate(novelSlug, reviewData)).data;
-      }
+      const updatedReview = editingReview
+        ? (await updateReview.mutateAsync({ reviewId: editingReview.id, data: reviewData })).data
+        : (await addReview.mutateAsync({ novelSlug, data: reviewData })).data;
 
+      // The novel's review lists refetch, so the saved review shows in place
+      void invalidateNovelQueries(novelSlug);
       onReviewAdded(updatedReview);
 
       // Reset form

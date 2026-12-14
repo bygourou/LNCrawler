@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
   Box,
@@ -10,7 +9,7 @@ import {
   Container
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { downloaderDownloadStartCreate } from '../../generated/api/endpoints/downloader/downloader';
+import { useDownloaderDownloadStartCreate } from '../../generated/api/endpoints/downloader/downloader';
 import { getApiErrorMessage } from '@utils/apiError';
 import type { StartDownloadInputRequest } from '../../generated/api/model/startDownloadInputRequest';
 import DownloadStepper from './DownloadStepper';
@@ -32,33 +31,25 @@ const DownloadForm = () => {
   const location = useLocation();
   const selected = (location.state ?? {}) as DownloadFormLocationState;
 
-  const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+  const startDownload = useDownloaderDownloadStartCreate();
+  const loading = startDownload.isPending;
+  const error = startDownload.isError ? getApiErrorMessage(startDownload.error, t, 'downloader.downloadError') : null;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!jobId) return;
 
-    setLoading(true);
-    setError(null);
+    const downloadParams: StartDownloadInputRequest = {
+      novel_index: parseInt(novelIndex, 10),
+      source_index: parseInt(sourceIndex, 10),
+      ...(selected.novelUrl && { novel_url: selected.novelUrl })
+    };
 
-    try {
-      const downloadParams: StartDownloadInputRequest = {
-        novel_index: parseInt(novelIndex, 10),
-        source_index: parseInt(sourceIndex, 10),
-        ...(selected.novelUrl && { novel_url: selected.novelUrl })
-      };
-
-      const { data: response } = await downloaderDownloadStartCreate(jobId, downloadParams);
-
-      void navigate(`/download/status/${response.id ?? jobId}`);
-    } catch (err) {
-      console.error('Download error:', err);
-      setError(getApiErrorMessage(err, t, 'downloader.downloadError'));
-    } finally {
-      setLoading(false);
-    }
+    startDownload.mutate(
+      { jobId, data: downloadParams },
+      { onSuccess: ({ data: response }) => void navigate(`/download/status/${response.id ?? jobId}`) },
+    );
   };
 
   return (

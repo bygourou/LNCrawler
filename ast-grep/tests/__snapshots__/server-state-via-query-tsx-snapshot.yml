@@ -1,0 +1,38 @@
+id: server-state-via-query-tsx
+snapshots:
+  "import { getNovelDetail } from '../generated/api/endpoints/novels/novels';\nexport function NovelPage() {\n  return <h1>{getNovelDetail(1).then((r) => r.data.title)}</h1>;\n}\n":
+    labels:
+    - source: getNovelDetail
+      style: primary
+      start: 9
+      end: 23
+    - source: getNovelDetail
+      style: secondary
+      start: 9
+      end: 23
+    - source: "'../generated/api/endpoints/novels/novels'"
+      style: secondary
+      start: 31
+      end: 73
+    - source: import { getNovelDetail } from '../generated/api/endpoints/novels/novels';
+      style: secondary
+      start: 0
+      end: 74
+  "import { novelsRateCreate } from '../generated/api/endpoints/novels/novels';\nexport const Rate = () => <button onClick={() => novelsRateCreate(1, { score: 5 })}>Rate</button>;\n":
+    labels:
+    - source: novelsRateCreate
+      style: primary
+      start: 9
+      end: 25
+    - source: novelsRateCreate
+      style: secondary
+      start: 9
+      end: 25
+    - source: "'../generated/api/endpoints/novels/novels'"
+      style: secondary
+      start: 33
+      end: 75
+    - source: import { novelsRateCreate } from '../generated/api/endpoints/novels/novels';
+      style: secondary
+      start: 0
+      end: 76

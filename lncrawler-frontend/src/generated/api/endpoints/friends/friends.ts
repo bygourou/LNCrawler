@@ -4,6 +4,34 @@
  * LNCrawler API
  * OpenAPI spec version: 1.0.0
  */
+import {
+  queryOptions as queryOptionsBuilder,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useSuspenseQuery
+} from '@tanstack/react-query';
+import type {
+  DataTag,
+  DefinedInitialDataOptions,
+  DefinedUseInfiniteQueryResult,
+  DefinedUseQueryResult,
+  InfiniteData,
+  MutationFunction,
+  QueryClient,
+  QueryFunction,
+  QueryKey,
+  UndefinedInitialDataOptions,
+  UseInfiniteQueryOptions,
+  UseInfiniteQueryResult,
+  UseMutationOptions,
+  UseMutationResult,
+  UseQueryOptions,
+  UseQueryResult,
+  UseSuspenseQueryOptions,
+  UseSuspenseQueryResult
+} from '@tanstack/react-query';
+
 import type {
   FriendsRequestsRetrieveParams,
   FriendsRetrieveParams,
@@ -25,6 +53,27 @@ import type {
   ResponseOf
 } from '../runtime';
 
+import { orvalMutator } from '../../../../services/orvalMutator';
+
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
+  const result = { queryKey } as T & { queryKey: K };
+  for (const key of Object.keys(query)) {
+    // The explicit queryKey always wins, matching the previous
+    // `{ ...query, queryKey }` spread where it was set last.
+    if (key === 'queryKey') continue;
+    Object.defineProperty(result, key, {
+      enumerable: true,
+      configurable: true,
+      get: () => (query as Record<string, unknown>)[key],
+    });
+  }
+  return result;
+};
 
 export type friendsRetrieveResponse = ResponseOf<{ 200: UserCompactPage }>;
 
@@ -45,6 +94,214 @@ export const friendsRetrieve = (params?: FriendsRetrieveParams, options?: CallOp
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getFriendsRetrieveInfiniteQueryKey = (params?: FriendsRetrieveParams,) => {
+    const queryKey = [
+    'infinite', `/friends/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof friendsRetrieve>>, FriendsRetrieveParams['page']>, unknown>;
+    }
+
+export const getFriendsRetrieveQueryKey = (params?: FriendsRetrieveParams,) => {
+    const queryKey = [
+    `/friends/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof friendsRetrieve>>, unknown>;
+    }
+
+
+export const getFriendsRetrieveInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof friendsRetrieve>>, FriendsRetrieveParams['page']>, TError = unknown>(params?: FriendsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof friendsRetrieve>>, TError, TData, QueryKey, FriendsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFriendsRetrieveInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof friendsRetrieve>>, QueryKey, FriendsRetrieveParams['page']> = ({ signal, pageParam }) => friendsRetrieve({...params, 'page': pageParam ?? params?.['page']}, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof friendsRetrieve>>, TError, TData, QueryKey, FriendsRetrieveParams['page']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof friendsRetrieve>>, FriendsRetrieveParams['page']>, TError> }
+}
+
+export type FriendsRetrieveInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof friendsRetrieve>>>
+export type FriendsRetrieveInfiniteQueryError = unknown
+
+
+/** List the authenticated user's accepted friends, paginated. */
+export function useFriendsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof friendsRetrieve>>, FriendsRetrieveParams['page']>, TError = unknown>(
+ params: undefined |  FriendsRetrieveParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof friendsRetrieve>>, TError, TData, QueryKey, FriendsRetrieveParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof friendsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof friendsRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof friendsRetrieve>>, FriendsRetrieveParams['page']>, TError> }
+/** List the authenticated user's accepted friends, paginated. */
+export function useFriendsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof friendsRetrieve>>, FriendsRetrieveParams['page']>, TError = unknown>(
+ params?: FriendsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof friendsRetrieve>>, TError, TData, QueryKey, FriendsRetrieveParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof friendsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof friendsRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof friendsRetrieve>>, FriendsRetrieveParams['page']>, TError> }
+/** List the authenticated user's accepted friends, paginated. */
+export function useFriendsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof friendsRetrieve>>, FriendsRetrieveParams['page']>, TError = unknown>(
+ params?: FriendsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof friendsRetrieve>>, TError, TData, QueryKey, FriendsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof friendsRetrieve>>, FriendsRetrieveParams['page']>, TError> }
+/** List the authenticated user's accepted friends, paginated. */
+export function useFriendsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof friendsRetrieve>>, FriendsRetrieveParams['page']>, TError = unknown>(
+ params?: FriendsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof friendsRetrieve>>, TError, TData, QueryKey, FriendsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof friendsRetrieve>>, FriendsRetrieveParams['page']>, TError> } {
+
+  const queryOptions = getFriendsRetrieveInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof friendsRetrieve>>, FriendsRetrieveParams['page']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getFriendsRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof friendsRetrieve>>, TError = unknown>(params?: FriendsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof friendsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFriendsRetrieveQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof friendsRetrieve>>> = ({ signal }) => friendsRetrieve(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof friendsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof friendsRetrieve>>, TError> }
+}
+
+export type FriendsRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof friendsRetrieve>>>
+export type FriendsRetrieveQueryError = unknown
+
+
+/** List the authenticated user's accepted friends, paginated. */
+export function useFriendsRetrieve<TData = Awaited<ReturnType<typeof friendsRetrieve>>, TError = unknown>(
+ params: undefined |  FriendsRetrieveParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof friendsRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof friendsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof friendsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof friendsRetrieve>>, TError> }
+/** List the authenticated user's accepted friends, paginated. */
+export function useFriendsRetrieve<TData = Awaited<ReturnType<typeof friendsRetrieve>>, TError = unknown>(
+ params?: FriendsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof friendsRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof friendsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof friendsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof friendsRetrieve>>, TError> }
+/** List the authenticated user's accepted friends, paginated. */
+export function useFriendsRetrieve<TData = Awaited<ReturnType<typeof friendsRetrieve>>, TError = unknown>(
+ params?: FriendsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof friendsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof friendsRetrieve>>, TError> }
+/** List the authenticated user's accepted friends, paginated. */
+export function useFriendsRetrieve<TData = Awaited<ReturnType<typeof friendsRetrieve>>, TError = unknown>(
+ params?: FriendsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof friendsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof friendsRetrieve>>, TError> } {
+
+  const queryOptions = getFriendsRetrieveQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof friendsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getFriendsRetrieveSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof friendsRetrieve>>, TError = unknown>(params?: FriendsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof friendsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFriendsRetrieveQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof friendsRetrieve>>> = ({ signal }) => friendsRetrieve(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof friendsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof friendsRetrieve>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type FriendsRetrieveSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof friendsRetrieve>>>
+export type FriendsRetrieveSuspenseQueryError = unknown
+
+
+/** List the authenticated user's accepted friends, paginated. */
+export function useFriendsRetrieveSuspense<TData = Awaited<ReturnType<typeof friendsRetrieve>>, TError = unknown>(
+ params: undefined |  FriendsRetrieveParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof friendsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof friendsRetrieve>>, TError> }
+/** List the authenticated user's accepted friends, paginated. */
+export function useFriendsRetrieveSuspense<TData = Awaited<ReturnType<typeof friendsRetrieve>>, TError = unknown>(
+ params?: FriendsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof friendsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof friendsRetrieve>>, TError> }
+/** List the authenticated user's accepted friends, paginated. */
+export function useFriendsRetrieveSuspense<TData = Awaited<ReturnType<typeof friendsRetrieve>>, TError = unknown>(
+ params?: FriendsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof friendsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof friendsRetrieve>>, TError> }
+/** List the authenticated user's accepted friends, paginated. */
+export function useFriendsRetrieveSuspense<TData = Awaited<ReturnType<typeof friendsRetrieve>>, TError = unknown>(
+ params?: FriendsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof friendsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof friendsRetrieve>>, TError> } {
+
+  const queryOptions = getFriendsRetrieveSuspenseQueryOptions(params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof friendsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type friendsRemoveDestroyResponse = ResponseOf<{ 204: void }>;
 
@@ -67,7 +324,56 @@ export const friendsRemoveDestroy = (username: string, options?: CallOptions) =>
     ...(options !== undefined ? { options } : {}),
   });
 
-export type friendsRequestsRetrieveResponse = ResponseOf<{ 200: FriendshipPage }>;
+
+
+
+
+export const getFriendsRemoveDestroyMutationKey = () => ['friendsRemoveDestroy'] as const;
+
+export const getFriendsRemoveDestroyMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof friendsRemoveDestroy>>, TError,FriendsRemoveDestroyMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof friendsRemoveDestroy>>, TError,FriendsRemoveDestroyMutationVariables, TContext> => {
+
+const mutationKey = getFriendsRemoveDestroyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof friendsRemoveDestroy>>, FriendsRemoveDestroyMutationVariables> = (props) => {
+          const {username} = props ?? {};
+
+          return  friendsRemoveDestroy(username,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FriendsRemoveDestroyMutationResult = NonNullable<Awaited<ReturnType<typeof friendsRemoveDestroy>>>
+
+    export type FriendsRemoveDestroyMutationError = unknown
+    export type FriendsRemoveDestroyMutationVariables = {username: string}
+
+    /** Unfriend someone, or cancel an outgoing request. */
+export const useFriendsRemoveDestroy = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof friendsRemoveDestroy>>, TError,FriendsRemoveDestroyMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof friendsRemoveDestroy>>,
+        TError,
+        FriendsRemoveDestroyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getFriendsRemoveDestroyMutationOptions(options), queryClient);
+    }
+    export type friendsRequestsRetrieveResponse = ResponseOf<{ 200: FriendshipPage }>;
 
 export const getFriendsRequestsRetrieveUrl = (params?: FriendsRequestsRetrieveParams,) => {
 
@@ -86,6 +392,214 @@ export const friendsRequestsRetrieve = (params?: FriendsRequestsRetrieveParams, 
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getFriendsRequestsRetrieveInfiniteQueryKey = (params?: FriendsRequestsRetrieveParams,) => {
+    const queryKey = [
+    'infinite', `/friends/requests/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, FriendsRequestsRetrieveParams['page']>, unknown>;
+    }
+
+export const getFriendsRequestsRetrieveQueryKey = (params?: FriendsRequestsRetrieveParams,) => {
+    const queryKey = [
+    `/friends/requests/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof friendsRequestsRetrieve>>, unknown>;
+    }
+
+
+export const getFriendsRequestsRetrieveInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, FriendsRequestsRetrieveParams['page']>, TError = unknown>(params?: FriendsRequestsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError, TData, QueryKey, FriendsRequestsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFriendsRequestsRetrieveInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, QueryKey, FriendsRequestsRetrieveParams['page']> = ({ signal, pageParam }) => friendsRequestsRetrieve({...params, 'page': pageParam ?? params?.['page']}, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError, TData, QueryKey, FriendsRequestsRetrieveParams['page']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, FriendsRequestsRetrieveParams['page']>, TError> }
+}
+
+export type FriendsRequestsRetrieveInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof friendsRequestsRetrieve>>>
+export type FriendsRequestsRetrieveInfiniteQueryError = unknown
+
+
+/** List the authenticated user's friend requests: ?type=incoming (default) or outgoing. */
+export function useFriendsRequestsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, FriendsRequestsRetrieveParams['page']>, TError = unknown>(
+ params: undefined |  FriendsRequestsRetrieveParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError, TData, QueryKey, FriendsRequestsRetrieveParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof friendsRequestsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof friendsRequestsRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, FriendsRequestsRetrieveParams['page']>, TError> }
+/** List the authenticated user's friend requests: ?type=incoming (default) or outgoing. */
+export function useFriendsRequestsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, FriendsRequestsRetrieveParams['page']>, TError = unknown>(
+ params?: FriendsRequestsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError, TData, QueryKey, FriendsRequestsRetrieveParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof friendsRequestsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof friendsRequestsRetrieve>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, FriendsRequestsRetrieveParams['page']>, TError> }
+/** List the authenticated user's friend requests: ?type=incoming (default) or outgoing. */
+export function useFriendsRequestsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, FriendsRequestsRetrieveParams['page']>, TError = unknown>(
+ params?: FriendsRequestsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError, TData, QueryKey, FriendsRequestsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, FriendsRequestsRetrieveParams['page']>, TError> }
+/** List the authenticated user's friend requests: ?type=incoming (default) or outgoing. */
+export function useFriendsRequestsRetrieveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, FriendsRequestsRetrieveParams['page']>, TError = unknown>(
+ params?: FriendsRequestsRetrieveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError, TData, QueryKey, FriendsRequestsRetrieveParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, FriendsRequestsRetrieveParams['page']>, TError> } {
+
+  const queryOptions = getFriendsRequestsRetrieveInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, FriendsRequestsRetrieveParams['page']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getFriendsRequestsRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError = unknown>(params?: FriendsRequestsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFriendsRequestsRetrieveQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof friendsRequestsRetrieve>>> = ({ signal }) => friendsRequestsRetrieve(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError> }
+}
+
+export type FriendsRequestsRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof friendsRequestsRetrieve>>>
+export type FriendsRequestsRetrieveQueryError = unknown
+
+
+/** List the authenticated user's friend requests: ?type=incoming (default) or outgoing. */
+export function useFriendsRequestsRetrieve<TData = Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError = unknown>(
+ params: undefined |  FriendsRequestsRetrieveParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof friendsRequestsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof friendsRequestsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError> }
+/** List the authenticated user's friend requests: ?type=incoming (default) or outgoing. */
+export function useFriendsRequestsRetrieve<TData = Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError = unknown>(
+ params?: FriendsRequestsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof friendsRequestsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof friendsRequestsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError> }
+/** List the authenticated user's friend requests: ?type=incoming (default) or outgoing. */
+export function useFriendsRequestsRetrieve<TData = Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError = unknown>(
+ params?: FriendsRequestsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError> }
+/** List the authenticated user's friend requests: ?type=incoming (default) or outgoing. */
+export function useFriendsRequestsRetrieve<TData = Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError = unknown>(
+ params?: FriendsRequestsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError> } {
+
+  const queryOptions = getFriendsRequestsRetrieveQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getFriendsRequestsRetrieveSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError = unknown>(params?: FriendsRequestsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFriendsRequestsRetrieveQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof friendsRequestsRetrieve>>> = ({ signal }) => friendsRequestsRetrieve(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type FriendsRequestsRetrieveSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof friendsRequestsRetrieve>>>
+export type FriendsRequestsRetrieveSuspenseQueryError = unknown
+
+
+/** List the authenticated user's friend requests: ?type=incoming (default) or outgoing. */
+export function useFriendsRequestsRetrieveSuspense<TData = Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError = unknown>(
+ params: undefined |  FriendsRequestsRetrieveParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError> }
+/** List the authenticated user's friend requests: ?type=incoming (default) or outgoing. */
+export function useFriendsRequestsRetrieveSuspense<TData = Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError = unknown>(
+ params?: FriendsRequestsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError> }
+/** List the authenticated user's friend requests: ?type=incoming (default) or outgoing. */
+export function useFriendsRequestsRetrieveSuspense<TData = Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError = unknown>(
+ params?: FriendsRequestsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError> }
+/** List the authenticated user's friend requests: ?type=incoming (default) or outgoing. */
+export function useFriendsRequestsRetrieveSuspense<TData = Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError = unknown>(
+ params?: FriendsRequestsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError> } {
+
+  const queryOptions = getFriendsRequestsRetrieveSuspenseQueryOptions(params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof friendsRequestsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type friendsRequestsRespondCreateResponse = ResponseOf<{ 200: Friendship; 204: void }>;
 
@@ -110,7 +624,56 @@ export const friendsRequestsRespondCreate = (friendshipId: string,
     ...(options !== undefined ? { options } : {}),
   });
 
-export type friendsRequestsSendCreateResponse = ResponseOf<{ 200: Friendship; 201: Friendship }>;
+
+
+
+
+export const getFriendsRequestsRespondCreateMutationKey = () => ['friendsRequestsRespondCreate'] as const;
+
+export const getFriendsRequestsRespondCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof friendsRequestsRespondCreate>>, TError,FriendsRequestsRespondCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof friendsRequestsRespondCreate>>, TError,FriendsRequestsRespondCreateMutationVariables, TContext> => {
+
+const mutationKey = getFriendsRequestsRespondCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof friendsRequestsRespondCreate>>, FriendsRequestsRespondCreateMutationVariables> = (props) => {
+          const {friendshipId,data} = props ?? {};
+
+          return  friendsRequestsRespondCreate(friendshipId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FriendsRequestsRespondCreateMutationResult = NonNullable<Awaited<ReturnType<typeof friendsRequestsRespondCreate>>>
+    export type FriendsRequestsRespondCreateMutationBody = RespondFriendRequestInputRequest
+    export type FriendsRequestsRespondCreateMutationError = unknown
+    export type FriendsRequestsRespondCreateMutationVariables = {friendshipId: string;data: RespondFriendRequestInputRequest}
+
+    /** Accept or decline an incoming request. Declining deletes the request. */
+export const useFriendsRequestsRespondCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof friendsRequestsRespondCreate>>, TError,FriendsRequestsRespondCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof friendsRequestsRespondCreate>>,
+        TError,
+        FriendsRequestsRespondCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getFriendsRequestsRespondCreateMutationOptions(options), queryClient);
+    }
+    export type friendsRequestsSendCreateResponse = ResponseOf<{ 200: Friendship; 201: Friendship }>;
 
 export const getFriendsRequestsSendCreateUrl = (username: string,) => {
 
@@ -131,3 +694,55 @@ export const friendsRequestsSendCreate = (username: string, options?: CallOption
     ...(options !== undefined ? { options } : {}),
   });
 
+
+
+
+
+export const getFriendsRequestsSendCreateMutationKey = () => ['friendsRequestsSendCreate'] as const;
+
+export const getFriendsRequestsSendCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof friendsRequestsSendCreate>>, TError,FriendsRequestsSendCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof friendsRequestsSendCreate>>, TError,FriendsRequestsSendCreateMutationVariables, TContext> => {
+
+const mutationKey = getFriendsRequestsSendCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof friendsRequestsSendCreate>>, FriendsRequestsSendCreateMutationVariables> = (props) => {
+          const {username} = props ?? {};
+
+          return  friendsRequestsSendCreate(username,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FriendsRequestsSendCreateMutationResult = NonNullable<Awaited<ReturnType<typeof friendsRequestsSendCreate>>>
+
+    export type FriendsRequestsSendCreateMutationError = unknown
+    export type FriendsRequestsSendCreateMutationVariables = {username: string}
+
+    /**
+ * Send a friend request. A pending request in the other direction is
+ * accepted automatically (both sides clearly want it).
+ */
+export const useFriendsRequestsSendCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof friendsRequestsSendCreate>>, TError,FriendsRequestsSendCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof friendsRequestsSendCreate>>,
+        TError,
+        FriendsRequestsSendCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getFriendsRequestsSendCreateMutationOptions(options), queryClient);
+    }

@@ -1,0 +1,43 @@
+id: server-state-via-query
+valid:
+  - |
+    import { useGetNovelDetail, useNovelsRateCreate } from '../generated/api/endpoints/novels/novels';
+  - |
+    import { useListNovelsInfinite, useListNovelsSuspense } from '../generated/api/endpoints/novels/novels';
+  - |
+    import { getGetNovelDetailQueryOptions, getGetNovelDetailQueryKey } from '../generated/api/endpoints/novels/novels';
+  - |
+    import { getListNovelsInfiniteQueryOptions, getListNovelsInfiniteQueryKey } from '../generated/api/endpoints/novels/novels';
+  - |
+    import { getGetNovelDetailSuspenseQueryOptions } from '../generated/api/endpoints/novels/novels';
+  - |
+    import { getNovelsRateCreateMutationOptions, getNovelsRateCreateMutationKey } from '../generated/api/endpoints/novels/novels';
+  - |
+    import type { NovelsRateCreateResponse, GetNovelDetailQueryResult } from '../generated/api/endpoints/novels/novels';
+  - |
+    import type {
+      NovelsRateCreateResponse,
+      GetNovelDetailQueryError,
+    } from '../generated/api/endpoints/novels/novels';
+  - |
+    import { type NovelsRateCreateResponse, useNovelsRateCreate } from '../generated/api/endpoints/novels/novels';
+  - |
+    import { getNovelDetail } from '../services/novel.service';
+  - |
+    import { getNovelDetail } from '../router/loaders';
+invalid:
+  - |
+    import { getNovelDetail } from '../generated/api/endpoints/novels/novels';
+  - |
+    import { novelsRateCreate } from '../generated/api/endpoints/novels/novels';
+  - |
+    import { useGetNovelDetail, getNovelDetail } from '../generated/api/endpoints/novels/novels';
+  - |
+    import { getNovelDetail as gnd } from '@/generated/api/endpoints/novels/novels';
+  - |
+    import {
+      useListNovels,
+      listNovels,
+    } from '@/generated/api/endpoints/novels/novels';
+  - |
+    import { getGetNovelDetailUrl } from '../generated/api/endpoints/novels/novels';

@@ -55,20 +55,21 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import { Link as RouterLink } from 'react-router-dom';
 import { buildLibraryParams, LibrarySort, LIBRARY_SORTS } from '@services/user.service';
 import {
-  usersBookmarksNovelsRemoveDestroy,
-  usersBookmarksNovelsRetrieve,
-  usersLibraryFoldersCreate,
-  usersLibraryFoldersDestroy,
-  usersLibraryFoldersUpdate,
-  usersLibraryItemsPartialUpdate,
-  usersLibraryReorderCreate,
+  getUsersBookmarksNovelsRetrieveQueryKey,
+  useUsersBookmarksNovelsRemoveDestroy,
+  useUsersBookmarksNovelsRetrieve,
+  useUsersLibraryFoldersCreate,
+  useUsersLibraryFoldersDestroy,
+  useUsersLibraryFoldersUpdate,
+  useUsersLibraryItemsPartialUpdate,
+  useUsersLibraryReorderCreate,
 } from '../../generated/api/endpoints/users/users';
-import { novelsRateCreate } from '../../generated/api/endpoints/novels/novels';
+import { useNovelsRateCreate } from '../../generated/api/endpoints/novels/novels';
 import LibraryNovelCard from '@components/library/LibraryNovelCard';
 import LibraryFolderBar from '@components/library/LibraryFolderBar';
 import LibrarySortSelect from '@components/common/LibrarySortSelect';
 import PageNav from '@components/common/PageNav';
-import type { LibraryFolder, NovelCard, NovelLibrary as LibraryNovel } from '../../generated/api/model';
+import type { LibraryFolder, NovelLibrary as LibraryNovel } from '../../generated/api/model';
 import { useAuth } from '@context/AuthContext';
 import { useLanguage } from '@context/LanguageContext';
 import { useUrlListState, useUrlSearch } from '@utils/useUrlListState';
@@ -78,6 +79,17 @@ import BreadcrumbNav from '../common/BreadcrumbNav';
 import NovelRecommendation from '@components/common/NovelRecommendation';
 import ConfirmDialog from '@components/common/ConfirmDialog';
 import LoginRequiredPanel from '@components/common/LoginRequiredPanel';
+import { invalidateBookmarkQueries } from '@components/common/bookmarkQueries';
+import { invalidateNovelQueries } from '../../queryClient';
+import {
+  inView,
+  invalidateLibraryLists,
+  patchLibraryLists,
+  restoreLibraryLists,
+  selectLibraryPage,
+  setLibraryOrder,
+  snapshotLibraryLists,
+} from './libraryCache';
 import { useTranslation } from 'react-i18next';
 
 const bookmarkId = (novel: LibraryNovel) => novel.bookmark_id || novel.id;
@@ -88,14 +100,6 @@ const LibraryPage: React.FC = () => {
   const { isAuthenticated } = useAuth();
   const { contentLanguages, languageFilterEnabled } = useLanguage();
 
-  const [items, setItems] = useState<LibraryNovel[]>([]);
-  const [folders, setFolders] = useState<LibraryFolder[]>([]);
-  const [recommendations, setRecommendations] = useState<readonly NovelCard[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [allCount, setAllCount] = useState(0);
   // Folder, sort and search live in the URL so a view survives back/forward and reloads.
   // The search input is mirrored to `q` after a debounce, so the URL value is the debounced one.
   const { searchParams, setParams } = useUrlListState();
@@ -104,9 +108,8 @@ const LibraryPage: React.FC = () => {
   const folder = searchParams.get('folder') || 'all';
   const sortParam = searchParams.get('sort') as LibrarySort | null;
   const sort: LibrarySort = sortParam && LIBRARY_SORTS.includes(sortParam) ? sortParam : 'custom';
-  const setFolder = (value: string) => setParams({ folder: value === 'all' ? null : value }, { replace: true });
-  const setSort = (value: LibrarySort) => setParams({ sort: value === 'custom' ? null : value }, { replace: true });
 
+  const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [selectMode, setSelectMode] = useState(false);
   const [activeDragIds, setActiveDragIds] = useState<string[]>([]);
@@ -127,12 +130,39 @@ const LibraryPage: React.FC = () => {
   const [removeConfirm, setRemoveConfirm] = useState<string[] | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const fetchRequestIdRef = useRef(0);
   const lastSelectedIndexRef = useRef<number | null>(null);
   const activeDragIdsRef = useRef<string[]>([]);
 
   // Touch-only devices: no drag-and-drop reordering, so long press is free to select.
   const isTouchOnly = useMediaQuery('(hover: none) and (pointer: coarse)');
+
+  const clearSelection = () => {
+    setSelectedIds(new Set());
+    setSelectMode(false);
+    lastSelectedIndexRef.current = null;
+  };
+
+  // A new view (folder, sort, search) starts at its first page with nothing selected.
+  const startNewView = () => {
+    setPage(1);
+    clearSelection();
+  };
+  // The search applies after its debounce, so the reset follows the debounced value.
+  useEffect(() => {
+    setPage(1);
+    setSelectedIds(new Set());
+    setSelectMode(false);
+    lastSelectedIndexRef.current = null;
+  }, [debouncedSearch]);
+  const setFolder = (value: string) => {
+    startNewView();
+    setParams({ folder: value === 'all' ? null : value }, { replace: true });
+  };
+  const setSort = (value: LibrarySort) => {
+    startNewView();
+    setParams({ sort: value === 'custom' ? null : value }, { replace: true });
+  };
+
   const canReorder = sort === 'custom' && folder === 'all' && !debouncedSearch && !isTouchOnly;
   const selectionActive = selectMode || selectedIds.size > 0;
 
@@ -152,51 +182,40 @@ const LibraryPage: React.FC = () => {
     return list;
   }, []);
 
-  const fetchLibrary = useCallback(
-    async (pageNum = 1) => {
-      const requestId = ++fetchRequestIdRef.current;
-      try {
-        setLoading(true);
-        setError(null);
-        const response = (await usersBookmarksNovelsRetrieve(buildLibraryParams({
-          page: pageNum,
-          pageSize: 24,
-          search: debouncedSearch,
-          folder,
-          sort,
-          languages: languageFilterEnabled ? contentLanguages : [],
-        }))).data;
-        if (requestId !== fetchRequestIdRef.current) return;
-        setItems(response.results);
-        setFolders([...(response.folders ?? [])]);
-        setRecommendations(response.recommendations || []);
-        setTotalPages(response.total_pages);
-        setPage(pageNum);
-        if (folder === 'all' && !debouncedSearch) {
-          setAllCount(response.count);
-        }
-        setSelectedIds(new Set());
-        setSelectMode(false);
-        lastSelectedIndexRef.current = null;
-      } catch (err) {
-        if (requestId !== fetchRequestIdRef.current) return;
-        console.error('Error fetching library:', err);
-        setError(t('library.loadFailed'));
-      } finally {
-        if (requestId === fetchRequestIdRef.current) {
-          setLoading(false);
-        }
-      }
-    },
-    [debouncedSearch, folder, sort, t, contentLanguages, languageFilterEnabled]
+  const languages = languageFilterEnabled ? contentLanguages : [];
+  const listParams = buildLibraryParams({
+    page,
+    pageSize: 24,
+    search: debouncedSearch,
+    folder,
+    sort,
+    languages,
+  });
+  const listKey = getUsersBookmarksNovelsRetrieveQueryKey(listParams);
+  const listQuery = useUsersBookmarksNovelsRetrieve(listParams, {
+    query: { enabled: isAuthenticated, select: selectLibraryPage },
+  });
+  // The "All" count. While the user sits on All this is the same cached query as the list.
+  const allQuery = useUsersBookmarksNovelsRetrieve(
+    buildLibraryParams({ page: 1, pageSize: 24, folder: 'all', sort, languages }),
+    { query: { enabled: isAuthenticated, select: selectLibraryPage } },
   );
+  const allCount = allQuery.data?.count ?? 0;
 
-  useEffect(() => {
-    if (isAuthenticated) {
-      void fetchLibrary(1);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchLibrary already depends on all inputs
-  }, [isAuthenticated, debouncedSearch, folder, sort, contentLanguages, languageFilterEnabled]);
+  const items = useMemo(() => listQuery.data?.results ?? [], [listQuery.data]);
+  const folders = useMemo<LibraryFolder[]>(() => [...(listQuery.data?.folders ?? [])], [listQuery.data]);
+  const recommendations = listQuery.data?.recommendations ?? [];
+  const totalPages = listQuery.data?.total_pages ?? 1;
+  const loading = listQuery.isPending;
+  const error = listQuery.isError ? t('library.loadFailed') : null;
+
+  const { mutateAsync: rateNovelAsync } = useNovelsRateCreate();
+  const { mutateAsync: updateItemAsync } = useUsersLibraryItemsPartialUpdate();
+  const { mutateAsync: reorderAsync } = useUsersLibraryReorderCreate();
+  const { mutateAsync: removeBookmarkAsync } = useUsersBookmarksNovelsRemoveDestroy();
+  const { mutateAsync: createFolderAsync } = useUsersLibraryFoldersCreate();
+  const { mutateAsync: updateFolderAsync } = useUsersLibraryFoldersUpdate();
+  const { mutateAsync: destroyFolderAsync } = useUsersLibraryFoldersDestroy();
 
   // Keyboard: Ctrl/Cmd+A selects everything, Escape clears.
   useEffect(() => {
@@ -226,19 +245,21 @@ const LibraryPage: React.FC = () => {
 
   const handlePageChange = (value: number) => {
     setPage(value);
-    void fetchLibrary(value);
+    clearSelection();
     window.scrollTo(0, 0);
   };
 
   const handleRate = async (novel: LibraryNovel, value: number | null) => {
     if (!value) return;
     try {
-      const { data: response } = await novelsRateCreate(novel.slug, { rating: value });
-      setItems((prev) =>
-        prev.map((item) =>
+      const { data: response } = await rateNovelAsync({ novelSlug: novel.slug, data: { rating: value } });
+      patchLibraryLists((page) => ({
+        ...page,
+        results: page.results.map((item) =>
           item.id === novel.id ? { ...item, user_rating: response.user_rating } : item
-        )
-      );
+        ),
+      }));
+      void invalidateNovelQueries(novel.slug);
     } catch (err) {
       console.error('Error rating novel:', err);
     }
@@ -264,63 +285,43 @@ const LibraryPage: React.FC = () => {
     [items]
   );
 
-  const clearSelection = () => {
-    setSelectedIds(new Set());
-    setSelectMode(false);
-    lastSelectedIndexRef.current = null;
-  };
-
-  const viewMatches = useCallback(
-    (folderValue: string | null | undefined) => {
-      if (folder === 'all') return true;
-      if (folder === 'unfiled') return !folderValue;
-      return folder === folderValue;
-    },
-    [folder]
-  );
-
+  // Moves are shown at once: the cached lists are patched, rolled back if the server refuses.
   const moveItems = useCallback(
     async (ids: string[], toFolderId: string | null) => {
       const idSet = new Set(ids);
       const moving = items.filter((n) => idSet.has(bookmarkId(n)) && (n.folder || null) !== toFolderId);
       if (!moving.length) return;
-      const prevItems = items;
-      const prevFolders = folders;
+      const movingIds = new Set(moving.map(bookmarkId));
       const folderName = toFolderId ? folders.find((f) => f.id === toFolderId)?.name ?? null : null;
-      const beforeByNovel = new Map(moving.map((n) => [n.id, n.folder || null]));
+      const snapshot = snapshotLibraryLists();
 
-      setItems((prev) =>
-        prev
-          .map((n) =>
-            idSet.has(bookmarkId(n)) ? { ...n, folder: toFolderId, folder_name: folderName } : n
-          )
-          .filter((n) => viewMatches(n.folder))
-      );
-      setFolders((prev) =>
-        prev.map((f) => {
-          let count = f.count;
-          for (const n of moving) {
-            if (beforeByNovel.get(n.id) === f.id) count -= 1;
-            if (toFolderId === f.id) count += 1;
-          }
-          return { ...f, count: Math.max(0, count) };
-        })
-      );
+      patchLibraryLists((page, params) => ({
+        ...page,
+        results: page.results
+          .map((n) => (movingIds.has(bookmarkId(n)) ? { ...n, folder: toFolderId, folder_name: folderName } : n))
+          .filter((n) => inView(params.folder, n.folder)),
+        folders: page.folders?.map((f) => {
+          const leaving = moving.filter((n) => (n.folder || null) === f.id).length;
+          const arriving = toFolderId === f.id ? moving.length : 0;
+          return { ...f, count: Math.max(0, f.count - leaving + arriving) };
+        }),
+      }));
 
       try {
         await Promise.all(
           moving
             .filter((n) => n.bookmark_id)
-            .map((n) => usersLibraryItemsPartialUpdate(n.bookmark_id as string, { folder: toFolderId }))
+            .map((n) => updateItemAsync({ bookmarkId: n.bookmark_id as string, data: { folder: toFolderId } }))
         );
       } catch (err) {
         console.error('Error moving library items:', err);
-        setItems(prevItems);
-        setFolders(prevFolders);
+        restoreLibraryLists(snapshot);
         setActionError(t('library.loadFailed'));
+      } finally {
+        void invalidateLibraryLists();
       }
     },
-    [items, folders, viewMatches, t]
+    [items, folders, updateItemAsync, t]
   );
 
   const removeItems = useCallback(
@@ -328,31 +329,31 @@ const LibraryPage: React.FC = () => {
       const idSet = new Set(ids);
       const removing = items.filter((n) => idSet.has(bookmarkId(n)));
       if (!removing.length) return;
-      const prevItems = items;
-      const prevFolders = folders;
-      const prevCount = allCount;
+      const removedIds = new Set(removing.map(bookmarkId));
+      const snapshot = snapshotLibraryLists();
 
-      setItems((prev) => prev.filter((n) => !idSet.has(bookmarkId(n))));
-      setAllCount((c) => Math.max(0, c - removing.length));
-      setFolders((prev) =>
-        prev.map((f) => {
-          const delta = removing.filter((n) => (n.folder || null) === f.id).length;
-          return { ...f, count: Math.max(0, f.count - delta) };
-        })
-      );
+      patchLibraryLists((page, params) => ({
+        ...page,
+        results: page.results.filter((n) => !removedIds.has(bookmarkId(n))),
+        count: Math.max(0, page.count - removing.filter((n) => inView(params.folder, n.folder)).length),
+        folders: page.folders?.map((f) => ({
+          ...f,
+          count: Math.max(0, f.count - removing.filter((n) => (n.folder || null) === f.id).length),
+        })),
+      }));
       clearSelection();
 
       try {
-        await Promise.all(removing.map((n) => usersBookmarksNovelsRemoveDestroy(n.slug)));
+        await Promise.all(removing.map((n) => removeBookmarkAsync({ novelSlug: n.slug })));
       } catch (err) {
         console.error('Error removing library items:', err);
-        setItems(prevItems);
-        setFolders(prevFolders);
-        setAllCount(prevCount);
+        restoreLibraryLists(snapshot);
         setActionError(t('library.loadFailed'));
+      } finally {
+        removing.forEach((n) => invalidateBookmarkQueries(n.slug));
       }
     },
-    [items, folders, allCount, t]
+    [items, removeBookmarkAsync, t]
   );
 
   const handleDragStart = (event: DragStartEvent) => {
@@ -384,29 +385,28 @@ const LibraryPage: React.FC = () => {
     if (oldIndex === -1 || newIndex === -1) return;
 
     const reordered = arrayMove(items, oldIndex, newIndex);
-    setItems(reordered);
+    const snapshot = snapshotLibraryLists();
+    setLibraryOrder(listKey, reordered);
     try {
-      await usersLibraryReorderCreate(
-        reordered
+      await reorderAsync({
+        data: reordered
           .filter((item) => item.bookmark_id)
-          .map((item, index) => ({ id: item.bookmark_id as string, position: index }))
-      );
+          .map((item, index) => ({ id: item.bookmark_id as string, position: index })),
+      });
     } catch (err) {
       console.error('Error reordering library:', err);
-      void fetchLibrary(1);
+      restoreLibraryLists(snapshot);
+    } finally {
+      void invalidateLibraryLists();
     }
   };
 
   const handleNoteSave = async () => {
     if (!noteDialog.novel?.bookmark_id) return;
-    const novelId = noteDialog.novel.id;
-    const value = noteDialog.value;
     try {
-      await usersLibraryItemsPartialUpdate(noteDialog.novel.bookmark_id, { note: value });
-      setItems((prev) =>
-        prev.map((item) => (item.id === novelId ? { ...item, note: value || null } : item))
-      );
+      await updateItemAsync({ bookmarkId: noteDialog.novel.bookmark_id, data: { note: noteDialog.value } });
       setNoteDialog({ open: false, novel: null, value: '' });
+      void invalidateLibraryLists();
     } catch (err) {
       console.error('Error saving note:', err);
     }
@@ -416,14 +416,13 @@ const LibraryPage: React.FC = () => {
     const name = folderDialog.value.trim();
     if (!name) return;
     try {
-      const saved = folderDialog.folder
-        ? (await usersLibraryFoldersUpdate(folderDialog.folder.id, { name })).data
-        : (await usersLibraryFoldersCreate({ name })).data;
-      setFolders((prev) => {
-        const exists = prev.some((f) => f.id === saved.id);
-        return exists ? prev.map((f) => (f.id === saved.id ? saved : f)) : [...prev, saved];
-      });
+      if (folderDialog.folder) {
+        await updateFolderAsync({ folderId: folderDialog.folder.id, data: { name } });
+      } else {
+        await createFolderAsync({ data: { name } });
+      }
       setFolderDialog({ open: false, folder: null, value: '' });
+      void invalidateLibraryLists();
     } catch (err) {
       console.error('Error saving folder:', err);
     }
@@ -432,10 +431,10 @@ const LibraryPage: React.FC = () => {
   const handleDeleteFolder = async () => {
     if (!deleteFolder) return;
     try {
-      await usersLibraryFoldersDestroy(deleteFolder.id);
-      setFolders((prev) => prev.filter((f) => f.id !== deleteFolder.id));
+      await destroyFolderAsync({ folderId: deleteFolder.id });
       if (folder === deleteFolder.id) setFolder('all');
       setDeleteFolder(null);
+      void invalidateLibraryLists();
     } catch (err) {
       console.error('Error deleting folder:', err);
     }
@@ -474,7 +473,6 @@ const LibraryPage: React.FC = () => {
               if (!selectedIds.has(bookmarkId(n))) toggleSelect(n, { shiftKey: false });
               setSelectMode(true);
             }}
-            onMarkedAsRead={() => void fetchLibrary(page)}
             onRate={(novel, value) => void handleRate(novel, value)}
             onEditNote={(n) => setNoteDialog({ open: true, novel: n, value: n.note || '' })}
             onMove={(n, f) => void moveItems([bookmarkId(n)], f)}

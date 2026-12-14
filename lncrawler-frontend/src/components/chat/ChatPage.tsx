@@ -1,5 +1,5 @@
-import { useState, useEffect, useLayoutEffect, useRef, use } from 'react';
-import { useLoaderData } from 'react-router-dom';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Box,
   Paper,
@@ -18,13 +18,19 @@ import {
 import ReplyIcon from '@mui/icons-material/Reply';
 import EditIcon from '@mui/icons-material/Edit';
 import CloseIcon from '@mui/icons-material/Close';
-import { chatAddCreate, chatEditUpdate, chatRetrieve } from '../../generated/api/endpoints/chat/chat';
+import {
+  getChatRetrieveInfiniteQueryKey,
+  useChatAddCreate,
+  useChatEditUpdate,
+  useChatRetrieveInfinite,
+} from '../../generated/api/endpoints/chat/chat';
 import { ChatMessage } from '@models/chat_types';
 import { formatDateTime } from '@utils/Misc';
 import { getApiErrorMessage } from '@utils/apiError';
 import { useAuth } from '../../context/AuthContext';
 import { useTranslation } from 'react-i18next';
-import { CHAT_PAGE_SIZE, type AsyncData, type ChatLoaderData } from '../../router/loaders';
+import { CHAT_PAGE_PARAMS, chatMessagesQuery } from './chatQueries';
+import ChatSkeleton from './ChatSkeleton';
 
 // ponytail: cap quote lookups so a click can't fetch unbounded history; raise if chains get deep.
 const MAX_QUOTE_LOOKUP_PAGES = 10;
@@ -383,15 +389,19 @@ const ChatComposer = ({ replyTo, onCancelReply, onSubmit }: ChatComposerProps) =
 const ChatPage = () => {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const { data: chatDataPromise } = useLoaderData<AsyncData<ChatLoaderData>>();
-  const loaderData = use(chatDataPromise);
-  const initial = loaderData.ok ? loaderData.data : null;
-  const [messages, setMessages] = useState<ChatMessage[]>(initial?.results ?? []);
-  // The loader asked for page 1; older pages are fetched by scrolling up.
-  const [page, setPage] = useState(initial ? 1 : 0);
-  const [totalPages, setTotalPages] = useState(Math.max(1, initial?.total_pages ?? 1));
-  const [loadingMore, setLoadingMore] = useState(false);
-  const error = loaderData.ok ? null : t('chat.loadFailed');
+  const queryClient = useQueryClient();
+  const chatKey = getChatRetrieveInfiniteQueryKey(CHAT_PAGE_PARAMS);
+  const { data, isPending, isError, fetchNextPage, hasNextPage, isFetchingNextPage } = useChatRetrieveInfinite(
+    CHAT_PAGE_PARAMS,
+    { query: chatMessagesQuery },
+  );
+  // A failed first load shows its message in place of the list; a failed later page only logs
+  const loadFailed = isError && !data;
+  const addMessage = useChatAddCreate();
+  const editMessage = useChatEditUpdate();
+  const loadingMore = isFetchingNextPage;
+  // Pages are newest first; a message seen on two pages (posted between two loads) shows once
+  const messages = useMemo(() => dedupById((data?.pages ?? []).flatMap((page) => page.data.results)), [data]);
   const [notice, setNotice] = useState<string | null>(null);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
@@ -416,21 +426,37 @@ const ChatPage = () => {
     }
   }, [messages]);
 
+  // Changes every loaded message with the given id-keyed change, e.g. an edit
+  const changeMessages = (change: (message: ChatMessage) => ChatMessage) => {
+    queryClient.setQueryData(chatKey, (old) =>
+      old && {
+        ...old,
+        pages: old.pages.map((page) => ({
+          ...page,
+          data: { ...page.data, results: page.data.results.map(change) },
+        })),
+      },
+    );
+  };
+
+  // Puts a new message first on the newest page, unless it is already there
+  const prependToCache = (created: ChatMessage) => {
+    queryClient.setQueryData(chatKey, (old) => {
+      if (!old || old.pages.length === 0) return old;
+      const [first, ...rest] = old.pages;
+      const results = [created, ...first.data.results.filter((m) => m.id !== created.id)];
+      return { ...old, pages: [{ ...first, data: { ...first.data, results } }, ...rest] };
+    });
+  };
+
   const loadMore = async () => {
-    if (loadingMore || page >= totalPages) return;
-    setLoadingMore(true);
+    if (!hasNextPage || isFetchingNextPage) return;
     const el = scrollRef.current;
     if (el) pendingScrollAdjust.current = el.scrollHeight;
-    try {
-      const { data } = await chatRetrieve({ page: page + 1, page_size: CHAT_PAGE_SIZE });
-      setMessages((prev) => dedupById([...prev, ...data.results]));
-      setPage(page + 1);
-      setTotalPages(Math.max(1, data.total_pages));
-    } catch (err) {
-      console.error('Failed to fetch more chat:', err);
+    const result = await fetchNextPage();
+    if (result.isError) {
+      console.error('Failed to fetch more chat:', result.error);
       pendingScrollAdjust.current = null;
-    } finally {
-      setLoadingMore(false);
     }
   };
 
@@ -451,29 +477,22 @@ const ChatPage = () => {
   };
 
   const loadUntilFound = async (id: string) => {
-    let acc: ChatMessage[] = [];
-    let nextPage = page + 1;
     let found = false;
-    setLoadingMore(true);
-    try {
-      while (!found && nextPage <= totalPages && nextPage <= page + MAX_QUOTE_LOOKUP_PAGES) {
-        const { data } = await chatRetrieve({ page: nextPage, page_size: CHAT_PAGE_SIZE });
-        acc = acc.concat(data.results);
-        found = acc.some((m) => m.id === id);
-        nextPage += 1;
+    let morePages = hasNextPage;
+    let fetched = 0;
+    while (!found && morePages && fetched < MAX_QUOTE_LOOKUP_PAGES) {
+      const result = await fetchNextPage();
+      fetched += 1;
+      if (result.isError) {
+        console.error('Failed to load quoted message:', result.error);
+        break;
       }
-    } catch (err) {
-      console.error('Failed to load quoted message:', err);
-    } finally {
-      setLoadingMore(false);
-    }
-    if (acc.length > 0) {
-      setMessages((prev) => dedupById([...prev, ...acc]));
-      setPage(nextPage - 1);
+      found = (result.data?.pages ?? []).some((page) => page.data.results.some((m) => m.id === id));
+      morePages = result.hasNextPage;
     }
     if (found) {
       window.setTimeout(() => focusMessage(id), 80);
-    } else if (nextPage <= totalPages) {
+    } else if (morePages) {
       // stopped early because of the lookup cap while pages remain
       setNotice(t('chat.quoteLookupLimit'));
     } else {
@@ -486,7 +505,7 @@ const ChatPage = () => {
   };
 
   const prependMessage = (created: ChatMessage) => {
-    setMessages((prev) => dedupById([created, ...prev]));
+    prependToCache(created);
     requestAnimationFrame(() => {
       const el = scrollRef.current;
       if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
@@ -495,16 +514,39 @@ const ChatPage = () => {
   };
 
   const handleEditMessage = async (id: string, text: string) => {
-    const { data: updated } = await chatEditUpdate(id, { message: text });
-    setMessages((prev) => prev.map((m) => (m.id === id ? updated : m)));
+    const { data: updated } = await editMessage.mutateAsync({ messageId: id, data: { message: text } });
+    changeMessages((m) => (m.id === id ? updated : m));
   };
 
   const handleSubmitMessage = async (data: NewMessage) => {
-    const { data: created } = await chatAddCreate(
-      replyTo ? { ...data, parent_id: replyTo.id } : data
-    );
+    const { data: created } = await addMessage.mutateAsync({
+      data: replyTo ? { ...data, parent_id: replyTo.id } : data,
+    });
     prependMessage(created);
   };
+
+  if (isPending) return <ChatSkeleton />;
+
+  if (loadFailed) {
+    return (
+      <Box
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          height: { xs: 'calc(100vh - 200px)', md: 'calc(100vh - 180px)' },
+          minHeight: 420,
+          py: 1,
+        }}
+      >
+        <Typography variant="h6" sx={{ mb: 1 }}>
+          {t('chat.title')}
+        </Typography>
+        <Alert severity="error" sx={{ my: 2 }}>
+          {t('chat.loadFailed')}
+        </Alert>
+      </Box>
+    );
+  }
 
   return (
     <Box
@@ -526,57 +568,49 @@ const ChatPage = () => {
         </Alert>
       )}
 
-      {error ? (
-        <Alert severity="error" sx={{ my: 2 }}>
-          {error}
-        </Alert>
-      ) : (
-        <Box
-          ref={scrollRef}
-          onScroll={handleScroll}
-          sx={{
-            flex: 1,
-            minHeight: 0,
-            overflowY: 'auto',
-            border: '1px solid',
-            borderColor: 'divider',
-            borderRadius: 1,
-            p: 1,
-          }}
-        >
-          {messages.length === 0 ? (
-            <Typography color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>
-              {t('chat.noMessages')}
-            </Typography>
-          ) : (
-            <>
-              {loadingMore && (
-                <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
-                  <CircularProgress size={24} />
-                </Box>
-              )}
-              {[...messages].reverse().map((message) => (
-                <ChatRow
-                  key={message.id}
-                  message={message}
-                  isOwn={!!user && !!message.user && message.user.username === user.username}
-                  highlight={highlightId === message.id}
-                  canEdit={!!user && !!message.user && message.user.username === user.username}
-                  onReply={setReplyTo}
-                  onEdit={handleEditMessage}
-                  onQuoteClick={handleQuoteClick}
-                />
-              ))}
-            </>
-          )}
-        </Box>
-      )}
+      <Box
+        ref={scrollRef}
+        onScroll={handleScroll}
+        sx={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: 'auto',
+          border: '1px solid',
+          borderColor: 'divider',
+          borderRadius: 1,
+          p: 1,
+        }}
+      >
+        {messages.length === 0 ? (
+          <Typography color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>
+            {t('chat.noMessages')}
+          </Typography>
+        ) : (
+          <>
+            {loadingMore && (
+              <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
+                <CircularProgress size={24} />
+              </Box>
+            )}
+            {[...messages].reverse().map((message) => (
+              <ChatRow
+                key={message.id}
+                message={message}
+                isOwn={!!user && !!message.user && message.user.username === user.username}
+                highlight={highlightId === message.id}
+                canEdit={!!user && !!message.user && message.user.username === user.username}
+                onReply={setReplyTo}
+                onEdit={handleEditMessage}
+                onQuoteClick={handleQuoteClick}
+              />
+            ))}
+          </>
+        )}
+      </Box>
 
-      {!error && (
-        <Box sx={{ pt: 1 }}>
-          <ChatComposer replyTo={replyTo} onCancelReply={() => setReplyTo(null)} onSubmit={handleSubmitMessage} />
-        </Box>
-      )}
+      <Box sx={{ pt: 1 }}>
+        <ChatComposer replyTo={replyTo} onCancelReply={() => setReplyTo(null)} onSubmit={handleSubmitMessage} />
+      </Box>
     </Box>
   );
 };

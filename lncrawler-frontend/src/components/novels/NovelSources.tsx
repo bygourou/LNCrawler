@@ -20,7 +20,8 @@ import CloseIcon from '@mui/icons-material/Close';
 import SearchIcon from '@mui/icons-material/Search';
 import TuneIcon from '@mui/icons-material/Tune';
 import { editionLabel, languageCodeToName } from '@utils/Misc';
-import { novelsVoteCreate } from '../../generated/api/endpoints/novels/novels';
+import { useNovelsVoteCreate } from '../../generated/api/endpoints/novels/novels';
+import { invalidateNovelQueries } from '../../queryClient';
 import { NovelDetail, SourceSummary } from '@models/novels_types';
 import SourceRow, { SOURCE_COLUMNS, SourceCover, Votes } from './novelSources/SourceRow';
 import {
@@ -58,6 +59,10 @@ const NovelSources: React.FC<NovelSourcesProps> = ({ novel, currentSourceSlug })
     Object.fromEntries(novel.sources.map((s) => [s.source_slug, s.vote_score])),
   );
   const [votingInProgress, setVotingInProgress] = useState<Record<string, boolean>>({});
+  // A vote changes the counts on every cached page of the novel. Per-source progress stays local: one mutation can't track several sources.
+  const vote = useNovelsVoteCreate({
+    mutation: { onSuccess: (_data, { novelSlug: slug }) => void invalidateNovelQueries(slug) },
+  });
   const [query, setQuery] = useState('');
   const [language, setLanguage] = useState<string | null>(null);
   const [edition, setEdition] = useState(ALL);
@@ -75,7 +80,7 @@ const NovelSources: React.FC<NovelSourcesProps> = ({ novel, currentSourceSlug })
 
     setVotingInProgress((prev) => ({ ...prev, [sourceSlug]: true }));
     try {
-      const { data: voteResponse } = await novelsVoteCreate(novel.slug, sourceSlug, { vote_type: voteType });
+      const { data: voteResponse } = await vote.mutateAsync({ novelSlug: novel.slug, sourceSlug, data: { vote_type: voteType } });
       setSources((prev) =>
         prev.map((source) =>
           source.source_slug === sourceSlug

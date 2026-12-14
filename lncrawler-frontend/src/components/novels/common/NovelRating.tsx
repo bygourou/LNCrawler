@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Rating, Typography, Box, alpha, useTheme } from '@mui/material';
 import StarIcon from '@mui/icons-material/Star';
 import StarBorderIcon from '@mui/icons-material/StarBorder';
-import { novelsRateCreate } from '../../../generated/api/endpoints/novels/novels';
+import { useNovelsRateCreate } from '../../../generated/api/endpoints/novels/novels';
+import { invalidateNovelQueries } from '../../../queryClient';
 
 interface NovelRatingProps {
   novelSlug: string;
@@ -25,22 +26,23 @@ const NovelRating: React.FC<NovelRatingProps> = ({
   const [userRating, setUserRating] = useState<number | null>(initialUserRating);
   const [avgRating, setAvgRating] = useState<number | null>(initialAvgRating);
   const [ratingCount, setRatingCount] = useState<number>(initialRatingCount);
-  const [ratingInProgress, setRatingInProgress] = useState<boolean>(false);
+  // A new rating changes the novel's counts on every cached page of it.
+  const rate = useNovelsRateCreate({
+    mutation: { onSuccess: (_data, { novelSlug: slug }) => void invalidateNovelQueries(slug) },
+  });
+  const ratingInProgress = rate.isPending;
 
   const handleRatingChange = async (_event: React.SyntheticEvent, value: number | null) => {
     if (!value || !novelSlug || ratingInProgress) return;
 
-    setRatingInProgress(true);
     try {
-      const { data: ratingResponse } = await novelsRateCreate(novelSlug, { rating: value });
+      const { data: ratingResponse } = await rate.mutateAsync({ novelSlug, data: { rating: value } });
       setUserRating(ratingResponse.user_rating);
       setAvgRating(ratingResponse.avg_rating);
       setRatingCount(ratingResponse.rating_count);
     } catch (err) {
       console.error('Error rating novel:', err);
       // Optionally, revert to previous state or show an error message
-    } finally {
-      setRatingInProgress(false);
     }
   };
 

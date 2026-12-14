@@ -4,6 +4,29 @@
  * LNCrawler API
  * OpenAPI spec version: 1.0.0
  */
+import {
+  queryOptions as queryOptionsBuilder,
+  useMutation,
+  useQuery,
+  useSuspenseQuery
+} from '@tanstack/react-query';
+import type {
+  DataTag,
+  DefinedInitialDataOptions,
+  DefinedUseQueryResult,
+  MutationFunction,
+  QueryClient,
+  QueryFunction,
+  QueryKey,
+  UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
+  UseQueryOptions,
+  UseQueryResult,
+  UseSuspenseQueryOptions,
+  UseSuspenseQueryResult
+} from '@tanstack/react-query';
+
 import type {
   AuthToken,
   AuthTokenUser,
@@ -31,6 +54,27 @@ import type {
   ResponseOf
 } from '../runtime';
 
+import { orvalMutator } from '../../../../services/orvalMutator';
+
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
+  const result = { queryKey } as T & { queryKey: K };
+  for (const key of Object.keys(query)) {
+    // The explicit queryKey always wins, matching the previous
+    // `{ ...query, queryKey }` spread where it was set last.
+    if (key === 'queryKey') continue;
+    Object.defineProperty(result, key, {
+      enumerable: true,
+      configurable: true,
+      get: () => (query as Record<string, unknown>)[key],
+    });
+  }
+  return result;
+};
 
 export type authChangePasswordCreateResponse = ResponseOf<{ 200: AuthToken }>;
 
@@ -51,7 +95,55 @@ export const authChangePasswordCreate = (changePasswordRequest: ChangePasswordRe
     ...(options !== undefined ? { options } : {}),
   });
 
-export type authForgotPasswordCreateResponse = ResponseOf<{ 204: void }>;
+
+
+
+
+export const getAuthChangePasswordCreateMutationKey = () => ['authChangePasswordCreate'] as const;
+
+export const getAuthChangePasswordCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authChangePasswordCreate>>, TError,AuthChangePasswordCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof authChangePasswordCreate>>, TError,AuthChangePasswordCreateMutationVariables, TContext> => {
+
+const mutationKey = getAuthChangePasswordCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authChangePasswordCreate>>, AuthChangePasswordCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  authChangePasswordCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthChangePasswordCreateMutationResult = NonNullable<Awaited<ReturnType<typeof authChangePasswordCreate>>>
+    export type AuthChangePasswordCreateMutationBody = ChangePasswordRequest
+    export type AuthChangePasswordCreateMutationError = unknown
+    export type AuthChangePasswordCreateMutationVariables = {data: ChangePasswordRequest}
+
+    export const useAuthChangePasswordCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authChangePasswordCreate>>, TError,AuthChangePasswordCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authChangePasswordCreate>>,
+        TError,
+        AuthChangePasswordCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAuthChangePasswordCreateMutationOptions(options), queryClient);
+    }
+    export type authForgotPasswordCreateResponse = ResponseOf<{ 204: void }>;
 
 export const getAuthForgotPasswordCreateUrl = () => {
 
@@ -71,7 +163,55 @@ export const authForgotPasswordCreate = (forgotPasswordRequest: ForgotPasswordRe
     ...(options !== undefined ? { options } : {}),
   });
 
-export type authLoginCreateResponse = ResponseOf<{ 200: AuthTokenUser }>;
+
+
+
+
+export const getAuthForgotPasswordCreateMutationKey = () => ['authForgotPasswordCreate'] as const;
+
+export const getAuthForgotPasswordCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authForgotPasswordCreate>>, TError,AuthForgotPasswordCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof authForgotPasswordCreate>>, TError,AuthForgotPasswordCreateMutationVariables, TContext> => {
+
+const mutationKey = getAuthForgotPasswordCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authForgotPasswordCreate>>, AuthForgotPasswordCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  authForgotPasswordCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthForgotPasswordCreateMutationResult = NonNullable<Awaited<ReturnType<typeof authForgotPasswordCreate>>>
+    export type AuthForgotPasswordCreateMutationBody = ForgotPasswordRequest
+    export type AuthForgotPasswordCreateMutationError = unknown
+    export type AuthForgotPasswordCreateMutationVariables = {data: ForgotPasswordRequest}
+
+    export const useAuthForgotPasswordCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authForgotPasswordCreate>>, TError,AuthForgotPasswordCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authForgotPasswordCreate>>,
+        TError,
+        AuthForgotPasswordCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAuthForgotPasswordCreateMutationOptions(options), queryClient);
+    }
+    export type authLoginCreateResponse = ResponseOf<{ 200: AuthTokenUser }>;
 
 export const getAuthLoginCreateUrl = () => {
 
@@ -90,7 +230,55 @@ export const authLoginCreate = (loginRequest: LoginRequest, options?: CallOption
     ...(options !== undefined ? { options } : {}),
   });
 
-export type authLogoutCreateResponse = ResponseOf<{ 204: void }>;
+
+
+
+
+export const getAuthLoginCreateMutationKey = () => ['authLoginCreate'] as const;
+
+export const getAuthLoginCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authLoginCreate>>, TError,AuthLoginCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof authLoginCreate>>, TError,AuthLoginCreateMutationVariables, TContext> => {
+
+const mutationKey = getAuthLoginCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authLoginCreate>>, AuthLoginCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  authLoginCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthLoginCreateMutationResult = NonNullable<Awaited<ReturnType<typeof authLoginCreate>>>
+    export type AuthLoginCreateMutationBody = LoginRequest
+    export type AuthLoginCreateMutationError = unknown
+    export type AuthLoginCreateMutationVariables = {data: LoginRequest}
+
+    export const useAuthLoginCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authLoginCreate>>, TError,AuthLoginCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authLoginCreate>>,
+        TError,
+        AuthLoginCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAuthLoginCreateMutationOptions(options), queryClient);
+    }
+    export type authLogoutCreateResponse = ResponseOf<{ 204: void }>;
 
 export const getAuthLogoutCreateUrl = () => {
 
@@ -108,7 +296,55 @@ export const authLogoutCreate = ( options?: CallOptions) =>
     ...(options !== undefined ? { options } : {}),
   });
 
-export type authProfileRetrieveResponse = ResponseOf<{ 200: UserMe }>;
+
+
+
+
+export const getAuthLogoutCreateMutationKey = () => ['authLogoutCreate'] as const;
+
+export const getAuthLogoutCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authLogoutCreate>>, TError,void, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof authLogoutCreate>>, TError,void, TContext> => {
+
+const mutationKey = getAuthLogoutCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authLogoutCreate>>, void> = () => {
+
+
+          return  authLogoutCreate(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthLogoutCreateMutationResult = NonNullable<Awaited<ReturnType<typeof authLogoutCreate>>>
+
+    export type AuthLogoutCreateMutationError = unknown
+
+
+    export const useAuthLogoutCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authLogoutCreate>>, TError,void, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authLogoutCreate>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getAuthLogoutCreateMutationOptions(options), queryClient);
+    }
+    export type authProfileRetrieveResponse = ResponseOf<{ 200: UserMe }>;
 
 export const getAuthProfileRetrieveUrl = () => {
 
@@ -124,6 +360,132 @@ export const authProfileRetrieve = ( options?: CallOptions) =>
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getAuthProfileRetrieveQueryKey = () => {
+    const queryKey = [
+    `/auth/profile/`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof authProfileRetrieve>>, unknown>;
+    }
+
+
+export const getAuthProfileRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof authProfileRetrieve>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authProfileRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAuthProfileRetrieveQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof authProfileRetrieve>>> = ({ signal }) => authProfileRetrieve({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof authProfileRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authProfileRetrieve>>, TError> }
+}
+
+export type AuthProfileRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof authProfileRetrieve>>>
+export type AuthProfileRetrieveQueryError = unknown
+
+
+export function useAuthProfileRetrieve<TData = Awaited<ReturnType<typeof authProfileRetrieve>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof authProfileRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof authProfileRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof authProfileRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authProfileRetrieve>>, TError> }
+export function useAuthProfileRetrieve<TData = Awaited<ReturnType<typeof authProfileRetrieve>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authProfileRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof authProfileRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof authProfileRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authProfileRetrieve>>, TError> }
+export function useAuthProfileRetrieve<TData = Awaited<ReturnType<typeof authProfileRetrieve>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authProfileRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authProfileRetrieve>>, TError> }
+export function useAuthProfileRetrieve<TData = Awaited<ReturnType<typeof authProfileRetrieve>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authProfileRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authProfileRetrieve>>, TError> } {
+
+  const queryOptions = getAuthProfileRetrieveQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authProfileRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getAuthProfileRetrieveSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof authProfileRetrieve>>, TError = unknown>( options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authProfileRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAuthProfileRetrieveQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof authProfileRetrieve>>> = ({ signal }) => authProfileRetrieve({ signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof authProfileRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authProfileRetrieve>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type AuthProfileRetrieveSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof authProfileRetrieve>>>
+export type AuthProfileRetrieveSuspenseQueryError = unknown
+
+
+export function useAuthProfileRetrieveSuspense<TData = Awaited<ReturnType<typeof authProfileRetrieve>>, TError = unknown>(
+  options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authProfileRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authProfileRetrieve>>, TError> }
+export function useAuthProfileRetrieveSuspense<TData = Awaited<ReturnType<typeof authProfileRetrieve>>, TError = unknown>(
+  options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authProfileRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authProfileRetrieve>>, TError> }
+export function useAuthProfileRetrieveSuspense<TData = Awaited<ReturnType<typeof authProfileRetrieve>>, TError = unknown>(
+  options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authProfileRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authProfileRetrieve>>, TError> }
+export function useAuthProfileRetrieveSuspense<TData = Awaited<ReturnType<typeof authProfileRetrieve>>, TError = unknown>(
+  options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authProfileRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authProfileRetrieve>>, TError> } {
+
+  const queryOptions = getAuthProfileRetrieveSuspenseQueryOptions(options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authProfileRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type authProfileUpdateResponse = ResponseOf<{ 200: UserMe }>;
 
@@ -144,7 +506,55 @@ export const authProfileUpdate = (userMeRequest: UserMeRequest, options?: CallOp
     ...(options !== undefined ? { options } : {}),
   });
 
-export type authProfilePartialUpdateResponse = ResponseOf<{ 200: UserMe }>;
+
+
+
+
+export const getAuthProfileUpdateMutationKey = () => ['authProfileUpdate'] as const;
+
+export const getAuthProfileUpdateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authProfileUpdate>>, TError,AuthProfileUpdateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof authProfileUpdate>>, TError,AuthProfileUpdateMutationVariables, TContext> => {
+
+const mutationKey = getAuthProfileUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authProfileUpdate>>, AuthProfileUpdateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  authProfileUpdate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthProfileUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof authProfileUpdate>>>
+    export type AuthProfileUpdateMutationBody = UserMeRequest
+    export type AuthProfileUpdateMutationError = unknown
+    export type AuthProfileUpdateMutationVariables = {data: UserMeRequest}
+
+    export const useAuthProfileUpdate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authProfileUpdate>>, TError,AuthProfileUpdateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authProfileUpdate>>,
+        TError,
+        AuthProfileUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAuthProfileUpdateMutationOptions(options), queryClient);
+    }
+    export type authProfilePartialUpdateResponse = ResponseOf<{ 200: UserMe }>;
 
 export const getAuthProfilePartialUpdateUrl = () => {
 
@@ -163,7 +573,55 @@ export const authProfilePartialUpdate = (patchedUserMeRequest?: PatchedUserMeReq
     ...(options !== undefined ? { options } : {}),
   });
 
-export type authRegisterCreateResponse = ResponseOf<{ 201: AuthTokenUser }>;
+
+
+
+
+export const getAuthProfilePartialUpdateMutationKey = () => ['authProfilePartialUpdate'] as const;
+
+export const getAuthProfilePartialUpdateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authProfilePartialUpdate>>, TError,AuthProfilePartialUpdateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof authProfilePartialUpdate>>, TError,AuthProfilePartialUpdateMutationVariables, TContext> => {
+
+const mutationKey = getAuthProfilePartialUpdateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authProfilePartialUpdate>>, AuthProfilePartialUpdateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  authProfilePartialUpdate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthProfilePartialUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof authProfilePartialUpdate>>>
+    export type AuthProfilePartialUpdateMutationBody = PatchedUserMeRequest | undefined
+    export type AuthProfilePartialUpdateMutationError = unknown
+    export type AuthProfilePartialUpdateMutationVariables = {data?: PatchedUserMeRequest}
+
+    export const useAuthProfilePartialUpdate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authProfilePartialUpdate>>, TError,AuthProfilePartialUpdateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authProfilePartialUpdate>>,
+        TError,
+        AuthProfilePartialUpdateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAuthProfilePartialUpdateMutationOptions(options), queryClient);
+    }
+    export type authRegisterCreateResponse = ResponseOf<{ 201: AuthTokenUser }>;
 
 export const getAuthRegisterCreateUrl = () => {
 
@@ -182,7 +640,55 @@ export const authRegisterCreate = (registerRequest: RegisterRequest, options?: C
     ...(options !== undefined ? { options } : {}),
   });
 
-export type authResetPasswordCreateResponse = ResponseOf<{ 204: void }>;
+
+
+
+
+export const getAuthRegisterCreateMutationKey = () => ['authRegisterCreate'] as const;
+
+export const getAuthRegisterCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authRegisterCreate>>, TError,AuthRegisterCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof authRegisterCreate>>, TError,AuthRegisterCreateMutationVariables, TContext> => {
+
+const mutationKey = getAuthRegisterCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authRegisterCreate>>, AuthRegisterCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  authRegisterCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthRegisterCreateMutationResult = NonNullable<Awaited<ReturnType<typeof authRegisterCreate>>>
+    export type AuthRegisterCreateMutationBody = RegisterRequest
+    export type AuthRegisterCreateMutationError = unknown
+    export type AuthRegisterCreateMutationVariables = {data: RegisterRequest}
+
+    export const useAuthRegisterCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authRegisterCreate>>, TError,AuthRegisterCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authRegisterCreate>>,
+        TError,
+        AuthRegisterCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAuthRegisterCreateMutationOptions(options), queryClient);
+    }
+    export type authResetPasswordCreateResponse = ResponseOf<{ 204: void }>;
 
 export const getAuthResetPasswordCreateUrl = () => {
 
@@ -202,7 +708,55 @@ export const authResetPasswordCreate = (resetPasswordRequest: ResetPasswordReque
     ...(options !== undefined ? { options } : {}),
   });
 
-export type authUserExistsRetrieveResponse = ResponseOf<{ 200: UserExists }>;
+
+
+
+
+export const getAuthResetPasswordCreateMutationKey = () => ['authResetPasswordCreate'] as const;
+
+export const getAuthResetPasswordCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authResetPasswordCreate>>, TError,AuthResetPasswordCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof authResetPasswordCreate>>, TError,AuthResetPasswordCreateMutationVariables, TContext> => {
+
+const mutationKey = getAuthResetPasswordCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof authResetPasswordCreate>>, AuthResetPasswordCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  authResetPasswordCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AuthResetPasswordCreateMutationResult = NonNullable<Awaited<ReturnType<typeof authResetPasswordCreate>>>
+    export type AuthResetPasswordCreateMutationBody = ResetPasswordRequest
+    export type AuthResetPasswordCreateMutationError = unknown
+    export type AuthResetPasswordCreateMutationVariables = {data: ResetPasswordRequest}
+
+    export const useAuthResetPasswordCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof authResetPasswordCreate>>, TError,AuthResetPasswordCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof authResetPasswordCreate>>,
+        TError,
+        AuthResetPasswordCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAuthResetPasswordCreateMutationOptions(options), queryClient);
+    }
+    export type authUserExistsRetrieveResponse = ResponseOf<{ 200: UserExists }>;
 
 export const getAuthUserExistsRetrieveUrl = (params?: AuthUserExistsRetrieveParams,) => {
 
@@ -218,4 +772,130 @@ export const authUserExistsRetrieve = (params?: AuthUserExistsRetrieveParams, op
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getAuthUserExistsRetrieveQueryKey = (params?: AuthUserExistsRetrieveParams,) => {
+    const queryKey = [
+    `/auth/user-exists/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof authUserExistsRetrieve>>, unknown>;
+    }
+
+
+export const getAuthUserExistsRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError = unknown>(params?: AuthUserExistsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAuthUserExistsRetrieveQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof authUserExistsRetrieve>>> = ({ signal }) => authUserExistsRetrieve(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError> }
+}
+
+export type AuthUserExistsRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof authUserExistsRetrieve>>>
+export type AuthUserExistsRetrieveQueryError = unknown
+
+
+export function useAuthUserExistsRetrieve<TData = Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError = unknown>(
+ params: undefined |  AuthUserExistsRetrieveParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof authUserExistsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof authUserExistsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError> }
+export function useAuthUserExistsRetrieve<TData = Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError = unknown>(
+ params?: AuthUserExistsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof authUserExistsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof authUserExistsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError> }
+export function useAuthUserExistsRetrieve<TData = Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError = unknown>(
+ params?: AuthUserExistsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError> }
+export function useAuthUserExistsRetrieve<TData = Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError = unknown>(
+ params?: AuthUserExistsRetrieveParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError> } {
+
+  const queryOptions = getAuthUserExistsRetrieveQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getAuthUserExistsRetrieveSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError = unknown>(params?: AuthUserExistsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAuthUserExistsRetrieveQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof authUserExistsRetrieve>>> = ({ signal }) => authUserExistsRetrieve(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type AuthUserExistsRetrieveSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof authUserExistsRetrieve>>>
+export type AuthUserExistsRetrieveSuspenseQueryError = unknown
+
+
+export function useAuthUserExistsRetrieveSuspense<TData = Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError = unknown>(
+ params: undefined |  AuthUserExistsRetrieveParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError> }
+export function useAuthUserExistsRetrieveSuspense<TData = Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError = unknown>(
+ params?: AuthUserExistsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError> }
+export function useAuthUserExistsRetrieveSuspense<TData = Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError = unknown>(
+ params?: AuthUserExistsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError> }
+export function useAuthUserExistsRetrieveSuspense<TData = Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError = unknown>(
+ params?: AuthUserExistsRetrieveParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError> } {
+
+  const queryOptions = getAuthUserExistsRetrieveSuspenseQueryOptions(params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof authUserExistsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 

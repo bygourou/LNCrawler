@@ -5,7 +5,7 @@ import CommentThreads, { type CommentThreadsHandle } from './CommentThreads';
 import CommentComposer from './CommentComposer';
 import { useComments } from './useComments';
 import { useReplyTarget } from './useReplyTarget';
-import type { CommentTarget } from './commentsCache';
+import type { CommentTarget } from './comments';
 
 interface CommentSectionProps {
   novelSlug: string;

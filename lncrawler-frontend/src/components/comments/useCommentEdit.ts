@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { commentsEditUpdate } from '../../generated/api/endpoints/comments/comments';
+import { useCommentsEditUpdate } from '../../generated/api/endpoints/comments/comments';
 import { getApiErrorMessage } from '@utils/apiError';
-import { Comment } from '@models/comments_types';
+import type { Comment } from '@models/comments_types';
 
 // Inline edit state for a comment: draft message and spoiler flag, saving and errors
 export const useCommentEdit = (comment: Comment, onSaved: (updated: Comment) => void) => {
   const { t } = useTranslation();
+  const editComment = useCommentsEditUpdate();
   const [isEditing, setIsEditing] = useState(false);
   const [message, setMessage] = useState(comment.message);
   const [containsSpoiler, setContainsSpoiler] = useState(comment.contains_spoiler ?? false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const start = () => {
@@ -30,13 +30,12 @@ export const useCommentEdit = (comment: Comment, onSaved: (updated: Comment) => 
       return;
     }
 
-    setIsSubmitting(true);
     setError(null);
 
     try {
-      const { data: updatedComment } = await commentsEditUpdate(comment.id, {
-        message,
-        contains_spoiler: containsSpoiler
+      const { data: updatedComment } = await editComment.mutateAsync({
+        commentId: comment.id,
+        data: { message, contains_spoiler: containsSpoiler },
       });
 
       onSaved({
@@ -50,8 +49,6 @@ export const useCommentEdit = (comment: Comment, onSaved: (updated: Comment) => 
     } catch (err) {
       console.error('Failed to edit comment:', err);
       setError(getApiErrorMessage(err, t, 'comments.editFailed'));
-    } finally {
-      setIsSubmitting(false);
     }
   };
 
@@ -63,7 +60,7 @@ export const useCommentEdit = (comment: Comment, onSaved: (updated: Comment) => 
     setMessage,
     containsSpoiler,
     setContainsSpoiler,
-    isSubmitting,
+    isSubmitting: editComment.isPending,
     error,
     setError,
     save,

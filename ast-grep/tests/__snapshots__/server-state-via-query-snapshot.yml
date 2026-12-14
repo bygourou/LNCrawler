@@ -1,0 +1,116 @@
+id: server-state-via-query
+snapshots:
+  "import {\n  useListNovels,\n  listNovels,\n} from '@/generated/api/endpoints/novels/novels';\n":
+    labels:
+    - source: listNovels
+      style: primary
+      start: 28
+      end: 38
+    - source: listNovels
+      style: secondary
+      start: 28
+      end: 38
+    - source: "'@/generated/api/endpoints/novels/novels'"
+      style: secondary
+      start: 47
+      end: 88
+    - source: |-
+        import {
+          useListNovels,
+          listNovels,
+        } from '@/generated/api/endpoints/novels/novels';
+      style: secondary
+      start: 0
+      end: 89
+  "import { getGetNovelDetailUrl } from '../generated/api/endpoints/novels/novels';\n":
+    labels:
+    - source: getGetNovelDetailUrl
+      style: primary
+      start: 9
+      end: 29
+    - source: getGetNovelDetailUrl
+      style: secondary
+      start: 9
+      end: 29
+    - source: "'../generated/api/endpoints/novels/novels'"
+      style: secondary
+      start: 37
+      end: 79
+    - source: import { getGetNovelDetailUrl } from '../generated/api/endpoints/novels/novels';
+      style: secondary
+      start: 0
+      end: 80
+  "import { getNovelDetail as gnd } from '@/generated/api/endpoints/novels/novels';\n":
+    labels:
+    - source: getNovelDetail as gnd
+      style: primary
+      start: 9
+      end: 30
+    - source: getNovelDetail
+      style: secondary
+      start: 9
+      end: 23
+    - source: "'@/generated/api/endpoints/novels/novels'"
+      style: secondary
+      start: 38
+      end: 79
+    - source: import { getNovelDetail as gnd } from '@/generated/api/endpoints/novels/novels';
+      style: secondary
+      start: 0
+      end: 80
+  "import { getNovelDetail } from '../generated/api/endpoints/novels/novels';\n":
+    labels:
+    - source: getNovelDetail
+      style: primary
+      start: 9
+      end: 23
+    - source: getNovelDetail
+      style: secondary
+      start: 9
+      end: 23
+    - source: "'../generated/api/endpoints/novels/novels'"
+      style: secondary
+      start: 31
+      end: 73
+    - source: import { getNovelDetail } from '../generated/api/endpoints/novels/novels';
+      style: secondary
+      start: 0
+      end: 74
+  "import { novelsRateCreate } from '../generated/api/endpoints/novels/novels';\n":
+    labels:
+    - source: novelsRateCreate
+      style: primary
+      start: 9
+      end: 25
+    - source: novelsRateCreate
+      style: secondary
+      start: 9
+      end: 25
+    - source: "'../generated/api/endpoints/novels/novels'"
+      style: secondary
+      start: 33
+      end: 75
+    - source: import { novelsRateCreate } from '../generated/api/endpoints/novels/novels';
+      style: secondary
+      start: 0
+      end: 76
+  "import { useGetNovelDetail, getNovelDetail } from '../generated/api/endpoints/novels/novels';\n":
+    labels:
+    - source: getNovelDetail
+      style: primary
+      start: 28
+      end: 42
+    - source: getNovelDetail
+      style: secondary
+      start: 28
+      end: 42
+    - source: "'../generated/api/endpoints/novels/novels'"
+      style: secondary
+      start: 50
+      end: 92
+    - source: >-
+        import { useGetNovelDetail, getNovelDetail } from
+        '../generated/api/endpoints/novels/novels';
+      style: secondary
+      start: 0
+      end: 93

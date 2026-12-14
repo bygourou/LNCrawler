@@ -39,7 +39,9 @@ import {
   getUnreadChapterCount,
   hasUnreadChapters,
 } from '@components/common/markAsRead';
-import { userService } from '@services/user.service';
+import { useUsersReadingHistoryPositionChapterCreate } from '../../generated/api/endpoints/users/users';
+import { queryClient } from '../../queryClient';
+import { invalidateBookmarkQueries } from '@components/common/bookmarkQueries';
 import { useAuth } from '@context/AuthContext';
 
 interface LibraryNovelCardProps {
@@ -125,6 +127,15 @@ const CardShell: React.FC<LibraryNovelCardProps & { dnd?: DndHandle; isSortable?
 }) => {
   const { t } = useTranslation();
   const { isAuthenticated } = useAuth();
+  const markReadMutation = useUsersReadingHistoryPositionChapterCreate({
+    mutation: {
+      onSuccess: (_data, variables) => {
+        // The reading position feeds the novel pages, the lists and the reading history.
+        invalidateBookmarkQueries(variables.novelSlug);
+        void queryClient.invalidateQueries({ queryKey: ['/users/reading-history/'] });
+      },
+    },
+  });
   const pressTimerRef = useRef<number | null>(null);
   const pressStartRef = useRef<{ x: number; y: number } | null>(null);
   const longPressFiredRef = useRef(false);
@@ -233,7 +244,12 @@ const CardShell: React.FC<LibraryNovelCardProps & { dnd?: DndHandle; isSortable?
     try {
       setMarkReadBusy(true);
       // Marking all as read moves the position to the latest chapter
-      await userService.saveReadingPosition(novel.slug, target.sourceSlug, target.chapterNumber, 1);
+      await markReadMutation.mutateAsync({
+        novelSlug: novel.slug,
+        sourceSlug: target.sourceSlug,
+        chapterNumber: target.chapterNumber,
+        data: { progress: 1 },
+      });
       onMarkedAsRead?.(novel);
     } catch (error) {
       console.error('Error marking novel as read:', error);

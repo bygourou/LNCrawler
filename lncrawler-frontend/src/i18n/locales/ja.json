@@ -357,7 +357,6 @@
   "chapterList": {
     "loadFailed": "章の読み込みに失敗しました。しばらくしてからもう一度お試しください。",
     "backToNovels": "小説に戻る",
-    "notFound": "章が見つかりません",
     "chapters": "章",
     "backToSource": "ソースに戻る",
     "sourcePrefix": "ソース：",
@@ -370,9 +369,7 @@
     "noChapters": "利用可能な章がありません。",
     "dmcaNotice": "この作品はDMCA削除要請に従い削除されました。章はもう利用できません。",
     "metaTitle": "章一覧 - {novel}（{source}）| LNCrawler",
-    "metaLoadingTitle": "章を読み込み中 | LNCrawler",
     "metaDescription": "LNCrawlerでソース「{source}」の{novel}の全{count}章を閲覧できます。快適な読書体験でライトノベルをオンラインで読みましょう。",
-    "metaLoadingDescription": "章一覧を読み込み中。LNCrawlerでライトノベルを見つけましょう。",
     "keywords": "{novel}, {source}, 章一覧, 全章, ライトノベルの章, Web小説"
   },
   "gallery": {
@@ -599,6 +596,7 @@
     "shareText": "この読書リストをチェック！",
     "linkCopied": "リンクをクリップボードにコピーしました！",
     "notFound": "読書リストが見つかりません",
+    "loadFailed": "読書リストの読み込みに失敗しました。しばらくしてから再度お試しください。",
     "backToLists": "読書リストに戻る",
     "novelsCount": "{count}作品",
     "empty": "この読書リストは空です",

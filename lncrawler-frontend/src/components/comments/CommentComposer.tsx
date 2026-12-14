@@ -8,8 +8,7 @@ import { useAuth } from '@context/AuthContext';
 import { getApiErrorMessage } from '@utils/apiError';
 import { TOUCH_MIN_HEIGHT, TOUCH_TARGET } from '@components/reader/touchTarget';
 import { commentAuthorName, resolveAuthorName } from './commentAuthor';
-import { draftKey, getDraft, setDraft } from './comments';
-import type { CommentTarget } from './commentsCache';
+import { draftKey, getDraft, setDraft, type CommentTarget } from './comments';
 
 interface CommentComposerProps {
   // Where the comment goes: its drafts are kept per target

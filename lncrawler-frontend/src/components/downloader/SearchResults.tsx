@@ -1,5 +1,6 @@
-import { useState, useEffect, type SyntheticEvent } from 'react';
+import type { SyntheticEvent } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import { keepPreviousData } from '@tanstack/react-query';
 import {
   Box,
   Typography,
@@ -19,17 +20,18 @@ import {
 } from '@mui/material';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { useTranslation } from 'react-i18next';
-import { downloaderJobsCancelCreate, downloaderSearchResultsRetrieve } from '../../generated/api/endpoints/downloader/downloader';
-import { getSearchStatus } from '@services/search.service';
-import { getApiErrorMessage, isClientError } from '@utils/apiError';
-import type { SearchStatus } from '../../generated/api/model/searchStatus';
+import {
+  getDownloaderSearchResultsRetrieveQueryKey,
+  useDownloaderJobsCancelCreate,
+  useDownloaderSearchResultsRetrieve,
+} from '../../generated/api/endpoints/downloader/downloader';
+import { getApiErrorMessage } from '@utils/apiError';
 import type { SearchResultGroup } from '../../generated/api/model/searchResultGroup';
-import type { SearchResults as SearchResultsType } from '../../generated/api/model/searchResults';
 import defaultCover from '@assets/default-cover.jpg';
 import DownloadStepper from './DownloadStepper';
+import { useSearchStatus } from './downloadPolling';
 
 const POLLING_INTERVAL = 1000; // 1 second
-const MAX_CONSECUTIVE_FAILURES = 3;
 
 const countSources = (groups: readonly SearchResultGroup[]) =>
   groups.reduce((total, group) => total + group.sources.length, 0);
@@ -46,79 +48,36 @@ const SearchResults = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { jobId } = useParams<{ jobId: string }>();
-  const [status, setStatus] = useState<SearchStatus | null>(null);
-  const [results, setResults] = useState<SearchResultsType | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // Polled every second until the search completes or fails (see pollUntil in downloadPolling).
+  const statusQuery = useSearchStatus(jobId, POLLING_INTERVAL);
+  const status = statusQuery.data;
 
-  // Chained timeouts: the next request starts only after the previous one settled
-  useEffect(() => {
+  // The result list is fetched again each time the number of results changes;
+  // the previous list stays on screen meanwhile.
+  const resultCount = status?.result_count ?? 0;
+  const resultsQuery = useDownloaderSearchResultsRetrieve(jobId ?? '', {
+    query: {
+      enabled: Boolean(jobId) && resultCount > 0,
+      queryKey: [...getDownloaderSearchResultsRetrieveQueryKey(jobId ?? ''), resultCount],
+      placeholderData: keepPreviousData,
+    },
+  });
+  const results = resultsQuery.data?.data;
+
+  const error = statusQuery.isError
+    ? getApiErrorMessage(statusQuery.error, t, 'downloader.fetchSearchFailed')
+    : resultsQuery.isError
+      ? getApiErrorMessage(resultsQuery.error, t, 'downloader.fetchSearchFailed')
+      : null;
+
+  const cancelSearch = useDownloaderJobsCancelCreate();
+  const handleCancel = () => {
     if (!jobId) return;
-
-    let active = true;
-    let timeoutId: ReturnType<typeof setTimeout> | undefined;
-    let shownCount = 0;
-    let failures = 0;
-
-    const poll = async () => {
-      try {
-        const statusResponse = await getSearchStatus(jobId);
-        if (!active) return;
-        failures = 0;
-
-        if ((statusResponse.result_count ?? 0) !== shownCount) {
-          const { data: resultsResponse } = await downloaderSearchResultsRetrieve(jobId);
-          if (!active) return;
-          shownCount = countSources(resultsResponse.results);
-          setResults(resultsResponse);
-        }
-
-        setStatus(statusResponse);
-        setLoading(false);
-
-        const finished = statusResponse.search_completed || statusResponse.status === 'failed' || !!statusResponse.error;
-        if (!finished) {
-          timeoutId = setTimeout(() => void poll(), POLLING_INTERVAL);
-        }
-      } catch (err) {
-        if (!active) return;
-        console.error('Error fetching search status:', err);
-        failures += 1;
-        // A 4xx is definitive (e.g. job_not_found): stop now instead of retrying.
-        if (isClientError(err) || failures >= MAX_CONSECUTIVE_FAILURES) {
-          setError(getApiErrorMessage(err, t, 'downloader.fetchSearchFailed'));
-          setLoading(false);
-          return;
-        }
-        timeoutId = setTimeout(() => void poll(), POLLING_INTERVAL);
-      }
-    };
-
-    setLoading(true); // Reset loading for a new search
-    setStatus(null);  // Reset status
-    setResults(null); // Reset results
-    setError(null);   // Reset error
-    void poll();
-
-    return () => {
-      active = false;
-      clearTimeout(timeoutId);
-    };
-    // Intentionally keyed on jobId only; the loop reads t from its first render
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [jobId]);
-
-  const handleCancel = async () => {
-    if (!jobId) return;
-    try {
-      await downloaderJobsCancelCreate(jobId);
-    } catch {
-      // Leaving the page is enough when the cancel request fails
-    }
-    void navigate('/download/');
+    // Leaving the page is enough when the cancel request fails
+    cancelSearch.mutate({ jobId }, { onSettled: () => void navigate('/download/') });
   };
 
-  if (loading) { // Simplified loading condition
+  if (statusQuery.isPending) {
     return (
       <Container maxWidth="md">
         <DownloadStepper activeStep="search" />
@@ -185,7 +144,7 @@ const SearchResults = () => {
           <Button
             variant="outlined"
             sx={{ mt: 3 }}
-            onClick={() => void handleCancel()}
+            onClick={handleCancel}
           >
             {t('downloader.cancelSearch')}
           </Button>
@@ -235,7 +194,7 @@ const SearchResults = () => {
               aria-label={t('downloader.searching')}
             />
             <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mt: 1.5 }}>
-              <Button variant="outlined" size="small" onClick={() => void handleCancel()}>
+              <Button variant="outlined" size="small" onClick={handleCancel}>
                 {t('downloader.cancelSearch')}
               </Button>
               {status?.progress !== undefined && status?.total_items !== undefined && (

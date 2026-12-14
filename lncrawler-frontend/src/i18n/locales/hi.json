@@ -357,7 +357,6 @@
   "chapterList": {
     "loadFailed": "अध्याय लोड करने में विफल। कृपया बाद में पुनः प्रयास करें।",
     "backToNovels": "उपन्यासों पर वापस जाएं",
-    "notFound": "अध्याय नहीं मिले",
     "chapters": "अध्याय",
     "backToSource": "स्रोत पर वापस जाएं",
     "sourcePrefix": "स्रोत:",
@@ -370,9 +369,7 @@
     "noChapters": "कोई अध्याय उपलब्ध नहीं।",
     "dmcaNotice": "यह कृति DMCA टेकडाउन अनुरोध के बाद हटा दी गई है। अध्याय अब उपलब्ध नहीं हैं।",
     "metaTitle": "अध्याय सूची - {novel} ({source}) | LNCrawler",
-    "metaLoadingTitle": "अध्याय लोड हो रहे हैं | LNCrawler",
     "metaDescription": "LNCrawler पर स्रोत {source} से {novel} के सभी {count} अध्याय ब्राउज़ करें। स्वच्छ पठन अनुभव के साथ लाइट नॉवेल ऑनलाइन पढ़ें।",
-    "metaLoadingDescription": "अध्याय सूची लोड हो रही है। LNCrawler पर लाइट नॉवेल खोजें।",
     "keywords": "{novel}, {source}, अध्याय सूची, सभी अध्याय, लाइट नॉवेल अध्याय, वेब नॉवेल"
   },
   "gallery": {
@@ -599,6 +596,7 @@
     "shareText": "इस पठन सूची को देखें!",
     "linkCopied": "लिंक क्लिपबोर्ड पर कॉपी हुआ!",
     "notFound": "पठन सूची नहीं मिली",
+    "loadFailed": "रीडिंग सूचियाँ लोड नहीं हो सकीं। कृपया बाद में पुनः प्रयास करें।",
     "backToLists": "पठन सूचियों पर वापस जाएं",
     "novelsCount": "{count} उपन्यास",
     "empty": "यह पठन सूची खाली है",

@@ -21,7 +21,10 @@ export default defineConfig({
       mode: 'tags-split',
       target: `${OUT}/endpoints`,
       schemas: `${OUT}/model`,
-      client: 'fetch',
+      // React Query hooks next to the plain functions. httpClient keeps the
+      // requests on the fetch runtime (and so on orvalMutator).
+      client: 'react-query',
+      httpClient: 'fetch',
       clean: true,
       urlEncodeParameters: true,
       override: {
@@ -31,6 +34,16 @@ export default defineConfig({
         mutator: {
           name: 'orvalMutator',
           path: 'src/services/orvalMutator.ts',
+        },
+        query: {
+          // Hooks return the whole {data, status, ...} envelope, like the plain functions.
+          // GET -> query hooks, other verbs -> mutation hooks (Orval's default; a global
+          // useQuery/useMutation would force every operation to one kind).
+          useSuspenseQuery: true,
+          // Infinite hooks only for operations that take a `page` query param.
+          useInfinite: true,
+          useInfiniteQueryParam: 'page',
+          shouldExportKeys: true,
         },
       },
     },

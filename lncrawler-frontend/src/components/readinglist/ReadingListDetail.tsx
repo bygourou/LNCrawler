@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback, use } from 'react';
-import { useParams, useNavigate, useLoaderData, useRevalidator, Link as RouterLink } from 'react-router-dom';
+import { useState, useCallback, Suspense } from 'react';
+import { useParams, useNavigate, Link as RouterLink } from 'react-router-dom';
 import {
   Box, Typography, Button, Dialog, DialogTitle, DialogContent, DialogActions,
   TextField,
@@ -39,16 +39,17 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
-  readingListsCollaboratorsCreate,
-  readingListsCollaboratorsDestroy,
-  readingListsCollaboratorsUpdate,
-  readingListsDeleteDestroy,
-  readingListsItemsRemoveDestroy,
-  readingListsItemsUpdateUpdate,
-  readingListsReorderCreate,
-  readingListsUpdateUpdate,
+  useGetReadingListSuspense,
+  useReadingListsCollaboratorsCreate,
+  useReadingListsCollaboratorsDestroy,
+  useReadingListsCollaboratorsUpdate,
+  useReadingListsDeleteDestroy,
+  useReadingListsItemsRemoveDestroy,
+  useReadingListsItemsUpdateUpdate,
+  useReadingListsReorderCreate,
+  useReadingListsUpdateUpdate,
 } from '../../generated/api/endpoints/reading-lists/reading-lists';
-import { usersSearchList } from '../../generated/api/endpoints/users/users';
+import { useUsersSearchList } from '../../generated/api/endpoints/users/users';
 import type { UserCompact } from '../../generated/api/model/userCompact';
 import type { ReadingListDetail as ReadingListDetailData } from '@models/readinglist_types';
 import { useAuth } from '@context/AuthContext';
@@ -67,7 +68,9 @@ import { formatTimeAgo, getNovelSourceLink } from '@utils/Misc';
 import { useTranslation } from 'react-i18next';
 import { ReadingListCollaborator, ReadingListItem } from '@models/readinglist_types';
 import { useDebounce } from '@utils/useDebounce';
-import type { AsyncData, ReadingListDetailLoaderData } from '../../router/loaders';
+import { invalidateReadingListCollections, invalidateReadingListQueries } from './readingListQueries';
+import ReadingListErrorBoundary from './ReadingListErrorBoundary';
+import ReadingListDetailSkeleton from './ReadingListDetailSkeleton';
 
 // Sortable novel item component
 const SortableNovelItem = ({ item, canEdit, onEditNote, onRemoveItem }: {
@@ -151,21 +154,24 @@ const SortableNovelItem = ({ item, canEdit, onEditNote, onRemoveItem }: {
   );
 };
 
-const ReadingListDetail = () => {
+const ReadingListContent = () => {
   const { listId } = useParams<{ listId: string }>();
-  const { data: readingListPromise } = useLoaderData<AsyncData<ReadingListDetailLoaderData>>();
-  const loaderData = use(readingListPromise);
-  const revalidator = useRevalidator();
-  const detail = loaderData.ok ? loaderData.data : null;
-  const [readingList, setReadingList] = useState<ReadingListDetailData | null>(detail);
+  const { data: response } = useGetReadingListSuspense(listId ?? '');
+  const readingList: ReadingListDetailData = response.data;
+  // A drag shows its new order at once; the server's order comes back once the save has settled.
+  const [orderOverride, setOrderOverride] = useState<ReadingListItem[] | null>(null);
+  const items = orderOverride ?? readingList.items;
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editIsPublic, setEditIsPublic] = useState(true);
   const [collaboratorsDialogOpen, setCollaboratorsDialogOpen] = useState(false);
-  const [userOptions, setUserOptions] = useState<UserCompact[]>([]);
   const [userSearchInput, setUserSearchInput] = useState('');
   const debouncedUserSearchInput = useDebounce(userSearchInput);
+  const userSearchTerm = debouncedUserSearchInput.trim();
+  const userSearchActive = userSearchTerm.length >= 2;
+  const userSearch = useUsersSearchList({ q: userSearchTerm }, { query: { enabled: userSearchActive } });
+  const userOptions: UserCompact[] = userSearchActive ? (userSearch.data?.data ?? []) : [];
   const [newCollaboratorRole, setNewCollaboratorRole] = useState<'editor' | 'reader'>('editor');
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [editNoteDialogOpen, setEditNoteDialogOpen] = useState(false);
@@ -177,6 +183,14 @@ const ReadingListDetail = () => {
   const navigate = useNavigate();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+  const updateList = useReadingListsUpdateUpdate({ mutation: { onSuccess: invalidateReadingListQueries } });
+  const addCollaborator = useReadingListsCollaboratorsCreate({ mutation: { onSuccess: invalidateReadingListQueries } });
+  const updateCollaborator = useReadingListsCollaboratorsUpdate({ mutation: { onSuccess: invalidateReadingListQueries } });
+  const removeCollaborator = useReadingListsCollaboratorsDestroy({ mutation: { onSuccess: invalidateReadingListQueries } });
+  const deleteList = useReadingListsDeleteDestroy({ mutation: { onSuccess: invalidateReadingListCollections } });
+  const updateItemNote = useReadingListsItemsUpdateUpdate({ mutation: { onSuccess: invalidateReadingListQueries } });
+  const removeItem = useReadingListsItemsRemoveDestroy({ mutation: { onSuccess: invalidateReadingListQueries } });
+  const reorderItems = useReadingListsReorderCreate();
 
   // Configure drag and drop sensors
   const sensors = useSensors(
@@ -204,63 +218,44 @@ const ReadingListDetail = () => {
     return isAuthenticated && (readingList?.user_role === 'owner' || readingList?.user_role === 'editor');
   }, [isAuthenticated, readingList]);
 
-  // Keep the local view in sync with the loader (initial load + revalidation).
-  useEffect(() => {
-    setReadingList(detail);
-  }, [detail]);
-
-  // Seed the edit form once per list, not on every revalidation.
-  useEffect(() => {
-    if (detail) {
-      setEditTitle(detail.title);
-      setEditDescription(detail.description || '');
-      // The API marks is_public optional; a list is public unless it says otherwise, as on creation
-      setEditIsPublic(detail.is_public ?? true);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- seed only when the list changes
-  }, [listId]);
+  // Seeds the edit form from the list as it is when the dialog opens.
+  const openEditDialog = () => {
+    setEditTitle(readingList.title);
+    setEditDescription(readingList.description || '');
+    // The API marks is_public optional; a list is public unless it says otherwise, as on creation
+    setEditIsPublic(readingList.is_public ?? true);
+    setEditDialogOpen(true);
+  };
 
   const handleUpdateList = async () => {
     if (!listId || !readingList || !canEdit()) return;
 
     try {
-      await readingListsUpdateUpdate(listId, {
-        title: editTitle,
-        description: editDescription,
-        ...(isOwner() ? { is_public: editIsPublic } : {}),
+      await updateList.mutateAsync({
+        listId,
+        data: {
+          title: editTitle,
+          description: editDescription,
+          ...(isOwner() ? { is_public: editIsPublic } : {}),
+        },
       });
       setEditDialogOpen(false);
-      void revalidator.revalidate();
     } catch (error) {
       console.error('Error updating reading list:', error);
     }
   };
 
-  useEffect(() => {
-    if (debouncedUserSearchInput.trim().length < 2) {
-      setUserOptions([]);
-      return;
-    }
-    let cancelled = false;
-    usersSearchList({ q: debouncedUserSearchInput.trim() })
-      .then(({ data: users }) => { if (!cancelled) setUserOptions(users); })
-      .catch((error) => {
-        console.error('Error searching users:', error);
-        if (!cancelled) setUserOptions([]);
-      });
-    return () => { cancelled = true; };
-  }, [debouncedUserSearchInput]);
-
   const handleAddCollaborator = async (selected: UserCompact | null) => {
     if (!listId || !selected) return;
     try {
-      await readingListsCollaboratorsCreate(listId, {
-        username: selected.username,
-        role: newCollaboratorRole,
+      await addCollaborator.mutateAsync({
+        listId,
+        data: {
+          username: selected.username,
+          role: newCollaboratorRole,
+        },
       });
       setUserSearchInput('');
-      setUserOptions([]);
-      void revalidator.revalidate();
     } catch (error) {
       console.error('Error adding collaborator:', error);
     }
@@ -269,8 +264,7 @@ const ReadingListDetail = () => {
   const handleUpdateCollaboratorRole = async (collaboratorId: string, role: 'editor' | 'reader') => {
     if (!listId) return;
     try {
-      await readingListsCollaboratorsUpdate(listId, collaboratorId, { role });
-      void revalidator.revalidate();
+      await updateCollaborator.mutateAsync({ listId, collaboratorId, data: { role } });
     } catch (error) {
       console.error('Error updating collaborator:', error);
     }
@@ -279,8 +273,7 @@ const ReadingListDetail = () => {
   const handleRemoveCollaborator = async (collaboratorId: string) => {
     if (!listId) return;
     try {
-      await readingListsCollaboratorsDestroy(listId, collaboratorId);
-      void revalidator.revalidate();
+      await removeCollaborator.mutateAsync({ listId, collaboratorId });
     } catch (error) {
       console.error('Error removing collaborator:', error);
     }
@@ -290,7 +283,7 @@ const ReadingListDetail = () => {
     if (!listId || !readingList || !isOwner()) return;
 
     try {
-      await readingListsDeleteDestroy(listId);
+      await deleteList.mutateAsync({ listId });
       setDeleteDialogOpen(false);
       void navigate('/reading-lists');
     } catch (error) {
@@ -308,9 +301,8 @@ const ReadingListDetail = () => {
     if (!listId || !currentItemId || !canEdit()) return;
 
     try {
-      await readingListsItemsUpdateUpdate(listId, currentItemId, { note: editingNote });
+      await updateItemNote.mutateAsync({ listId, itemId: currentItemId, data: { note: editingNote } });
       setEditNoteDialogOpen(false);
-      void revalidator.revalidate();
     } catch (error) {
       console.error('Error updating note:', error);
     }
@@ -320,8 +312,7 @@ const ReadingListDetail = () => {
     if (!listId || !canEdit()) return;
 
     try {
-      await readingListsItemsRemoveDestroy(listId, itemId);
-      void revalidator.revalidate();
+      await removeItem.mutateAsync({ listId, itemId });
     } catch (error) {
       console.error('Error removing novel:', error);
     }
@@ -345,18 +336,18 @@ const ReadingListDetail = () => {
   const handleDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event;
 
-    if (!over || active.id === over.id || !readingList?.items || !listId || !canEdit()) {
+    if (!over || active.id === over.id || !listId || !canEdit()) {
       return;
     }
 
     // Find the indices of the dragged item and the target position
-    const oldIndex = readingList.items.findIndex(item => item.id === active.id);
-    const newIndex = readingList.items.findIndex(item => item.id === over.id);
+    const oldIndex = items.findIndex(item => item.id === active.id);
+    const newIndex = items.findIndex(item => item.id === over.id);
 
     if (oldIndex === -1 || newIndex === -1) return;
 
     // Update the list locally first for immediate UI update
-    const updatedItems = arrayMove([...readingList.items], oldIndex, newIndex);
+    const updatedItems = arrayMove([...items], oldIndex, newIndex);
 
     // Update positions
     const updatedItemsWithPositions = updatedItems.map((item, index) => ({
@@ -364,10 +355,7 @@ const ReadingListDetail = () => {
       position: index
     }));
 
-    setReadingList({
-      ...readingList,
-      items: updatedItemsWithPositions
-    });
+    setOrderOverride(updatedItemsWithPositions);
 
     // Send the update to the server
     try {
@@ -376,24 +364,15 @@ const ReadingListDetail = () => {
         position: index
       }));
 
-      await readingListsReorderCreate(listId, positionUpdates);
+      await reorderItems.mutateAsync({ listId, data: positionUpdates });
     } catch (error) {
       console.error('Error reordering items:', error);
-      // If there's an error, refresh the list to get the correct order
-      void revalidator.revalidate();
+    } finally {
+      // Back to the server's order: after a failed save that is the order from before the drag
+      await invalidateReadingListQueries();
+      setOrderOverride(null);
     }
   };
-
-  if (!readingList) {
-    return (
-      <Box sx={{ textAlign: 'center', my: 4 }}>
-        <Typography variant="h6">{t('readingLists.notFound')}</Typography>
-        <Button component={RouterLink} to="/reading-lists" sx={{ mt: 2 }}>
-          {t('readingLists.backToLists')}
-        </Button>
-      </Box>
-    );
-  }
 
   return (
     <Box sx={{ maxWidth: 1000, mx: 'auto', px: 3, py: 4 }}>
@@ -455,7 +434,7 @@ const ReadingListDetail = () => {
               <Typography variant="body2" sx={{
                 color: "text.secondary"
               }}>
-                {t('readingLists.novelsCount', { count: readingList?.items?.length || 0 })}
+                {t('readingLists.novelsCount', { count: items.length })}
               </Typography>
             </Box>
             {readingList?.description && (
@@ -487,7 +466,7 @@ const ReadingListDetail = () => {
                       <GroupIcon />
                     </IconButton>
                     <IconButton
-                      onClick={() => setEditDialogOpen(true)}
+                      onClick={openEditDialog}
                       color="primary"
                       title={t('common.edit')}
                     >
@@ -523,7 +502,7 @@ const ReadingListDetail = () => {
                     </Button>
                     <Button
                       startIcon={<EditIcon />}
-                      onClick={() => setEditDialogOpen(true)}
+                      onClick={openEditDialog}
                       variant="outlined"
                     >
                       {t('common.edit')}
@@ -545,7 +524,7 @@ const ReadingListDetail = () => {
       </Paper>
 
       {/* List Items Section */}
-      {readingList?.items?.length === 0 ? (
+      {items.length === 0 ? (
         <Paper sx={{ p: 4, textAlign: 'center' }}>
           <Typography variant="h6" gutterBottom>
             {t('readingLists.empty')}
@@ -565,10 +544,10 @@ const ReadingListDetail = () => {
           onDragEnd={(event) => void handleDragEnd(event)}
         >
           <SortableContext
-            items={readingList?.items?.map(item => item.id) || []}
+            items={items.map(item => item.id)}
             strategy={verticalListSortingStrategy}
           >
-            {readingList?.items?.map((item, index) => (
+            {items.map((item, index) => (
               <SortableNovelItem
                 key={item.id}
                 item={item}
@@ -730,6 +709,29 @@ const ReadingListDetail = () => {
         </DialogActions>
       </Dialog>
     </Box>
+  );
+};
+
+// A list that cannot be loaded (missing, or not visible to this account) gets the not-found message.
+const ReadingListDetail = () => {
+  const { t } = useTranslation();
+  const { listId } = useParams<{ listId: string }>();
+  return (
+    <ReadingListErrorBoundary
+      key={listId}
+      fallback={
+        <Box sx={{ textAlign: 'center', my: 4 }}>
+          <Typography variant="h6">{t('readingLists.notFound')}</Typography>
+          <Button component={RouterLink} to="/reading-lists" sx={{ mt: 2 }}>
+            {t('readingLists.backToLists')}
+          </Button>
+        </Box>
+      }
+    >
+      <Suspense fallback={<ReadingListDetailSkeleton />}>
+        <ReadingListContent />
+      </Suspense>
+    </ReadingListErrorBoundary>
   );
 };
 

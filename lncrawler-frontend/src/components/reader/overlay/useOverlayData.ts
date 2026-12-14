@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { chapterIndex, chapterListCache } from '../panels/chapterList';
+import { useQuery } from '@tanstack/react-query';
+import { chapterIndex, chapterPageOptions } from '../panels/chapterList';
 import { chapterRange, pagesIn, percentIn } from '../hooks/chapterRange';
 
 // Minimal shape of the Battery Status API, which only Chromium browsers ship
@@ -113,26 +114,15 @@ export interface BookPosition {
   total: number;
 }
 
-// Where the chapter sits in the book, from the chapter list cache the reader already fills. Null until the list is known.
+// Where the chapter sits in the book, from the chapter list the reader shares through the query cache. Null until the list is known.
 export function useBookPosition(
   enabled: boolean,
   novelSlug: string,
   sourceSlug: string,
   chapterId: number,
 ): BookPosition | null {
-  const [found, setFound] = useState<{ chapterId: number; position: BookPosition } | null>(null);
-
-  useEffect(() => {
-    if (!enabled) return;
-    let cancelled = false;
-    chapterListCache.load({ novelSlug, sourceSlug, around: chapterId }).then((data) => {
-      const index = chapterIndex(data, chapterId);
-      if (!cancelled && index !== null) setFound({ chapterId, position: { current: index + 1, total: data.count } });
-    }).catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [enabled, novelSlug, sourceSlug, chapterId]);
-
-  return found?.chapterId === chapterId ? found.position : null;
+  const { data } = useQuery({ ...chapterPageOptions({ novelSlug, sourceSlug, around: chapterId }), enabled });
+  if (!enabled || !data) return null;
+  const index = chapterIndex(data, chapterId);
+  return index === null ? null : { current: index + 1, total: data.count };
 }

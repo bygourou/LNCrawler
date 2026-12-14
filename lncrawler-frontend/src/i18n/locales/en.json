@@ -357,7 +357,6 @@
   "chapterList": {
     "loadFailed": "Failed to load chapters. Please try again later.",
     "backToNovels": "Back to Novels",
-    "notFound": "Chapters not found",
     "chapters": "Chapters",
     "backToSource": "Back to Source",
     "sourcePrefix": "Source:",
@@ -370,9 +369,7 @@
     "noChapters": "No chapters available.",
     "dmcaNotice": "This work has been removed following a DMCA takedown request. Chapters are no longer available.",
     "metaTitle": "Chapter List - {novel} ({source}) | LNCrawler",
-    "metaLoadingTitle": "Loading Chapters | LNCrawler",
     "metaDescription": "Browse all {count} chapters for {novel} from source {source} on LNCrawler. Read light novels online with a clean reading experience.",
-    "metaLoadingDescription": "Loading chapter list. Discover light novels on LNCrawler.",
     "keywords": "{novel}, {source}, chapter list, all chapters, light novel chapters, web novel"
   },
   "gallery": {
@@ -599,6 +596,7 @@
     "shareText": "Check out this reading list!",
     "linkCopied": "Link copied to clipboard!",
     "notFound": "Reading list not found",
+    "loadFailed": "Failed to load reading lists. Please try again later.",
     "backToLists": "Back to Reading Lists",
     "novelsCount": "{count} novels",
     "empty": "This reading list is empty",

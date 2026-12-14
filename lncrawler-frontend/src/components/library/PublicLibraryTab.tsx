@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Box,
   Grid as Grid,
@@ -10,13 +10,13 @@ import {
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import { DndContext } from '@dnd-kit/core';
-import { usersProfileLibraryRetrieve } from '../../generated/api/endpoints/users/users';
+import { useUsersProfileLibraryRetrieve } from '../../generated/api/endpoints/users/users';
 import { buildLibraryParams, type LibrarySort } from '@services/user.service';
 import LibraryNovelCard from '@components/library/LibraryNovelCard';
 import LibraryFolderBar from '@components/library/LibraryFolderBar';
 import LibrarySortSelect from '@components/common/LibrarySortSelect';
 import PageNav from '@components/common/PageNav';
-import type { LibraryFolder, NovelLibrary as LibraryNovel } from '../../generated/api/model';
+import type { LibraryFolder } from '../../generated/api/model';
 import { useDebounce } from '@utils/useDebounce';
 import { useTranslation } from 'react-i18next';
 
@@ -29,46 +29,42 @@ interface PublicLibraryTabProps {
 const PublicLibraryTab: React.FC<PublicLibraryTabProps> = ({ username, showNotes, showRatings }) => {
   const { t } = useTranslation();
 
-  const [items, setItems] = useState<LibraryNovel[]>([]);
-  const [folders, setFolders] = useState<LibraryFolder[]>([]);
-  const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [allCount, setAllCount] = useState(0);
   const [folder, setFolder] = useState('all');
   const [sort, setSort] = useState<LibrarySort>('custom');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search);
 
-  const fetchLibrary = useCallback(
-    async (pageNum = 1) => {
-      try {
-        setLoading(true);
-        const data = (await usersProfileLibraryRetrieve(username, buildLibraryParams({
-          page: pageNum,
-          search: debouncedSearch,
-          folder,
-          sort,
-        }))).data;
-        setItems(data.results);
-        setFolders([...(data.folders ?? [])]);
-        setTotalPages(data.total_pages);
-        setPage(pageNum);
-        if (folder === 'all' && !debouncedSearch) {
-          setAllCount(data.count);
-        }
-      } catch (err) {
-        console.error('Error loading library:', err);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [username, debouncedSearch, folder, sort]
+  // A new folder or sort starts at its first page. A search does too, once debounced.
+  const changeFolder = (value: string) => {
+    setPage(1);
+    setFolder(value);
+  };
+  const changeSort = (value: LibrarySort) => {
+    setPage(1);
+    setSort(value);
+  };
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch]);
+
+  const listQuery = useUsersProfileLibraryRetrieve(
+    username,
+    buildLibraryParams({ page, search: debouncedSearch, folder, sort }),
+    { query: { select: (response) => response.data } },
+  );
+  // The folder bar's "All" count: the unfiltered first page, which is the same cache entry as the list on All.
+  const allQuery = useUsersProfileLibraryRetrieve(
+    username,
+    buildLibraryParams({ page: 1, folder: 'all' }),
+    { query: { select: (response) => response.data } },
   );
 
-  useEffect(() => {
-    void fetchLibrary(1);
-  }, [fetchLibrary]);
+  const items = listQuery.data?.results ?? [];
+  const folders: LibraryFolder[] = [...(listQuery.data?.folders ?? [])];
+  const totalPages = listQuery.data?.total_pages ?? 1;
+  const allCount = allQuery.data?.count ?? 0;
+  const loading = listQuery.isPending;
 
   return (
     <Box>
@@ -95,7 +91,7 @@ const PublicLibraryTab: React.FC<PublicLibraryTabProps> = ({ username, showNotes
             },
           }}
         />
-        <LibrarySortSelect value={sort} onChange={setSort} showRating={showRatings} />
+        <LibrarySortSelect value={sort} onChange={changeSort} showRating={showRatings} />
       </Box>
 
       <DndContext>
@@ -103,7 +99,7 @@ const PublicLibraryTab: React.FC<PublicLibraryTabProps> = ({ username, showNotes
           folders={folders}
           totalCount={allCount}
           selected={folder}
-          onSelect={setFolder}
+          onSelect={changeFolder}
         />
       </DndContext>
 
@@ -133,7 +129,7 @@ const PublicLibraryTab: React.FC<PublicLibraryTabProps> = ({ username, showNotes
       <PageNav
         page={page}
         totalPages={totalPages}
-        onChange={(value) => void fetchLibrary(value)}
+        onChange={setPage}
         size="small"
         sx={{ my: 4 }}
       />

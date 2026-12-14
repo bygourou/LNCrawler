@@ -357,7 +357,6 @@
   "chapterList": {
     "loadFailed": "Tải chương thất bại. Vui lòng thử lại sau.",
     "backToNovels": "Quay lại tiểu thuyết",
-    "notFound": "Không tìm thấy chương",
     "chapters": "Chương",
     "backToSource": "Quay lại nguồn",
     "sourcePrefix": "Nguồn:",
@@ -370,9 +369,7 @@
     "noChapters": "Không có chương nào.",
     "dmcaNotice": "Tác phẩm này đã bị xóa theo yêu cầu gỡ bỏ DMCA. Các chương không còn khả dụng.",
     "metaTitle": "Danh sách chương - {novel} ({source}) | LNCrawler",
-    "metaLoadingTitle": "Đang tải chương | LNCrawler",
     "metaDescription": "Duyệt tất cả {count} chương của {novel} từ nguồn {source} trên LNCrawler. Đọc tiểu thuyết ánh sáng trực tuyến với trải nghiệm đọc gọn gàng.",
-    "metaLoadingDescription": "Đang tải danh sách chương. Khám phá tiểu thuyết ánh sáng trên LNCrawler.",
     "keywords": "{novel}, {source}, danh sách chương, tất cả chương, chương tiểu thuyết ánh sáng, web novel"
   },
   "gallery": {
@@ -599,6 +596,7 @@
     "shareText": "Xem thử danh sách đọc này!",
     "linkCopied": "Đã sao chép liên kết vào clipboard!",
     "notFound": "Không tìm thấy danh sách đọc",
+    "loadFailed": "Không thể tải danh sách đọc. Vui lòng thử lại sau.",
     "backToLists": "Quay lại danh sách đọc",
     "novelsCount": "{count} tiểu thuyết",
     "empty": "Danh sách đọc này trống",

@@ -3,7 +3,9 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NovelChaptersResponse } from '@models/novels_types';
 import { novelService } from '@services/novel.service';
-import { chapterListCache } from './chapterList';
+import type { QueryClient } from '@tanstack/react-query';
+import { createQueryWrapper, createTestQueryClient } from '../../../test/queryWrapper';
+import { loadChapterPage } from './chapterList';
 import { useChapterPages } from './useChapterPages';
 
 vi.mock('@services/novel.service', () => ({
@@ -42,15 +44,16 @@ const response = (page: number, search: string): NovelChaptersResponse => {
 };
 
 // Renders the hook into a probe component and returns a getter for its latest value, and a render with new options
-const mount = (options: Options) => {
+const mount = (options: Options, client: QueryClient = createTestQueryClient()) => {
   const latest: { current: Hook | null } = { current: null };
   const Probe = (props: Options) => {
     latest.current = useChapterPages(props);
     return null;
   };
+  const Wrapper = createQueryWrapper(client);
   const root = createRoot(document.createElement('div'));
   roots.push(root);
-  const render = (props: Options) => act(() => root.render(createElement(Probe, props)));
+  const render = (props: Options) => act(() => root.render(createElement(Wrapper, null, createElement(Probe, props))));
   render(options);
   return { hook: () => latest.current as Hook, render };
 };
@@ -73,8 +76,9 @@ afterEach(() => {
 
 describe('useChapterPages', () => {
   it('shows a cached first page on the first render, with no request', async () => {
-    await chapterListCache.load({ novelSlug: 'cached', sourceSlug: 'site', around: 25 });
-    const { hook } = mount({ novelSlug: 'cached', sourceSlug: 'site', currentChapterId: 25, query: '' });
+    const client = createTestQueryClient();
+    await loadChapterPage(client, { novelSlug: 'cached', sourceSlug: 'site', around: 25 });
+    const { hook } = mount({ novelSlug: 'cached', sourceSlug: 'site', currentChapterId: 25, query: '' }, client);
     expect(hook().view?.query).toBe('');
     expect(hook().view?.count).toBe(35);
     expect(getChapters).toHaveBeenCalledTimes(1);

@@ -1,4 +1,3 @@
-import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
   Box,
@@ -11,80 +10,42 @@ import {
   Container
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { downloaderDownloadResultsRetrieve, downloaderDownloadStatusRetrieve } from '../../generated/api/endpoints/downloader/downloader';
-import { getApiErrorMessage, isClientError } from '@utils/apiError';
-import type { DownloadStatus as DownloadStatusType } from '../../generated/api/model/downloadStatus';
-import type { DownloadResults } from '../../generated/api/model/downloadResults';
+import { useDownloaderDownloadResultsRetrieve, useDownloaderDownloadStatusRetrieve } from '../../generated/api/endpoints/downloader/downloader';
+import { getApiErrorMessage } from '@utils/apiError';
 import { formatProgress } from '@utils/progressUnit';
 import DownloadStepper from './DownloadStepper';
+import { pollDownloadStatus, pollRetry } from './downloadPolling';
 
 const POLLING_INTERVAL = 2000; // 2 seconds
-const MAX_CONSECUTIVE_FAILURES = 3;
 
 const DownloadStatus = () => {
   const { t } = useTranslation();
   const { jobId } = useParams<{ jobId: string }>();
 
-  const [status, setStatus] = useState<DownloadStatusType | null>(null);
-  const [results, setResults] = useState<DownloadResults | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  // Polls the status every 2 s until the download completes or fails (see pollDownloadStatus).
+  const statusQuery = useDownloaderDownloadStatusRetrieve(jobId ?? '', {
+    query: {
+      enabled: Boolean(jobId),
+      refetchInterval: pollDownloadStatus(POLLING_INTERVAL),
+      refetchIntervalInBackground: true,
+      retry: pollRetry,
+    },
+  });
+  const status = statusQuery.data?.data;
 
-  // Chained timeouts: the next request starts only after the previous one settled
-  useEffect(() => {
-    if (!jobId) return;
+  // The results exist once the download has completed: fetched only then.
+  const resultsQuery = useDownloaderDownloadResultsRetrieve(jobId ?? '', {
+    query: { enabled: Boolean(jobId) && status?.download_completed === true },
+  });
+  const results = status?.download_completed ? (resultsQuery.data?.data ?? null) : null;
 
-    let active = true;
-    let timeoutId: ReturnType<typeof setTimeout> | undefined;
-    let failures = 0;
+  const error = statusQuery.isError
+    ? getApiErrorMessage(statusQuery.error, t, 'downloader.statusError')
+    : resultsQuery.isError
+      ? getApiErrorMessage(resultsQuery.error, t, 'downloader.statusError')
+      : null;
 
-    const poll = async () => {
-      try {
-        const { data: statusResponse } = await downloaderDownloadStatusRetrieve(jobId);
-        if (!active) return;
-        failures = 0;
-
-        if (statusResponse.download_completed) {
-          const { data: resultsResponse } = await downloaderDownloadResultsRetrieve(jobId);
-          if (!active) return;
-          setResults(resultsResponse);
-        }
-
-        setStatus(statusResponse);
-
-        const finished = statusResponse.download_completed || statusResponse.job_status === 'failed';
-        if (!finished) {
-          timeoutId = setTimeout(() => void poll(), POLLING_INTERVAL);
-        }
-      } catch (err) {
-        if (!active) return;
-        console.error('Error fetching download status:', err);
-        failures += 1;
-        // A 4xx is definitive (e.g. job_not_found): stop now instead of retrying.
-        if (isClientError(err) || failures >= MAX_CONSECUTIVE_FAILURES) {
-          setError(getApiErrorMessage(err, t, 'downloader.statusError'));
-          return;
-        }
-        timeoutId = setTimeout(() => void poll(), POLLING_INTERVAL);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    setLoading(true); // Reset loading for a new download
-    setStatus(null);  // Reset status
-    setResults(null); // Reset results
-    setError(null);   // Reset error
-    void poll();
-
-    return () => {
-      active = false;
-      clearTimeout(timeoutId);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- polling keyed to jobId, not translator identity
-  }, [jobId]);
-
-  if (loading && !status) {
+  if (statusQuery.isPending) {
     return (
       <Container maxWidth="md">
         <DownloadStepper activeStep="download" />

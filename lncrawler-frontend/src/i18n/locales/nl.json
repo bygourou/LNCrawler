@@ -357,7 +357,6 @@
   "chapterList": {
     "loadFailed": "Hoofdstukken laden mislukt. Probeer het later opnieuw.",
     "backToNovels": "Terug naar romans",
-    "notFound": "Hoofdstukken niet gevonden",
     "chapters": "Hoofdstukken",
     "backToSource": "Terug naar bron",
     "sourcePrefix": "Bron:",
@@ -370,9 +369,7 @@
     "noChapters": "Geen hoofdstukken beschikbaar.",
     "dmcaNotice": "Dit werk is verwijderd naar aanleiding van een DMCA-verwijderingsverzoek. Hoofdstukken zijn niet meer beschikbaar.",
     "metaTitle": "Hoofdstukkenlijst - {novel} ({source}) | LNCrawler",
-    "metaLoadingTitle": "Hoofdstukken laden | LNCrawler",
     "metaDescription": "Blader door alle {count} hoofdstukken van {novel} uit bron {source} op LNCrawler. Lees light novels online met een schone leeservaring.",
-    "metaLoadingDescription": "Hoofdstukkenlijst laden. Ontdek light novels op LNCrawler.",
     "keywords": "{novel}, {source}, hoofdstukkenlijst, alle hoofdstukken, light novel-hoofdstukken, web novel"
   },
   "gallery": {
@@ -599,6 +596,7 @@
     "shareText": "Bekijk deze leeslijst!",
     "linkCopied": "Link gekopieerd naar klembord!",
     "notFound": "Leeslijst niet gevonden",
+    "loadFailed": "Leeslijsten laden mislukt. Probeer het later opnieuw.",
     "backToLists": "Terug naar leeslijsten",
     "novelsCount": "{count} romans",
     "empty": "Deze leeslijst is leeg",

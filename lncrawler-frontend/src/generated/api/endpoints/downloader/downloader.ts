@@ -4,6 +4,34 @@
  * LNCrawler API
  * OpenAPI spec version: 1.0.0
  */
+import {
+  queryOptions as queryOptionsBuilder,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useSuspenseQuery
+} from '@tanstack/react-query';
+import type {
+  DataTag,
+  DefinedInitialDataOptions,
+  DefinedUseInfiniteQueryResult,
+  DefinedUseQueryResult,
+  InfiniteData,
+  MutationFunction,
+  QueryClient,
+  QueryFunction,
+  QueryKey,
+  UndefinedInitialDataOptions,
+  UseInfiniteQueryOptions,
+  UseInfiniteQueryResult,
+  UseMutationOptions,
+  UseMutationResult,
+  UseQueryOptions,
+  UseQueryResult,
+  UseSuspenseQueryOptions,
+  UseSuspenseQueryResult
+} from '@tanstack/react-query';
+
 import type {
   DownloadResults,
   DownloadStatus,
@@ -29,6 +57,27 @@ import type {
   ResponseOf
 } from '../runtime';
 
+import { orvalMutator } from '../../../../services/orvalMutator';
+
+
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
+  const result = { queryKey } as T & { queryKey: K };
+  for (const key of Object.keys(query)) {
+    // The explicit queryKey always wins, matching the previous
+    // `{ ...query, queryKey }` spread where it was set last.
+    if (key === 'queryKey') continue;
+    Object.defineProperty(result, key, {
+      enumerable: true,
+      configurable: true,
+      get: () => (query as Record<string, unknown>)[key],
+    });
+  }
+  return result;
+};
 
 export type downloaderDownloadResultsRetrieveResponse = ResponseOf<{ 200: DownloadResults }>;
 
@@ -49,6 +98,140 @@ export const downloaderDownloadResultsRetrieve = (jobId: string, options?: CallO
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getDownloaderDownloadResultsRetrieveQueryKey = (jobId: string,) => {
+    const queryKey = [
+    `/downloader/download/results/${jobId}/`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, unknown>;
+    }
+
+
+export const getDownloaderDownloadResultsRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError = unknown>(jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloaderDownloadResultsRetrieveQueryKey(jobId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>> = ({ signal }) => downloaderDownloadResultsRetrieve(jobId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: jobId !== null && jobId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError> }
+}
+
+export type DownloaderDownloadResultsRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>>
+export type DownloaderDownloadResultsRetrieveQueryError = unknown
+
+
+/** Get the results of a download job */
+export function useDownloaderDownloadResultsRetrieve<TData = Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError = unknown>(
+ jobId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError> }
+/** Get the results of a download job */
+export function useDownloaderDownloadResultsRetrieve<TData = Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError> }
+/** Get the results of a download job */
+export function useDownloaderDownloadResultsRetrieve<TData = Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError> }
+/** Get the results of a download job */
+export function useDownloaderDownloadResultsRetrieve<TData = Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError> } {
+
+  const queryOptions = getDownloaderDownloadResultsRetrieveQueryOptions(jobId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getDownloaderDownloadResultsRetrieveSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError = unknown>(jobId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloaderDownloadResultsRetrieveQueryKey(jobId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>> = ({ signal }) => downloaderDownloadResultsRetrieve(jobId, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type DownloaderDownloadResultsRetrieveSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>>
+export type DownloaderDownloadResultsRetrieveSuspenseQueryError = unknown
+
+
+/** Get the results of a download job */
+export function useDownloaderDownloadResultsRetrieveSuspense<TData = Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError = unknown>(
+ jobId: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError> }
+/** Get the results of a download job */
+export function useDownloaderDownloadResultsRetrieveSuspense<TData = Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError> }
+/** Get the results of a download job */
+export function useDownloaderDownloadResultsRetrieveSuspense<TData = Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError> }
+/** Get the results of a download job */
+export function useDownloaderDownloadResultsRetrieveSuspense<TData = Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError> } {
+
+  const queryOptions = getDownloaderDownloadResultsRetrieveSuspenseQueryOptions(jobId,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderDownloadResultsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type downloaderDownloadStartDirectCreateResponse = ResponseOf<{ 201: Job }>;
 
@@ -72,7 +255,56 @@ export const downloaderDownloadStartDirectCreate = (startDirectDownloadInputRequ
     ...(options !== undefined ? { options } : {}),
   });
 
-export type downloaderDownloadStartCreateResponse = ResponseOf<{ 201: Job }>;
+
+
+
+
+export const getDownloaderDownloadStartDirectCreateMutationKey = () => ['downloaderDownloadStartDirectCreate'] as const;
+
+export const getDownloaderDownloadStartDirectCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof downloaderDownloadStartDirectCreate>>, TError,DownloaderDownloadStartDirectCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof downloaderDownloadStartDirectCreate>>, TError,DownloaderDownloadStartDirectCreateMutationVariables, TContext> => {
+
+const mutationKey = getDownloaderDownloadStartDirectCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof downloaderDownloadStartDirectCreate>>, DownloaderDownloadStartDirectCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  downloaderDownloadStartDirectCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DownloaderDownloadStartDirectCreateMutationResult = NonNullable<Awaited<ReturnType<typeof downloaderDownloadStartDirectCreate>>>
+    export type DownloaderDownloadStartDirectCreateMutationBody = StartDirectDownloadInputRequest
+    export type DownloaderDownloadStartDirectCreateMutationError = unknown
+    export type DownloaderDownloadStartDirectCreateMutationVariables = {data: StartDirectDownloadInputRequest}
+
+    /** Start downloading a novel directly from URL */
+export const useDownloaderDownloadStartDirectCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof downloaderDownloadStartDirectCreate>>, TError,DownloaderDownloadStartDirectCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof downloaderDownloadStartDirectCreate>>,
+        TError,
+        DownloaderDownloadStartDirectCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDownloaderDownloadStartDirectCreateMutationOptions(options), queryClient);
+    }
+    export type downloaderDownloadStartCreateResponse = ResponseOf<{ 201: Job }>;
 
 export const getDownloaderDownloadStartCreateUrl = (jobId: string,) => {
 
@@ -95,7 +327,56 @@ export const downloaderDownloadStartCreate = (jobId: string,
     ...(options !== undefined ? { options } : {}),
   });
 
-export type downloaderDownloadStatusRetrieveResponse = ResponseOf<{ 200: DownloadStatus }>;
+
+
+
+
+export const getDownloaderDownloadStartCreateMutationKey = () => ['downloaderDownloadStartCreate'] as const;
+
+export const getDownloaderDownloadStartCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof downloaderDownloadStartCreate>>, TError,DownloaderDownloadStartCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof downloaderDownloadStartCreate>>, TError,DownloaderDownloadStartCreateMutationVariables, TContext> => {
+
+const mutationKey = getDownloaderDownloadStartCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof downloaderDownloadStartCreate>>, DownloaderDownloadStartCreateMutationVariables> = (props) => {
+          const {jobId,data} = props ?? {};
+
+          return  downloaderDownloadStartCreate(jobId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DownloaderDownloadStartCreateMutationResult = NonNullable<Awaited<ReturnType<typeof downloaderDownloadStartCreate>>>
+    export type DownloaderDownloadStartCreateMutationBody = StartDownloadInputRequest | undefined
+    export type DownloaderDownloadStartCreateMutationError = unknown
+    export type DownloaderDownloadStartCreateMutationVariables = {jobId: string;data?: StartDownloadInputRequest}
+
+    /** Start downloading a novel */
+export const useDownloaderDownloadStartCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof downloaderDownloadStartCreate>>, TError,DownloaderDownloadStartCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof downloaderDownloadStartCreate>>,
+        TError,
+        DownloaderDownloadStartCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDownloaderDownloadStartCreateMutationOptions(options), queryClient);
+    }
+    export type downloaderDownloadStatusRetrieveResponse = ResponseOf<{ 200: DownloadStatus }>;
 
 export const getDownloaderDownloadStatusRetrieveUrl = (jobId: string,) => {
 
@@ -114,6 +395,140 @@ export const downloaderDownloadStatusRetrieve = (jobId: string, options?: CallOp
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getDownloaderDownloadStatusRetrieveQueryKey = (jobId: string,) => {
+    const queryKey = [
+    `/downloader/download/status/${jobId}/`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, unknown>;
+    }
+
+
+export const getDownloaderDownloadStatusRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError = unknown>(jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloaderDownloadStatusRetrieveQueryKey(jobId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>> = ({ signal }) => downloaderDownloadStatusRetrieve(jobId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: jobId !== null && jobId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError> }
+}
+
+export type DownloaderDownloadStatusRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>>
+export type DownloaderDownloadStatusRetrieveQueryError = unknown
+
+
+/** Get the status of a download job */
+export function useDownloaderDownloadStatusRetrieve<TData = Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError = unknown>(
+ jobId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError> }
+/** Get the status of a download job */
+export function useDownloaderDownloadStatusRetrieve<TData = Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError> }
+/** Get the status of a download job */
+export function useDownloaderDownloadStatusRetrieve<TData = Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError> }
+/** Get the status of a download job */
+export function useDownloaderDownloadStatusRetrieve<TData = Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError> } {
+
+  const queryOptions = getDownloaderDownloadStatusRetrieveQueryOptions(jobId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getDownloaderDownloadStatusRetrieveSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError = unknown>(jobId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloaderDownloadStatusRetrieveQueryKey(jobId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>> = ({ signal }) => downloaderDownloadStatusRetrieve(jobId, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type DownloaderDownloadStatusRetrieveSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>>
+export type DownloaderDownloadStatusRetrieveSuspenseQueryError = unknown
+
+
+/** Get the status of a download job */
+export function useDownloaderDownloadStatusRetrieveSuspense<TData = Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError = unknown>(
+ jobId: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError> }
+/** Get the status of a download job */
+export function useDownloaderDownloadStatusRetrieveSuspense<TData = Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError> }
+/** Get the status of a download job */
+export function useDownloaderDownloadStatusRetrieveSuspense<TData = Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError> }
+/** Get the status of a download job */
+export function useDownloaderDownloadStatusRetrieveSuspense<TData = Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError> } {
+
+  const queryOptions = getDownloaderDownloadStatusRetrieveSuspenseQueryOptions(jobId,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderDownloadStatusRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type listJobsResponse = ResponseOf<{ 200: JobPage }>;
 
@@ -135,6 +550,214 @@ export const listJobs = (params?: ListJobsParams, options?: CallOptions) =>
     ...(options !== undefined ? { options } : {}),
   });
 
+
+
+
+
+export const getListJobsInfiniteQueryKey = (params?: ListJobsParams,) => {
+    const queryKey = [
+    'infinite', `/downloader/jobs/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, InfiniteData<Awaited<ReturnType<typeof listJobs>>, ListJobsParams['page']>, unknown>;
+    }
+
+export const getListJobsQueryKey = (params?: ListJobsParams,) => {
+    const queryKey = [
+    `/downloader/jobs/`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listJobs>>, unknown>;
+    }
+
+
+export const getListJobsInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof listJobs>>, ListJobsParams['page']>, TError = unknown>(params?: ListJobsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listJobs>>, TError, TData, QueryKey, ListJobsParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListJobsInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listJobs>>, QueryKey, ListJobsParams['page']> = ({ signal, pageParam }) => listJobs({...params, 'page': pageParam ?? params?.['page']}, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof listJobs>>, TError, TData, QueryKey, ListJobsParams['page']> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listJobs>>, ListJobsParams['page']>, TError> }
+}
+
+export type ListJobsInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof listJobs>>>
+export type ListJobsInfiniteQueryError = unknown
+
+
+/** List jobs. Pass ?active=1 to only get queued/running jobs, ?job_type=download to only get downloads. */
+export function useListJobsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listJobs>>, ListJobsParams['page']>, TError = unknown>(
+ params: undefined |  ListJobsParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listJobs>>, TError, TData, QueryKey, ListJobsParams['page']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listJobs>>,
+          TError,
+          Awaited<ReturnType<typeof listJobs>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listJobs>>, ListJobsParams['page']>, TError> }
+/** List jobs. Pass ?active=1 to only get queued/running jobs, ?job_type=download to only get downloads. */
+export function useListJobsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listJobs>>, ListJobsParams['page']>, TError = unknown>(
+ params?: ListJobsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listJobs>>, TError, TData, QueryKey, ListJobsParams['page']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listJobs>>,
+          TError,
+          Awaited<ReturnType<typeof listJobs>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listJobs>>, ListJobsParams['page']>, TError> }
+/** List jobs. Pass ?active=1 to only get queued/running jobs, ?job_type=download to only get downloads. */
+export function useListJobsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listJobs>>, ListJobsParams['page']>, TError = unknown>(
+ params?: ListJobsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listJobs>>, TError, TData, QueryKey, ListJobsParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listJobs>>, ListJobsParams['page']>, TError> }
+/** List jobs. Pass ?active=1 to only get queued/running jobs, ?job_type=download to only get downloads. */
+export function useListJobsInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listJobs>>, ListJobsParams['page']>, TError = unknown>(
+ params?: ListJobsParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listJobs>>, TError, TData, QueryKey, ListJobsParams['page']>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listJobs>>, ListJobsParams['page']>, TError> } {
+
+  const queryOptions = getListJobsInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, InfiniteData<Awaited<ReturnType<typeof listJobs>>, ListJobsParams['page']>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListJobsQueryOptions = <TData = Awaited<ReturnType<typeof listJobs>>, TError = unknown>(params?: ListJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJobs>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListJobsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listJobs>>> = ({ signal }) => listJobs(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listJobs>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listJobs>>, TError> }
+}
+
+export type ListJobsQueryResult = NonNullable<Awaited<ReturnType<typeof listJobs>>>
+export type ListJobsQueryError = unknown
+
+
+/** List jobs. Pass ?active=1 to only get queued/running jobs, ?job_type=download to only get downloads. */
+export function useListJobs<TData = Awaited<ReturnType<typeof listJobs>>, TError = unknown>(
+ params: undefined |  ListJobsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJobs>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listJobs>>,
+          TError,
+          Awaited<ReturnType<typeof listJobs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listJobs>>, TError> }
+/** List jobs. Pass ?active=1 to only get queued/running jobs, ?job_type=download to only get downloads. */
+export function useListJobs<TData = Awaited<ReturnType<typeof listJobs>>, TError = unknown>(
+ params?: ListJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJobs>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listJobs>>,
+          TError,
+          Awaited<ReturnType<typeof listJobs>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listJobs>>, TError> }
+/** List jobs. Pass ?active=1 to only get queued/running jobs, ?job_type=download to only get downloads. */
+export function useListJobs<TData = Awaited<ReturnType<typeof listJobs>>, TError = unknown>(
+ params?: ListJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJobs>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listJobs>>, TError> }
+/** List jobs. Pass ?active=1 to only get queued/running jobs, ?job_type=download to only get downloads. */
+export function useListJobs<TData = Awaited<ReturnType<typeof listJobs>>, TError = unknown>(
+ params?: ListJobsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listJobs>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listJobs>>, TError> } {
+
+  const queryOptions = getListJobsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listJobs>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListJobsSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof listJobs>>, TError = unknown>(params?: ListJobsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof listJobs>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListJobsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listJobs>>> = ({ signal }) => listJobs(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof listJobs>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listJobs>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type ListJobsSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof listJobs>>>
+export type ListJobsSuspenseQueryError = unknown
+
+
+/** List jobs. Pass ?active=1 to only get queued/running jobs, ?job_type=download to only get downloads. */
+export function useListJobsSuspense<TData = Awaited<ReturnType<typeof listJobs>>, TError = unknown>(
+ params: undefined |  ListJobsParams, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof listJobs>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listJobs>>, TError> }
+/** List jobs. Pass ?active=1 to only get queued/running jobs, ?job_type=download to only get downloads. */
+export function useListJobsSuspense<TData = Awaited<ReturnType<typeof listJobs>>, TError = unknown>(
+ params?: ListJobsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof listJobs>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listJobs>>, TError> }
+/** List jobs. Pass ?active=1 to only get queued/running jobs, ?job_type=download to only get downloads. */
+export function useListJobsSuspense<TData = Awaited<ReturnType<typeof listJobs>>, TError = unknown>(
+ params?: ListJobsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof listJobs>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listJobs>>, TError> }
+/** List jobs. Pass ?active=1 to only get queued/running jobs, ?job_type=download to only get downloads. */
+export function useListJobsSuspense<TData = Awaited<ReturnType<typeof listJobs>>, TError = unknown>(
+ params?: ListJobsParams, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof listJobs>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listJobs>>, TError> } {
+
+  const queryOptions = getListJobsSuspenseQueryOptions(params,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listJobs>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 export type getJobResponse = ResponseOf<{ 200: Job }>;
 
 export const getGetJobUrl = (jobId: string,) => {
@@ -154,6 +777,140 @@ export const getJob = (jobId: string, options?: CallOptions) =>
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getGetJobQueryKey = (jobId: string,) => {
+    const queryKey = [
+    `/downloader/jobs/${jobId}/`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getJob>>, unknown>;
+    }
+
+
+export const getGetJobQueryOptions = <TData = Awaited<ReturnType<typeof getJob>>, TError = unknown>(jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetJobQueryKey(jobId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getJob>>> = ({ signal }) => getJob(jobId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: jobId !== null && jobId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getJob>>, TError> }
+}
+
+export type GetJobQueryResult = NonNullable<Awaited<ReturnType<typeof getJob>>>
+export type GetJobQueryError = unknown
+
+
+/** Get details of a specific job */
+export function useGetJob<TData = Awaited<ReturnType<typeof getJob>>, TError = unknown>(
+ jobId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getJob>>,
+          TError,
+          Awaited<ReturnType<typeof getJob>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getJob>>, TError> }
+/** Get details of a specific job */
+export function useGetJob<TData = Awaited<ReturnType<typeof getJob>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getJob>>,
+          TError,
+          Awaited<ReturnType<typeof getJob>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getJob>>, TError> }
+/** Get details of a specific job */
+export function useGetJob<TData = Awaited<ReturnType<typeof getJob>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getJob>>, TError> }
+/** Get details of a specific job */
+export function useGetJob<TData = Awaited<ReturnType<typeof getJob>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getJob>>, TError> } {
+
+  const queryOptions = getGetJobQueryOptions(jobId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getJob>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetJobSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof getJob>>, TError = unknown>(jobId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetJobQueryKey(jobId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getJob>>> = ({ signal }) => getJob(jobId, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getJob>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type GetJobSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getJob>>>
+export type GetJobSuspenseQueryError = unknown
+
+
+/** Get details of a specific job */
+export function useGetJobSuspense<TData = Awaited<ReturnType<typeof getJob>>, TError = unknown>(
+ jobId: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getJob>>, TError> }
+/** Get details of a specific job */
+export function useGetJobSuspense<TData = Awaited<ReturnType<typeof getJob>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getJob>>, TError> }
+/** Get details of a specific job */
+export function useGetJobSuspense<TData = Awaited<ReturnType<typeof getJob>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getJob>>, TError> }
+/** Get details of a specific job */
+export function useGetJobSuspense<TData = Awaited<ReturnType<typeof getJob>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getJob>>, TError> } {
+
+  const queryOptions = getGetJobSuspenseQueryOptions(jobId,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getJob>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type downloaderJobsCancelCreateResponse = ResponseOf<{ 204: void }>;
 
@@ -176,7 +933,56 @@ export const downloaderJobsCancelCreate = (jobId: string, options?: CallOptions)
     ...(options !== undefined ? { options } : {}),
   });
 
-export type downloaderSearchResultsRetrieveResponse = ResponseOf<{ 200: SearchResults }>;
+
+
+
+
+export const getDownloaderJobsCancelCreateMutationKey = () => ['downloaderJobsCancelCreate'] as const;
+
+export const getDownloaderJobsCancelCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof downloaderJobsCancelCreate>>, TError,DownloaderJobsCancelCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof downloaderJobsCancelCreate>>, TError,DownloaderJobsCancelCreateMutationVariables, TContext> => {
+
+const mutationKey = getDownloaderJobsCancelCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof downloaderJobsCancelCreate>>, DownloaderJobsCancelCreateMutationVariables> = (props) => {
+          const {jobId} = props ?? {};
+
+          return  downloaderJobsCancelCreate(jobId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DownloaderJobsCancelCreateMutationResult = NonNullable<Awaited<ReturnType<typeof downloaderJobsCancelCreate>>>
+
+    export type DownloaderJobsCancelCreateMutationError = unknown
+    export type DownloaderJobsCancelCreateMutationVariables = {jobId: string}
+
+    /** Cancel a running job */
+export const useDownloaderJobsCancelCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof downloaderJobsCancelCreate>>, TError,DownloaderJobsCancelCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof downloaderJobsCancelCreate>>,
+        TError,
+        DownloaderJobsCancelCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDownloaderJobsCancelCreateMutationOptions(options), queryClient);
+    }
+    export type downloaderSearchResultsRetrieveResponse = ResponseOf<{ 200: SearchResults }>;
 
 export const getDownloaderSearchResultsRetrieveUrl = (jobId: string,) => {
 
@@ -195,6 +1001,140 @@ export const downloaderSearchResultsRetrieve = (jobId: string, options?: CallOpt
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getDownloaderSearchResultsRetrieveQueryKey = (jobId: string,) => {
+    const queryKey = [
+    `/downloader/search/results/${jobId}/`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, unknown>;
+    }
+
+
+export const getDownloaderSearchResultsRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError = unknown>(jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloaderSearchResultsRetrieveQueryKey(jobId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>> = ({ signal }) => downloaderSearchResultsRetrieve(jobId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: jobId !== null && jobId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError> }
+}
+
+export type DownloaderSearchResultsRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>>
+export type DownloaderSearchResultsRetrieveQueryError = unknown
+
+
+/** Get the results of a search job */
+export function useDownloaderSearchResultsRetrieve<TData = Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError = unknown>(
+ jobId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError> }
+/** Get the results of a search job */
+export function useDownloaderSearchResultsRetrieve<TData = Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError> }
+/** Get the results of a search job */
+export function useDownloaderSearchResultsRetrieve<TData = Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError> }
+/** Get the results of a search job */
+export function useDownloaderSearchResultsRetrieve<TData = Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError> } {
+
+  const queryOptions = getDownloaderSearchResultsRetrieveQueryOptions(jobId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getDownloaderSearchResultsRetrieveSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError = unknown>(jobId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloaderSearchResultsRetrieveQueryKey(jobId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>> = ({ signal }) => downloaderSearchResultsRetrieve(jobId, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type DownloaderSearchResultsRetrieveSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>>
+export type DownloaderSearchResultsRetrieveSuspenseQueryError = unknown
+
+
+/** Get the results of a search job */
+export function useDownloaderSearchResultsRetrieveSuspense<TData = Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError = unknown>(
+ jobId: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError> }
+/** Get the results of a search job */
+export function useDownloaderSearchResultsRetrieveSuspense<TData = Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError> }
+/** Get the results of a search job */
+export function useDownloaderSearchResultsRetrieveSuspense<TData = Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError> }
+/** Get the results of a search job */
+export function useDownloaderSearchResultsRetrieveSuspense<TData = Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError> } {
+
+  const queryOptions = getDownloaderSearchResultsRetrieveSuspenseQueryOptions(jobId,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderSearchResultsRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type downloaderSearchStartCreateResponse = ResponseOf<{ 201: Job }>;
 
@@ -218,7 +1158,56 @@ export const downloaderSearchStartCreate = (startSearchInputRequest: StartSearch
     ...(options !== undefined ? { options } : {}),
   });
 
-export type downloaderSearchStatusRetrieveResponse = ResponseOf<{ 200: SearchStatus }>;
+
+
+
+
+export const getDownloaderSearchStartCreateMutationKey = () => ['downloaderSearchStartCreate'] as const;
+
+export const getDownloaderSearchStartCreateMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof downloaderSearchStartCreate>>, TError,DownloaderSearchStartCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+): UseMutationOptions<Awaited<ReturnType<typeof downloaderSearchStartCreate>>, TError,DownloaderSearchStartCreateMutationVariables, TContext> => {
+
+const mutationKey = getDownloaderSearchStartCreateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof downloaderSearchStartCreate>>, DownloaderSearchStartCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  downloaderSearchStartCreate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DownloaderSearchStartCreateMutationResult = NonNullable<Awaited<ReturnType<typeof downloaderSearchStartCreate>>>
+    export type DownloaderSearchStartCreateMutationBody = StartSearchInputRequest
+    export type DownloaderSearchStartCreateMutationError = unknown
+    export type DownloaderSearchStartCreateMutationVariables = {data: StartSearchInputRequest}
+
+    /** Start a novel search */
+export const useDownloaderSearchStartCreate = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof downloaderSearchStartCreate>>, TError,DownloaderSearchStartCreateMutationVariables, TContext>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof downloaderSearchStartCreate>>,
+        TError,
+        DownloaderSearchStartCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDownloaderSearchStartCreateMutationOptions(options), queryClient);
+    }
+    export type downloaderSearchStatusRetrieveResponse = ResponseOf<{ 200: SearchStatus }>;
 
 export const getDownloaderSearchStatusRetrieveUrl = (jobId: string,) => {
 
@@ -237,4 +1226,138 @@ export const downloaderSearchStatusRetrieve = (jobId: string, options?: CallOpti
     method: 'GET',
     ...(options !== undefined ? { options } : {}),
   });
+
+
+
+
+
+export const getDownloaderSearchStatusRetrieveQueryKey = (jobId: string,) => {
+    const queryKey = [
+    `/downloader/search/status/${jobId}/`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, unknown>;
+    }
+
+
+export const getDownloaderSearchStatusRetrieveQueryOptions = <TData = Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError = unknown>(jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloaderSearchStatusRetrieveQueryKey(jobId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>> = ({ signal }) => downloaderSearchStatusRetrieve(jobId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: jobId !== null && jobId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError> }
+}
+
+export type DownloaderSearchStatusRetrieveQueryResult = NonNullable<Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>>
+export type DownloaderSearchStatusRetrieveQueryError = unknown
+
+
+/** Get the status of a search job */
+export function useDownloaderSearchStatusRetrieve<TData = Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError = unknown>(
+ jobId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError> }
+/** Get the status of a search job */
+export function useDownloaderSearchStatusRetrieve<TData = Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError> }
+/** Get the status of a search job */
+export function useDownloaderSearchStatusRetrieve<TData = Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError> }
+/** Get the status of a search job */
+export function useDownloaderSearchStatusRetrieve<TData = Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError> } {
+
+  const queryOptions = getDownloaderSearchStatusRetrieveQueryOptions(jobId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getDownloaderSearchStatusRetrieveSuspenseQueryOptions = <TData = Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError = unknown>(jobId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloaderSearchStatusRetrieveQueryKey(jobId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>> = ({ signal }) => downloaderSearchStatusRetrieve(jobId, { signal, ...requestOptions });
+
+
+
+
+
+   return  queryOptionsBuilder({ queryKey, ...queryOptions, queryFn: queryOptions?.queryFn ?? queryFn}) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError> } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } }
+}
+
+export type DownloaderSearchStatusRetrieveSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>>
+export type DownloaderSearchStatusRetrieveSuspenseQueryError = unknown
+
+
+/** Get the status of a search job */
+export function useDownloaderSearchStatusRetrieveSuspense<TData = Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError = unknown>(
+ jobId: string, options: { query:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError> }
+/** Get the status of a search job */
+export function useDownloaderSearchStatusRetrieveSuspense<TData = Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError> }
+/** Get the status of a search job */
+export function useDownloaderSearchStatusRetrieveSuspense<TData = Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+  ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError> }
+/** Get the status of a search job */
+export function useDownloaderSearchStatusRetrieveSuspense<TData = Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError = unknown>(
+ jobId: string, options?: { query?:Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError, TData>>, request?: SecondParameter<typeof orvalMutator>}
+ , queryClient?: QueryClient
+ ):  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError> } {
+
+  const queryOptions = getDownloaderSearchStatusRetrieveSuspenseQueryOptions(jobId,options)
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as  UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof downloaderSearchStatusRetrieve>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
