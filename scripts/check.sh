@@ -19,6 +19,8 @@
 #                    src/generated/api/ must match a fresh regeneration
 #   frontend-lint    npm run lint        (lncrawler-frontend/)
 #   frontend-typecheck npm run typecheck (lncrawler-frontend/)
+#   bundle-size      npm run bundle:check (vite build, then size-limit gzip
+#                    budgets; runs under --fast, SKIP without node_modules)
 #   frontend-test    npm test            (skipped by --fast)
 #   backend-test     docker exec: manage.py test --parallel 4 --keepdb
 #                    (skipped by --fast)
@@ -43,7 +45,7 @@ ONLY=""
 
 usage() {
     echo "Usage: $0 [--fast] [--only <step>]" >&2
-    echo "Steps: ruff-format ruff-check mypy ty deptry django openapi frontend-lint frontend-typecheck frontend-test backend-test ast-grep agents-md" >&2
+    echo "Steps: ruff-format ruff-check mypy ty deptry django openapi frontend-lint frontend-typecheck bundle-size frontend-test backend-test ast-grep agents-md" >&2
 }
 
 while [ $# -gt 0 ]; do
@@ -247,6 +249,7 @@ run_frontend() {
 frontend_setup
 run_frontend frontend-lint lint
 run_frontend frontend-typecheck typecheck
+run_frontend bundle-size bundle:check
 if [ "$FAST" = 1 ]; then
     skip_step frontend-test "--fast: tests skipped"
 else
