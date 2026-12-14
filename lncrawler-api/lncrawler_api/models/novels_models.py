@@ -1,10 +1,11 @@
 import uuid
+from collections.abc import Iterable
 from datetime import date
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 from django.conf import settings
 from django.contrib.postgres.indexes import GinIndex, OpClass
-from django.db import IntegrityError, models
+from django.db import IntegrityError, models, transaction
 from django.db.models import F, QuerySet
 from django.db.models.functions import Upper
 from django.utils import timezone as dj_timezone
@@ -225,6 +226,85 @@ class Author(Person):
             author = cls.objects.create(name=name)
         return author
 
+    @classmethod
+    def _find_any_many(cls, names: Iterable[str]) -> dict[str, Author | None]:
+        """``_find_any`` for many names at once, keyed by normalized key (one query each for authors and aliases)."""
+        keys = list(
+            dict.fromkeys(key for name in names if (key := normalize_author(name)))
+        )
+        if not keys:
+            return {}
+        direct: dict[str, Author] = {}
+        for author in cls.all_objects.filter(normalized__in=keys).order_by(
+            "is_blocked", "pk"
+        ):
+            direct.setdefault(author.normalized, author)
+        # Aliases only consulted for keys with no direct author, as in _find_any.
+        missing = [key for key in keys if key not in direct]
+        aliased: dict[str, Author] = {}
+        if missing:
+            for alias in (
+                AuthorAlias.objects.filter(normalized__in=missing)
+                .select_related("author")
+                .order_by("author__is_blocked", "pk")
+            ):
+                aliased.setdefault(alias.normalized, alias.author)
+        return {key: direct[key] if key in direct else aliased.get(key) for key in keys}
+
+    @classmethod
+    def find_many(cls, names: Iterable[str]) -> list[Author | None]:
+        """``find`` for each name in ``names``, in input order, in at most two queries."""
+        originals = list(names)
+        found = cls._find_any_many(originals)
+        result: list[Author | None] = []
+        for name in originals:
+            author = found.get(normalize_author(name))
+            result.append(None if author is None or author.is_blocked else author)
+        return result
+
+    @classmethod
+    def resolve_many(cls, names: Iterable[str]) -> list[Author | None]:
+        """``resolve`` for each name in ``names``, in input order.
+
+        Existing authors and aliases are read in two queries for the whole
+        batch; names with no author create one per normalized key (the first
+        spelling wins, as in a sequential ``resolve`` loop), in one bulk
+        insert. Blocked and blank names resolve to None, as in ``resolve``.
+        """
+        name_field = cast(models.CharField, cls._meta.get_field("name"))
+        cleaned: list[str | None] = []
+        for raw in names:
+            name = (raw or "").strip()[: name_field.max_length]
+            cleaned.append(name if normalize_author(name) else None)
+        found = cls._find_any_many(name for name in cleaned if name is not None)
+        resolved: dict[str, Author | None] = {}
+        missing_keys: list[str] = []
+        missing_names: dict[str, str] = {}
+        for cleaned_name in cleaned:
+            if cleaned_name is None:
+                continue
+            key = normalize_author(cleaned_name)
+            if key in resolved or key in missing_names:
+                continue
+            author = found.get(key)
+            if author is not None and author.is_blocked:
+                resolved[key] = None
+            elif author is not None:
+                resolved[key] = author
+            else:
+                missing_keys.append(key)
+                missing_names[key] = cleaned_name
+        if missing_keys:
+            created = cls.objects.bulk_create(
+                [cls(name=missing_names[key], normalized=key) for key in missing_keys]
+            )
+            for key, author in zip(missing_keys, created, strict=True):
+                resolved[key] = author
+        return [
+            resolved[normalize_author(name)] if name is not None else None
+            for name in cleaned
+        ]
+
 
 class Editor(Person):
     """Editor of a novel"""
@@ -311,6 +391,76 @@ class Tag(models.Model):
             if tag is None:
                 raise
         return tag
+
+    @classmethod
+    def _find_many(cls, names: Iterable[str]) -> dict[str, Tag | None]:
+        """``find`` for many names at once, keyed by normalized key (one query each for tags and aliases)."""
+        keys = list(dict.fromkeys(normalize_tag(name) for name in names))
+        if not keys:
+            return {}
+        direct = {
+            tag.normalized: tag for tag in cls.objects.filter(normalized__in=keys)
+        }
+        # Aliases only consulted for keys with no direct tag, as in find.
+        missing = [key for key in keys if key not in direct]
+        aliased: dict[str, Tag] = {}
+        if missing:
+            for alias in (
+                TagAlias.objects.filter(normalized__in=missing)
+                .select_related("tag")
+                .order_by("name", "pk")
+            ):
+                aliased.setdefault(alias.normalized, alias.tag)
+        return {key: direct[key] if key in direct else aliased.get(key) for key in keys}
+
+    @classmethod
+    def find_many(cls, names: Iterable[str]) -> list[Tag | None]:
+        """``find`` for each name in ``names``, in input order, in at most two queries."""
+        originals = list(names)
+        found = cls._find_many(originals)
+        return [found.get(normalize_tag(name)) for name in originals]
+
+    @classmethod
+    def resolve_many(cls, names: Iterable[str]) -> list[Tag]:
+        """``resolve`` for each name in ``names``, in input order.
+
+        Existing tags and aliases are read in two queries for the whole
+        batch; names with no tag create one per normalized key (the first
+        spelling wins, as in a sequential ``resolve`` loop), in one bulk
+        insert. A lost create race falls back to ``resolve`` per missing
+        name, as in ``resolve``.
+        """
+        name_field = cast(models.CharField, cls._meta.get_field("name"))
+        cleaned = [name.strip()[: name_field.max_length] for name in names]
+        found = cls._find_many(cleaned)
+        resolved: dict[str, Tag] = {}
+        missing_keys: list[str] = []
+        missing_names: dict[str, str] = {}
+        for name in cleaned:
+            key = normalize_tag(name)
+            if key in resolved or key in missing_names:
+                continue
+            tag = found.get(key)
+            if tag is not None:
+                resolved[key] = tag
+            else:
+                missing_keys.append(key)
+                missing_names[key] = name
+        if missing_keys:
+            created: list[Tag]
+            try:
+                with transaction.atomic():
+                    created = Tag.objects.bulk_create(
+                        [
+                            Tag(name=missing_names[key], normalized=key)
+                            for key in missing_keys
+                        ]
+                    )
+            except IntegrityError:
+                created = [Tag.resolve(missing_names[key]) for key in missing_keys]
+            for key, tag in zip(missing_keys, created, strict=True):
+                resolved[key] = tag
+        return [resolved[normalize_tag(name)] for name in cleaned]
 
 
 class TagAlias(models.Model):

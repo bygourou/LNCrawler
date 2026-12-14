@@ -482,11 +482,13 @@ ISSUE_REPORTS_DIR = os.environ.get("ISSUE_REPORTS_DIR") or os.path.join(
 TEST_RUNNER = "api_project.test_runner.LncrawlerTestRunner"
 
 # pytest-queryguard N+1 gate (test runner only; never imported in prod):
-# default thresholds, fail mode. Each ignore rule is one deliberate
+# default thresholds plus small repeats (2 runs of one statement shape in a
+# test already fail), fail mode. Each ignore rule is one deliberate
 # per-unit-of-work query shape (see its reason); the runner fails a full
 # run if a rule ever stops matching (api_project/test_runner.py).
 QUERYGUARD = {
     "mode": "fail",
+    "small_repeat_threshold": 2,
     "ignore": [
         # Each source is fingerprinted from a fresh read on purpose: a crawl may
         # write chapters between sources, and a mid-source freeze must re-read
@@ -543,6 +545,127 @@ QUERYGUARD = {
         # Substring search per unmatched entry: each title is a different
         # pattern (exact hits are batched in _exact_matches).
         'repeated-statement SELECT DISTINCT "lncrawler_api_novel"."id"* file=lncrawler_api/services/novelupdates_import_service.py function=_fuzzy_candidates',
+        # The merge form validates its source and target fields in one POST
+        # (two novel lookups), and preview-then-confirm is two requests in
+        # one test; each request still validates its own two fields.
+        'repeated-statement SELECT "lncrawler_api_novel"."id"* file=lncrawler_api/admin/novel_admin.py function=merge_view',
+        # One first-novel lookup per enabled site in a nightly sweep;
+        # batching it would read every novel row of the matched sites just
+        # to keep the lowest pk per site.
+        'repeated-statement SELECT "lncrawler_api_novelfromsource"."id"* file=lncrawler_api/management/commands/enqueue_verify_sweep.py function=novel_url_for',
+        # Sources move into the target novel one at a time (merge, split,
+        # undo): each move saves its slug before the next, so the taken set
+        # is re-read per move and sees slugs earlier moves just claimed.
+        'repeated-statement SELECT "lncrawler_api_novelfromsource"."source_slug" AS "source_slug"* file=lncrawler_api/models/sources_models.py function=unique_source_slug',
+        # Same sequential moves: a folder assigned by an earlier move is
+        # saved before the next source's destination is chosen, so the
+        # taken folders are re-read per move.
+        'repeated-statement SELECT "lncrawler_api_novelfromsource"."source_folder" AS "source_folder"* file=lncrawler_api/models/sources_models.py function=_taken_folder_names',
+        # Checked per source under its folder lock in a sequential
+        # deletion: sources deleted earlier in the same operation change
+        # whether this folder is still shared.
+        'repeated-statement SELECT %s AS "a" FROM "lncrawler_api_novelfromsource" WHERE ("lncrawler_api_novelfromsource"."novel_id" = %s AND "lncrawler_api_novelfromsource"."source_folder" = %s* file=lncrawler_api/models/sources_models.py function=delete',
+        # Django's deletion collector gathers this source's chapters on
+        # each one-by-one source delete: each delete quarantines that
+        # source's folder under its own lock, so sources cannot be
+        # collected together.
+        'repeated-statement SELECT "lncrawler_api_chapter"."id" FROM "lncrawler_api_chapter" WHERE "lncrawler_api_chapter"."novel_from_source_id" IN* file=lncrawler_api/models/sources_models.py function=delete',
+        # Same per-source collector pass: comments on this source's
+        # chapters are gathered by its own delete, one source at a time.
+        'repeated-statement SELECT "lncrawler_api_comment"."id" FROM "lncrawler_api_comment" WHERE "lncrawler_api_comment"."chapter_id" IN* file=lncrawler_api/models/sources_models.py function=delete',
+        # Checked per source before its read and again under the shared
+        # source lock: a crawl can register during another source's long
+        # read, so the answer must be fresh per source, never a snapshot.
+        'repeated-statement SELECT %s AS "a" FROM "lncrawler_api_job" WHERE ("lncrawler_api_job"."novel_id" = %s* file=lncrawler_api/services/background_runner.py function=_has_active_job',
+        # One locked re-read per source in its write transaction:
+        # fingerprinted_at is the per-source cursor, so sources settle one
+        # transaction at a time after their long reads.
+        'repeated-statement SELECT "lncrawler_api_novelfromsource"."id", "lncrawler_api_novelfromsource"."novel_id"* file=lncrawler_api/services/background_runner.py function=_write_results',
+        # One batched read per source inside that write transaction: the
+        # fingerprints this source's chapters already have, so only the
+        # missing ones are created.
+        'repeated-statement SELECT "lncrawler_api_chapterfingerprint"."chapter_id" AS "chapter_id" FROM "lncrawler_api_chapterfingerprint" WHERE "lncrawler_api_chapterfingerprint"."chapter_id" IN* file=lncrawler_api/services/background_runner.py function=_write_results',
+        # Same write transaction: the word counts still missing on this
+        # source's chapters (an import that landed meanwhile wins).
+        'repeated-statement SELECT "lncrawler_api_chapter"."id" AS "pk", "lncrawler_api_chapter"."word_count" AS "word_count"* file=lncrawler_api/services/background_runner.py function=_write_results',
+        # One fingerprint-set read per source at fingerprint time: a crawl
+        # may write chapters between sources, and this source's candidates
+        # must be judged on a fresh read (as its chapters load above).
+        'repeated-statement SELECT "lncrawler_api_chapterfingerprint"."chapter_id" AS "chapter_id" FROM "lncrawler_api_chapterfingerprint" INNER JOIN* file=lncrawler_api/services/background_runner.py function=_fingerprint_source',
+        # Each source is fetched fresh at its turn, after the previous
+        # source's long read and pause: the pass walks a snapshot of pks,
+        # and a row deleted or renamed meanwhile must be skipped or seen
+        # as it now is.
+        'repeated-statement SELECT "lncrawler_api_novelfromsource"."id", "lncrawler_api_novelfromsource"."novel_id"* file=lncrawler_api/services/background_runner.py function=run_background_runner',
+        # The SKIP LOCKED lock read runs once per batch, each batch its
+        # own transaction: a source that cannot be locked is left out of
+        # its batch, so rows cannot be locked for the whole pass at once.
+        "repeated-statement SELECT id FROM lncrawler_api_novelfromsource WHERE id = ANY* file=lncrawler_api/services/chapter_stats.py function=refresh_chapter_stats",
+        # The active-crawl check runs inside every move under that move's
+        # novel locks (one IN query for the novels it holds): a crawl can
+        # register between two sequential moves, so it is re-checked fresh.
+        'repeated-statement SELECT %s AS "a" FROM "lncrawler_api_job" WHERE ("lncrawler_api_job"."novel_id" IN* file=lncrawler_api/services/folder_guard.py function=locked_move',
+        # Read fresh inside locked_move with the job check above: these
+        # novels' source URLs are the lease-target match set for this
+        # move, and sources can be added between sequential moves.
+        'repeated-statement SELECT "lncrawler_api_novelfromsource"."source_url" AS "source_url"* file=lncrawler_api/services/folder_guard.py function=_leased_crawl_targets',
+        # One upsert per provider failure, in chain order: the cooldown
+        # must land before the next provider is tried (a later chain entry
+        # can carry the same name), so failures cannot be batched ahead
+        # of the attempts that cause them.
+        'repeated-statement SELECT "lncrawler_api_llmprovidercooldown"."id"* file=lncrawler_api/services/llm_service.py function=start_cooldown',
+        # Every candidate is released in its own transaction under its
+        # claim token (as _claimed settles): a lost claim rolls back only
+        # that candidate, including when a whole batch fails together.
+        'repeated-statement SELECT "lncrawler_api_candidate"."id"* file=lncrawler_api/services/llm_tasks.py function=_release',
+        # Tag sets fold sequentially in one apply: this alias upsert must
+        # see aliases earlier folds just moved or created (the prefetched
+        # caches are invalidated for exactly this), so it cannot batch.
+        'repeated-statement SELECT "lncrawler_api_tagalias"."id"* file=lncrawler_api/services/merge_service.py function=fold_tag',
+        # Read under the folder lock in _locked_change, per novel: the
+        # canonical choice must be made from the sources as they are now,
+        # not the plan-time snapshot loaded before locking.
+        'repeated-statement SELECT "lncrawler_api_novelfromsource"."id", "lncrawler_api_novelfromsource"."novel_id"* file=lncrawler_api/services/novel_naming.py function=_fresh_choice',
+        # Same fresh-under-lock read: the stored canonical source id as
+        # it is now, paired with the sources above.
+        'repeated-statement SELECT "lncrawler_api_novel"."canonical_source_id" AS "canonical_source_id"* file=lncrawler_api/services/novel_naming.py function=_fresh_choice',
+        # Checked under the folder lock per move: another novel's alias
+        # for the old slug must be seen as it stands at move time, after
+        # any earlier move in the same sync wrote its aliases.
+        'repeated-statement SELECT %s AS "a" FROM "lncrawler_api_novelalias" WHERE ("lncrawler_api_novelalias"."slug" = %s* file=lncrawler_api/services/novel_naming.py function=_check_alias_free',
+        # One alias upsert per folder move, in sync order: it records
+        # this move's old slug (never repointing another novel's alias),
+        # so moves keep their sequential alias writes.
+        'repeated-statement SELECT "lncrawler_api_novelalias"."id", "lncrawler_api_novelalias"."slug"* file=lncrawler_api/services/novel_naming.py function=_write_move',
+        # The novel row is re-read under locked_move per planned move: a
+        # rename or merge since the plan made the caller's copy stale,
+        # and a changed folder skips the move instead of applying it.
+        'repeated-statement SELECT "lncrawler_api_novel"."id", "lncrawler_api_novel"."slug"* file=lncrawler_api/services/novel_naming.py function=_locked_change',
+        # Re-read inside the locked apply per decision: an import merge
+        # may have re-parented the source since the scan, and earlier
+        # decisions in this run moved or deleted sources.
+        'repeated-statement SELECT "lncrawler_api_novelfromsource"."novel_id" AS "novel_id"* file=lncrawler_api/services/prune/purge_apply.py function=_check_sources_on_locked_novel',
+        # Same locked re-assertion: only this run's pending-delete
+        # siblings may still sit beside the source; earlier decisions
+        # changed who sits on the novel.
+        'repeated-statement SELECT %s AS "a" FROM "lncrawler_api_novelfromsource" WHERE ("lncrawler_api_novelfromsource"."novel_id" = %s AND NOT* file=lncrawler_api/services/prune/purge_apply.py function=_check_sources_on_locked_novel',
+        # The named receiver is re-read per decision at apply time: an
+        # earlier decision in this run may have deleted or moved it, and
+        # the scan-time decision file is stale by then.
+        'repeated-statement SELECT "lncrawler_api_novelfromsource"."id", "lncrawler_api_novelfromsource"."novel_id"* file=lncrawler_api/services/prune/purge_apply.py function=_apply_target',
+        # Each decision re-reads its source (with novel and external
+        # source) before applying: an earlier decision may have deleted
+        # it, and decisions settle one locked novel at a time, in order.
+        'repeated-statement SELECT "lncrawler_api_novelfromsource"."id", "lncrawler_api_novelfromsource"."novel_id"* file=lncrawler_api/services/prune/purge_apply.py function=_apply_decision',
+        # Counted inside the lock, immediately before this source's
+        # cascade delete, per decision: votes cast or removed while
+        # earlier decisions applied are the ones reported lost, so the
+        # count cannot be taken up front for the whole run.
+        'repeated-statement SELECT COUNT(*) AS "__count" FROM "lncrawler_api_sourcevote" WHERE "lncrawler_api_sourcevote"."source_id" = %s* file=lncrawler_api/services/prune/purge_apply.py function=prepare',
+        # Level-by-level thread walk: each level's parent ids are known
+        # only from the level above, so there is one batched query per
+        # depth level (never per root), stopping at the first empty level.
+        'repeated-statement SELECT "lncrawler_api_comment"."id", "lncrawler_api_comment"."novel_id"* file=lncrawler_api/views/comments_views.py function=_load_replies',
     ],
 }
 

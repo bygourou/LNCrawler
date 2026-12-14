@@ -466,11 +466,12 @@ def _canonical_tag_names(names: Iterable[str]) -> list[str]:
     Old URLs can carry a merged-away or case/plural variant; the alias or key
     lookup finds the surviving tag. Unknown names are kept as typed.
     """
-    canonical = []
-    for name in names:
-        tag = Tag.find(name) if name.strip() else None
-        canonical.append(tag.name if tag is not None else name)
-    return canonical
+    originals = list(names)
+    tags = Tag.find_many(originals)
+    return [
+        tag.name if tag is not None and name.strip() else name
+        for name, tag in zip(originals, tags, strict=True)
+    ]
 
 
 def _author_ids(names: Iterable[str]) -> set[int]:
@@ -562,9 +563,9 @@ def filter_genres[ModelQS: QuerySet[Any, Any]](
     """
     if not genres:
         return queryset
-    for value in genres:
-        tag = Tag.find(value) if value and value.strip() else None
-        if tag is None:
+    values = list(genres)
+    for value, tag in zip(values, Tag.find_many(values), strict=True):
+        if not value.strip() or tag is None:
             return queryset.none()
         queryset = queryset.filter(**{f"{path}sources__tags__pk": tag.pk})
     return queryset.distinct()

@@ -99,7 +99,12 @@ class Command(BaseCommand):
             runs = script_runs_with_kind(author.name)
             if len(runs) < 2:
                 continue
-            found = [(kind, Author.find(run)) for kind, run in runs]
+            found = [
+                (kind, match)
+                for (kind, _run), match in zip(
+                    runs, Author.find_many(run for _kind, run in runs), strict=True
+                )
+            ]
             # An unresolved Latin run skips the name; an unresolved CJK run is ignored.
             if any(match is None for kind, match in found if kind == "latin"):
                 continue

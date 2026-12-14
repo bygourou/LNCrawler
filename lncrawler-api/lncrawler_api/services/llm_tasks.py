@@ -667,6 +667,33 @@ def _pair_authors(candidate: Candidate) -> list[Author]:
     )
 
 
+def _pair_authors_batch(batch: list[Candidate]) -> list[list[Author]]:
+    """Every candidate pair's authors in batch order, in one query for the batch.
+
+    Same rows as calling ``_pair_authors`` per candidate (pk order, aliases
+    prefetched in name order, novels counted): every live author named by
+    the batch is read once, then grouped back per candidate. An author in
+    several pairs is the same instance in each list; prepare only reads
+    them (the prompt payload), and ``apply_change`` still loads its own
+    pair fresh through ``_pair_authors``.
+    """
+    by_pk = {
+        author.pk: author
+        for author in Author.objects.filter(
+            pk__in={pk for candidate in batch for pk in candidate.target_ids}
+        )
+        .order_by("pk")
+        .annotate(_novels_count=Count("novels", distinct=True))
+        .prefetch_related(
+            Prefetch("aliases", queryset=AuthorAlias.objects.order_by("name"))
+        )
+    }
+    return [
+        [by_pk[pk] for pk in sorted(set(candidate.target_ids) & by_pk.keys())]
+        for candidate in batch
+    ]
+
+
 @register
 class TagR18Task(LLMTask):
     """Flag tags whose name itself implies sexually explicit content as adult (R18)."""
@@ -721,9 +748,15 @@ class TagR18Task(LLMTask):
     )
 
     def prepare(self, batch: list[Candidate]) -> tuple[list[Candidate], None]:
+        live = set(
+            Tag.objects.filter(
+                pk__in={candidate.target_ids[0] for candidate in batch},
+                is_adult=False,
+            ).values_list("pk", flat=True)
+        )
         kept: list[Candidate] = []
         for candidate in batch:
-            if Tag.objects.filter(pk=candidate.target_ids[0], is_adult=False).exists():
+            if candidate.target_ids[0] in live:
                 kept.append(candidate)
             else:
                 _drop(candidate, "tag gone or already R18")
@@ -930,7 +963,7 @@ class NovelMergeTask(LLMTask):
 def _author_payload(candidate: Candidate, authors: list[Author]) -> dict[str, Any]:
     """Names only, plus known aliases: the shared novel and the finder signals prove nothing."""
     entry = {"id": candidate.pk, "names": [author.name for author in authors]}
-    # ``_pair_authors`` prefetched the aliases in name order: ``.all()`` reads the cache.
+    # The pair loaders prefetched the aliases in name order: ``.all()`` reads the cache.
     aliases = [
         [alias.name for alias in author.aliases.all()]  # ty: ignore[missing-attribute]  # reverse FK relation (django-stubs knows it; ty has no Django plugin)
         for author in authors
@@ -1045,8 +1078,7 @@ class AuthorMergeTask(LLMTask):
     ) -> tuple[list[Candidate], list[list[Author]]]:
         kept: list[Candidate] = []
         pairs: list[list[Author]] = []
-        for candidate in batch:
-            authors = _pair_authors(candidate)
+        for candidate, authors in zip(batch, _pair_authors_batch(batch), strict=True):
             if len(authors) == 2:
                 kept.append(candidate)
                 pairs.append(authors)

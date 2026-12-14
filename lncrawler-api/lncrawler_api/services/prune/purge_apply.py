@@ -155,28 +155,34 @@ def _chapters(source: NovelFromSource) -> list[_Chapter]:
     ]
 
 
-def _fingerprinted(chapters: list[_Chapter]) -> list[tuple[int, int, int]]:
-    """``[(chapter pk, unsigned fingerprint, norm_length)]`` for the chapters that have one.
+def _fingerprints_by_pk(pks: list[int]) -> dict[int, tuple[int, int]]:
+    """The fingerprints of ``pks`` in one query: ``{chapter pk: (unsigned fingerprint, norm_length)}``.
 
     Same rule as the evaluator: only chapters with content count, and a chapter without
     a fingerprint simply never matches.
     """
     from lncrawl.core.fingerprint import from_signed
 
-    pks = [chapter.pk for chapter in chapters]
     if not pks:
-        return []
-    values = {
-        chapter_pk: (
-            from_signed(value),
-            length,
-        )
+        return {}
+    return {
+        chapter_pk: (from_signed(value), length)
         for chapter_pk, value, length in ChapterFingerprint.objects.filter(
             chapter_id__in=pks,
             chapter__has_content=True,
         ).values_list("chapter_id", "fingerprint", "norm_length")
     }
-    return [(pk, *values[pk]) for pk in pks if pk in values]
+
+
+def _fingerprinted(
+    chapters: list[_Chapter], values: dict[int, tuple[int, int]]
+) -> list[tuple[int, int, int]]:
+    """``[(chapter pk, unsigned fingerprint, norm_length)]`` for the chapters that have one, from ``values``."""
+    return [
+        (chapter.pk, *values[chapter.pk])
+        for chapter in chapters
+        if chapter.pk in values
+    ]
 
 
 def _by_number(chapters: list[_Chapter]) -> dict[tuple[Any, Any], list[int]]:
@@ -237,8 +243,14 @@ def chapter_mapping(
     y_chapters = _chapters(target)
     step_one: dict[int, int] = {}
     if fingerprints:
+        values = _fingerprints_by_pk(
+            list(dict.fromkeys(chapter.pk for chapter in (*x_chapters, *y_chapters)))
+        )
         step_one = dict(
-            purge_v2.match_pairs(_fingerprinted(x_chapters), _fingerprinted(y_chapters))
+            purge_v2.match_pairs(
+                _fingerprinted(x_chapters, values),
+                _fingerprinted(y_chapters, values),
+            )
         )
     offset, agreeing = _offset(step_one, x_chapters, y_chapters)
     by_number = _by_number(y_chapters)
