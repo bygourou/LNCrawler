@@ -4,8 +4,9 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from django.contrib.auth import get_user_model
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import path
+from ninja import Schema
 from rest_framework.decorators import api_view
 from rest_framework.exceptions import NotFound
 from rest_framework.exceptions import ValidationError as DRFValidationError
@@ -21,12 +22,16 @@ from rest_framework.test import APIRequestFactory
 
 from api_project.exception_handler import api_exception_handler
 from lncrawler_api.pagination import (
+    PageData,
     PageNumberPagination,
     page_of,
+    page_schema,
     page_serializer,
     page_size_of,
     paginate,
+    paginate_items,
 )
+from lncrawler_api.schemas.chat import ChatMessage, ChatMessagePage
 
 factory = APIRequestFactory()
 
@@ -35,6 +40,16 @@ ITEMS: list[dict[str, str]] = [{"username": f"user{i:02d}"} for i in range(1, 26
 
 class UsernameSerializer(Serializer[Any]):
     username = CharField()
+
+
+class Widget(Schema):
+    username: str
+
+
+class WidgetExtras(Schema):
+    hidden: int
+    # Collides with the envelope: the envelope definition must win.
+    count: str = "envelope wins"
 
 
 class NumberSerializer(Serializer[Any]):
@@ -362,3 +377,320 @@ class CountOverrideTests(TestCase):
         request = factory.get("/items/")
         with self.assertRaises(ValueError):
             paginate(request, ITEMS, UsernameSerializer, count=-1)
+
+
+class PageNumberPaginationDirectTests(SimpleTestCase):
+    """The DRF class used directly, as DRF views/subclasses drive it."""
+
+    def _drf_request(self, path: str) -> Request:
+        return Request(factory.get(path))
+
+    def test_paginate_queryset_and_get_paginated_response(self) -> None:
+        pagination = PageNumberPagination()
+        pagination.page_size = 2
+        pagination.max_page_size = 100
+        items = pagination.paginate_queryset(
+            ITEMS, self._drf_request("/items/?page=2&page_size=2")
+        )
+        self.assertEqual(items, [{"username": "user03"}, {"username": "user04"}])
+        response = pagination.get_paginated_response(items)
+        self.assertEqual(response.status_code, 200)
+        data: dict[str, Any] = response.data
+        self.assertEqual(
+            set(data), {"count", "next", "previous", "total_pages", "results"}
+        )
+        self.assertEqual(data["count"], 25)
+        self.assertEqual(data["total_pages"], 13)
+        self.assertEqual(data["results"], items)
+        self.assertIn("page=3", data["next"])
+        self.assertNotIn("page=", data["previous"])  # page-1 link drops it
+
+    def test_subclass_get_page_number_and_size_are_honoured(self) -> None:
+        class FixedPagePagination(PageNumberPagination):
+            def get_page_number(self, request: Request, paginator: Any) -> int:
+                return 3
+
+            def get_page_size(self, request: Request) -> int:
+                return 1
+
+        pagination = FixedPagePagination()
+        items = pagination.paginate_queryset(
+            ITEMS, self._drf_request("/items/?page=1&page_size=2")
+        )
+        self.assertEqual(items, [{"username": "user03"}])
+
+    def test_old_error_key_and_past_end(self) -> None:
+        pagination = PageNumberPagination()
+        pagination.page_override = 0
+        with self.assertRaises(DRFValidationError) as raised:
+            pagination.paginate_queryset(ITEMS, self._drf_request("/items/"))
+        response = api_exception_handler(raised.exception, {})
+        self.assertIsNotNone(response)
+        assert response is not None
+        self.assertEqual(response.data["errors"], {"page": ["Must be at least 1."]})
+
+        pagination = PageNumberPagination()
+        with self.assertRaises(DRFValidationError) as raised:
+            pagination.paginate_queryset(ITEMS, self._drf_request("/items/?page=abc"))
+        response = api_exception_handler(raised.exception, {})
+        self.assertIsNotNone(response)
+        assert response is not None
+        self.assertEqual(
+            response.data["errors"], {"page": ["Must be a positive integer."]}
+        )
+
+        with self.assertRaises(NotFound):
+            PageNumberPagination().paginate_queryset(
+                ITEMS, self._drf_request("/items/?page=99&page_size=2")
+            )
+
+
+class PaginateItemsTests(SimpleTestCase):
+    """The framework-free core behind both paginators (Ninja routers)."""
+
+    def test_envelope_fields_and_slicing(self) -> None:
+        page = paginate_items(
+            factory.get("/items/?q=abc&status=open&page=2&page_size=2"),
+            ITEMS,
+            page_size=2,
+            max_page_size=100,
+        )
+        self.assertEqual(page.items, [{"username": "user03"}, {"username": "user04"}])
+        self.assertEqual(page.count, 25)
+        self.assertEqual(page.total_pages, 13)
+        assert page.next is not None and page.previous is not None
+        next_params = parse_qs(urlparse(page.next).query)
+        self.assertEqual(next_params["page"], ["3"])
+        self.assertEqual(next_params["q"], ["abc"])
+        self.assertEqual(next_params["status"], ["open"])
+        previous_params = parse_qs(urlparse(page.previous).query)
+        self.assertNotIn("page", previous_params)  # page-1 links drop it
+        self.assertTrue(page.next.startswith("http://testserver/items/?"))
+
+    def test_envelope_has_no_extras_and_rejects_them_loudly(self) -> None:
+        page = paginate_items(
+            factory.get("/items/?page_size=1"), ITEMS, page_size=1, count=999
+        )
+        envelope = page.envelope([{"username": "user01"}])
+        self.assertEqual(
+            set(envelope),
+            {"count", "next", "previous", "total_pages", "results"},
+        )
+        self.assertEqual(envelope["count"], 999)
+        self.assertEqual(envelope["total_pages"], 999)
+        # Extras must be declared on the response schema (to_page);
+        # the dict helper refuses them instead of silently losing
+        # them to pydantic's undeclared-key dropping downstream.
+        envelope_fn: Any = (
+            page.envelope
+        )  # Any: calling with the removed kwarg on purpose
+        with self.assertRaises(TypeError):
+            envelope_fn([{"username": "user01"}], extra={"hidden": 7})
+
+    def test_to_page_emits_declared_extras_and_rejects_undeclared(self) -> None:
+        page = paginate_items(
+            factory.get("/items/?page_size=1"), ITEMS, page_size=1, count=999
+        )
+        with_extra = page_schema(Widget, extras=WidgetExtras)
+        built: Any = page.to_page(
+            with_extra, results=[{"username": "user01"}], extras={"hidden": 7}
+        )
+        dumped = built.model_dump()
+        self.assertEqual(dumped["hidden"], 7)
+        self.assertEqual(dumped["count"], 999)
+        self.assertEqual(dumped["total_pages"], 999)
+        self.assertEqual(dumped["results"][0]["username"], "user01")
+        self.assertIn("hidden", with_extra.model_json_schema()["properties"])
+
+        plain = page_schema(Widget)
+        with self.assertRaisesRegex(ValueError, "Undeclared page extras"):
+            page.to_page(plain, results=[], extras={"hidden": 7})
+        with self.assertRaisesRegex(ValueError, "collide with envelope"):
+            page.to_page(with_extra, results=[], extras={"count": 1})
+
+    def test_plain_django_request_and_defaults(self) -> None:
+        request = RequestFactory().get("/items/")
+        page = paginate_items(request, ITEMS)
+        self.assertEqual(len(page.items), 20)
+        self.assertEqual(page.count, 25)
+        self.assertEqual(page.total_pages, 2)
+        assert page.next is not None
+        self.assertIn("page=2", page.next)
+        self.assertIsNone(page.previous)
+
+    def test_empty_and_unpaginated(self) -> None:
+        empty: PageData[Any] = paginate_items(factory.get("/items/"), [])
+        self.assertEqual(
+            (empty.count, empty.total_pages, empty.items, empty.next),
+            (0, 1, [], None),
+        )
+        whole = paginate_items(
+            factory.get("/items/?page=1&page_size=2"),
+            ITEMS,
+            page_size=2,
+            unpaginated=True,
+        )
+        self.assertEqual(len(whole.items), 25)
+        self.assertEqual(whole.total_pages, 1)
+        self.assertIsNone(whole.next)
+        with self.assertRaises(NotFound):
+            paginate_items(factory.get("/items/?page=2"), ITEMS, unpaginated=True)
+
+    def test_strict_validation_texts_match_drf_paginator(self) -> None:
+        cases = [
+            ("page=abc", "page", "Must be a positive integer."),
+            ("page=0", "page", "Must be a positive integer."),
+            ("page=1_0", "page", "Must be a positive integer."),
+            ("page=1.5", "page", "Must be a positive integer."),
+            ("page_size=0", "page_size", "Must be a positive integer."),
+            ("page_size=101", "page_size", "Must be at most 100."),
+        ]
+        for query, field, message in cases:
+            with self.subTest(query=query):
+                with self.assertRaises(DRFValidationError) as raised:
+                    paginate_items(factory.get(f"/items/?{query}"), ITEMS)
+                response = api_exception_handler(raised.exception, {})
+                self.assertIsNotNone(response)
+                assert response is not None
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.data["code"], "invalid")
+                self.assertEqual(response.data["errors"], {field: [message]})
+                self.assertEqual(response.data["detail"], message)
+
+    def test_past_last_page_is_not_found(self) -> None:
+        with self.assertRaises(NotFound) as raised:
+            paginate_items(factory.get("/items/?page=99&page_size=2"), ITEMS)
+        self.assertEqual(str(raised.exception.detail), "Invalid page.")
+
+    def test_page_override_and_bad_arguments(self) -> None:
+        page = paginate_items(
+            factory.get("/items/?page=1&page_size=2"), ITEMS, page_size=2, page=3
+        )
+        self.assertEqual(page.items[0], {"username": "user05"})
+        with self.assertRaises(DRFValidationError):
+            paginate_items(factory.get("/items/"), ITEMS, page=0)
+        with self.assertRaises(ValueError):
+            paginate_items(factory.get("/items/"), ITEMS, count=-1)
+        with self.assertRaises(ValueError):
+            paginate_items(factory.get("/items/"), ITEMS, page_size=0)
+
+
+class PaginateItemsCountTests(TestCase):
+    def test_count_override_skips_count_query(self) -> None:
+        user_model = get_user_model()
+        for index in range(3):
+            user_model.objects.create_user(  # ty: ignore[missing-attribute] -- AUTH_USER_MODEL manager has create_user; ty resolves the user model as AbstractBaseUser
+                username=f"itemuser{index}", email=f"itemuser{index}@example.com"
+            )
+        queryset = user_model.objects.order_by("username")
+        with self.assertNumQueries(1):
+            page = paginate_items(
+                factory.get("/users/?page_size=2"),
+                queryset,
+                page_size=2,
+                count=3,
+            )
+        self.assertEqual(page.count, 3)
+        self.assertEqual(page.total_pages, 2)
+        self.assertEqual(len(page.items), 2)
+
+
+class PageSchemaTests(SimpleTestCase):
+    def test_plain_page_schema_name_shape_and_caching(self) -> None:
+        plain = page_schema(Widget)
+        self.assertIs(plain, page_schema(Widget))
+        self.assertEqual(plain.__name__, "WidgetPage")
+        schema = plain.model_json_schema()
+        self.assertEqual(schema.get("description"), (plain.__doc__ or "").strip())
+        self.assertEqual(
+            set(schema["properties"]),
+            {"count", "next", "previous", "total_pages", "results"},
+        )
+        self.assertEqual(
+            set(schema["required"]),
+            {"count", "next", "previous", "total_pages", "results"},
+        )
+        self.assertEqual(schema["properties"]["count"]["type"], "integer")
+        self.assertEqual(schema["properties"]["next"]["format"], "uri")
+        self.assertEqual(
+            schema["properties"]["results"]["items"],
+            {"$ref": "#/$defs/Widget"},
+        )
+        instance = plain(
+            count=1,
+            next=None,
+            previous=None,
+            total_pages=1,
+            results=[{"username": "user01"}],
+        )
+        self.assertEqual(instance.results[0].username, "user01")
+
+    def test_extra_fields_first_and_envelope_wins_collisions(self) -> None:
+        with_extra = page_schema(Widget, WidgetExtras)
+        self.assertIsNot(with_extra, page_schema(Widget))
+        self.assertEqual(with_extra.__name__, "WidgetWidgetExtrasPage")
+        self.assertEqual(
+            list(with_extra.model_fields),
+            ["hidden", "count", "next", "previous", "total_pages", "results"],
+        )
+        # The colliding extra "count: str" lost to the envelope's int.
+        self.assertEqual(with_extra.model_fields["count"].annotation, int)
+        with_extra_any: Any = with_extra
+        instance = with_extra_any(
+            hidden=7,
+            count=1,
+            next=None,
+            previous=None,
+            total_pages=1,
+            results=[],
+        )
+        self.assertEqual(instance.hidden, 7)
+
+    def test_extras_as_fields_mapping(self) -> None:
+        mapped = page_schema(
+            Widget,
+            extras={"hidden": (int, ...), "label": (str, "x"), "needed": int},
+            name="WidgetFieldExtrasPage",
+        )
+        self.assertEqual(mapped.__name__, "WidgetFieldExtrasPage")
+        self.assertEqual(
+            list(mapped.model_fields),
+            [
+                "hidden",
+                "label",
+                "needed",
+                "count",
+                "next",
+                "previous",
+                "total_pages",
+                "results",
+            ],
+        )
+        page = paginate_items(factory.get("/items/?page_size=1"), ITEMS, page_size=1)
+        built: Any = page.to_page(mapped, results=[], extras={"hidden": 3, "needed": 4})
+        dumped = built.model_dump()
+        self.assertEqual(
+            (dumped["hidden"], dumped["label"], dumped["needed"]), (3, "x", 4)
+        )
+        # Bare annotations are required fields on the schema.
+        self.assertIn("needed", mapped.model_json_schema()["required"])
+
+    def test_explicit_name_and_chat_message_page(self) -> None:
+        named = page_schema(Widget, name="CustomPage")
+        self.assertEqual(named.__name__, "CustomPage")
+        # The pilot consumer: spectacular's exact component for chat.
+        self.assertEqual(ChatMessagePage.__name__, "ChatMessagePage")
+        self.assertIs(ChatMessagePage, page_schema(ChatMessage))
+        schema = ChatMessagePage.model_json_schema()
+        self.assertIn("ChatMessage", schema["$defs"])
+        # spectacular froze user as allOf+readOnly (no nullable) while
+        # parent is nullable -- both shapes are pinned here.
+        chat = schema["$defs"]["ChatMessage"]
+        user_prop = chat["properties"]["user"]
+        self.assertEqual(list(user_prop), ["allOf", "readOnly"])
+        self.assertEqual(user_prop["allOf"], [{"$ref": "#/$defs/UserCompact"}])
+        self.assertIn("anyOf", chat["properties"]["parent"])
+        self.assertEqual(
+            set(chat["required"]),
+            {"author_name", "created_at", "edited", "id", "message", "parent", "user"},
+        )

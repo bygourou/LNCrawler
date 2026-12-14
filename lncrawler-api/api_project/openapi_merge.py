@@ -25,13 +25,21 @@ converted Ninja shape differs from the spectacular one all abort the merge.
 Security schemes are the one exception: spectacular's definitions win (they
 carry e.g. the ``Token``-prefix description) and Ninja's class-named schemes
 are renamed to match via ``SECURITY_SCHEME_RENAMES`` -- Ninja 1.8 hardcodes
-the scheme name to the auth class name and offers no setting.
+the scheme name to the auth class name and offers no setting. The composite
+``OptionalAuth`` scheme (token or session, anonymous allowed) is expanded
+per operation to spectacular's AllowAny shape -- ``tokenAuth``, then
+``cookieAuth``, then anonymous ``{}`` -- and contributes no scheme of its
+own, so no new security scheme ever appears in the merged document.
 """
 
 import copy
 from typing import Any
 
 SECURITY_SCHEME_RENAMES = {"DrfTokenAuth": "tokenAuth", "DrfSessionAuth": "cookieAuth"}
+
+# Ninja's OptionalAuth (api_project.ninja_api) is one composite scheme;
+# spectacular renders the same AllowAny operations as three requirements.
+_OPTIONAL_AUTH_SCHEME = "OptionalAuth"
 
 
 class MergeCollisionError(ValueError):
@@ -171,7 +179,7 @@ def _strip_titles(node: Any) -> Any:
 # key order follows pydantic's, so re-order them spectacular-style), and
 # new components slot in alphabetically -- spectacular enumerates
 # components sorted by name.
-_PARAMETER_KEY_ORDER = ["in", "name", "description", "schema", "required"]
+_PARAMETER_KEY_ORDER = ["in", "name", "schema", "description", "required"]
 _SCHEMA_KEY_ORDER = [
     "type",
     "format",
@@ -210,6 +218,18 @@ _COMPONENT_KEY_ORDER = [
 ]
 
 
+def _order_property(prop: Any) -> Any:
+    if not isinstance(prop, dict):
+        return prop
+    prop = _order_schema_dicts(prop)
+    if "allOf" in prop:
+        # Spectacular's nullable-reference shape puts its wrapper first:
+        # allOf, then readOnly, then nullable -- unlike scalar schemas,
+        # where nullable precedes readOnly in _SCHEMA_KEY_ORDER.
+        return _ordered(prop, ["allOf", "readOnly", "nullable"])
+    return _ordered(prop, _SCHEMA_KEY_ORDER)
+
+
 def _order_schema_dicts(node: Any) -> Any:
     """Re-order property/parameter schema dicts to spectacular's key order."""
     if isinstance(node, list):
@@ -219,23 +239,46 @@ def _order_schema_dicts(node: Any) -> Any:
         if isinstance(props, dict):
             node = dict(node)
             node["properties"] = {
-                name: _ordered(_order_schema_dicts(prop), _SCHEMA_KEY_ORDER)
-                if isinstance(prop, dict)
-                else prop
-                for name, prop in props.items()
+                name: _order_property(prop) for name, prop in props.items()
             }
         items = node.get("items")
         if isinstance(items, dict):
             node = dict(node)
-            node["items"] = _ordered(_order_schema_dicts(items), _SCHEMA_KEY_ORDER)
+            node["items"] = _order_property(items)
         return node
+    return node
+
+
+def _sort_required(node: Any) -> Any:
+    """Spectacular lists required fields alphabetically; pydantic in field order."""
+    if isinstance(node, list):
+        return [_sort_required(item) for item in node]
+    if isinstance(node, dict):
+        return {
+            key: (
+                sorted(value)
+                if key == "required" and isinstance(value, list)
+                else _sort_required(value)
+            )
+            for key, value in node.items()
+        }
     return node
 
 
 def _normalize_component(schema: Any) -> Any:
     if not isinstance(schema, dict):
         return schema
-    return _ordered(_order_schema_dicts(schema), _COMPONENT_KEY_ORDER)
+    return _sort_required(_ordered(_order_schema_dicts(schema), _COMPONENT_KEY_ORDER))
+
+
+def _path_sort_key(path: str) -> str:
+    """Spectacular enumerates paths by their Django converter pattern.
+
+    ``<uuid:message_id>`` sorts before a literal sibling segment such
+    as ``add`` (``<`` < letters), while the templated ``{message_id}``
+    would sort after it -- so compare paths in converter form.
+    """
+    return path.replace("{", "<").replace("}", ">")
 
 
 _OPERATION_KEY_ORDER = [
@@ -270,6 +313,14 @@ def _normalize_operation(operation: dict[str, Any]) -> dict[str, Any]:
         normalized_parameters = []
         for parameter in parameters:
             if isinstance(parameter, dict):
+                # Spectacular omits required=False (its query parameters
+                # are all optional); Ninja spells it out. Drop it so the
+                # merged document keeps spectacular's shape byte-for-byte.
+                parameter = {
+                    key: value
+                    for key, value in parameter.items()
+                    if not (key == "required" and value is False)
+                }
                 parameter = _ordered(parameter, _PARAMETER_KEY_ORDER)
                 schema = parameter.get("schema")
                 if isinstance(schema, dict):
@@ -299,14 +350,20 @@ def _normalize_operation(operation: dict[str, Any]) -> dict[str, Any]:
                     media_type["schema"] = _ordered(schema, ["type", "items"])
     security = operation.get("security")
     if isinstance(security, list):
-        operation["security"] = [
-            {
-                SECURITY_SCHEME_RENAMES.get(name, name): scopes
-                for name, scopes in requirement.items()
-            }
-            for requirement in security
-            if isinstance(requirement, dict)
-        ]
+        normalized_security: list[dict[str, Any]] = []
+        for requirement in security:
+            if not isinstance(requirement, dict):
+                continue
+            for name, scopes in requirement.items():
+                if name == _OPTIONAL_AUTH_SCHEME:
+                    # spectacular's AllowAny shape, in its order.
+                    normalized_security.append({"tokenAuth": []})
+                    normalized_security.append({"cookieAuth": []})
+                    normalized_security.append({})
+                else:
+                    scheme_name: str = SECURITY_SCHEME_RENAMES.get(str(name), str(name))
+                    normalized_security.append({scheme_name: scopes})
+        operation["security"] = normalized_security
     request_body = operation.get("requestBody")
     if isinstance(request_body, dict):
         operation["requestBody"] = _ordered(
@@ -337,6 +394,31 @@ def merge_openapi(
         if isinstance(operation, dict) and "operationId" in operation
     }
     ninja_paths: dict[str, Any] = ninja.get("paths") or {}
+    # OptionalAuth expands to tokenAuth+cookieAuth+anonymous per
+    # operation; that expansion dangles if the spectacular side has
+    # no such schemes, so fail here with the actual problem named.
+    ninja_schemes: dict[str, Any] = (ninja.get("components") or {}).get(
+        "securitySchemes"
+    ) or {}
+    uses_optional_auth = _OPTIONAL_AUTH_SCHEME in ninja_schemes or any(
+        isinstance(requirement, dict) and _OPTIONAL_AUTH_SCHEME in requirement
+        for path_item in ninja_paths.values()
+        if isinstance(path_item, dict)
+        for operation in path_item.values()
+        if isinstance(operation, dict)
+        for requirement in operation.get("security") or []
+    )
+    if uses_optional_auth:
+        spectacular_schemes: dict[str, Any] = (merged.get("components") or {}).get(
+            "securitySchemes"
+        ) or {}
+        missing_schemes = sorted({"tokenAuth", "cookieAuth"} - set(spectacular_schemes))
+        if missing_schemes:
+            raise MergeCollisionError(
+                "OptionalAuth expands to tokenAuth + cookieAuth + {} per "
+                f"operation, but the spectacular schema defines no such "
+                f"security scheme(s): {', '.join(missing_schemes)}"
+            )
     preexisting_paths = list(merged_paths)
     touched_paths = [path for path in ninja_paths if path in merged_paths]
     for path, path_item in ninja_paths.items():
@@ -357,13 +439,19 @@ def merge_openapi(
             report["operations"].append(f"{method.upper()} {path} ({operation_id})")
     # Spectacular enumerates paths in URLconf order (not alphabetical), so
     # existing entries keep their places; a Ninja-only path is inserted at
-    # its alphabetical slot, which reproduces the position the DRF
-    # operation occupied under endpoint enumeration for the paths ported
-    # so far. Touched path items get the conventional method order.
-    new_paths = sorted(path for path in ninja_paths if path not in preexisting_paths)
+    # its slot under spectacular's converter-pattern ordering (see
+    # _path_sort_key), which reproduces the position the DRF operation
+    # occupied under endpoint enumeration for the paths ported so far.
+    # Touched path items get the conventional method order.
+    new_paths = sorted(
+        (path for path in ninja_paths if path not in preexisting_paths),
+        key=_path_sort_key,
+    )
     rebuilt: dict[str, Any] = {}
     for existing_path in preexisting_paths:
-        while new_paths and new_paths[0] < existing_path:
+        while new_paths and _path_sort_key(new_paths[0]) < _path_sort_key(
+            existing_path
+        ):
             new_path = new_paths.pop(0)
             rebuilt[new_path] = _ordered(merged_paths[new_path], _METHOD_ORDER)
         path_item = merged_paths[existing_path]
@@ -402,6 +490,10 @@ def merge_openapi(
     merged_schemes = components.setdefault("securitySchemes", {})
     ninja_schemes = (ninja.get("components") or {}).get("securitySchemes") or {}
     for raw_name, scheme in ninja_schemes.items():
+        if raw_name == _OPTIONAL_AUTH_SCHEME:
+            # Composite of tokenAuth + cookieAuth + anonymous (expanded
+            # per operation above); never a scheme of its own.
+            continue
         name = SECURITY_SCHEME_RENAMES.get(raw_name, raw_name)
         if name not in merged_schemes:
             merged_schemes[name] = scheme
