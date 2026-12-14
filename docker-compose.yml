@@ -25,6 +25,30 @@ services:
       # Short OLTP queries: JIT compiling (30-40 ms) costs more than it saves.
       - -c
       - jit=off
+      # Statement statistics (docs/pg-stat-statements.md): the library must be
+      # preloaded at server start; the extension itself is created by
+      # migration 0149, and querying the view errors until both are in place.
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      # Slow-query log: statements slower than this land in the container
+      # log (capped below).
+      - -c
+      - log_min_duration_statement=500ms
+      # Never log bind parameter values (0 disables them): a server-side-bound
+      # statement would otherwise land its values in the log as DETAIL lines.
+      # Django here binds client-side, so values are inlined in the statement
+      # text itself — see the privacy note in docs/pg-stat-statements.md.
+      - -c
+      - log_parameter_max_length=0
+      - -c
+      - log_parameter_max_length_on_error=0
+    # Postgres logs to stdout (docker logs); cap the json-file so the
+    # slow-query log above cannot grow without bound.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     mem_limit: 1536m
     memswap_limit: 1536m
     volumes:
