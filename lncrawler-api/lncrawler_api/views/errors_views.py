@@ -125,12 +125,17 @@ def report_error(request: Request) -> Response:
 
     ip = get_client_ip(request)
     key = f"report-error:{ip}"
-    # add() starts the window atomically (only the first request sets it),
-    # incr() then counts without re-arming the TTL. LocMemCache is per-worker;
-    # good enough to blunt accidental loops.
+    # add() starts the window (only the first request sets it), incr() then
+    # counts. Best-effort across workers: the shared DatabaseCache makes the
+    # first add() mutually exclusive, but its incr() is a get+set, so counts
+    # racing between workers can be lost -- enough to blunt accidental loops,
+    # not a strict limit (that would need Redis). DatabaseCache.incr() also
+    # re-arms the default 300 s TTL instead of keeping this window, so
+    # touch() restores _RATE_WINDOW from the last counted report.
     if not cache.add(key, 1, _RATE_WINDOW):
         try:
             count = cache.incr(key)
+            cache.touch(key, _RATE_WINDOW)
         except ValueError:
             # Window expired between add and incr: start a fresh one.
             cache.add(key, 1, _RATE_WINDOW)

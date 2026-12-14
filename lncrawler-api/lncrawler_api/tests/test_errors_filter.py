@@ -4,6 +4,7 @@ failures; these patterns are the production regression set."""
 import json
 from typing import Any
 
+from django.core.cache import cache
 from django.test import SimpleTestCase
 from django.urls import reverse
 
@@ -43,6 +44,32 @@ class InjectedFrameTests(SimpleTestCase):
     def test_extension_scheme_frame_is_detected(self) -> None:
         stack = "    at handler (moz-extension://abcd/script.js:1:1)"
         self.assertTrue(_is_extension_error(stack))
+
+
+class RateLimitTests(SimpleTestCase):
+    def test_thirty_reports_per_ip_then_throttled(self) -> None:
+        # A unique IP per test: the cache is per-process and shared between
+        # tests in a worker, so 127.0.0.1 would carry other tests' reports.
+        ip = "203.0.113.7"  # TEST-NET-3 range, never a real client
+        cache.delete(f"report-error:{ip}")
+
+        def post() -> (
+            Any
+        ):  # test-client response (django-stubs gap, cf. helpers.payload)
+            return self.client.post(
+                reverse("report_error"),
+                json.dumps({"message": "boom"}),
+                content_type="application/json",
+                headers={
+                    "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15",
+                    "x-forwarded-for": ip,
+                },
+            )
+
+        with self.assertLogs("frontend", level="ERROR"):
+            for _ in range(30):
+                self.assertEqual(post().status_code, 204)
+        self.assertEqual(post().status_code, 429)
 
 
 class BotUserAgentTests(SimpleTestCase):

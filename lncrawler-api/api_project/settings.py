@@ -167,6 +167,31 @@ DATABASES = {
     }
 }
 
+# Shared cache: one DatabaseCache for every gunicorn worker instead of the
+# default per-process LocMemCache, so the DRF throttles on
+# login/register/password-reset/user-exists (their histories live in the
+# default cache) and the /report-error/ limiter count across the 3 workers
+# instead of each allowing its own full rate. Best-effort only:
+# DatabaseCache.incr() is a get+set, so increments racing between workers can
+# be lost; strict limits would need Redis.
+# Sizing: the live keys are a handful of fixed entries (home rankings,
+# most-viewed ids, the two cache_page sitemap pages) plus per-IP
+# throttle/report-error keys with TTLs of minutes to 1 h, so steady state is
+# roughly the distinct IPs seen within an hour. 1000 entries leaves headroom
+# over Django's 300 default for that churn; a set that finds the table fuller
+# than the cap first sweeps expired rows, then culls about a third
+# (CULL_FREQUENCY=3). Every set already pays a COUNT(*) on this table, so a
+# far larger cap would only slow culls without holding anything useful.
+# The table is created by `createcachetable` in start.sh (idempotent).
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "lncrawler_cache",
+        "MAX_ENTRIES": 1000,
+        "CULL_FREQUENCY": 3,
+    }
+}
+
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
 
@@ -613,6 +638,10 @@ EMAIL_SENDER_NAME = os.environ.get("EMAIL_SENDER_NAME", "LNCrawler")
 # The default PBKDF2 hasher is deliberately slow; tests create many users.
 if len(sys.argv) > 1 and sys.argv[1] == "test":
     PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+    # Test databases are built from migrations only, so the DatabaseCache
+    # table does not exist there. LocMemCache keeps the suite deterministic
+    # (per-worker, as before; tests that depend on cached values clear it).
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
     # Tests must never reach the real providers configured in .env.
     LLM_PROVIDERS = []
     LLM_PROVIDER_SETTINGS = {}
