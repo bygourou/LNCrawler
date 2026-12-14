@@ -48,8 +48,9 @@ export const NovelCover: React.FC<NovelCoverProps> = ({
           component="img"
           image={src}
           alt={alt}
-          // cover.min.webp fits within 200x300 (backend covers/resize) and cards
-          // display covers at 2:3: reserve that box before the image loads.
+          // width/height give the intrinsic ratio of generated thumbnails
+          // (cover.min.webp fits within 200x300, backend covers/resize); the
+          // card wrappers reserve the display space before the image loads.
           width={200}
           height={300}
           fetchPriority={priority ? 'high' : undefined}

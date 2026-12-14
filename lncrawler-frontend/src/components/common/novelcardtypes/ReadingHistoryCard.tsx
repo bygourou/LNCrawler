@@ -73,7 +73,6 @@ const ReadingHistoryCard: React.FC<ReadingHistoryCardProps> = ({ novel, onDelete
           width: 120,
           minWidth: 120,
           alignSelf: 'stretch',
-          aspectRatio: '2/3',
           backgroundImage: displaySource?.cover_min_url
             ? `url(${displaySource.cover_min_url})`
             : 'linear-gradient(to bottom right, #6a11cb, #2575fc)',
