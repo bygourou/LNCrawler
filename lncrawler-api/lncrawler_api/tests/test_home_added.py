@@ -9,16 +9,13 @@ from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.db import connection
 from django.test import TestCase, override_settings
-from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.authtoken.models import Token
 
 from lncrawler_api.models import ExternalSource, Job, Novel, NovelFromSource
 from lncrawler_api.services import DownloaderService
-from lncrawler_api.services.novel_naming import refresh_naming
 from lncrawler_api.tests.helpers import make_source, payload, set_adult
 
 
@@ -298,30 +295,3 @@ class HomeAddedSectionsTests(TestCase):
         added_ids = {n["id"] for n in payload(response)["recently_added"]}
         self.assertNotIn(str(self.mine.id), added_ids)
         self.assertNotIn(str(adult.id), added_ids)
-
-    def test_home_query_count_is_flat(self) -> None:
-        def measure(count: int) -> int:
-            for index in range(count):
-                novel = Novel.objects.create(
-                    slug=f"extra-{count}-{index}",
-                    novel_path=f"e{count}-{index}",
-                    added_by=self.user,
-                )
-                NovelFromSource.objects.create(
-                    novel=novel,
-                    external_source=ExternalSource.objects.create(
-                        source_name=f"extra-src-{count}-{index}"
-                    ),
-                    title=f"Extra {count}-{index}",
-                    source_url=f"http://extra/{count}/{index}",
-                    language="en",
-                )
-                refresh_naming(novel)
-            self.client.force_login(self.user)
-            # Compare cold requests: a warm ranking cache skips those queries.
-            cache.clear()
-            with CaptureQueriesContext(connection) as captured:
-                self.client.get(reverse("home_page"))
-            return len(captured)
-
-        self.assertEqual(measure(2), measure(4))

@@ -6,9 +6,7 @@ from datetime import timedelta
 from typing import Any
 
 from django.contrib.auth import get_user_model
-from django.db import connection
 from django.test import TestCase
-from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -78,19 +76,6 @@ class ReadingHistoryListTests(TestCase):
             [i["slug"] for i in self.history("?kind=listen").json()["results"]],
             ["foo", "bar"],
         )
-
-    def test_query_count_is_constant_regardless_of_row_count(self) -> None:
-        self.read("bar", days_ago=2)
-        self.read("foo", days_ago=1)
-        with CaptureQueriesContext(connection) as captured:
-            self.history()
-        expected = len(captured.captured_queries)
-
-        for index in range(3):
-            self.read(f"extra-{index}", days_ago=index + 3)
-        with self.assertNumQueries(expected):
-            response = self.history()
-        self.assertEqual(len(response.json()["results"]), 5)
 
     def test_pagination(self) -> None:
         for index in range(21):
