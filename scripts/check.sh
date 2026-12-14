@@ -19,8 +19,9 @@
 #                    src/generated/api/ must match a fresh regeneration
 #   frontend-lint    npm run lint        (lncrawler-frontend/)
 #   frontend-typecheck npm run typecheck (lncrawler-frontend/)
-#   bundle-size      npm run bundle:check (vite build, then size-limit gzip
-#                    budgets; runs under --fast, SKIP without node_modules)
+#   bundle-size      npm run bundle:check (vite build into a temp outDir,
+#                    then size-limit gzip budgets; dist/ untouched; runs
+#                    under --fast, SKIP without node_modules)
 #   frontend-test    npm test            (skipped by --fast)
 #   backend-test     docker exec: manage.py test --parallel 4 --keepdb
 #                    (skipped by --fast)
