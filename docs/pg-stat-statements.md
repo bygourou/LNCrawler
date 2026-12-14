@@ -8,6 +8,14 @@ Two always-on diagnostics, both set in the `db` service of
 - `log_min_duration_statement=500ms` — every statement slower than 500 ms
   is written to the Postgres log (`docker compose logs db`); the container
   log is capped at 10 MB × 3 files (`logging:` in the compose file).
+  Bind parameter values are not logged (`log_parameter_max_length=0`,
+  `log_parameter_max_length_on_error=0`) — see "Slow queries" below for
+  why statement text can still contain values.
+
+Deploy (the two steps are order-insensitive — the extension can be
+created before or after the preload takes effect): pull the branch,
+then `docker compose up -d db` and run the migrations
+(`docker compose run --rm --no-deps api python manage.py migrate`).
 
 The preload only takes effect when the `db` container is recreated with
 the new flags — until then the extension may exist, but querying
@@ -58,3 +66,15 @@ docker compose logs db | grep "duration:"
 Note the threshold is per statement, not per page load: a view running
 fifty 20 ms queries stays invisible here — that pattern shows up in the
 `pg_stat_statements` ranking above instead.
+
+Privacy: `log_parameter_max_length=0` stops Postgres from logging
+server-side bind parameters (`DETAIL: Parameters: $2 = '…'`), but it
+cannot scrub the statement text itself. Django here binds parameters
+client-side (psycopg `ClientCursor` is the default; `settings.py` sets
+no `server_side_binding`), so a value such as an email address is
+inlined as a literal in the logged statement — verified on an ephemeral
+Postgres 18 with both binding modes. Treat the db container log as
+sensitive: it may contain literal values from statement text, so never
+paste it unredacted into an issue, chat or commit. That is the same
+principle as `api_project/redaction.py`: anything that reaches a log
+line is assumed potentially public, so scrub it before sharing.
