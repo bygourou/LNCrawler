@@ -2,7 +2,7 @@ import { Box, Chip, alpha, useTheme } from '@mui/material';
 import { Link } from 'react-router-dom';
 
 interface GenreListProps {
-  genres: string[];
+  genres: readonly string[];
 }
 
 // The source's genres (the vote-flagged tags the detail profile splits out),

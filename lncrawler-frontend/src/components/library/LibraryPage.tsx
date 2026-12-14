@@ -53,13 +53,22 @@ import FolderIcon from '@mui/icons-material/Folder';
 import FolderOffIcon from '@mui/icons-material/FolderOff';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import { Link as RouterLink } from 'react-router-dom';
-import { userService, LibrarySort, LIBRARY_SORTS } from '@services/user.service';
-import { novelService } from '@services/novel.service';
+import { buildLibraryParams, LibrarySort, LIBRARY_SORTS } from '@services/user.service';
+import {
+  usersBookmarksNovelsRemoveDestroy,
+  usersBookmarksNovelsRetrieve,
+  usersLibraryFoldersCreate,
+  usersLibraryFoldersDestroy,
+  usersLibraryFoldersUpdate,
+  usersLibraryItemsPartialUpdate,
+  usersLibraryReorderCreate,
+} from '../../generated/api/endpoints/users/users';
+import { novelsRateCreate } from '../../generated/api/endpoints/novels/novels';
 import LibraryNovelCard from '@components/library/LibraryNovelCard';
 import LibraryFolderBar from '@components/library/LibraryFolderBar';
 import LibrarySortSelect from '@components/common/LibrarySortSelect';
 import PageNav from '@components/common/PageNav';
-import { LibraryFolder, LibraryNovel, Novel } from '@models/novels_types';
+import type { LibraryFolder, NovelCard, NovelLibrary as LibraryNovel } from '../../generated/api/model';
 import { useAuth } from '@context/AuthContext';
 import { useLanguage } from '@context/LanguageContext';
 import { useUrlListState, useUrlSearch } from '@utils/useUrlListState';
@@ -81,7 +90,7 @@ const LibraryPage: React.FC = () => {
 
   const [items, setItems] = useState<LibraryNovel[]>([]);
   const [folders, setFolders] = useState<LibraryFolder[]>([]);
-  const [recommendations, setRecommendations] = useState<Novel[]>([]);
+  const [recommendations, setRecommendations] = useState<readonly NovelCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
@@ -149,17 +158,17 @@ const LibraryPage: React.FC = () => {
       try {
         setLoading(true);
         setError(null);
-        const response = await userService.listBookmarkedNovels({
+        const response = (await usersBookmarksNovelsRetrieve(buildLibraryParams({
           page: pageNum,
           pageSize: 24,
           search: debouncedSearch,
           folder,
           sort,
           languages: languageFilterEnabled ? contentLanguages : [],
-        });
+        }))).data;
         if (requestId !== fetchRequestIdRef.current) return;
         setItems(response.results);
-        setFolders(response.folders || []);
+        setFolders([...(response.folders ?? [])]);
         setRecommendations(response.recommendations || []);
         setTotalPages(response.total_pages);
         setPage(pageNum);
@@ -224,7 +233,7 @@ const LibraryPage: React.FC = () => {
   const handleRate = async (novel: LibraryNovel, value: number | null) => {
     if (!value) return;
     try {
-      const response = await novelService.rateNovel(novel.slug, value);
+      const { data: response } = await novelsRateCreate(novel.slug, { rating: value });
       setItems((prev) =>
         prev.map((item) =>
           item.id === novel.id ? { ...item, user_rating: response.user_rating } : item
@@ -302,7 +311,7 @@ const LibraryPage: React.FC = () => {
         await Promise.all(
           moving
             .filter((n) => n.bookmark_id)
-            .map((n) => userService.updateLibraryItem(n.bookmark_id as string, { folder: toFolderId }))
+            .map((n) => usersLibraryItemsPartialUpdate(n.bookmark_id as string, { folder: toFolderId }))
         );
       } catch (err) {
         console.error('Error moving library items:', err);
@@ -334,7 +343,7 @@ const LibraryPage: React.FC = () => {
       clearSelection();
 
       try {
-        await Promise.all(removing.map((n) => userService.removeNovelBookmark(n.slug)));
+        await Promise.all(removing.map((n) => usersBookmarksNovelsRemoveDestroy(n.slug)));
       } catch (err) {
         console.error('Error removing library items:', err);
         setItems(prevItems);
@@ -377,7 +386,7 @@ const LibraryPage: React.FC = () => {
     const reordered = arrayMove(items, oldIndex, newIndex);
     setItems(reordered);
     try {
-      await userService.reorderLibrary(
+      await usersLibraryReorderCreate(
         reordered
           .filter((item) => item.bookmark_id)
           .map((item, index) => ({ id: item.bookmark_id as string, position: index }))
@@ -393,7 +402,7 @@ const LibraryPage: React.FC = () => {
     const novelId = noteDialog.novel.id;
     const value = noteDialog.value;
     try {
-      await userService.updateLibraryItem(noteDialog.novel.bookmark_id, { note: value });
+      await usersLibraryItemsPartialUpdate(noteDialog.novel.bookmark_id, { note: value });
       setItems((prev) =>
         prev.map((item) => (item.id === novelId ? { ...item, note: value || null } : item))
       );
@@ -408,8 +417,8 @@ const LibraryPage: React.FC = () => {
     if (!name) return;
     try {
       const saved = folderDialog.folder
-        ? await userService.renameLibraryFolder(folderDialog.folder.id, name)
-        : await userService.createLibraryFolder(name);
+        ? (await usersLibraryFoldersUpdate(folderDialog.folder.id, { name })).data
+        : (await usersLibraryFoldersCreate({ name })).data;
       setFolders((prev) => {
         const exists = prev.some((f) => f.id === saved.id);
         return exists ? prev.map((f) => (f.id === saved.id ? saved : f)) : [...prev, saved];
@@ -423,7 +432,7 @@ const LibraryPage: React.FC = () => {
   const handleDeleteFolder = async () => {
     if (!deleteFolder) return;
     try {
-      await userService.deleteLibraryFolder(deleteFolder.id);
+      await usersLibraryFoldersDestroy(deleteFolder.id);
       setFolders((prev) => prev.filter((f) => f.id !== deleteFolder.id));
       if (folder === deleteFolder.id) setFolder('all');
       setDeleteFolder(null);

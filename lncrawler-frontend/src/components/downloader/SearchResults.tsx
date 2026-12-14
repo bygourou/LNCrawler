@@ -19,16 +19,19 @@ import {
 } from '@mui/material';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { useTranslation } from 'react-i18next';
-import { searchService, jobService } from '@services/api';
+import { downloaderJobsCancelCreate, downloaderSearchResultsRetrieve } from '../../generated/api/endpoints/downloader/downloader';
+import { getSearchStatus } from '@services/search.service';
 import { getApiErrorMessage, isClientError } from '@utils/apiError';
-import { SearchStatus, SearchResult, SearchResults as SearchResultsType } from '@models/downloader_types';
+import type { SearchStatus } from '../../generated/api/model/searchStatus';
+import type { SearchResultGroup } from '../../generated/api/model/searchResultGroup';
+import type { SearchResults as SearchResultsType } from '../../generated/api/model/searchResults';
 import defaultCover from '@assets/default-cover.jpg';
 import DownloadStepper from './DownloadStepper';
 
 const POLLING_INTERVAL = 1000; // 1 second
 const MAX_CONSECUTIVE_FAILURES = 3;
 
-const countSources = (groups: SearchResult[]) =>
+const countSources = (groups: readonly SearchResultGroup[]) =>
   groups.reduce((total, group) => total + group.sources.length, 0);
 
 const getHostname = (url: string) => {
@@ -59,12 +62,12 @@ const SearchResults = () => {
 
     const poll = async () => {
       try {
-        const statusResponse = await searchService.getSearchStatus(jobId);
+        const statusResponse = await getSearchStatus(jobId);
         if (!active) return;
         failures = 0;
 
         if ((statusResponse.result_count ?? 0) !== shownCount) {
-          const resultsResponse = await searchService.getSearchResults(jobId);
+          const { data: resultsResponse } = await downloaderSearchResultsRetrieve(jobId);
           if (!active) return;
           shownCount = countSources(resultsResponse.results);
           setResults(resultsResponse);
@@ -108,7 +111,7 @@ const SearchResults = () => {
   const handleCancel = async () => {
     if (!jobId) return;
     try {
-      await jobService.cancelJob(jobId);
+      await downloaderJobsCancelCreate(jobId);
     } catch {
       // Leaving the page is enough when the cancel request fails
     }

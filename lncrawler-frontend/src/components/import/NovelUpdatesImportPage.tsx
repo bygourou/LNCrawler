@@ -17,24 +17,25 @@ import BookIcon from '@mui/icons-material/Book';
 import { Link as RouterLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { novelService } from '@services/novel.service';
-import { importService } from '@services/import.service';
+import { importsNovelupdatesApplyCreate, importsNovelupdatesParseCreate } from '../../generated/api/endpoints/imports/imports';
 import { getApiErrorMessage } from '@utils/apiError';
 import { getNovelDisplayTitle } from '@utils/Misc';
-import type { NuImportEntry, NuImportApplyResponse } from '@services/import.service';
-import type { Novel } from '@models/novels_types';
+import type { NuImportEntryOutput } from '../../generated/api/model/nuImportEntryOutput';
+import type { NuImportApplyOutput } from '../../generated/api/model/nuImportApplyOutput';
+import type { NovelCard } from '../../generated/api/model/novelCard';
 import { useAuth } from '@context/AuthContext';
 import BreadcrumbNav from '@components/common/BreadcrumbNav';
 import LoginRequiredPanel from '@components/common/LoginRequiredPanel';
 
 interface NovelSelectProps {
-  value: Novel | null;
-  initialOptions: Novel[];
-  onChange: (novel: Novel | null) => void;
+  value: NovelCard | null;
+  initialOptions: readonly NovelCard[];
+  onChange: (novel: NovelCard | null) => void;
 }
 
 const NovelSelect: React.FC<NovelSelectProps> = ({ value, initialOptions, onChange }) => {
   const { t } = useTranslation();
-  const [options, setOptions] = useState<Novel[]>(initialOptions);
+  const [options, setOptions] = useState<readonly NovelCard[]>(initialOptions);
   const [searching, setSearching] = useState(false);
   const requestId = useRef(0);
 
@@ -94,8 +95,8 @@ const NovelSelect: React.FC<NovelSelectProps> = ({ value, initialOptions, onChan
 };
 
 interface RowState {
-  entry: NuImportEntry;
-  novel: Novel | null;
+  entry: NuImportEntryOutput;
+  novel: NovelCard | null;
   folder: string;
   include: boolean;
 }
@@ -110,14 +111,14 @@ const NovelUpdatesImportPage: React.FC = () => {
   const [parsing, setParsing] = useState(false);
   const [applying, setApplying] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<NuImportApplyResponse | null>(null);
+  const [result, setResult] = useState<NuImportApplyOutput | null>(null);
 
   const handleFile = async (file: File) => {
     setError(null);
     setResult(null);
     setParsing(true);
     try {
-      const data = await importService.parseNovelupdatesExport(file);
+      const { data } = await importsNovelupdatesParseCreate({ file });
       setRows(
         data.entries.map((entry) => ({
           entry,
@@ -139,7 +140,7 @@ const NovelUpdatesImportPage: React.FC = () => {
 
   const selectedCount = rows.filter((row) => row.include && row.novel).length;
 
-  const progressText = (entry: NuImportEntry) => {
+  const progressText = (entry: NuImportEntryOutput) => {
     if (entry.chapter > 0) {
       return entry.volume > 0 ? `v${entry.volume}c${entry.chapter}` : `c${entry.chapter}`;
     }
@@ -148,19 +149,21 @@ const NovelUpdatesImportPage: React.FC = () => {
   };
 
   const handleApply = async () => {
-    const payload = rows
-      .filter((row) => row.include && row.novel)
-      .map((row) => ({
-        novel_id: (row.novel as Novel).id,
-        folder: row.folder.trim() || undefined,
-        ...(row.entry.volume > 0 ? { volume: row.entry.volume } : {}),
-        ...(row.entry.chapter > 0 ? { chapter: row.entry.chapter } : {}),
-      }));
+    const payload = rows.flatMap((row) =>
+      row.include && row.novel
+        ? [{
+            novel_id: row.novel.id,
+            folder: row.folder.trim() || undefined,
+            ...(row.entry.volume > 0 ? { volume: row.entry.volume } : {}),
+            ...(row.entry.chapter > 0 ? { chapter: row.entry.chapter } : {}),
+          }]
+        : []
+    );
     if (payload.length === 0) return;
     setApplying(true);
     setError(null);
     try {
-      const data = await importService.applyNovelupdatesImport(payload);
+      const { data } = await importsNovelupdatesApplyCreate({ entries: payload });
       setResult(data);
       setRows([]);
     } catch (err) {

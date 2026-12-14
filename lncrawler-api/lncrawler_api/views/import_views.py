@@ -18,6 +18,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from api_project.schema import extend_schema
 from auth_app.models import CustomUser
 from lncrawler_api.models.novels_models import Novel
 from lncrawler_api.models.sources_models import Chapter, Volume
@@ -41,6 +42,10 @@ from lncrawler_api.services.reading_history import set_reading_position
 from lncrawler_api.utils.query_helpers import novel_queryset
 
 
+@extend_schema(
+    request={"multipart/form-data": ParseNovelUpdatesImportInputSerializer},
+    responses={200: NuImportParseOutputSerializer},
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def parse_novelupdates_import(request: Request) -> Response:
@@ -127,6 +132,10 @@ def _resolve_chapter(novel: Novel, chapter_id: int, volume_id: int) -> Chapter |
     return None
 
 
+@extend_schema(
+    request=ApplyNovelUpdatesImportInputSerializer,
+    responses={200: NuImportApplyOutputSerializer},
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def apply_novelupdates_import(request: Request) -> Response:

@@ -14,6 +14,9 @@
 #   deptry           deptry . ../lncrawler-crawler  (from lncrawler-api/)
 #   django           docker exec: manage.py check, check --deploy,
 #                    makemigrations --check --dry-run
+#   openapi          npm run api:check (host only, no Docker): spectacular
+#                    --validate --fail-on-warn, then committed openapi.yaml +
+#                    src/generated/api/ must match a fresh regeneration
 #   frontend-lint    npm run lint        (lncrawler-frontend/)
 #   frontend-typecheck npm run typecheck (lncrawler-frontend/)
 #   frontend-test    npm test            (skipped by --fast)
@@ -40,7 +43,7 @@ ONLY=""
 
 usage() {
     echo "Usage: $0 [--fast] [--only <step>]" >&2
-    echo "Steps: ruff-format ruff-check mypy ty deptry django frontend-lint frontend-typecheck frontend-test backend-test ast-grep agents-md" >&2
+    echo "Steps: ruff-format ruff-check mypy ty deptry django openapi frontend-lint frontend-typecheck frontend-test backend-test ast-grep agents-md" >&2
 }
 
 while [ $# -gt 0 ]; do
@@ -248,6 +251,25 @@ if [ "$FAST" = 1 ]; then
     skip_step frontend-test "--fast: tests skipped"
 else
     run_frontend frontend-test test
+fi
+
+# ------------------------------------------------------------- openapi ---
+# Host only, no Docker, no SKIP. `api:check` (scripts/api.mjs check) runs
+# drf-spectacular --validate --fail-on-warn through uv in lncrawler-api/ and
+# Orval into temporary paths, then fails if the committed
+# lncrawler-api/openapi.yaml or src/generated/api/ differ from that fresh
+# regeneration. The commit hook `openapi` regenerates the same files
+# (.pre-commit-config.yaml). Needs uv and the frontend node_modules.
+
+if selected openapi; then
+    echo
+    echo "=== openapi ==="
+    echo "+ (cd lncrawler-frontend && NODE_ENV=development npm run api:check)"
+    if (cd "$FE_DIR" && NODE_ENV=development npm run api:check); then
+        record openapi PASS
+    else
+        record openapi FAIL
+    fi
 fi
 
 # ---------------------------------------------------------- backend tests ---

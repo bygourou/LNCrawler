@@ -2,6 +2,7 @@ from decimal import Decimal
 from typing import Any, ClassVar, TypedDict, cast
 
 from django.db.models import QuerySet, Subquery
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from lncrawler_api.models import Chapter
@@ -19,6 +20,16 @@ class _NeighbourRow(TypedDict):
     next_chapter_id: int | None
 
 
+class ChapterTopCommentSerializer(serializers.Serializer[Any]):
+    """The highest-voted root comment on a chapter, as summarized for the reader."""
+
+    id = serializers.CharField(read_only=True)
+    author_name = serializers.CharField(read_only=True)
+    message = serializers.CharField(read_only=True, allow_null=True)
+    contains_spoiler = serializers.BooleanField(read_only=True)
+    vote_score = serializers.IntegerField(read_only=True)
+
+
 class ChapterSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Chapter]):
     """
     Serializes chapter information.
@@ -29,6 +40,8 @@ class ChapterSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Chapter]
 
     display_title = serializers.SerializerMethodField()
     number = serializers.SerializerMethodField()
+    # A model field with a default: always sent, so the schema marks it required.
+    volume = serializers.IntegerField(read_only=True)
     next_chapter_number = serializers.SerializerMethodField()
     body = serializers.SerializerMethodField()
     prev_chapter = serializers.SerializerMethodField()
@@ -45,7 +58,7 @@ class ChapterSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Chapter]
     source_overview_image_url = serializers.SerializerMethodField()
     language = serializers.SerializerMethodField()
     comment_count = serializers.SerializerMethodField()
-    top_comment = serializers.SerializerMethodField()
+    top_comment = serializers.SerializerMethodField(allow_null=True)
 
     default_profile = "card"
     field_profiles: ClassVar[dict[str, list[str]]] = {
@@ -106,8 +119,8 @@ class ChapterSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Chapter]
         """The number readers see: the parsed/site number, else the position."""
         return display_number(obj)
 
-    def get_body(self, obj: Chapter) -> Any:
-        return obj.body
+    def get_body(self, obj: Chapter) -> str | None:
+        return cast("str | None", obj.body)
 
     def _neighbours(self, obj: Chapter) -> _NeighbourRow:
         # Every neighbour value comes from one SELECT, memoized on the chapter
@@ -227,6 +240,7 @@ class ChapterSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Chapter]
             obj.novel_from_source.novel_id, obj.chapter_id
         ).count()
 
+    @extend_schema_field(ChapterTopCommentSerializer)
     def get_top_comment(self, obj: Chapter) -> dict[str, Any] | None:
         # Highest vote score among the root comments, newest first on ties.
         top = (

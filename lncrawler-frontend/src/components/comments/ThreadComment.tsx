@@ -152,7 +152,7 @@ const ThreadComment = ({
               )}
               {chapterOrigin && (
                 <Typography variant="body2" noWrap sx={{ minWidth: 0, color: 'text.secondary' }}>
-                  {t('comments.fromSource', { source: comment.source_name })}
+                  {t('comments.fromSource', { source: comment.source_name ?? '' })}
                 </Typography>
               )}
               {!chapterOrigin && showSourceChip && (
@@ -160,7 +160,7 @@ const ThreadComment = ({
                   size="small"
                   variant="outlined"
                   color="secondary"
-                  label={t('readerComments.fromSource', { source: comment.source_name })}
+                  label={t('readerComments.fromSource', { source: comment.source_name ?? '' })}
                   sx={{ maxWidth: '100%', minWidth: 0 }}
                 />
               )}
@@ -172,7 +172,7 @@ const ThreadComment = ({
             {edit.isEditing ? (
               <CommentEditForm edit={edit} />
             ) : (
-              <CommentMessage message={comment.message} containsSpoiler={comment.contains_spoiler} />
+              <CommentMessage message={comment.message} containsSpoiler={comment.contains_spoiler ?? false} />
             )}
           </Box>
 

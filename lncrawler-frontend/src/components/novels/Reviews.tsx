@@ -23,8 +23,9 @@ import { formatTimeAgo } from '@utils/Misc';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
-import { reviewService } from '@services/api';
-import { Review, ReviewsResponse } from '@services/review.service';
+import { novelsReviewsRetrieve } from '../../generated/api/endpoints/novels/novels';
+import { reviewsDestroy } from '../../generated/api/endpoints/reviews/reviews';
+import type { ReviewDetail as Review } from '../../generated/api/model/reviewDetail';
 import ReviewReactions from '../common/reviews/ReviewReactions';
 import UserLink from '@components/profile/UserLink';
 import PageNav from '@components/common/PageNav';
@@ -60,7 +61,8 @@ const Reviews: React.FC<ReviewsProps> = ({ novelSlug }) => {
     setError(null);
 
     try {
-      const response: ReviewsResponse = await reviewService.getNovelReviews(novelSlug, page);
+      // The page size the reviews block has always shown.
+      const { data: response } = await novelsReviewsRetrieve(novelSlug, { page, page_size: 4 });
       setReviews(response.results);
       setCurrentPage(page);
       setTotalPages(response.total_pages);
@@ -111,7 +113,7 @@ const Reviews: React.FC<ReviewsProps> = ({ novelSlug }) => {
     if (!selectedReview) return;
 
     try {
-      await reviewService.deleteReview(selectedReview.id);
+      await reviewsDestroy(selectedReview.id);
       setReviews(reviews.filter(r => r.id !== selectedReview.id));
       setTotalReviews(totalReviews - 1);
       setDeleteDialogOpen(false);
@@ -220,7 +222,7 @@ const Reviews: React.FC<ReviewsProps> = ({ novelSlug }) => {
                   <Avatar
                     component={Link}
                     to={`/u/${encodeURIComponent(review.user.username)}`}
-                    src={review.user.profile_pic}
+                    src={review.user.profile_pic ?? undefined}
                     alt={review.user.username}
                     sx={{ width: 40, height: 40 }}
                   >
@@ -240,7 +242,7 @@ const Reviews: React.FC<ReviewsProps> = ({ novelSlug }) => {
                   </Box>
                 </Box>
 
-                {user && user.id === review.user.id && (
+                {user && String(user.id) === String(review.user.id) && (
                   <IconButton
                     size="small"
                     onClick={(e) => handleMenuOpen(e, review)}

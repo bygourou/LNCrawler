@@ -4,14 +4,19 @@ import { chapterIndex, pageRange } from './chapterList';
 
 // A page of the unfiltered list with the given chapter numbers; `page` is its number
 const page = (pageNumber: number, chapterIds: number[]): NovelChaptersResponse => ({
-  results: chapterIds.map((chapter_id) => ({ id: `${chapter_id}`, chapter_id, number: chapter_id, title: '', display_title: '', url: '', volume: 0, volume_title: null, has_content: true })),
+  results: chapterIds.map((chapter_id) => ({ id: chapter_id, chapter_id, number: chapter_id, title: '', display_title: '', url: '', volume: 0, volume_title: null, has_content: true })),
   count: 350,
   total_pages: 4,
   page: pageNumber,
   next: pageNumber >= 4 ? null : `https://api.test/chapters/?page=${pageNumber + 1}`,
   previous: pageNumber === 1 ? null : pageNumber === 2 ? 'https://api.test/chapters/' : `https://api.test/chapters/?page=${pageNumber - 1}`,
+  novel_id: 'novel-1',
   novel_title: 'Rising',
+  novel_slug: 'rising',
+  source_id: 'source-1',
   source_name: 'site',
+  source_slug: 'site',
+  source_overview_image_url: null,
   is_dmca: false,
   has_volumes: false,
 });

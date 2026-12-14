@@ -27,7 +27,7 @@ import DoneAllIcon from '@mui/icons-material/DoneAll';
 import FolderIcon from '@mui/icons-material/Folder';
 import FolderOffIcon from '@mui/icons-material/FolderOff';
 import { getNovelSourceLink, getNovelDisplayTitle, novelCoverUrl } from '@utils/Misc';
-import { LibraryFolder, LibraryNovel } from '@models/novels_types';
+import type { LibraryFolder, NovelLibrary as LibraryNovel } from '../../generated/api/model';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAdultContent } from '@context/AdultContentContext';

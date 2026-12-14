@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { TextField, Button, Box, Typography, Alert } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { searchService, downloadService } from '@services/api';
+import { downloaderDownloadStartDirectCreate, downloaderSearchStartCreate } from '../../generated/api/endpoints/downloader/downloader';
 import { getApiErrorMessage } from '@utils/apiError';
 import { useNavigate } from 'react-router-dom';
 
@@ -31,11 +31,11 @@ const SearchForm = () => {
     try {
       // If the query is a URL, start direct download instead of search
       if (isUrl(query)) {
-        const response = await downloadService.startDirectDownload(query);
+        const { data: response } = await downloaderDownloadStartDirectCreate({ novel_url: query });
         void navigate(`/download/status/${response.id}`);
       } else {
         // Regular search flow
-        const response = await searchService.startSearch(query);
+        const { data: response } = await downloaderSearchStartCreate({ query });
         void navigate(`/download/search/${response.id}`);
       }
     } catch (err) {

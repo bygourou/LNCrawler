@@ -2,6 +2,7 @@ from typing import Any, ClassVar, cast
 
 from django.core.cache import cache
 from django.db.models import Prefetch, Q
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from lncrawler_api.languages import SHARED_CONSTANTS
@@ -214,6 +215,7 @@ class NovelAggregatesMixin(ProfileFieldsMixin):
             profile="library" if self.profile == "library" else "detail",
         )
 
+    @extend_schema_field(NovelSourceSerializer(profile="card"))
     def get_suggested_source(self, obj: Novel) -> dict[str, Any] | None:
         # The source a viewer opens: the best one in the languages the request was filtered by. When the
         # filter leaves no source of the novel, the canonical source (see services/novel_naming.py).
@@ -284,6 +286,7 @@ class NovelAggregatesMixin(ProfileFieldsMixin):
             cache[obj.pk] = history
         return cache[obj.pk]
 
+    @extend_schema_field(ReadingHistorySerializer(profile="detail"))
     def get_reading_history(self, obj: Novel) -> dict[str, Any] | None:
         history = self._get_reading_history(obj)
         if not history or not history.current_chapter:
@@ -299,6 +302,7 @@ class NovelAggregatesMixin(ProfileFieldsMixin):
                 return source
         return None
 
+    @extend_schema_field(NovelSourceSerializer(profile="card"))
     def get_reading_source(self, obj: Novel) -> dict[str, Any] | None:
         history = self._get_reading_history(obj)
         if history and history.source:
@@ -327,12 +331,12 @@ class NovelSerializer(
     user_rating = serializers.SerializerMethodField()
     total_views = serializers.SerializerMethodField()
     weekly_views = serializers.SerializerMethodField()
-    suggested_source = serializers.SerializerMethodField()
+    suggested_source = serializers.SerializerMethodField(allow_null=True)
     languages = serializers.SerializerMethodField()
     is_adult = serializers.SerializerMethodField()
     is_bookmarked = serializers.SerializerMethodField()
-    reading_history = serializers.SerializerMethodField()
-    reading_source = serializers.SerializerMethodField()
+    reading_history = serializers.SerializerMethodField(allow_null=True)
+    reading_source = serializers.SerializerMethodField(allow_null=True)
     similar_novels = serializers.SerializerMethodField()
     reading_lists = serializers.SerializerMethodField()
     bookmark_id = serializers.SerializerMethodField()
@@ -411,6 +415,7 @@ class NovelSerializer(
     def get_is_adult(self, obj: Novel) -> bool:
         return obj.is_adult
 
+    @extend_schema_field(NovelSourceSerializer(many=True, profile="summary"))
     def get_sources(self, obj: Novel) -> Any:
         return NovelSourceSerializer(
             obj.sources.all(),  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
@@ -597,3 +602,43 @@ class SimilarNovelSerializer(NovelSerializer):
 
     def get_similarity(self, obj: Novel) -> float:
         return float(self.context.get("similarity") or 0.0)
+
+
+def _attach_lazy_schema_fields() -> None:
+    # Schema fields referencing classes defined below this module's own
+    # classes: attached once every class exists. (Reading lists and reviews
+    # cannot be attached here: their modules import this one, directly or
+    # through users_serializers, so importing them at module load can hit a
+    # partially initialized module depending on the entry point. The views
+    # module attaches those two once every serializer module has loaded.)
+    from lncrawler_api.serializers.sources_serializers import (
+        SourceDetailSerializer,
+    )
+
+    NovelSerializer.get_similar_novels = extend_schema_field(  # type: ignore[method-assign]  # the schema field can only reference the class once it exists
+        SimilarNovelSerializer(many=True)
+    )(NovelSerializer.get_similar_novels)
+    HomePageSerializer.get_top_novels = extend_schema_field(  # type: ignore[method-assign]  # NovelSerializer is defined below HomePageSerializer
+        NovelSerializer(many=True)
+    )(HomePageSerializer.get_top_novels)
+    HomePageSerializer.get_trending_novels = extend_schema_field(  # type: ignore[method-assign]  # NovelSerializer is defined below HomePageSerializer
+        NovelSerializer(many=True)
+    )(HomePageSerializer.get_trending_novels)
+    HomePageSerializer.get_top_rated_novels = extend_schema_field(  # type: ignore[method-assign]  # NovelSerializer is defined below HomePageSerializer
+        NovelSerializer(many=True)
+    )(HomePageSerializer.get_top_rated_novels)
+    HomePageSerializer.get_recently_added = extend_schema_field(  # type: ignore[method-assign]  # NovelSerializer is defined below HomePageSerializer
+        NovelSerializer(many=True)
+    )(HomePageSerializer.get_recently_added)
+    HomePageSerializer.get_recommended_novels = extend_schema_field(  # type: ignore[method-assign]  # NovelSerializer is defined below HomePageSerializer
+        NovelSerializer(many=True)
+    )(HomePageSerializer.get_recommended_novels)
+    HomePageSerializer.get_recently_updated = extend_schema_field(  # type: ignore[method-assign]  # NovelSourceSerializer is defined below HomePageSerializer
+        NovelSourceSerializer(many=True)
+    )(HomePageSerializer.get_recently_updated)
+    SourceDetailSerializer.get_novel = extend_schema_field(  # type: ignore[method-assign]  # sources_serializers imports NovelSerializer lazily
+        NovelSerializer(profile="detail")
+    )(SourceDetailSerializer.get_novel)
+
+
+_attach_lazy_schema_fields()

@@ -10,9 +10,11 @@ import {
   CircularProgress,
 } from '@mui/material';
 import EditableMDXEditor from './EditableMDXEditor';
-import { reviewService } from '@services/api';
+import { novelsReviewsAddCreate } from '../../../generated/api/endpoints/novels/novels';
+import { reviewsUpdate } from '../../../generated/api/endpoints/reviews/reviews';
 import { getApiErrorMessage } from '@utils/apiError';
-import { CreateReviewData, Review } from '@services/review.service';
+import type { ReviewCreateRequest } from '../../../generated/api/model/reviewCreateRequest';
+import type { ReviewDetail as Review } from '../../../generated/api/model/reviewDetail';
 import { useTranslation } from 'react-i18next';
 
 interface ReviewFormProps {
@@ -22,11 +24,11 @@ interface ReviewFormProps {
   editingReview?: Review | null;
 }
 
-const ReviewForm: React.FC<ReviewFormProps> = ({ 
-  novelSlug, 
-  onReviewAdded, 
+const ReviewForm: React.FC<ReviewFormProps> = ({
+  novelSlug,
+  onReviewAdded,
   onCancel,
-  editingReview 
+  editingReview
 }) => {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
@@ -64,7 +66,7 @@ const ReviewForm: React.FC<ReviewFormProps> = ({
     setError(null);
 
     try {
-      const reviewData: CreateReviewData = {
+      const reviewData: ReviewCreateRequest = {
         title: title.trim(),
         content: content.trim(),
         rating: rating,
@@ -73,14 +75,14 @@ const ReviewForm: React.FC<ReviewFormProps> = ({
       let updatedReview;
       if (editingReview) {
         // Update existing review
-        updatedReview = await reviewService.updateReview(editingReview.id, reviewData);
+        updatedReview = (await reviewsUpdate(editingReview.id, reviewData)).data;
       } else {
         // Create new review
-        updatedReview = await reviewService.addReview(novelSlug, reviewData);
+        updatedReview = (await novelsReviewsAddCreate(novelSlug, reviewData)).data;
       }
-      
+
       onReviewAdded(updatedReview);
-      
+
       // Reset form
       setTitle('');
       setContent('');
@@ -94,10 +96,10 @@ const ReviewForm: React.FC<ReviewFormProps> = ({
   };
 
   return (
-    <Paper 
-      elevation={2} 
-      sx={{ 
-        p: 3, 
+    <Paper
+      elevation={2}
+      sx={{
+        p: 3,
         mb: 3,
         borderRadius: 2,
         border: '1px solid',
@@ -153,8 +155,8 @@ const ReviewForm: React.FC<ReviewFormProps> = ({
 
         <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
           {onCancel && (
-            <Button 
-              variant="outlined" 
+            <Button
+              variant="outlined"
               onClick={onCancel}
               disabled={loading}
             >

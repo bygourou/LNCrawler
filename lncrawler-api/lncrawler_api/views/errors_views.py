@@ -8,9 +8,10 @@ errors are filtered out in the frontend, so only unexpected errors arrive.
 import json
 import logging
 import re
+from typing import Any
 
 from django.core.cache import cache
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.decorators import (
     api_view,
     authentication_classes,
@@ -23,6 +24,7 @@ from rest_framework.response import Response
 
 from api_project.github_issues import fingerprint
 from api_project.redaction import redact
+from api_project.schema import extend_schema
 from lncrawler_api.utils import get_client_ip
 from lncrawler_api.utils.bot_detection import is_bot_request
 
@@ -88,6 +90,19 @@ def _is_extension_error(stack: str) -> bool:
     return bool(_EXTENSION_ORIGIN.search(top)) or _is_injected_script(stack)
 
 
+class ReportErrorInputSerializer(serializers.Serializer[Any]):
+    # Schema-only: the view reads these keys from the raw JSON body itself.
+    message = serializers.CharField(required=False, allow_blank=True)
+    stack = serializers.CharField(required=False, allow_blank=True)
+    url = serializers.CharField(required=False, allow_blank=True)
+    context: Any = serializers.CharField(
+        required=False, allow_blank=True
+    )  # declared field named context shadows Serializer.context (collected into _declared_fields)
+
+
+@extend_schema(
+    request={"application/json": ReportErrorInputSerializer}, responses={204: None}
+)
 @api_view(["POST"])
 @authentication_classes([])
 @permission_classes([AllowAny])

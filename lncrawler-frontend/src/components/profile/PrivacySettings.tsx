@@ -13,7 +13,10 @@ import {
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@context/AuthContext';
-import { PrivacySection, PrivacyValue } from '@models/user_types';
+import type { PrivacyLevelEnum, PrivacySettings } from '../../generated/api/model';
+
+type PrivacySection = keyof PrivacySettings;
+type PrivacyValue = PrivacyLevelEnum;
 
 const SECTIONS: PrivacySection[] = [
     'library',

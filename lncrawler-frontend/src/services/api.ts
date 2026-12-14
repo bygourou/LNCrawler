@@ -12,9 +12,8 @@ interface RequestConfig {
 }
 
 export interface ApiResponse {
-  // Untyped payload: each service casts it to the shape it expects.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  data: any;
+  // Untyped payload: the generated functions type it per operation (see orvalMutator).
+  data: unknown;
   status: number;
   statusText: string;
   headers: Headers;
@@ -110,17 +109,29 @@ const request = async (
     throw err;
   }
 
-  const text = await response.text();
+  // Errors and text/JSON bodies are read as text, as before. A successful body of
+  // any other type (EPUB, octet-stream, ...) is returned as a Blob, not decoded.
   const contentType = response.headers.get('content-type') || '';
-  let data: unknown = text;
-  if (contentType.includes('application/json')) {
-    try {
-      data = text ? JSON.parse(text) : null;
-    } catch {
-      // leave raw text in place of malformed JSON
+  const isBinary =
+    response.ok &&
+    contentType !== '' &&
+    !contentType.includes('application/json') &&
+    !contentType.startsWith('text/');
+  let data: unknown;
+  if (isBinary) {
+    data = await response.blob();
+  } else {
+    const text = await response.text();
+    data = text;
+    if (contentType.includes('application/json')) {
+      try {
+        data = text ? JSON.parse(text) : null;
+      } catch {
+        // leave raw text in place of malformed JSON
+      }
+    } else if (text === '') {
+      data = null;
     }
-  } else if (text === '') {
-    data = null;
   }
 
   if (!response.ok) {
@@ -168,21 +179,6 @@ const api = {
 };
 
 fetchCsrfToken().catch(err => console.error('Initial CSRF token fetch failed:', err));
-
-// Export services from their dedicated files
-export { searchService } from './search.service';
-export { downloadService } from './download.service';
-export { jobService } from './job.service';
-export { novelService } from './novel.service';
-export { commentService } from './comment.service';
-export { chatService } from './chat.service';
-export { authService } from './auth.service';
-export { userService } from './user.service';
-export { reviewService } from './review.service';
-export { readingListService } from './readinglist.service';
-export { profileService } from './profile.service';
-export { friendService } from './friend.service';
-export { importService } from './import.service';
 
 // Set the auth token on startup
 const token = localStorage.getItem(AUTH_TOKEN_KEY);

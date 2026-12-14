@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Button, Box, LinearProgress, Typography, Alert, Tooltip } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { downloadService } from '../../../services/api';
+import { downloaderDownloadStartDirectCreate, downloaderDownloadStatusRetrieve } from '../../../generated/api/endpoints/downloader/downloader';
 import { getApiErrorMessage } from '@utils/apiError';
-import { DownloadStatus } from '@models/downloader_types';
+import type { DownloadStatus } from '../../../generated/api/model/downloadStatus';
 import UpdateIcon from '@mui/icons-material/Update';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlined';
@@ -38,7 +38,7 @@ const NovelUpdateButton: React.FC<NovelUpdateButtonProps> = ({ sourceUrl, novelT
     setIsLoading(true);
     setError(null);
     try {
-      const response = await downloadService.startDirectDownload(sourceUrl);
+      const { data: response } = await downloaderDownloadStartDirectCreate({ novel_url: sourceUrl });
       if (response.id) {
         setUpdateJobId(response.id);
         setIsPolling(true);
@@ -57,7 +57,7 @@ const NovelUpdateButton: React.FC<NovelUpdateButtonProps> = ({ sourceUrl, novelT
     if (!updateJobId) return;
 
     try {
-      const statusData = await downloadService.getDownloadStatus(updateJobId);
+      const { data: statusData } = await downloaderDownloadStatusRetrieve(updateJobId);
       setDownloadStatus(statusData);
 
       if (statusData.download_completed) {

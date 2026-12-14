@@ -1,5 +1,5 @@
 import type { Comment } from '@models/comments_types';
-import type { Paginated } from '@models/pagination';
+import type { CommentThreadPage } from '../../generated/api/model/commentThreadPage';
 import { insertReply, replaceComment } from './commentTree';
 import { createSharedRequests, type SharedRequests } from '@utils/sharedRequest';
 
@@ -17,7 +17,7 @@ export interface CommentsState {
 }
 
 // One page of the root comments of a target, with their replies
-type CommentsFetcher = (target: CommentTarget, page: number) => Promise<Paginated<Comment>>;
+type CommentsFetcher = (target: CommentTarget, page: number) => Promise<CommentThreadPage>;
 
 export interface CommentsCache {
   // The stored state for a target, if it is loaded already; never sends a request
@@ -61,13 +61,13 @@ export function createCommentsCache(fetchComments: CommentsFetcher): CommentsCac
 
   // The state a fetched page extends: its roots appended (a root posted since
   // may have shifted onto this page, so ids already shown are skipped)
-  const withPage = (state: CommentsState, page: Paginated<Comment>): CommentsState => {
+  const withPage = (state: CommentsState, page: CommentThreadPage): CommentsState => {
     const shown = new Set(state.roots.map((root) => root.id));
     const fresh = page.results.filter((root) => !shown.has(root.id));
     return {
       roots: fresh.length ? [...state.roots, ...fresh] : state.roots,
       page: state.page + 1,
-      hasMore: page.next !== null,
+      hasMore: Boolean(page.next),
     };
   };
 
@@ -82,7 +82,7 @@ export function createCommentsCache(fetchComments: CommentsFetcher): CommentsCac
         id,
         () => fetchComments(target, 1),
         (page) => {
-          const state: CommentsState = { roots: page.results, page: 1, hasMore: page.next !== null };
+          const state: CommentsState = { roots: page.results, page: 1, hasMore: Boolean(page.next) };
           entries.set(id, state);
           return state;
         },

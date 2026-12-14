@@ -21,7 +21,7 @@ import {
 import Visibility from '@mui/icons-material/Visibility';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import { useAuth } from '../../context/AuthContext';
-import { authService } from '../../services/auth.service';
+import { authForgotPasswordCreate } from '../../generated/api/endpoints/auth/auth';
 import { apiErrorMessage, apiFieldErrors, getApiErrorMessage } from '@utils/apiError';
 
 const LoginPage: React.FC = () => {
@@ -63,7 +63,7 @@ const LoginPage: React.FC = () => {
     setForgotError(null);
 
     try {
-      await authService.forgotPassword(forgotEmail);
+      await authForgotPasswordCreate({ email: forgotEmail });
       setForgotSuccess(true);
     } catch (err) {
       setForgotError(apiFieldErrors(err).email || apiErrorMessage(err) || t('auth.resetEmailFailed'));

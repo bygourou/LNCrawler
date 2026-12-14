@@ -16,6 +16,7 @@ from django.db.models import (
     Subquery,
     Sum,
 )
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.utils.serializer_helpers import ReturnDict
 
@@ -57,6 +58,94 @@ def _available_chapters_of(novel_ids: QuerySet[Any, Any] | Iterable[Any]) -> int
     return int(total or 0)
 
 
+class SocialLinksSerializer(serializers.Serializer[Any]):
+    """A user's social links: known handles only, each optional."""
+
+    mal = serializers.CharField(
+        required=False, allow_blank=True, allow_null=True, max_length=100
+    )
+    anilist = serializers.CharField(
+        required=False, allow_blank=True, allow_null=True, max_length=100
+    )
+    novelupdates = serializers.CharField(
+        required=False, allow_blank=True, allow_null=True, max_length=100
+    )
+    discord = serializers.CharField(
+        required=False, allow_blank=True, allow_null=True, max_length=100
+    )
+    x = serializers.CharField(
+        required=False, allow_blank=True, allow_null=True, max_length=100
+    )
+    website = serializers.CharField(
+        required=False, allow_blank=True, allow_null=True, max_length=100
+    )
+
+    def to_internal_value(self, data: Any) -> Any:
+        if isinstance(data, dict):
+            for key in data:
+                if key not in self.fields:
+                    raise serializers.ValidationError(f"Unknown social link '{key}'.")
+        return super().to_internal_value(data)
+
+    def to_representation(self, instance: Any) -> dict[str, Any]:
+        # Unset links are absent from the stored dict, not null: keep the
+        # payload to the links that are actually set.
+        return {
+            key: value
+            for key, value in super().to_representation(instance).items()
+            if value is not None
+        }
+
+
+class PrivacySettingsSerializer(serializers.Serializer[Any]):
+    """Per-section visibility choices; unset sections keep their default."""
+
+    library = serializers.ChoiceField(choices=PRIVACY_CHOICES, required=False)
+    library_notes = serializers.ChoiceField(choices=PRIVACY_CHOICES, required=False)
+    library_ratings = serializers.ChoiceField(choices=PRIVACY_CHOICES, required=False)
+    reading_lists = serializers.ChoiceField(choices=PRIVACY_CHOICES, required=False)
+    reviews = serializers.ChoiceField(choices=PRIVACY_CHOICES, required=False)
+    comments = serializers.ChoiceField(choices=PRIVACY_CHOICES, required=False)
+    stats = serializers.ChoiceField(choices=PRIVACY_CHOICES, required=False)
+    reading_history = serializers.ChoiceField(choices=PRIVACY_CHOICES, required=False)
+    friends = serializers.ChoiceField(choices=PRIVACY_CHOICES, required=False)
+
+    def to_internal_value(self, data: Any) -> Any:
+        if isinstance(data, dict):
+            for key in data:
+                if key not in self.fields:
+                    raise serializers.ValidationError(
+                        f"Unknown privacy section '{key}'."
+                    )
+        return super().to_internal_value(data)
+
+
+class TopGenreSerializer(serializers.Serializer[Any]):
+    """One entry of a public profile's top genres."""
+
+    name = serializers.CharField()
+    count = serializers.IntegerField()
+
+
+class CurrentlyReadingSerializer(serializers.Serializer[Any]):
+    """What a public profile's owner is currently reading."""
+
+    novel = NovelSerializer(read_only=True)
+    last_read_at = serializers.DateTimeField()
+    current_chapter = serializers.IntegerField(allow_null=True)
+    position = serializers.FloatField()
+    source_slug = serializers.CharField(allow_null=True)
+
+
+class RecentReadSerializer(serializers.Serializer[Any]):
+    """One entry of a public profile's recent reads."""
+
+    novel = NovelSerializer(read_only=True)
+    last_read_at = serializers.DateTimeField()
+    current_chapter = serializers.IntegerField(allow_null=True)
+    position = serializers.FloatField()
+
+
 class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]):
     """
     Serializes a user through one of three profiles.
@@ -71,6 +160,11 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]
 
     profile_pic = serializers.ImageField(required=False, allow_null=True)
     banner = serializers.ImageField(required=False, allow_null=True)
+    social_links = SocialLinksSerializer(required=False, allow_null=True)
+    privacy_settings = PrivacySettingsSerializer(required=False, allow_null=True)
+    preferred_languages = serializers.ListField(
+        child=serializers.CharField(), required=False, allow_null=True
+    )
     date_joined = serializers.DateTimeField(read_only=True)
     last_login = serializers.DateTimeField(read_only=True)
     chapters_read_count = serializers.SerializerMethodField()
@@ -201,7 +295,8 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]
             )
         return codes
 
-    def get_pinned_novels(self, obj: CustomUser) -> Any:
+    @extend_schema_field(NovelSerializer(many=True))
+    def get_pinned_novels(self, obj: CustomUser) -> list[dict[str, Any]]:
         pinned = ProfilePinnedNovel.objects.filter(user=obj)
         pinned = exclude_adult(pinned, self._viewer(), "novel__")
         pinned = pinned.prefetch_related(
@@ -210,9 +305,12 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]
                 queryset=novel_queryset(user=self._viewer()),
             )
         ).order_by("position", "created_at")
-        return NovelSerializer(
-            [pin.novel for pin in pinned], many=True, context=self.context
-        ).data
+        return cast(
+            "list[dict[str, Any]]",
+            NovelSerializer(
+                [pin.novel for pin in pinned], many=True, context=self.context
+            ).data,
+        )
 
     def get_chapters_read_count(self, obj: CustomUser) -> int:
         # Check if we've already calculated this
@@ -357,6 +455,7 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]
             setattr(self, cache_attr, cache)
         return cast(list[ReadingHistory], cache)
 
+    @extend_schema_field(CurrentlyReadingSerializer)
     def get_currently_reading(self, obj: CustomUser) -> dict[str, Any] | None:
         if not can_view(self._viewer(), obj, "reading_history"):
             return None
@@ -374,6 +473,7 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]
             "source_slug": history.source.source_slug if history.source else None,
         }
 
+    @extend_schema_field(TopGenreSerializer(many=True))
     def get_top_genres(self, obj: CustomUser) -> list[dict[str, Any]] | None:
         if not can_view(self._viewer(), obj, "stats"):
             return None
@@ -385,6 +485,7 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]
         )
         return [{"name": row["name"], "count": row["count"]} for row in rows]
 
+    @extend_schema_field(RecentReadSerializer(many=True))
     def get_recent_reads(self, obj: CustomUser) -> list[dict[str, Any]] | None:
         if not can_view(self._viewer(), obj, "reading_history"):
             return None
@@ -448,21 +549,32 @@ class LibraryExtrasSerializer(serializers.Serializer[Any]):
     recommendations = NovelSerializer(many=True, required=False, read_only=True)
 
 
-class ReadingHistoryListItemSerializer(serializers.Serializer[Any]):
+class ReadingHistoryListItemSerializer(NovelSerializer):
     """One reading-history list entry: the novel card with ``kind`` and ``at``
     (last read) merged in. The view prefetches the card-ready novel onto
-    ``history_card_novel`` so a page still loads in bulk."""
+    ``history_card_novel`` so a page still loads in bulk.
+
+    Subclassing ``NovelSerializer`` (card profile plus ``kind``/``at``) is
+    what lets the schema describe the merged payload; the representation
+    itself is still built by hand below, never from the history row."""
 
     kind = serializers.SerializerMethodField()
     at = serializers.DateTimeField(source="last_read_at")
 
+    field_profiles: ClassVar[dict[str, list[str]]] = {
+        **NovelSerializer.field_profiles,
+        "card": [*NovelSerializer.field_profiles["card"], "kind", "at"],
+    }
+
     def get_kind(self, obj: ReadingHistory) -> str:
         return "read"
 
-    def to_representation(self, instance: ReadingHistory) -> dict[str, Any]:
-        novel = getattr(instance, "history_card_novel", None) or instance.novel
+    def to_representation(self, instance: Any) -> dict[str, Any]:
+        history = cast(ReadingHistory, instance)
+        novel = getattr(history, "history_card_novel", None) or history.novel
         data: dict[str, Any] = dict(NovelSerializer(novel, context=self.context).data)
-        data.update(super().to_representation(instance))
+        data["kind"] = "read"
+        data["at"] = self.fields["at"].to_representation(history.last_read_at)
         return data
 
 

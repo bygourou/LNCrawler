@@ -1,6 +1,7 @@
 from typing import Any, ClassVar, cast
 
 from django.contrib.auth.models import AbstractBaseUser, AbstractUser, AnonymousUser
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.utils.serializer_helpers import ReturnDict
 
@@ -76,7 +77,7 @@ class ReadingListSerializer(
     user_role = serializers.SerializerMethodField()
     collaborators = ReadingListCollaboratorSerializer(many=True, read_only=True)
     items_count = serializers.SerializerMethodField()
-    first_item = serializers.SerializerMethodField()
+    first_item = serializers.SerializerMethodField(allow_null=True)
     items_ids = serializers.SerializerMethodField()
     items = serializers.SerializerMethodField()
 
@@ -136,6 +137,7 @@ class ReadingListSerializer(
     def get_items_count(self, obj: ReadingList) -> int:
         return len(self._visible_items(obj))
 
+    @extend_schema_field(ReadingListPreviewItemSerializer)
     def get_first_item(self, obj: ReadingList) -> ReturnDict[str, Any] | None:
         items = self._visible_items(obj)
         if not items:
@@ -147,10 +149,14 @@ class ReadingListSerializer(
             str(item.novel_id) for item in self._visible_items(obj) if item.novel_id
         ]
 
-    def get_items(self, obj: ReadingList) -> Any:
-        return ReadingListItemSerializer(
-            self._visible_items(obj), many=True, context=self.context
-        ).data
+    @extend_schema_field(ReadingListItemSerializer(many=True))
+    def get_items(self, obj: ReadingList) -> list[ReturnDict[str, Any]]:
+        return cast(
+            "list[ReturnDict[str, Any]]",
+            ReadingListItemSerializer(
+                self._visible_items(obj), many=True, context=self.context
+            ).data,
+        )
 
 
 class ListAllReadingListsQuerySerializer(serializers.Serializer[Any]):

@@ -1,4 +1,9 @@
 import { defaultSortOrder } from '@services/novel.service';
+import { NovelsSearchRetrieveSortBy } from '../generated/api/model/novelsSearchRetrieveSortBy';
+
+// True when a URL value is one the generated enum allows.
+export const isEnumValue = <T extends string>(values: readonly T[], value: string): value is T =>
+  (values as readonly string[]).includes(value);
 
 // Search filter params as the URL stores them. Shared by the search loader and the
 // search page, so the request and the page's applied-filter key read the URL the same way.
@@ -17,7 +22,9 @@ export interface SearchFilters {
 
 // `defaultLanguages` applies when the URL has no `language` key (first arrival).
 export const parseSearchFilters = (sp: URLSearchParams, defaultLanguages: string[]): SearchFilters => {
-  const sortBy = sp.get('sort_by') || 'popularity';
+  // An unknown sort falls back to the backend default, so sort_order below follows the sort actually sent.
+  const rawSort = sp.get('sort_by') || 'popularity';
+  const sortBy = isEnumValue(Object.values(NovelsSearchRetrieveSortBy), rawSort) ? rawSort : 'popularity';
   return {
     tag: sp.getAll('tag'),
     genre: sp.getAll('genre'),

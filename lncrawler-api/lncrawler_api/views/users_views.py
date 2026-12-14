@@ -25,6 +25,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from api_project.schema import extend_schema
 from auth_app.models import CustomUser
 from lncrawler_api.errors import ConflictError
 from lncrawler_api.models.novels_models import Novel, NovelRating, NovelSimilarity
@@ -35,7 +36,7 @@ from lncrawler_api.models.users_models import (
     ReaderSettingsSlot,
     ReadingHistory,
 )
-from lncrawler_api.pagination import paginate
+from lncrawler_api.pagination import PAGE_PARAMETERS, page_serializer, paginate
 from lncrawler_api.serializers.novels_serializers import NovelSerializer
 from lncrawler_api.serializers.reading_history_serializers import (
     ReadingHistorySerializer,
@@ -104,6 +105,13 @@ def _delete_owned(
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+@extend_schema(
+    request=None,
+    responses={
+        200: NovelBookmarkSerializer,
+        201: NovelBookmarkSerializer,
+    },
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def add_novel_bookmark(request: Request, novel_slug: str) -> Response:
@@ -136,6 +144,7 @@ def add_novel_bookmark(request: Request, novel_slug: str) -> Response:
     return Response(NovelBookmarkSerializer(bookmark).data)
 
 
+@extend_schema(responses={204: None})
 @api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
 def remove_novel_bookmark(request: Request, novel_slug: str) -> Response:
@@ -151,6 +160,14 @@ def remove_novel_bookmark(request: Request, novel_slug: str) -> Response:
     )
 
 
+@extend_schema(
+    parameters=[LibraryQuerySerializer, *PAGE_PARAMETERS],
+    responses=page_serializer(
+        NovelSerializer,
+        extra=LibraryExtrasSerializer,
+        profile="library",
+    ),
+)
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def list_bookmarked_novels(request: Request) -> Response:
@@ -340,6 +357,12 @@ def _library_response(
     )
 
 
+@extend_schema(methods=["GET"], responses={200: LibraryFolderSerializer(many=True)})
+@extend_schema(
+    methods=["POST"],
+    request=LibraryFolderInputSerializer,
+    responses={201: LibraryFolderSerializer},
+)
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
 def library_folders(request: Request) -> Response:
@@ -363,6 +386,12 @@ def library_folders(request: Request) -> Response:
     return Response(LibraryFolderSerializer(folders, many=True).data)
 
 
+@extend_schema(methods=["DELETE"], responses={204: None})
+@extend_schema(
+    methods=["PUT"],
+    request=LibraryFolderInputSerializer,
+    responses={200: LibraryFolderSerializer},
+)
 @api_view(["PUT", "DELETE"])
 @permission_classes([IsAuthenticated])
 def library_folder_detail(request: Request, folder_id: UUID) -> Response:
@@ -390,6 +419,10 @@ def library_folder_detail(request: Request, folder_id: UUID) -> Response:
     return Response(LibraryFolderSerializer(folder).data)
 
 
+@extend_schema(
+    request=UpdateLibraryItemInputSerializer,
+    responses={200: NovelBookmarkSerializer},
+)
 @api_view(["PATCH", "PUT"])
 @permission_classes([IsAuthenticated])
 def update_library_item(request: Request, bookmark_id: UUID) -> Response:
@@ -416,6 +449,10 @@ def update_library_item(request: Request, bookmark_id: UUID) -> Response:
     return Response(NovelBookmarkSerializer(bookmark).data)
 
 
+@extend_schema(
+    request=ReorderLibraryItemInputSerializer(many=True),
+    responses={204: None},
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def reorder_library(request: Request) -> Response:
@@ -562,6 +599,10 @@ def _history_rows(user: CustomUser) -> QuerySet[ReadingHistory]:
     ).order_by("-last_read_at", "pk")
 
 
+@extend_schema(
+    parameters=[*PAGE_PARAMETERS],
+    responses=page_serializer(ReadingHistoryListItemSerializer),
+)
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def list_reading_history(request: Request) -> Response:
@@ -586,6 +627,7 @@ def list_reading_history(request: Request) -> Response:
     )
 
 
+@extend_schema(responses={204: None})
 @api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
 def delete_reading_history(request: Request, history_id: UUID) -> Response:
@@ -600,6 +642,10 @@ def delete_reading_history(request: Request, history_id: UUID) -> Response:
     )
 
 
+@extend_schema(
+    request=SaveReadingPositionInputSerializer,
+    responses={200: ReadingHistorySerializer(profile="detail")},
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def save_reading_position(
@@ -629,6 +675,10 @@ def save_reading_position(
     return Response(serializer.data)
 
 
+@extend_schema(
+    parameters=[SearchUsersQuerySerializer],
+    responses={200: UserSerializer(many=True, profile="compact")},
+)
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def search_users(request: Request) -> Response:
@@ -658,6 +708,10 @@ def search_users(request: Request) -> Response:
 READER_SETTINGS_SLOTS = {choice for choice, _ in ReaderSettingsSlot.SLOT_CHOICES}
 
 
+@extend_schema(
+    operation_id="list_reader_settings",
+    responses={200: ReaderSettingsSlotSummarySerializer(many=True)},
+)
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def list_reader_settings(request: Request) -> Response:
@@ -670,6 +724,17 @@ def list_reader_settings(request: Request) -> Response:
     return Response(ReaderSettingsSlotSummarySerializer(slots, many=True).data)
 
 
+@extend_schema(
+    methods=["GET"],
+    operation_id="get_reader_settings_slot",
+    responses={200: ReaderSettingsSlotSerializer},
+)
+@extend_schema(
+    methods=["PUT"],
+    operation_id="update_reader_settings_slot",
+    request=ReaderSettingsWriteSerializer,
+    responses={200: ReaderSettingsSlotSerializer},
+)
 @api_view(["GET", "PUT"])
 @permission_classes([IsAuthenticated])
 def reader_settings_slot(request: Request, slot: str) -> Response:

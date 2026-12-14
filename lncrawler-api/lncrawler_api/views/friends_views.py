@@ -12,10 +12,11 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from api_project.schema import extend_schema
 from auth_app.models import CustomUser
 from lncrawler_api.errors import ConflictError
 from lncrawler_api.models.users_models import Friendship
-from lncrawler_api.pagination import paginate
+from lncrawler_api.pagination import PAGE_PARAMETERS, page_serializer, paginate
 from lncrawler_api.serializers.profile_serializers import FriendshipSerializer
 from lncrawler_api.serializers.users_serializers import (
     ListFriendRequestsQuerySerializer,
@@ -51,6 +52,10 @@ def _friendship_response(
     return Response(serializer.data, status=http_status)
 
 
+@extend_schema(
+    parameters=[*PAGE_PARAMETERS],
+    responses=page_serializer(UserSerializer, profile="compact"),
+)
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def list_friends(request: Request) -> Response:
@@ -66,6 +71,10 @@ def list_friends(request: Request) -> Response:
     )
 
 
+@extend_schema(
+    parameters=[ListFriendRequestsQuerySerializer, *PAGE_PARAMETERS],
+    responses=page_serializer(FriendshipSerializer),
+)
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def list_friend_requests(request: Request) -> Response:
@@ -89,6 +98,9 @@ def list_friend_requests(request: Request) -> Response:
     )
 
 
+@extend_schema(
+    request=None, responses={200: FriendshipSerializer, 201: FriendshipSerializer}
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def send_friend_request(request: Request, username: str) -> Response:
@@ -147,6 +159,10 @@ def send_friend_request(request: Request, username: str) -> Response:
     return _friendship_response(request, friendship, status.HTTP_201_CREATED)
 
 
+@extend_schema(
+    request=RespondFriendRequestInputSerializer,
+    responses={200: FriendshipSerializer, 204: None},
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def respond_friend_request(request: Request, friendship_id: UUID) -> Response:
@@ -171,6 +187,7 @@ def respond_friend_request(request: Request, friendship_id: UUID) -> Response:
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+@extend_schema(responses={204: None})
 @api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
 def remove_friend(request: Request, username: str) -> Response:

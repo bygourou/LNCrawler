@@ -3,7 +3,7 @@ import type { ChapterContent } from '@models/novels_types';
 import { ttsNextStep } from './ttsChapter';
 
 const makeChapter = (n: number, overrides: Partial<ChapterContent> = {}): ChapterContent => ({
-  id: `id-${n}`,
+  id: n,
   chapter_id: n,
   number: n,
   title: `Chapter ${n}`,
@@ -19,6 +19,13 @@ const makeChapter = (n: number, overrides: Partial<ChapterContent> = {}): Chapte
   next_chapter: n + 1,
   prev_chapter_id: n - 1,
   next_chapter_id: n + 1,
+  url: `https://example.com/chapter-${n}`,
+  language: 'en',
+  next_chapter_number: null,
+  images_path: null,
+  source_overview_image_url: null,
+  comment_count: 0,
+  top_comment: null,
   ...overrides,
 });
 

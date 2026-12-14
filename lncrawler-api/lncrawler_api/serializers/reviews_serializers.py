@@ -1,5 +1,6 @@
 from typing import Any, ClassVar
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.utils.serializer_helpers import ReturnDict
 
@@ -33,7 +34,7 @@ class ReviewSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Review]):
     reaction_count = serializers.IntegerField(
         source="get_reaction_count", read_only=True
     )
-    current_user_reaction = serializers.SerializerMethodField()
+    current_user_reaction = serializers.SerializerMethodField(allow_null=True)
 
     default_profile = "detail"
     field_profiles: ClassVar[dict[str, list[str]]] = {
@@ -73,6 +74,7 @@ class ReviewSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Review]):
             return canonical.title
         return None
 
+    @extend_schema_field(ReactionSerializer)
     def get_current_user_reaction(self, obj: Review) -> ReturnDict[str, Any] | None:
         """Get the current user's reaction to this review, if any"""
         request = self.context.get("request")
@@ -108,9 +110,7 @@ class ReviewCreateSerializer(serializers.ModelSerializer[Review]):
 class ReactionCreateSerializer(serializers.ModelSerializer[ReviewReaction]):
     """Serializer for adding reactions to reviews"""
 
-    reaction = serializers.ChoiceField(
-        choices=[choice[0] for choice in ReviewReaction.REACTION_CHOICES]
-    )
+    reaction = serializers.ChoiceField(choices=ReviewReaction.REACTION_CHOICES)
 
     class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
         model = ReviewReaction

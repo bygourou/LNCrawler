@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 interface NovelTagsProps {
-  tags: string[];
+  tags: readonly string[];
   chipSize?: "small" | "medium";
 }
 
@@ -33,7 +33,7 @@ const NovelTags: React.FC<NovelTagsProps> = ({
             <Chip
               label={tag}
               size={chipSize}
-              variant="outlined" 
+              variant="outlined"
               clickable
               sx={{
                 borderColor: alpha(theme.palette.secondary.main, 0.5),
@@ -46,10 +46,10 @@ const NovelTags: React.FC<NovelTagsProps> = ({
           </Link>
         ))}
         {hasMore && (
-          <Button 
-            size="small" 
-            onClick={() => setShowAll(!showAll)} 
-            sx={{ 
+          <Button
+            size="small"
+            onClick={() => setShowAll(!showAll)}
+            sx={{
               color: theme.palette.secondary.main,
               minWidth: 'auto',
               py: 0.5

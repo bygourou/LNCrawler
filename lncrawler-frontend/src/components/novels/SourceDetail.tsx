@@ -51,7 +51,7 @@ import SourceHeroStats from './sourceDetail/SourceHeroStats';
 import SourceReadActions from './sourceDetail/SourceReadActions';
 import SourceToolActions from './sourceDetail/SourceToolActions';
 import { useSourceDetail } from './sourceDetail/useSourceDetail';
-import { isFullSource } from './sourceDetail/sourceView';
+import { isFullSource, sourceCoverUrl } from './sourceDetail/sourceView';
 
 const SourceDetail = () => {
   const { t, i18n } = useTranslation();
@@ -101,7 +101,7 @@ const SourceDetail = () => {
     ? [full.title, full.source_name, ...full.tags, ...full.authors, "read light novel", "web novel"]
     : ["light novel", "web novel", "source details"];
   const metaKeywords = [...new Set(metaKeywordsList.filter(Boolean))].join(', '); // Unique keywords
-  const ogImage = full?.overview_url || full?.cover_url || source?.cover_min_url || DEFAULT_OG_IMAGE;
+  const ogImage = full?.overview_url || (source && sourceCoverUrl(source)) || DEFAULT_OG_IMAGE;
 
   if (!source && !error) {
     return <SourceDetailSkeleton />;
@@ -113,12 +113,12 @@ const SourceDetail = () => {
         <Button startIcon={<ArrowBackIcon />} component={Link} to="/" variant="outlined" sx={{ mt: 2 }}>
           {t('sourceDetail.backToHome')}
         </Button>
-        <Paper 
-          elevation={3} 
-          sx={{ 
-            p: 4, 
-            textAlign: 'center', 
-            mt: 3, 
+        <Paper
+          elevation={3}
+          sx={{
+            p: 4,
+            textAlign: 'center',
+            mt: 3,
             borderRadius: 3,
             background: `linear-gradient(135deg, ${alpha(theme.palette.error.dark, 0.05)} 0%, ${alpha(theme.palette.error.light, 0.1)} 100%)`,
           }}
@@ -126,9 +126,9 @@ const SourceDetail = () => {
           <Typography color="error" variant="h5" gutterBottom>
             {error || t('sourceDetail.notFound')}
           </Typography>
-          <Button 
-            variant="contained" 
-            color="primary" 
+          <Button
+            variant="contained"
+            color="primary"
             component={Link}
             to="/"
             sx={{ mt: 2 }}
@@ -168,14 +168,14 @@ const SourceDetail = () => {
             ]}
           />
         )}
-        
+
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mt: 2, mb: 4 }}>
-          <Button 
+          <Button
             startIcon={<ArrowBackIcon />}
             component={Link}
             to="/"
             variant="outlined"
-            sx={{ 
+            sx={{
               borderRadius: '20px',
               px: 2,
             }}
@@ -200,9 +200,9 @@ const SourceDetail = () => {
           </Alert>
         )}
 
-        <Paper 
+        <Paper
           elevation={0}
-          sx={{ 
+          sx={{
             p: 0,
             overflow: 'hidden',
             borderRadius: 3,
@@ -212,22 +212,22 @@ const SourceDetail = () => {
           }}
         >
           {/* Hero background with blur effect */}
-          <Box 
-            sx={{ 
+          <Box
+            sx={{
               position: 'absolute',
               top: 0,
               left: 0,
               width: '100%',
               height: '100%',
               opacity: 0.35,
-              backgroundImage: `url(${full?.cover_url || source.cover_min_url || defaultCover})`,
+              backgroundImage: `url(${sourceCoverUrl(source) || defaultCover})`,
               backgroundSize: 'cover',
               backgroundPosition: 'center',
               filter: 'blur(20px)',
               zIndex: 0,
             }}
           />
-          
+
           <Box sx={{ position: 'relative', zIndex: 1, p: { xs: 2, md: 4 } }}>
             <Grid container spacing={3}>
               <Grid size={{ xs: 12, md: 6, lg: 5 }}>
@@ -237,7 +237,7 @@ const SourceDetail = () => {
                   onCoverClick={coverBlurred ? revealHandler(source.novel_id) : undefined}
                 />
               </Grid>
-              
+
               <Grid size={{ xs: 12, md: 6, lg: 7 }}>
                 <SourceTitleBar
                   source={source}
@@ -274,19 +274,19 @@ const SourceDetail = () => {
             </Grid>
           </Box>
         </Paper>
-        
+
         {/* Update Button Section */}
         {full && full.source_url && full.source_url.startsWith('http') && (
-          <Paper 
-            sx={{ 
-              p: { xs: 2, md: 3 }, 
+          <Paper
+            sx={{
+              p: { xs: 2, md: 3 },
               mb: 4,
               borderRadius: 3,
             }}
           >
-            <NovelUpdateButton 
-              sourceUrl={full.source_url} 
-              novelTitle={source.title} 
+            <NovelUpdateButton
+              sourceUrl={full.source_url}
+              novelTitle={source.title}
               sourceName={full.source_name}
               disabled={isDmca || full.has_crawler === false}
             />
@@ -392,9 +392,9 @@ const SourceDetail = () => {
 
         {novelSlug && (
           <SectionContainer title={t('sourceDetail.comments')} icon={<CommentIcon />}>
-            <CommentSection 
+            <CommentSection
               novelSlug={novelSlug}
-              title={t('sourceDetail.novelComments')} 
+              title={t('sourceDetail.novelComments')}
             />
           </SectionContainer>
         )}

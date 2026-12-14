@@ -1,20 +1,34 @@
 import { describe, expect, it } from 'vitest';
-import type { NovelFromSource } from '@models/novels_types';
+import type { Chapter, SourceSummary } from '@models/novels_types';
 import { ALL, defaultLanguage, facetCounts, matchesFilters, sortSources } from './sourceFilters';
 
-const make = (slug: string, extra: Partial<NovelFromSource> = {}): NovelFromSource =>
-  ({
-    source_slug: slug,
-    source_name: slug,
-    title: 'Shadow Slave',
-    language: 'en',
-    edition: null,
-    chapters_count: 10,
-    vote_score: 0,
-    last_chapter_update: '2026-01-01T00:00:00Z',
-    latest_available_chapter: null,
-    ...extra,
-  }) as NovelFromSource;
+const chapter = (displayTitle: string): Chapter => ({
+  id: 1,
+  chapter_id: 1,
+  number: 1,
+  title: displayTitle,
+  display_title: displayTitle,
+  url: 'https://example.com/chapter-1',
+  volume: 1,
+});
+
+const make = (slug: string, extra: Partial<SourceSummary> = {}): SourceSummary => ({
+  id: 1,
+  source_slug: slug,
+  novel_slug: 'shadow-slave',
+  source_name: slug,
+  title: 'Shadow Slave',
+  cover_min_url: null,
+  language: 'en',
+  edition: null,
+  chapters_count: 10,
+  vote_score: 0,
+  user_vote: null,
+  is_disabled: false,
+  last_chapter_update: '2026-01-01T00:00:00Z',
+  latest_available_chapter: null,
+  ...extra,
+});
 
 describe('defaultLanguage', () => {
   it('starts on the current source language when another source shares it', () => {
@@ -31,7 +45,7 @@ describe('matchesFilters', () => {
   const filters = { query: '', language: ALL, edition: ALL };
 
   it('filters by language, edition and a search over name, title and last chapter', () => {
-    const s = make('novelbin.me', { edition: 'Light Novel', latest_available_chapter: { display_title: 'Royal Tantrum' } as never });
+    const s = make('novelbin.me', { edition: 'Light Novel', latest_available_chapter: chapter('Royal Tantrum') });
     expect(matchesFilters(s, filters)).toBe(true);
     expect(matchesFilters(s, { ...filters, language: 'es' })).toBe(false);
     expect(matchesFilters(s, { ...filters, edition: 'light novel' })).toBe(true);

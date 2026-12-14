@@ -15,13 +15,14 @@ import {
 } from '@mui/material';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { profileService } from '@services/profile.service';
-import type { PublicProfile } from '@models/user_types';
-import type { ReadingList } from '@models/readinglist_types';
-import type { Paginated } from '@models/pagination';
-import type { Novel } from '@models/novels_types';
-import type { Comment } from '@models/comments_types';
-import type { Review } from '@services/review.service';
+import { usersProfileRetrieve, usersProfileReviewsRetrieve } from '../../generated/api/endpoints/users/users';
+import type { UserPublic } from '../../generated/api/model';
+import { isFriendshipStatus } from '@models/user_types';
+import type { ReadingListCardPage } from '../../generated/api/model/readingListCardPage';
+import type { NovelCard } from '../../generated/api/model';
+import type { ProfileComment } from '@models/comments_types';
+import { usersProfileCommentsRetrieve, usersProfileReadingListsRetrieve } from '../../generated/api/endpoints/users/users';
+import type { ReviewDetail as Review } from '../../generated/api/model/reviewDetail';
 import { useAuth } from '@context/AuthContext';
 import { useAsync } from '@utils/useAsync';
 import FriendButton from './FriendButton';
@@ -55,7 +56,7 @@ const PublicProfilePage: React.FC = () => {
         loading,
         error,
         setData: setProfile,
-    } = useAsync<PublicProfile>(() => profileService.getPublicProfile(username), [username]);
+    } = useAsync<UserPublic>(async () => (await usersProfileRetrieve(username)).data, [username]);
     const [tab, setTab] = useState(0);
 
     useEffect(() => {
@@ -147,7 +148,7 @@ const PublicProfilePage: React.FC = () => {
                         ) : (
                             <FriendButton
                                 username={profile.username}
-                                initialStatus={profile.friendship_status}
+                                initialStatus={isFriendshipStatus(profile.friendship_status) ? profile.friendship_status : 'none'}
                                 friendshipId={profile.friendship_id}
                                 onStatusChange={(status) => setProfile({ ...profile, friendship_status: status, friendship_id: status === 'request_received' ? profile.friendship_id : null })}
                             />
@@ -185,10 +186,10 @@ const PublicProfilePage: React.FC = () => {
 };
 
 const OverviewTab: React.FC<{
-    profile: PublicProfile;
+    profile: UserPublic;
     showFriends: boolean;
     isOwner: boolean;
-    onPinnedChange: (novels: Novel[]) => void;
+    onPinnedChange: (novels: NovelCard[]) => void;
 }> = ({ profile, showFriends, isOwner, onPinnedChange }) => {
     const { t, i18n } = useTranslation();
     const hasGatedContent =
@@ -283,8 +284,8 @@ const ReadingListsTab: React.FC<{ username: string }> = ({ username }) => {
     const { t } = useTranslation();
     const [page, setPage] = useState(1);
     // A failed page keeps the last loaded results, as before.
-    const { data, loading } = useAsync<Paginated<ReadingList>>(
-        () => profileService.getUserReadingLists(username, page),
+    const { data, loading } = useAsync<ReadingListCardPage>(
+        () => usersProfileReadingListsRetrieve(username, { page, page_size: 20 }).then((response) => response.data),
         [username, page],
     );
     const lists = data?.results ?? [];
@@ -312,7 +313,7 @@ const ReviewsTab: React.FC<{ username: string }> = ({ username }) => {
     const [page, setPage] = useState(1);
     // A failed page keeps the last loaded results, as before.
     const { data, loading } = useAsync(
-        () => profileService.getUserReviews(username, page),
+        async () => (await usersProfileReviewsRetrieve(username, { page, page_size: 20 })).data,
         [username, page],
     );
     const reviews: Review[] = data?.results ?? [];
@@ -329,7 +330,7 @@ const ReviewsTab: React.FC<{ username: string }> = ({ username }) => {
     );
 };
 
-const commentTargetPath = (comment: Comment): string | null => {
+const commentTargetPath = (comment: ProfileComment): string | null => {
     if (comment.target_type === 'novel' && comment.target_slug) {
         return `/novels/${comment.target_slug}`;
     }
@@ -344,10 +345,10 @@ const CommentsTab: React.FC<{ username: string }> = ({ username }) => {
     const [page, setPage] = useState(1);
     // A failed page keeps the last loaded results, as before.
     const { data, loading } = useAsync(
-        () => profileService.getUserComments(username, page),
+        () => usersProfileCommentsRetrieve(username, { page, page_size: 20 }).then((response) => response.data),
         [username, page],
     );
-    const comments: Comment[] = data?.results ?? [];
+    const comments: ProfileComment[] = data?.results ?? [];
     const totalPages = data?.total_pages ?? 1;
 
     if (loading) return <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress /></Box>;
@@ -375,7 +376,7 @@ const CommentsTab: React.FC<{ username: string }> = ({ username }) => {
                                         {formatDateTime(comment.created_at, i18n.language)}
                                     </Typography>
                                 </Box>
-                                <CommentMessage message={comment.message} containsSpoiler={comment.contains_spoiler} />
+                                <CommentMessage message={comment.message} containsSpoiler={comment.contains_spoiler ?? false} />
                             </Paper>
                         </Grid>
                     );

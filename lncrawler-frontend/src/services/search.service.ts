@@ -1,27 +1,12 @@
-import api from './api';
-import type { Job, SearchResults, SearchStatus } from '@models/downloader_types';
+import { downloaderSearchStatusRetrieve } from '../generated/api/endpoints/downloader/downloader';
+import type { SearchStatus } from '../generated/api/model/searchStatus';
 
-// Search service functions
-export const searchService = {
-  startSearch: async (query: string): Promise<Job> => {
-    const response = await api.post('/downloader/search/start/', { query });
-    return response.data as Job;
-  },
-
-  getSearchStatus: async (jobId: string): Promise<SearchStatus> => {
-    const response = await api.get(`/downloader/search/status/${jobId}/`);
-
-    // Calculate progress percentage if not already provided
-    if (response.data.progress !== undefined && response.data.total_items !== undefined) {
-      const total = response.data.total_items || 1;
-      response.data.progress_percentage = Math.floor((response.data.progress / total) * 100);
-    }
-
-    return response.data as SearchStatus;
-  },
-
-  getSearchResults: async (jobId: string): Promise<SearchResults> => {
-    const response = await api.get(`/downloader/search/results/${jobId}/`);
-    return response.data as SearchResults;
-  },
+// Status of a search job. The progress percentage is computed here when the API
+// sends the raw counts (the progress_percentage it sends is then replaced).
+export const getSearchStatus = async (jobId: string): Promise<SearchStatus> => {
+  const response = await downloaderSearchStatusRetrieve(jobId);
+  const status = response.data;
+  if (status.progress === undefined || status.total_items === undefined) return status;
+  const total = status.total_items || 1;
+  return { ...status, progress_percentage: Math.floor((status.progress / total) * 100) };
 };

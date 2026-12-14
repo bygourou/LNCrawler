@@ -12,7 +12,8 @@
     "builtin": true
   },
   "ignorePatterns": [
-    "dist"
+    "dist",
+    "src/generated"
   ],
   "overrides": [
     {

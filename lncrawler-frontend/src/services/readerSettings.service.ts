@@ -1,15 +1,11 @@
-import api, { type ApiError } from './api';
+import type { ApiError } from './api';
 import type { DeviceSlot } from '@components/reader/sync/deviceSlot';
+import { getReaderSettingsSlot, updateReaderSettingsSlot } from '../generated/api/endpoints/users/users';
+import type { ReaderSettingsSlot } from '../generated/api/model';
 import { apiErrorContext } from '@utils/apiError';
 
 // The server's copy of one device type's settings
-export interface RemoteReaderSettings {
-  slot: DeviceSlot;
-  data: Record<string, unknown>;
-  schema_version: number;
-  revision: number;
-  updated_at: string;
-}
+export type RemoteReaderSettings = ReaderSettingsSlot;
 
 // The server refused a write made from an outdated revision; `current` is its copy, or null when it has none
 export class ReaderSettingsConflict extends Error {
@@ -37,7 +33,7 @@ const readerSettingsService = {
   // null when the server has no copy for this device type
   getSlot: async (slot: DeviceSlot): Promise<RemoteReaderSettings | null> => {
     try {
-      const response = await api.get(`/users/reader-settings/${slot}/`);
+      const response = await getReaderSettingsSlot(slot);
       return response.data;
     } catch (error) {
       if (statusOf(error) === 404) return null;
@@ -53,7 +49,7 @@ const readerSettingsService = {
     baseRevision: number | null,
   ): Promise<RemoteReaderSettings> => {
     try {
-      const response = await api.put(`/users/reader-settings/${slot}/`, {
+      const response = await updateReaderSettingsSlot(slot, {
         data,
         schema_version: schemaVersion,
         base_revision: baseRevision,

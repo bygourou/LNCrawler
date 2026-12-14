@@ -4,10 +4,10 @@ import PersonAddIcon from '@mui/icons-material/PersonAdd';
 import PersonRemoveIcon from '@mui/icons-material/PersonRemove';
 import CheckIcon from '@mui/icons-material/Check';
 import { useTranslation } from 'react-i18next';
-import { friendService } from '@services/friend.service';
-import { profileService } from '@services/profile.service';
+import { friendsRemoveDestroy, friendsRequestsRespondCreate, friendsRequestsSendCreate } from '../../generated/api/endpoints/friends/friends';
+import { usersProfileRetrieve } from '../../generated/api/endpoints/users/users';
 import { useAuth } from '@context/AuthContext';
-import type { FriendshipStatus } from '@models/user_types';
+import { isFriendshipStatus, type FriendshipStatus } from '@models/user_types';
 
 interface FriendButtonProps {
     username: string;
@@ -32,18 +32,18 @@ const FriendButton: React.FC<FriendButtonProps> = ({ username, initialStatus, fr
         setLoading(true);
         try {
             if (status === 'none') {
-                const result = await friendService.sendRequest(username);
+                const result = (await friendsRequestsSendCreate(username)).data;
                 update(result.status === 'accepted' ? 'friends' : 'request_sent');
             } else if (status === 'friends' || status === 'request_sent') {
-                await friendService.removeFriend(username);
+                await friendsRemoveDestroy(username);
                 update('none');
             } else if (status === 'request_received') {
                 // Accepting requires the friendship id, which the public
                 // profile carries directly; fetch the profile only when the
                 // caller did not hand it over.
-                const id = friendshipId ?? (await profileService.getPublicProfile(username)).friendship_id;
+                const id = friendshipId ?? (await usersProfileRetrieve(username)).data.friendship_id;
                 if (id) {
-                    await friendService.respond(id, 'accept');
+                    await friendsRequestsRespondCreate(id, { action: 'accept' });
                     update('friends');
                 }
             }
@@ -53,8 +53,8 @@ const FriendButton: React.FC<FriendButtonProps> = ({ username, initialStatus, fr
             // been rejected because the status was already stale), so
             // refetch rather than leaving the button showing the old state.
             try {
-                const profile = await profileService.getPublicProfile(username);
-                update(profile.friendship_status);
+                const profile = (await usersProfileRetrieve(username)).data;
+                if (isFriendshipStatus(profile.friendship_status)) update(profile.friendship_status);
             } catch (refreshError) {
                 console.error('Failed to refresh friendship status:', refreshError);
             }

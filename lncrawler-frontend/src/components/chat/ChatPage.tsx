@@ -18,7 +18,7 @@ import {
 import ReplyIcon from '@mui/icons-material/Reply';
 import EditIcon from '@mui/icons-material/Edit';
 import CloseIcon from '@mui/icons-material/Close';
-import { chatService } from '../../services/chat.service';
+import { chatAddCreate, chatEditUpdate, chatRetrieve } from '../../generated/api/endpoints/chat/chat';
 import { ChatMessage } from '@models/chat_types';
 import { formatDateTime } from '@utils/Misc';
 import { getApiErrorMessage } from '@utils/apiError';
@@ -422,7 +422,7 @@ const ChatPage = () => {
     const el = scrollRef.current;
     if (el) pendingScrollAdjust.current = el.scrollHeight;
     try {
-      const data = await chatService.listChat(page + 1, CHAT_PAGE_SIZE);
+      const { data } = await chatRetrieve({ page: page + 1, page_size: CHAT_PAGE_SIZE });
       setMessages((prev) => dedupById([...prev, ...data.results]));
       setPage(page + 1);
       setTotalPages(Math.max(1, data.total_pages));
@@ -457,7 +457,7 @@ const ChatPage = () => {
     setLoadingMore(true);
     try {
       while (!found && nextPage <= totalPages && nextPage <= page + MAX_QUOTE_LOOKUP_PAGES) {
-        const data = await chatService.listChat(nextPage, CHAT_PAGE_SIZE);
+        const { data } = await chatRetrieve({ page: nextPage, page_size: CHAT_PAGE_SIZE });
         acc = acc.concat(data.results);
         found = acc.some((m) => m.id === id);
         nextPage += 1;
@@ -495,12 +495,12 @@ const ChatPage = () => {
   };
 
   const handleEditMessage = async (id: string, text: string) => {
-    const updated = await chatService.updateChatMessage(id, text);
+    const { data: updated } = await chatEditUpdate(id, { message: text });
     setMessages((prev) => prev.map((m) => (m.id === id ? updated : m)));
   };
 
   const handleSubmitMessage = async (data: NewMessage) => {
-    const created = await chatService.addChatMessage(
+    const { data: created } = await chatAddCreate(
       replyTo ? { ...data, parent_id: replyTo.id } : data
     );
     prependMessage(created);

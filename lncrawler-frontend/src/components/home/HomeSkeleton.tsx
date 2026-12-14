@@ -1,6 +1,6 @@
 import { Box, Typography, Divider, Grid, Tabs, Tab, Skeleton, Container, useTheme } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { Novel, NovelFromSource } from '@models/novels_types';
+import type { Novel } from '@models/novels_types';
 import CompactNovelCard from '@components/common/novelcardtypes/CompactNovelCard';
 import ChapterCard from '@components/common/novelcardtypes/ChapterCard';
 import NovelItemCard from '@components/common/novelcardtypes/NovelItemCard';
@@ -66,7 +66,7 @@ export const RecentlyUpdatedSkeletonGrid = ({ count }: { count: number }) => (
   <Grid container spacing={2}>
     {[...Array(count)].map((_, index) => (
       <Grid size={{ xs: 12, sm: 6, md: 4 }} key={`recently-updated-skeleton-${index}`}>
-        <ChapterCard source={{} as NovelFromSource} isLoading={true} />
+        <ChapterCard isLoading={true} />
       </Grid>
     ))}
   </Grid>

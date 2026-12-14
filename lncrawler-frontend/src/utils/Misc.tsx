@@ -1,5 +1,4 @@
 import type { TFunction } from 'i18next';
-import type { LibraryNovel, NovelFromSource } from '@models/novels_types';
 import defaultCover from '@assets/default-cover.jpg';
 import { LANGUAGE_CODES, type LanguageCode } from '../generated/sharedConstants';
 
@@ -110,24 +109,28 @@ export const getNovelSourcePath = (novel: NovelSourceTarget): string | undefined
     return sourceSlug ? `/novels/${novel.slug}/${sourceSlug}` : undefined;
 };
 
-// Language-aware display title: the reading source's title, else the suggested source's.
-export const getNovelDisplayTitle = (novel: {
+// The source titles a novel's display title is read from (card and library novels both have them).
+export interface NovelTitleSources {
     reading_source?: { title?: string | null } | null;
     suggested_source?: { title?: string | null } | null;
-}): string => (novel.reading_source ?? novel.suggested_source)?.title ?? '';
+}
+
+// Language-aware display title: the reading source's title, else the suggested source's.
+export const getNovelDisplayTitle = (novel: NovelTitleSources): string =>
+    (novel.reading_source ?? novel.suggested_source)?.title ?? '';
 
 interface SourceLinkProps {
     to?: string;
     state?: unknown;
 }
 
-export const getNovelSourceLink = (novel: LibraryNovel): SourceLinkProps => {
+export const getNovelSourceLink = (novel: NovelSourceTarget): SourceLinkProps => {
     const to = getNovelSourcePath(novel);
     if (!to) return {};
     return { to, state: { novel, source: novel.reading_source ?? novel.suggested_source ?? null } };
 };
 
-export const getSourceLink = (source: NovelFromSource): SourceLinkProps =>
+export const getSourceLink = (source: { novel_slug?: string | null; source_slug: string }): SourceLinkProps =>
     source?.novel_slug && source?.source_slug
         ? { to: `/novels/${source.novel_slug}/${source.source_slug}`, state: { source } }
         : {};
@@ -168,10 +171,10 @@ const languageCodeToFlag = (language?: string | null): string => {
     return languageMap[(language || '').toLowerCase() as LanguageCode] || 'unknown';
 }
 
-export const languageFlagUrl = (language: string): string =>
+export const languageFlagUrl = (language: string | null | undefined): string =>
     `/flags/${languageCodeToFlag(language)}.svg`;
 
-export const languageCodeToName = (t: TFunction, language: string): string => {
+export const languageCodeToName = (t: TFunction, language: string | null | undefined): string => {
     const code = (language || '').toLowerCase();
     return availableLanguages.includes(code) ? t(`languages.${code}`) : t('common.unknown');
 }

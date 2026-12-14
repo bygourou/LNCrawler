@@ -23,14 +23,19 @@ let roots: Root[] = [];
 const response = (page: number, search: string): NovelChaptersResponse => {
   const totalPages = search ? 1 : 4;
   return {
-    results: [{ id: `${search}-${page}`, chapter_id: page, number: page, title: '', display_title: '', url: '', volume: 0, volume_title: null, has_content: true }],
+    results: [{ id: page, chapter_id: page, number: page, title: '', display_title: '', url: '', volume: 0, volume_title: null, has_content: true }],
     count: search ? 7 : 35,
     total_pages: totalPages,
     page,
     next: page >= totalPages ? null : `https://api.test/chapters/?page=${page + 1}`,
     previous: page === 1 ? null : page === 2 ? 'https://api.test/chapters/' : `https://api.test/chapters/?page=${page - 1}`,
+    novel_id: 'novel-1',
     novel_title: 'Rising',
+    novel_slug: 'rising',
+    source_id: 'source-1',
     source_name: 'site',
+    source_slug: 'site',
+    source_overview_image_url: null,
     is_dmca: false,
     has_volumes: false,
   };

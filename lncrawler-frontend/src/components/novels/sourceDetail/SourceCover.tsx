@@ -5,7 +5,7 @@ import defaultCover from '@assets/default-cover.jpg';
 import { AdultBadge } from '@components/common/AdultBadge';
 import { languageFlagUrl, languageCodeToName } from '@utils/Misc.tsx';
 import { SourceView } from '@models/novels_types';
-import { isFullSource } from './sourceView';
+import { isFullSource, sourceCoverUrl } from './sourceView';
 
 const SourceCover = ({
   source,
@@ -34,7 +34,7 @@ const SourceCover = ({
       >
         <CardMedia
           component="img"
-          image={full?.cover_url || source.cover_min_url || defaultCover}
+          image={sourceCoverUrl(source) || defaultCover}
           alt={source.title}
           onClick={onCoverClick}
           sx={{
@@ -53,7 +53,7 @@ const SourceCover = ({
           }}
         />
         <AdultBadge isAdult={source.is_adult} novelId={source.novel_id} />
-                    
+
         {/* Language indicator: only once the full source is loaded */}
         {full && (
           <Box
@@ -74,10 +74,10 @@ const SourceCover = ({
               textTransform: 'uppercase',
             }}
           >
-            <img 
-              src={languageFlagUrl(full.language)} 
+            <img
+              src={languageFlagUrl(full.language)}
               alt={languageCodeToName(t, full.language)}
-              style={{ 
+              style={{
                 width: '20px',
                 height: '15px',
                 objectFit: 'cover',

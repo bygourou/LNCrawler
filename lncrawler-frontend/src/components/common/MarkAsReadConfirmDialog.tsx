@@ -2,11 +2,11 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import ConfirmDialog from '@components/common/ConfirmDialog';
 import { getNovelDisplayTitle } from '@utils/Misc';
-import { LibraryNovel } from '@models/novels_types';
+import type { NovelTitleSources } from '@utils/Misc';
 
 interface MarkAsReadConfirmDialogProps {
   open: boolean;
-  novel: LibraryNovel;
+  novel: NovelTitleSources;
   loading?: boolean;
   onConfirm: () => void;
   onClose: () => void;

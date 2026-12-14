@@ -6,6 +6,8 @@ Django + DRF API. Python tooling (ruff, mypy, ty, deptry, ast-grep) runs from th
 ## Types
 - mypy strict (with django-stubs) is the reference type checker. ty must also pass, but ty
   never replaces mypy.
+- Changing an API shape: the commit hook regenerates the committed schema and the frontend client
+  (re-stage them). By hand: `npm run api:sync` (in lncrawler-frontend/); check.sh `openapi` verifies.
 
 ## Database
 - After a migration, apply it in the container: `docker exec lncrawler-api-1 python manage.py migrate`.

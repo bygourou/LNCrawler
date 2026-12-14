@@ -1,7 +1,9 @@
 from typing import Any, ClassVar, cast
 
 from django.http import HttpRequest
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from rest_framework.utils.serializer_helpers import ReturnDict
 
 from lncrawler_api.models.chapter_models import Chapter
 from lncrawler_api.models.comments_models import Comment, CommentVote
@@ -44,7 +46,7 @@ class EditCommentInputSerializer(serializers.Serializer[Any]):
 
 
 class VoteOnCommentInputSerializer(serializers.Serializer[Any]):
-    vote_type = serializers.ChoiceField(choices=["up", "down"])
+    vote_type = serializers.ChoiceField(choices=CommentVote.VOTE_CHOICES)
 
 
 class CommentSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Comment]):
@@ -56,7 +58,8 @@ class CommentSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Comment]
     """
 
     replies = serializers.SerializerMethodField()
-    user = UserSerializer(read_only=True, profile="compact")
+    # A guest comment has no user: the API returns null.
+    user = UserSerializer(read_only=True, allow_null=True, profile="compact")
     vote_score = serializers.IntegerField(read_only=True)
     upvotes = serializers.IntegerField(read_only=True)
     downvotes = serializers.IntegerField(read_only=True)
@@ -126,7 +129,7 @@ class CommentSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Comment]
         model = Comment
         read_only_fields = ("id", "created_at", "upvotes", "downvotes", "vote_score")
 
-    def get_replies(self, obj: Comment) -> list[Any]:
+    def get_replies(self, obj: Comment) -> list[ReturnDict[str, Any]]:
         # The thread views pass the whole reply tree as a prebuilt
         # ``comment_children`` map so the recursion never queries. Elsewhere
         # (single comment, profile tab) fall back to the related manager, which
@@ -248,3 +251,10 @@ class CommentSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Comment]
         if isinstance(target, Chapter):
             return target.chapter_id
         return None
+
+
+# ``replies`` is recursive: the serializer cannot reference itself inside its
+# own class body, so the schema field is attached once the class exists.
+CommentSerializer.get_replies = extend_schema_field(CommentSerializer(many=True))(  # type: ignore[method-assign]  # the schema field can only reference the class once it exists
+    CommentSerializer.get_replies
+)

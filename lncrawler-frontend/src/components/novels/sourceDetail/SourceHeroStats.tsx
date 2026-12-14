@@ -44,7 +44,7 @@ const SourceHeroStats = ({ source, language }: { source: ISourceDetail | null; l
             </Box>
           </Box>
         </Grid>
-                  
+
         <Grid size={{ xs: 12, sm: 6, md: 6 }}>
           <Box
             sx={{
@@ -63,7 +63,7 @@ const SourceHeroStats = ({ source, language }: { source: ISourceDetail | null; l
                 {t('sourceDetail.lastUpdated')}
               </Typography>
               <Typography variant="body1" sx={{ fontWeight: 700, color: theme.palette.common.white }}>
-                {formatDate(source.last_chapter_update, language)}
+                {source.last_chapter_update ? formatDate(source.last_chapter_update, language) : t('common.unknown')}
               </Typography>
             </Box>
           </Box>

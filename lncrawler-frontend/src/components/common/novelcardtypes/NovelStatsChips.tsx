@@ -3,13 +3,19 @@ import { Chip, Grid, Tooltip } from '@mui/material';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import MenuBookIcon from '@mui/icons-material/MenuBook';
 import UpdateIcon from '@mui/icons-material/Update';
-import { Novel, NovelFromSource } from '@models/novels_types';
+import type { Novel } from '@models/novels_types';
 import { formatCount, formatTimeAgoOrUnknown } from '@utils/Misc';
 import { useTranslation } from 'react-i18next';
 
+// The source fields the chips read; a card's suggested source and a source page both carry them.
+export interface NovelStatsSource {
+  available_chapters_count?: number | null;
+  last_chapter_update?: string | null;
+}
+
 interface NovelStatsChipsProps {
   novel: Novel;
-  source?: NovelFromSource | null;
+  source?: NovelStatsSource | null;
   // Wraps each chip in a Grid item: chapters and views share a row, the update chip takes the full width.
   asGrid?: boolean;
 }

@@ -10,9 +10,9 @@ import {
   Container
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { downloadService } from '@services/api';
+import { downloaderDownloadStartCreate } from '../../generated/api/endpoints/downloader/downloader';
 import { getApiErrorMessage } from '@utils/apiError';
-import { DownloadParams } from '@models/downloader_types';
+import type { StartDownloadInputRequest } from '../../generated/api/model/startDownloadInputRequest';
 import DownloadStepper from './DownloadStepper';
 
 interface DownloadFormLocationState {
@@ -44,13 +44,13 @@ const DownloadForm = () => {
     setError(null);
 
     try {
-      const downloadParams: DownloadParams = {
+      const downloadParams: StartDownloadInputRequest = {
         novel_index: parseInt(novelIndex, 10),
         source_index: parseInt(sourceIndex, 10),
         ...(selected.novelUrl && { novel_url: selected.novelUrl })
       };
 
-      const response = await downloadService.startDownload(jobId, downloadParams);
+      const { data: response } = await downloaderDownloadStartCreate(jobId, downloadParams);
 
       void navigate(`/download/status/${response.id ?? jobId}`);
     } catch (err) {

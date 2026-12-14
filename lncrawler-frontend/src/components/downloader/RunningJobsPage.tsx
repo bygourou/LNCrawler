@@ -13,9 +13,9 @@ import {
   Typography,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { jobService } from '@services/api';
+import { downloaderJobsCancelCreate, listJobs } from '../../generated/api/endpoints/downloader/downloader';
+import type { Job } from '../../generated/api/model/job';
 import { getApiErrorMessage } from '@utils/apiError';
-import { Job } from '@models/downloader_types';
 import { formatDateTime } from '@utils/Misc';
 import { formatProgress } from '@utils/progressUnit';
 import PageNav from '@components/common/PageNav';
@@ -32,9 +32,9 @@ const RunningJobsPage = () => {
 
   const fetchJobs = useCallback(async () => {
     try {
-      const result = await jobService.listJobs(true, 'download', page);
-      setJobs(result.results);
-      setTotalPages(result.total_pages);
+      const { data } = await listJobs({ active: true, job_type: 'download', page, page_size: 20 });
+      setJobs(data.results);
+      setTotalPages(data.total_pages);
       setError(null);
     } catch (err) {
       console.error('Error fetching running jobs:', err);
@@ -52,7 +52,7 @@ const RunningJobsPage = () => {
 
   const handleCancel = async (jobId: string) => {
     try {
-      await jobService.cancelJob(jobId);
+      await downloaderJobsCancelCreate(jobId);
       await fetchJobs();
     } catch (err) {
       console.error('Error cancelling job:', err);

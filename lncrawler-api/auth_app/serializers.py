@@ -2,7 +2,9 @@ from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from rest_framework.utils.serializer_helpers import ReturnDict
 
 from auth_app.models import CustomUser, PasswordResetToken
 from lncrawler_api.serializers.users_serializers import UserSerializer
@@ -53,7 +55,8 @@ class AuthTokenUserSerializer(serializers.Serializer[Any]):
     token = serializers.CharField(read_only=True)
     user = serializers.SerializerMethodField()
 
-    def get_user(self, obj: dict[str, Any]) -> Any:
+    @extend_schema_field(UserSerializer)
+    def get_user(self, obj: dict[str, Any]) -> ReturnDict[str, Any]:
         return UserSerializer(obj["user"], context=self.context).data
 
 

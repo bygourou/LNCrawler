@@ -17,7 +17,8 @@ import {
 } from '@mui/material';
 import Visibility from '@mui/icons-material/Visibility';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
-import { authService } from '../../services/api';
+import { authService } from '../../services/auth.service';
+import { authUserExistsRetrieve } from '../../generated/api/endpoints/auth/auth';
 import { useAuth } from '../../context/AuthContext';
 import { apiErrorMessage, apiFieldErrors } from '@utils/apiError';
 
@@ -71,7 +72,7 @@ const RegisterPage: React.FC = () => {
   // Flags the field when the server says its username or email is already taken
   const checkAvailability = async (field: 'username' | 'email', value: string) => {
     try {
-      const response = await authService.checkUserExists({ [field]: value });
+      const response = (await authUserExistsRetrieve({ [field]: value })).data;
       if (response[`${field}_exists`]) {
         const message = field === 'username' ? t('auth.usernameTaken') : t('auth.emailRegistered');
         setErrors(prev => ({ ...prev, [field]: message }));

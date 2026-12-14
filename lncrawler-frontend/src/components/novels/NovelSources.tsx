@@ -20,8 +20,8 @@ import CloseIcon from '@mui/icons-material/Close';
 import SearchIcon from '@mui/icons-material/Search';
 import TuneIcon from '@mui/icons-material/Tune';
 import { editionLabel, languageCodeToName } from '@utils/Misc';
-import { novelService } from '../../services/api';
-import { NovelDetail, NovelFromSource } from '@models/novels_types';
+import { novelsVoteCreate } from '../../generated/api/endpoints/novels/novels';
+import { NovelDetail, SourceSummary } from '@models/novels_types';
 import SourceRow, { SOURCE_COLUMNS, SourceCover, Votes } from './novelSources/SourceRow';
 import {
   ALL,
@@ -52,7 +52,7 @@ const NovelSources: React.FC<NovelSourcesProps> = ({ novel, currentSourceSlug })
   const { t } = useTranslation();
   const theme = useTheme();
   const mobile = useMediaQuery(theme.breakpoints.down('md'));
-  const [sources, setSources] = useState<NovelFromSource[]>(novel.sources);
+  const [sources, setSources] = useState<readonly SourceSummary[]>(novel.sources);
   // Scores as loaded: the rating sort uses them so a row doesn't jump while its vote is cast.
   const [loadedRatings] = useState<Record<string, number>>(() =>
     Object.fromEntries(novel.sources.map((s) => [s.source_slug, s.vote_score])),
@@ -75,7 +75,7 @@ const NovelSources: React.FC<NovelSourcesProps> = ({ novel, currentSourceSlug })
 
     setVotingInProgress((prev) => ({ ...prev, [sourceSlug]: true }));
     try {
-      const voteResponse = await novelService.voteSource(novel.slug, sourceSlug, voteType);
+      const { data: voteResponse } = await novelsVoteCreate(novel.slug, sourceSlug, { vote_type: voteType });
       setSources((prev) =>
         prev.map((source) =>
           source.source_slug === sourceSlug

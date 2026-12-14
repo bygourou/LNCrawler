@@ -21,7 +21,8 @@ merge or reorganize existing ones.
 
 ## Quality checks
 No CI, by choice. Three local layers, fastest first:
-- **Commit hook** (prek): ruff format/check --fix, oxlint on staged ts/tsx, file sanity guards.
+- **Commit hook** (prek): ruff format/check --fix, oxlint on staged ts/tsx, OpenAPI schema + client
+  regeneration (re-stage the result), file sanity guards.
   Install once per clone: `cd lncrawler-api && uv sync && uv run prek install`.
 - **Agent post-edit hook** (`scripts/agent-post-edit.sh`): ruff+ty or oxlint on the edited file;
   findings come back in the tool result.

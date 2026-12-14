@@ -36,11 +36,11 @@ export const translationTypeLabel = (value: string | null | undefined, t: TFunct
 
 // The source's genres, as the API names them: the raw tag names the vote flagged `is_genre`.
 // A source with none flagged passes none through, so the caller renders nothing.
-export const genreNames = (genres: string[] | null | undefined): string[] =>
+export const genreNames = (genres: readonly string[] | null | undefined): string[] =>
     (genres ?? []).map((name) => name.trim()).filter(Boolean);
 
 export const sourceMetadata = (
-    source: Pick<NovelFromSource, 'genres' | 'work_type' | 'translation_type'>,
+    source: Partial<Pick<NovelFromSource, 'genres' | 'work_type' | 'translation_type'>>,
     t: TFunction,
 ): { workType: string; translationType: string; genres: string[] } => ({
     workType: workTypeLabel(source.work_type, t),

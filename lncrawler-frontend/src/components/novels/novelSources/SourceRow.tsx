@@ -5,7 +5,7 @@ import { Box, Chip, IconButton, Tooltip, Typography, alpha, useTheme } from '@mu
 import ThumbUpIcon from '@mui/icons-material/ThumbUp';
 import ThumbDownIcon from '@mui/icons-material/ThumbDown';
 import ImageIcon from '@mui/icons-material/Image';
-import type { NovelFromSource } from '@models/novels_types';
+import type { SourceSummary } from '@models/novels_types';
 import { editionLabel, formatDate, languageCodeToName, languageFlagUrl } from '@utils/Misc';
 import { sourceChapterCount } from './sourceFilters';
 
@@ -27,7 +27,7 @@ const relativeTime = (dateString: string, locale: string): { text: string; stale
   return { text, stale: days > STALE_DAYS };
 };
 
-export const SourceCover: React.FC<{ source: NovelFromSource }> = ({ source }) => {
+export const SourceCover: React.FC<{ source: SourceSummary }> = ({ source }) => {
   const { t } = useTranslation();
   const theme = useTheme();
   const frame = {
@@ -55,7 +55,7 @@ export const SourceCover: React.FC<{ source: NovelFromSource }> = ({ source }) =
   );
 };
 
-const Flag: React.FC<{ language: string; withName?: boolean }> = ({ language, withName }) => {
+const Flag: React.FC<{ language?: string | null; withName?: boolean }> = ({ language, withName }) => {
   const { t } = useTranslation();
   const theme = useTheme();
   if (!language) return <Typography variant="body2" color="text.secondary">{t('common.unknown')}</Typography>;
@@ -78,7 +78,7 @@ const Flag: React.FC<{ language: string; withName?: boolean }> = ({ language, wi
 };
 
 interface VotesProps {
-  source: NovelFromSource;
+  source: SourceSummary;
   voting: boolean;
   onVote: (sourceSlug: string, voteType: 'up' | 'down') => void;
   size: number;
@@ -133,7 +133,7 @@ export const Votes: React.FC<VotesProps> = ({ source, voting, onVote, size }) =>
 };
 
 interface SourceRowProps {
-  source: NovelFromSource;
+  source: SourceSummary;
   novelSlug: string;
   mobile: boolean;
   voting: boolean;
@@ -145,7 +145,9 @@ const SourceRow: React.FC<SourceRowProps> = ({ source, novelSlug, mobile, voting
   const theme = useTheme();
   const disabled = !!source.is_disabled;
   const edition = editionLabel(source.edition, t);
-  const updated = relativeTime(source.last_chapter_update, i18n.language);
+  const updated = source.last_chapter_update
+    ? relativeTime(source.last_chapter_update, i18n.language)
+    : { text: t('common.unknown'), stale: false };
   const latest = source.latest_available_chapter?.display_title;
   const dim = disabled ? { opacity: 0.6 } : undefined;
 
@@ -228,7 +230,7 @@ const SourceRow: React.FC<SourceRowProps> = ({ source, novelSlug, mobile, voting
       </Box>
       <Typography
         variant="body2"
-        title={formatDate(source.last_chapter_update, i18n.language)}
+        title={source.last_chapter_update ? formatDate(source.last_chapter_update, i18n.language) : undefined}
         sx={{ ...dim, color: updated.stale ? theme.palette.warning.main : 'inherit' }}
       >
         {updated.text}

@@ -3,7 +3,7 @@ import { Box, IconButton } from '@mui/material';
 import type { SxProps } from '@mui/material';
 import BookmarkIcon from '@mui/icons-material/Bookmark';
 import BookmarkBorderIcon from '@mui/icons-material/BookmarkBorder';
-import { userService } from '@services/user.service';
+import { usersBookmarksNovelsAddCreate, usersBookmarksNovelsRemoveDestroy } from '../../generated/api/endpoints/users/users';
 import { useAuth } from '@context/AuthContext';
 
 interface BookmarkButtonProps {
@@ -12,7 +12,7 @@ interface BookmarkButtonProps {
   customSx?: SxProps;
 }
 
-const BookmarkButton: React.FC<BookmarkButtonProps> = ({ 
+const BookmarkButton: React.FC<BookmarkButtonProps> = ({
   isBookmarked: initialIsBookmarked,
   slug,
   customSx = {}
@@ -24,17 +24,17 @@ const BookmarkButton: React.FC<BookmarkButtonProps> = ({
   const handleBookmarkClick = async (e: React.MouseEvent) => {
     e.stopPropagation();
     e.preventDefault();
-    
+
     if (!isAuthenticated || bookmarkLoading) return;
-    
+
     try {
       setBookmarkLoading(true);
-      
+
       if (isBookmarked) {
-        await userService.removeNovelBookmark(slug);
+        await usersBookmarksNovelsRemoveDestroy(slug);
         setIsBookmarked(false);
       } else {
-        await userService.addNovelBookmark(slug);
+        await usersBookmarksNovelsAddCreate(slug);
         setIsBookmarked(true);
       }
     } catch (error) {

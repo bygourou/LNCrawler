@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { 
-  Typography, 
-  Box, 
-  Grid as Grid, 
-  Avatar, 
-  Rating, 
-  Card, 
+import {
+  Typography,
+  Box,
+  Grid as Grid,
+  Avatar,
+  Rating,
+  Card,
   CardContent,
   Link as MuiLink,
   useTheme,
@@ -14,7 +14,7 @@ import {
 } from '@mui/material';
 import { Link } from 'react-router-dom';
 import UserLink from '@components/profile/UserLink';
-import { Review } from '@services/review.service';
+import type { ReviewCard } from '../../../generated/api/model/reviewCard';
 import ReviewContent from '@components/common/reviews/ReviewContent';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
@@ -22,7 +22,7 @@ import { formatTimeAgo } from '@utils/Misc';
 import { useTranslation } from 'react-i18next';
 
 interface OverviewReviewsSectionProps {
-  reviews?: Review[];
+  reviews?: readonly ReviewCard[];
   isLoading: boolean;
   maxItems?: number;
   dense?: boolean;
@@ -78,12 +78,12 @@ const OverviewReviewsSection: React.FC<OverviewReviewsSectionProps> = ({
     <Grid container spacing={2}>
       {slicedReviews?.map((review) => {
         const isExpanded = expandedReviews[review.id] || false;
-        
+
         return (
           <Grid size={{ xs: 12, md: 6 }} key={review.id}>
-            <Card sx={{ 
-              height: '100%', 
-              display: 'flex', 
+            <Card sx={{
+              height: '100%',
+              display: 'flex',
               flexDirection: 'column',
               borderRadius: 2,
               border: '1px solid',
@@ -92,10 +92,10 @@ const OverviewReviewsSection: React.FC<OverviewReviewsSectionProps> = ({
               <CardContent sx={{ flex: '1 0 auto', p: dense ? 2 : 3 }}>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: dense ? 1 : 2 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                    <Avatar 
+                    <Avatar
                       component={Link}
                       to={`/u/${encodeURIComponent(review.user.username)}`}
-                      src={review.user.profile_pic} 
+                      src={review.user.profile_pic ?? undefined}
                       alt={review.user.username}
                     >
                       {review.user.username.charAt(0).toUpperCase()}
@@ -121,7 +121,7 @@ const OverviewReviewsSection: React.FC<OverviewReviewsSectionProps> = ({
                     </MuiLink>
                   </Box>
                 </Box>
-                
+
                 <Typography variant="subtitle1" gutterBottom={!dense} sx={{
                   fontWeight: "bold",
                   mb: dense ? 0.5 : undefined,
@@ -129,7 +129,7 @@ const OverviewReviewsSection: React.FC<OverviewReviewsSectionProps> = ({
                 }}>
                   {review.title}
                 </Typography>
-                
+
                 <Box sx={{ display: 'flex', alignItems: 'center', mb: dense ? 0.5 : 2 }}>
                   <Rating value={review.rating} readOnly size="small" />
                   <Typography
@@ -141,7 +141,7 @@ const OverviewReviewsSection: React.FC<OverviewReviewsSectionProps> = ({
                     {t('units.stars', { count: review.rating })}
                   </Typography>
                 </Box>
-                
+
                 <Box sx={{
                   maxHeight: isExpanded ? 'none' : 100,
                   overflow: isExpanded ? 'visible' : 'hidden',
@@ -155,21 +155,21 @@ const OverviewReviewsSection: React.FC<OverviewReviewsSectionProps> = ({
                   }),
                 }}>
                   <ReviewContent
-                    content={review.content} 
-                    uniqueKey={`overview-review-${review.id}`} 
+                    content={review.content}
+                    uniqueKey={`overview-review-${review.id}`}
                   />
                   {!isExpanded && (
-                    <Box sx={{ 
-                      position: 'absolute', 
-                      bottom: 0, 
-                      left: 0, 
-                      right: 0, 
-                      height: '50px', 
+                    <Box sx={{
+                      position: 'absolute',
+                      bottom: 0,
+                      left: 0,
+                      right: 0,
+                      height: '50px',
                       background: `linear-gradient(to top, ${theme.palette.background.paper} 0%, transparent 100%)`,
                     }} />
                   )}
                 </Box>
-                
+
                 <Box sx={{ mt: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <Button
                     onClick={() => handleExpandToggle(review.id)}

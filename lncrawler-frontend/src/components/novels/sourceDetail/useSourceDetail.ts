@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { novelService } from '../../../services/api';
-import { userService } from '@services/user.service';
+import { getSourceDetail } from '../../../generated/api/endpoints/novels/novels';
+import { usersBookmarksNovelsAddCreate, usersBookmarksNovelsRemoveDestroy } from '../../../generated/api/endpoints/users/users';
 import { useNotification } from '@context/NotificationContext';
 import { SourceView, NovelDetail as INovelDetail, Novel as INovel } from '@models/novels_types';
 import { isFullSource } from './sourceView';
@@ -97,7 +97,7 @@ export function useSourceDetail(novelSlug: string | undefined, sourceSlug: strin
       try {
         // The source response embeds the novel detail, so the page no longer
         // needs a second request.
-        const data = await novelService.getSourceDetail(novelSlug, sourceSlug, languagesKey ? languagesKey.split(',') : []);
+        const { data } = await getSourceDetail(novelSlug, sourceSlug, { languages: languagesKey ? languagesKey.split(',') : [] });
         setSource(data);
         setSourceRoute(`${novelSlug}/${sourceSlug}`);
         setNovel(data.novel);
@@ -126,10 +126,10 @@ export function useSourceDetail(novelSlug: string | undefined, sourceSlug: strin
     setBookmarking(true);
     try {
       if (isBookmarked) {
-        await userService.removeNovelBookmark(novelSlug);
+        await usersBookmarksNovelsRemoveDestroy(novelSlug);
         setIsBookmarked(false);
       } else {
-        await userService.addNovelBookmark(novelSlug);
+        await usersBookmarksNovelsAddCreate(novelSlug);
         setIsBookmarked(true);
       }
     } catch (err) {

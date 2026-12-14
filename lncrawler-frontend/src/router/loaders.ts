@@ -1,16 +1,18 @@
 import type { LoaderFunctionArgs } from 'react-router-dom';
-import { novelService } from '@services/api';
-import { chatService } from '@services/chat.service';
-import { readingListService } from '@services/readinglist.service';
+import { novelService } from '@services/novel.service';
+import { chatRetrieve } from '../generated/api/endpoints/chat/chat';
+import { getReadingList, listReadingLists } from '../generated/api/endpoints/reading-lists/reading-lists';
 import { getInitialContentLanguages, getInitialLanguageFilterEnabled } from '@context/languageInitial';
 import { getNovelSourcePath } from '@utils/Misc';
-import { parseSearchFilters } from '@utils/searchFilters';
-import type { Novel, NovelFromSource, NovelChaptersResponse, NovelSearchResponse } from '@models/novels_types';
+import { isEnumValue, parseSearchFilters } from '@utils/searchFilters';
+import type { NovelChaptersResponse, NovelSearchResponse } from '@models/novels_types';
 import type { Paginated } from '@models/pagination';
-import type { Review } from '@services/review.service';
+import type { HomePage } from '../generated/api/model/homePage';
+import { getNovelDetail, novelsGalleryRetrieve, novelsHomeRetrieve } from '../generated/api/endpoints/novels/novels';
+import { NovelsSearchRetrieveStatus } from '../generated/api/model/novelsSearchRetrieveStatus';
+import { NovelsSearchRetrieveSortBy } from '../generated/api/model/novelsSearchRetrieveSortBy';
 import type { ChatPageResponse } from '@models/chat_types';
-import type { ReadingList, ReadingListResponse } from '@models/readinglist_types';
-import type { NovelSort } from '../generated/sharedConstants';
+import type { ReadingListDetail, ReadingListResponse } from '@models/readinglist_types';
 
 // Shared with ChatPage so the loader's first page matches loadMore's pages.
 export const CHAT_PAGE_SIZE = 100;
@@ -70,15 +72,8 @@ const reuseOnHistory = <T extends { ok: boolean }>(
   return promise;
 };
 
-export interface HomeData {
-  top_novels: Novel[];
-  trending_novels: Novel[];
-  top_rated_novels: Novel[];
-  recently_added: Novel[];
-  recently_updated: NovelFromSource[];
-  recent_reviews: Review[];
-  recommended_novels: Novel[];
-}
+// The home payload as the generated endpoint returns it.
+export type HomeData = HomePage;
 
 export type HomeLoaderData = { ok: true; data: HomeData } | { ok: false };
 
@@ -88,7 +83,7 @@ export const homeLoader = ({ request }: LoaderFunctionArgs): AsyncData<HomeLoade
   const languages = getInitialLanguageFilterEnabled() ? getInitialContentLanguages() : [];
   return {
     data: reuseOnHistory(request, `${request.url}|${languages.join(',')}`, () =>
-      settle<HomeData>(novelService.getHomePageData(languages)),
+      settle<HomeData>(novelsHomeRetrieve({ languages }).then((r) => r.data)),
     ),
   };
 };
@@ -103,7 +98,7 @@ export const novelRedirectLoader = ({ params }: LoaderFunctionArgs): AsyncData<N
   if (!novelSlug) return { data: Promise.resolve<NovelRedirectLoaderData>({ ok: false }) };
   const resolve = async (): Promise<NovelRedirectLoaderData> => {
     try {
-      const novel = await novelService.getNovelDetail(novelSlug);
+      const { data: novel } = await getNovelDetail(novelSlug);
       const target = getNovelSourcePath(novel);
       return target ? { ok: true, target } : { ok: false };
     } catch {
@@ -116,7 +111,7 @@ export const novelRedirectLoader = ({ params }: LoaderFunctionArgs): AsyncData<N
 export type ChatLoaderData = { ok: true; data: ChatPageResponse } | { ok: false };
 
 export const chatLoader = (): AsyncData<ChatLoaderData> => ({
-  data: settle(chatService.listChat(1, CHAT_PAGE_SIZE)),
+  data: settle(chatRetrieve({ page: 1, page_size: CHAT_PAGE_SIZE }).then((response) => response.data)),
 });
 
 export type ReadingListsLoaderData = { ok: true; data: ReadingListResponse } | { ok: false };
@@ -125,15 +120,15 @@ export const readingListsLoader = ({ request }: LoaderFunctionArgs): AsyncData<R
   const url = new URL(request.url);
   const page = Number(url.searchParams.get('page')) || 1;
   const q = url.searchParams.get('q') || '';
-  return { data: settle(readingListService.getAllReadingLists(page, 20, q)) };
+  return { data: settle(listReadingLists({ page, page_size: 20, search: q || undefined }).then((response) => response.data)) };
 };
 
-export type ReadingListDetailLoaderData = { ok: true; data: ReadingList } | { ok: false };
+export type ReadingListDetailLoaderData = { ok: true; data: ReadingListDetail } | { ok: false };
 
 export const readingListDetailLoader = ({ params }: LoaderFunctionArgs): AsyncData<ReadingListDetailLoaderData> => {
   const listId = params.listId;
   if (!listId) return { data: Promise.resolve<ReadingListDetailLoaderData>({ ok: false }) };
-  return { data: settle(readingListService.getReadingListDetail(listId)) };
+  return { data: settle(getReadingList(listId).then((response) => response.data)) };
 };
 
 export type ChapterListData = NovelChaptersResponse;
@@ -179,7 +174,7 @@ export const galleryLoader = ({ params, request }: LoaderFunctionArgs): AsyncDat
   const page = Number(url.searchParams.get('page')) || 1;
   return {
     data: reuseOnHistory(request, request.url, () =>
-      settle<GalleryData>(novelService.getSourceGallery(novelSlug, sourceSlug, page)),
+      settle<GalleryData>(novelsGalleryRetrieve(novelSlug, sourceSlug, { page, page_size: 20 }).then((r) => r.data)),
     ),
   };
 };
@@ -208,10 +203,14 @@ export const searchLoader = ({ request }: LoaderFunctionArgs): AsyncData<SearchL
         genre: filters.genre,
         exclude_tag: filters.exclude_tag,
         author: filters.author,
-        status: filters.status || undefined,
+        status: filters.status !== '' && isEnumValue(Object.values(NovelsSearchRetrieveStatus), filters.status)
+          ? filters.status
+          : undefined,
         languages: filters.language.length > 0 ? filters.language : undefined,
         min_rating: filters.min_rating ?? undefined,
-        sort_by: filters.sort_by as NovelSort,
+        sort_by: isEnumValue(Object.values(NovelsSearchRetrieveSortBy), filters.sort_by)
+          ? filters.sort_by
+          : undefined,
         sort_order: filters.sort_order as 'asc' | 'desc',
         adult: (filters.adult as 'hide' | 'show' | 'only') || undefined,
       })),

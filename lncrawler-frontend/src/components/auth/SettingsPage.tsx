@@ -7,26 +7,15 @@ import SaveIcon from '@mui/icons-material/Save';
 import CancelIcon from '@mui/icons-material/Cancel';
 import LockIcon from '@mui/icons-material/Lock';
 import { authService } from '../../services/auth.service';
+import { authProfileRetrieve } from '../../generated/api/endpoints/auth/auth';
 import { apiErrorBody, apiErrorMessage, apiFieldErrors } from '@utils/apiError';
 import LanguagePreferences from '../profile/LanguagePreferences';
 import PrivacySettings from '../profile/PrivacySettings';
 import AdultContentSettings from '../profile/AdultContentSettings';
-import type { Novel } from '@models/novels_types';
+import type { SocialLinks, UserMe } from '../../generated/api/model';
 import { formatDate } from '@utils/Misc';
 
-interface ProfileData {
-  username: string;
-  email: string;
-  profile_pic: string | null;
-  banner?: string | null;
-  bio?: string;
-  social_links?: Record<string, string>;
-  date_joined: string;
-  last_login: string | null;
-  chapters_read_count?: number;
-  chapters_not_read_yet_count?: number;
-  pinned_novels?: Novel[];
-}
+type ProfileData = UserMe;
 
 const SOCIAL_KEYS = ['mal', 'anilist', 'novelupdates', 'discord', 'x', 'website'] as const;
 
@@ -64,7 +53,7 @@ const SettingsPage: React.FC = () => {
   const [bannerFile, setBannerFile] = useState<File | null>(null);
   const [bannerPreview, setBannerPreview] = useState<string | null>(null);
   const [bio, setBio] = useState('');
-  const [socialLinks, setSocialLinks] = useState<Record<string, string>>({});
+  const [socialLinks, setSocialLinks] = useState<SocialLinks>({});
   const bannerInputRef = useRef<HTMLInputElement>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -86,7 +75,7 @@ const SettingsPage: React.FC = () => {
     const fetchProfileData = async () => {
       setProfileLoading(true);
       try {
-        const data = await authService.getProfile();
+        const data = (await authProfileRetrieve()).data;
         setProfileData(data);
         // Set form data with fresh profile data
         setUsername(data.username || '');
@@ -148,7 +137,7 @@ const SettingsPage: React.FC = () => {
       setIsEditing(false);
 
       // Fetch updated profile data
-      const updatedProfile = await authService.getProfile();
+      const updatedProfile = (await authProfileRetrieve()).data;
       setProfileData(updatedProfile);
       void refreshUser();
     } catch (err) {

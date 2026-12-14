@@ -4,14 +4,15 @@ import type { SxProps } from '@mui/material';
 import DoneAllIcon from '@mui/icons-material/DoneAll';
 import { userService } from '@services/user.service';
 import { useAuth } from '@context/AuthContext';
-import { LibraryNovel } from '@models/novels_types';
+import type { NovelTitleSources } from '@utils/Misc';
 import { useTranslation } from 'react-i18next';
 import MarkAsReadConfirmDialog from './MarkAsReadConfirmDialog';
 import { getMarkAsReadTarget, hasUnreadChapters } from './markAsRead';
-import type { MarkAsReadTarget } from './markAsRead';
+import type { MarkableNovel, MarkAsReadTarget } from './markAsRead';
 
 interface MarkAsReadButtonProps {
-  novel: LibraryNovel;
+  // The confirm dialog names the novel, so it needs its source titles too.
+  novel: MarkableNovel & NovelTitleSources;
   onMarkAsRead?: () => void;
   customSx?: SxProps;
   // The place to mark, given by the page instead of the novel's reading row (null: nothing to mark).

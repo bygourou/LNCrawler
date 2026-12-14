@@ -5,9 +5,10 @@ from rest_framework.decorators import api_view
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from api_project.schema import extend_schema
 from auth_app.models import CustomUser
 from lncrawler_api.models import Job
-from lncrawler_api.pagination import paginate
+from lncrawler_api.pagination import PAGE_PARAMETERS, page_serializer, paginate
 from lncrawler_api.serializers.downloader_serializers import (
     DownloadResultsSerializer,
     DownloadStatusSerializer,
@@ -29,6 +30,7 @@ def _current_user(request: Request) -> CustomUser | None:
     return user if user.is_authenticated else None  # ty: ignore[invalid-explicit-return] -- ty resolves AUTH_USER_MODEL as AbstractBaseUser; django-stubs (mypy) resolves it to CustomUser
 
 
+@extend_schema(request=StartSearchInputSerializer, responses={201: JobSerializer})
 @api_view(["POST"])
 def start_search(request: Request) -> Response:
     """Start a novel search"""
@@ -41,6 +43,7 @@ def start_search(request: Request) -> Response:
     return Response(JobSerializer(job).data, status=status.HTTP_201_CREATED)
 
 
+@extend_schema(responses={200: SearchStatusSerializer})
 @api_view(["GET"])
 def get_search_status(request: Request, job_id: UUID) -> Response:
     """Get the status of a search job"""
@@ -49,6 +52,7 @@ def get_search_status(request: Request, job_id: UUID) -> Response:
     )
 
 
+@extend_schema(responses={200: SearchResultsSerializer})
 @api_view(["GET"])
 def get_search_results(request: Request, job_id: UUID) -> Response:
     """Get the results of a search job"""
@@ -63,6 +67,7 @@ def get_search_results(request: Request, job_id: UUID) -> Response:
     )
 
 
+@extend_schema(request=StartDownloadInputSerializer, responses={201: JobSerializer})
 @api_view(["POST"])
 def start_download(request: Request, job_id: UUID) -> Response:
     """Start downloading a novel"""
@@ -84,6 +89,7 @@ def start_download(request: Request, job_id: UUID) -> Response:
     return Response(JobSerializer(job).data, status=status.HTTP_201_CREATED)
 
 
+@extend_schema(responses={200: DownloadStatusSerializer})
 @api_view(["GET"])
 def get_download_status(request: Request, job_id: UUID) -> Response:
     """Get the status of a download job"""
@@ -92,6 +98,7 @@ def get_download_status(request: Request, job_id: UUID) -> Response:
     )
 
 
+@extend_schema(responses={200: DownloadResultsSerializer})
 @api_view(["GET"])
 def get_download_results(request: Request, job_id: UUID) -> Response:
     """Get the results of a download job"""
@@ -100,6 +107,7 @@ def get_download_results(request: Request, job_id: UUID) -> Response:
     )
 
 
+@extend_schema(request=None, responses={204: None})
 @api_view(["POST"])
 def cancel_job(request: Request, job_id: UUID) -> Response:
     """Cancel a running job"""
@@ -107,6 +115,11 @@ def cancel_job(request: Request, job_id: UUID) -> Response:
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+@extend_schema(
+    operation_id="list_jobs",
+    parameters=[ListJobsQuerySerializer, *PAGE_PARAMETERS],
+    responses={200: page_serializer(JobSerializer)},
+)
 @api_view(["GET"])
 def list_jobs(request: Request) -> Response:
     """List jobs. Pass ?active=1 to only get queued/running jobs, ?job_type=download to only get downloads."""
@@ -128,6 +141,7 @@ def list_jobs(request: Request) -> Response:
     return paginate(request, jobs, JobSerializer, page_size=20, max_page_size=100)
 
 
+@extend_schema(operation_id="get_job", responses={200: JobSerializer})
 @api_view(["GET"])
 def job_details(request: Request, job_id: UUID) -> Response:
     """Get details of a specific job"""
@@ -138,6 +152,9 @@ def job_details(request: Request, job_id: UUID) -> Response:
     return Response(JobSerializer(job).data)
 
 
+@extend_schema(
+    request=StartDirectDownloadInputSerializer, responses={201: JobSerializer}
+)
 @api_view(["POST"])
 def start_direct_download(request: Request) -> Response:
     """Start downloading a novel directly from URL"""

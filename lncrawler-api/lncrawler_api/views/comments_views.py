@@ -5,6 +5,7 @@ from uuid import UUID
 from django.db.models import QuerySet
 from django.http import Http404
 from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import PolymorphicProxySerializer
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -13,11 +14,12 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.utils.serializer_helpers import ReturnDict
 
+from api_project.schema import extend_schema
 from auth_app.models import CustomUser
 from lncrawler_api.models.chapter_models import Chapter
 from lncrawler_api.models.comments_models import Comment, CommentQuerySet, CommentVote
 from lncrawler_api.models.novels_models import Novel
-from lncrawler_api.pagination import paginate
+from lncrawler_api.pagination import PAGE_PARAMETERS, page_serializer, paginate
 from lncrawler_api.serializers.comments_serializers import (
     AddCommentInputSerializer,
     CommentSerializer,
@@ -25,12 +27,26 @@ from lncrawler_api.serializers.comments_serializers import (
     VoteOnCommentInputSerializer,
     chapter_comment_context,
 )
-from lncrawler_api.serializers.sources_serializers import VoteSummarySerializer
+from lncrawler_api.serializers.sources_serializers import (
+    CommentVoteSummarySerializer,
+)
 from lncrawler_api.utils import get_client_ip, resolve_novel_slug
 from lncrawler_api.utils.novel_resolution import get_chapter_or_404, get_source_or_404
 
 # How many reply levels are loaded under a page's roots. Deeper replies are not shown.
 MAX_REPLY_DEPTH = 50
+
+# Creating or editing returns the comment serialized for its own target: a
+# novel comment in the ``novel`` profile, a chapter comment in ``chapter``;
+# the ``type`` field carries that profile name.
+_COMMENT_RESPONSE = PolymorphicProxySerializer(
+    component_name="Comment",
+    serializers=[
+        CommentSerializer(profile="novel"),
+        CommentSerializer(profile="chapter"),
+    ],
+    resource_type_field_name="type",
+)
 
 
 def _load_replies(
@@ -216,6 +232,10 @@ def _threaded_comments_response(
     )
 
 
+@extend_schema(
+    parameters=PAGE_PARAMETERS,
+    responses={200: page_serializer(CommentSerializer, profile="thread")},
+)
 @api_view(["GET"])
 def novel_comments(request: Request, novel_slug: str) -> Response:
     """
@@ -225,6 +245,10 @@ def novel_comments(request: Request, novel_slug: str) -> Response:
     return _threaded_comments_response(request, Comment.objects.for_novel(novel))
 
 
+@extend_schema(
+    request=AddCommentInputSerializer,
+    responses={201: _COMMENT_RESPONSE},
+)
 @api_view(["POST"])
 def add_comment(
     request: Request,
@@ -303,6 +327,10 @@ def add_comment(
     )
 
 
+@extend_schema(
+    parameters=PAGE_PARAMETERS,
+    responses={200: page_serializer(CommentSerializer, profile="thread")},
+)
 @api_view(["GET"])
 def chapter_comments(
     request: Request, novel_slug: str, source_slug: str, chapter_number: int
@@ -321,6 +349,10 @@ def chapter_comments(
     )
 
 
+@extend_schema(
+    request=VoteOnCommentInputSerializer,
+    responses={200: CommentVoteSummarySerializer},
+)
 @api_view(["POST"])
 def vote_comment(request: Request, comment_id: UUID) -> Response:
     """
@@ -342,9 +374,13 @@ def vote_comment(request: Request, comment_id: UUID) -> Response:
     # Re-fetch comment to get updated vote counts
     comment.refresh_from_db()
 
-    return Response(VoteSummarySerializer(comment).data)
+    return Response(CommentVoteSummarySerializer(comment).data)
 
 
+@extend_schema(
+    request=EditCommentInputSerializer,
+    responses={200: _COMMENT_RESPONSE},
+)
 @api_view(["PUT"])
 @permission_classes([IsAuthenticated])
 def edit_comment(request: Request, comment_id: UUID) -> Response:

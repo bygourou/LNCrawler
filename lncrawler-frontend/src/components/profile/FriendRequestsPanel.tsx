@@ -16,9 +16,8 @@ import {
 import CheckIcon from '@mui/icons-material/Check';
 import CloseIcon from '@mui/icons-material/Close';
 import { useTranslation } from 'react-i18next';
-import { friendService } from '@services/friend.service';
-import type { FriendRequest } from '@models/user_types';
-import type { Paginated } from '@models/pagination';
+import { friendsRequestsRespondCreate, friendsRequestsRetrieve } from '../../generated/api/endpoints/friends/friends';
+import type { FriendshipPage } from '../../generated/api/model';
 import { useAsync } from '@utils/useAsync';
 import PageNav from '@components/common/PageNav';
 import UserLink from './UserLink';
@@ -27,15 +26,15 @@ const FriendRequestsPanel: React.FC = () => {
     const { t } = useTranslation();
     const [direction, setDirection] = useState<'incoming' | 'outgoing'>('incoming');
     const [page, setPage] = useState(1);
-    const { data, loading, reload } = useAsync<Paginated<FriendRequest>>(
-        () => friendService.listRequests(direction, page),
+    const { data, loading, reload } = useAsync<FriendshipPage>(
+        async () => (await friendsRequestsRetrieve({ type: direction, page, page_size: 20 })).data,
         [direction, page],
     );
     const requests = data?.results ?? [];
 
     const handleRespond = async (id: string, action: 'accept' | 'decline') => {
         try {
-            await friendService.respond(id, action);
+            await friendsRequestsRespondCreate(id, { action });
             // Refilling from the previous page when this one emptied avoids
             // landing past the last page (a 404 now).
             if (requests.length === 1 && page > 1) setPage(page - 1);

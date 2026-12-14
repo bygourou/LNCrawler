@@ -1,5 +1,5 @@
 import { useCallback, useRef } from 'react';
-import { novelService } from '../../../services/api';
+import { novelsChapterRetrieve } from '../../../generated/api/endpoints/novels/novels';
 import { ChapterContent as IChapterContent } from '@models/novels_types';
 import { isChapterOfNovel, withCommentAdded } from './chapterComments';
 
@@ -29,8 +29,8 @@ export function useChapterCache(novelSlug: string | undefined, sourceSlug: strin
     }
 
     // If not in cache, fetch from API, once
-    pendingRef.current[cacheKey] ??= novelService.getChapterContent(novel, source, chapterNum)
-      .then((response) => {
+    pendingRef.current[cacheKey] ??= novelsChapterRetrieve(novel, source, chapterNum)
+      .then(({ data: response }) => {
         chapterCacheRef.current[cacheKey] = response;
         return response;
       })

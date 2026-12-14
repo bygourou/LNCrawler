@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { novelService } from '@services/novel.service';
+import { novelsAutocompleteList } from '../generated/api/endpoints/novels/novels';
 
 export interface AutocompleteOption {
   name: string;
@@ -20,9 +20,8 @@ export function useAutocomplete(kind: 'tag' | 'author', input: string) {
     }
     let cancelled = false;
     setLoading(true);
-    novelService
-      .getAutocompleteSuggestions(kind, input)
-      .then((response) => { if (!cancelled) setOptions(response); })
+    novelsAutocompleteList({ type: kind, query: input, limit: 10 })
+      .then(({ data: response }) => { if (!cancelled) setOptions(response); })
       .catch((error) => {
         console.error(`Error fetching ${kind} suggestions:`, error);
         if (!cancelled) setOptions([]);

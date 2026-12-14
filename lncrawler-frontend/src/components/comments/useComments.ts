@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { Comment, CommentFormData } from '@models/comments_types';
-import { commentService } from '@services/comment.service';
+import { novelsChapterCommentsAddCreate, novelsCommentsAddCreate } from '../../generated/api/endpoints/novels/novels';
+import { toCommentThread } from './commentTree';
 import { commentsCache } from './comments';
 import type { CommentTarget, CommentsState } from './commentsCache';
 
@@ -103,9 +104,10 @@ export function useComments(target: CommentTarget | null): CommentsView {
   const post = useCallback(async (data: CommentFormData): Promise<Comment> => {
     if (!shown) throw new Error('No comments target to post to');
     const { id: postedId, target: postedTarget } = shown;
-    const comment = postedTarget.kind === 'chapter'
-      ? await commentService.addChapterComment(postedTarget.novelSlug, postedTarget.sourceSlug, postedTarget.chapterNumber, data)
-      : await commentService.addNovelComment(postedTarget.novelSlug, data);
+    const { data: created } = postedTarget.kind === 'chapter'
+      ? await novelsChapterCommentsAddCreate(postedTarget.novelSlug, postedTarget.sourceSlug, postedTarget.chapterNumber, data)
+      : await novelsCommentsAddCreate(postedTarget.novelSlug, data);
+    const comment = toCommentThread(created);
     if (data.parent_id) commentsCache.addReply(postedTarget, data.parent_id, comment);
     else commentsCache.addRoot(postedTarget, comment);
     if (activeId.current === postedId) refresh();

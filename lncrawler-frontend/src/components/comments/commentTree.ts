@@ -1,7 +1,22 @@
 import type { Comment } from '@models/comments_types';
+import type { CommentChapter } from '../../generated/api/model/commentChapter';
+import type { CommentNovel } from '../../generated/api/model/commentNovel';
+
+// The comment a post returns, in the shape the threads hold; a new comment has no replies yet,
+// and the fields a novel comment does not carry are null
+export function toCommentThread(created: CommentNovel | CommentChapter): Comment {
+  return {
+    ...created,
+    replies: [],
+    chapter_display_title: 'chapter_display_title' in created ? created.chapter_display_title : null,
+    chapter_id: 'chapter_id' in created ? created.chapter_id : null,
+    source_name: 'source_name' in created ? created.source_name : null,
+    source_slug: 'source_slug' in created ? created.source_slug : null,
+  };
+}
 
 // The chain of comments from a root down to the comment with `id`; null when it is not in the tree
-export function findPath(roots: Comment[], id: string): Comment[] | null {
+export function findPath(roots: readonly Comment[], id: string): Comment[] | null {
   for (const root of roots) {
     if (root.id === id) return [root];
     const inner = root.replies ? findPath(root.replies, id) : null;
@@ -26,7 +41,7 @@ export function replaceComment(roots: Comment[], updated: Comment): Comment[] {
 }
 
 // The list with the reply added, or null when the parent is not in this list
-function insertInto(list: Comment[], parentId: string, reply: Comment): Comment[] | null {
+function insertInto(list: readonly Comment[], parentId: string, reply: Comment): Comment[] | null {
   for (let index = 0; index < list.length; index++) {
     const node = list[index];
     let next: Comment | null = null;
@@ -45,7 +60,7 @@ function insertInto(list: Comment[], parentId: string, reply: Comment): Comment[
 }
 
 // The list with the node replaced, or null when no node has that id
-function replaceIn(list: Comment[], updated: Comment): Comment[] | null {
+function replaceIn(list: readonly Comment[], updated: Comment): Comment[] | null {
   for (let index = 0; index < list.length; index++) {
     const node = list[index];
     let next: Comment | null = null;

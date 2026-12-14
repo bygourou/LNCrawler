@@ -5,17 +5,25 @@ from typing import Any, cast, overload
 from django.db.models import Count, Func, IntegerField, Max, Min, Q, Sum
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
+from drf_spectacular.types import OpenApiTypes
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from api_project.schema import extend_schema
 from auth_app.models import CustomUser
 from lncrawler_api.errors import NotFoundError, UnavailableForLegalReasons
 from lncrawler_api.models import Novel, NovelFromSource, SourceVote, WeeklySourceView
 from lncrawler_api.models.source_helpers import resolve_output_path
-from lncrawler_api.pagination import page_of, page_size_of, paginate
+from lncrawler_api.pagination import (
+    PAGE_PARAMETERS,
+    page_of,
+    page_serializer,
+    page_size_of,
+    paginate,
+)
 from lncrawler_api.serializers import ChapterSerializer
 from lncrawler_api.serializers.sources_serializers import (
     EpubPrepareSerializer,
@@ -26,8 +34,8 @@ from lncrawler_api.serializers.sources_serializers import (
     SourceDetailSerializer,
     SourceEpubQuerySerializer,
     SourceGalleryExtrasSerializer,
+    SourceVoteSummarySerializer,
     VoteOnSourceInputSerializer,
-    VoteSummarySerializer,
 )
 from lncrawler_api.services.epub_service import (
     cached_epub,
@@ -110,6 +118,11 @@ def _has_volumes(source: NovelFromSource) -> bool:
     return bool(counts["first_volume"] != counts["last_volume"] or counts["named"] > 0)
 
 
+@extend_schema(
+    operation_id="get_source_detail",
+    parameters=[SourceDetailQuerySerializer],
+    responses={200: SourceDetailSerializer},
+)
 @api_view(["GET"])
 def source_detail(request: Request, novel_slug: str, source_slug: str) -> Response:
     """
@@ -150,6 +163,9 @@ def source_detail(request: Request, novel_slug: str, source_slug: str) -> Respon
     return Response(serializer.data)
 
 
+@extend_schema(
+    request=VoteOnSourceInputSerializer, responses={200: SourceVoteSummarySerializer}
+)
 @api_view(["POST"])
 def vote_source(request: Request, novel_slug: str, source_slug: str) -> Response:
     """
@@ -176,7 +192,7 @@ def vote_source(request: Request, novel_slug: str, source_slug: str) -> Response
 
     # Return updated vote counts
     return Response(
-        VoteSummarySerializer(
+        SourceVoteSummarySerializer(
             {
                 "upvotes": source.upvotes,
                 "downvotes": source.downvotes,
@@ -187,6 +203,12 @@ def vote_source(request: Request, novel_slug: str, source_slug: str) -> Response
     )
 
 
+@extend_schema(
+    parameters=[NovelChaptersBySourceQuerySerializer, *PAGE_PARAMETERS],
+    responses={
+        200: page_serializer(ChapterSerializer, extra=SourceChaptersExtrasSerializer)
+    },
+)
 @api_view(["GET"])
 def novel_chapters_by_source(
     request: Request, novel_slug: str, source_slug: str
@@ -255,6 +277,7 @@ def novel_chapters_by_source(
     )
 
 
+@extend_schema(responses={200: ChapterSerializer(profile="content")})
 @api_view(["GET"])
 def chapter_content_by_number(
     request: Request, novel_slug: str, source_slug: str, chapter_number: int
@@ -287,6 +310,14 @@ def chapter_content_by_number(
     return Response(serializer.data)
 
 
+@extend_schema(
+    parameters=PAGE_PARAMETERS,
+    responses={
+        200: page_serializer(
+            GalleryImageSerializer, extra=SourceGalleryExtrasSerializer
+        )
+    },
+)
 @api_view(["GET"])
 def source_image_gallery(
     request: Request, novel_slug: str, source_slug: str
@@ -438,6 +469,14 @@ def _epub_pending_response(
     )
 
 
+@extend_schema(
+    operation_id="download_source_epub",
+    parameters=[SourceEpubQuerySerializer],
+    responses={
+        (200, "application/epub+zip"): OpenApiTypes.BINARY,
+        202: EpubPrepareSerializer,
+    },
+)
 @api_view(["GET"])
 def download_source_epub(
     request: Request, novel_slug: str, source_slug: str
@@ -464,6 +503,12 @@ def download_source_epub(
     return response
 
 
+@extend_schema(
+    operation_id="prepare_source_epub",
+    request=None,
+    parameters=[SourceEpubQuerySerializer],
+    responses={200: EpubPrepareSerializer, 202: EpubPrepareSerializer},
+)
 @api_view(["POST"])
 def prepare_source_epub(
     request: Request, novel_slug: str, source_slug: str

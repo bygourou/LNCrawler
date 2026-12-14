@@ -10,7 +10,7 @@ import {
   InputAdornment
 } from '@mui/material';
 import { Link as RouterLink } from 'react-router-dom';
-import { readingListService } from '@services/api';
+import { readingListsCreateCreate } from '../../generated/api/endpoints/reading-lists/reading-lists';
 import AddIcon from '@mui/icons-material/Add';
 import SearchIcon from '@mui/icons-material/Search';
 import { useAuth } from '@context/AuthContext';
@@ -42,9 +42,9 @@ const ReadingListsPage = () => {
 
   const handleCreateList = async () => {
     if (!newListTitle.trim()) return;
-    
+
     try {
-      await readingListService.createReadingList(newListTitle, newListDescription, newListIsPublic);
+      await readingListsCreateCreate({ title: newListTitle, description: newListDescription, is_public: newListIsPublic });
       setCreateDialogOpen(false);
       setNewListTitle('');
       setNewListDescription('');
@@ -70,8 +70,8 @@ const ReadingListsPage = () => {
           {t('readingLists.heading')}
         </Typography>
         {isAuthenticated && (
-          <Button 
-            variant="contained" 
+          <Button
+            variant="contained"
             startIcon={<AddIcon />}
             onClick={() => setCreateDialogOpen(true)}
           >
@@ -107,13 +107,13 @@ const ReadingListsPage = () => {
       ) : readingLists.length === 0 ? (
         <Box sx={{ textAlign: 'center', my: 4 }}>
           <Typography variant="h6">
-            {searchQueryParam 
+            {searchQueryParam
               ? t('readingLists.noResultsQuery', { query: searchQueryParam })
               : t('readingLists.noResults')}
           </Typography>
           {isAuthenticated && !searchQueryParam && (
-            <Button 
-              variant="contained" 
+            <Button
+              variant="contained"
               startIcon={<AddIcon />}
               onClick={() => setCreateDialogOpen(true)}
               sx={{ mt: 2 }}
@@ -122,9 +122,9 @@ const ReadingListsPage = () => {
             </Button>
           )}
           {!isAuthenticated && !searchQueryParam && (
-            <Button 
-              variant="contained" 
-              component={RouterLink} 
+            <Button
+              variant="contained"
+              component={RouterLink}
               to="/login"
               sx={{ mt: 2 }}
             >

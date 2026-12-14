@@ -9,9 +9,8 @@ import {
   Paper,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import { userService } from '@services/user.service';
-import { ReadingHistoryEntry } from '@models/novels_types';
-import type { Paginated } from '@models/pagination';
+import { usersReadingHistoryDeleteDestroy, usersReadingHistoryRetrieve } from '../../generated/api/endpoints/users/users';
+import type { ReadingHistoryListItemCard as ReadingHistoryEntry, ReadingHistoryListItemCardPage } from '../../generated/api/model';
 import { useAuth } from '@context/AuthContext';
 import BreadcrumbNav from '../common/BreadcrumbNav';
 import PageNav from '@components/common/PageNav';
@@ -21,7 +20,7 @@ import LoginRequiredPanel from '@components/common/LoginRequiredPanel';
 import ConfirmDialog from '@components/common/ConfirmDialog';
 import { useTranslation } from 'react-i18next';
 
-type ReadingHistoryResponse = Paginated<ReadingHistoryEntry>;
+type ReadingHistoryResponse = ReadingHistoryListItemCardPage;
 
 const ReadingHistoryPage: React.FC = () => {
   const { t } = useTranslation();
@@ -40,7 +39,7 @@ const ReadingHistoryPage: React.FC = () => {
     try {
       setLoading(true);
       setError(null);
-      const response: ReadingHistoryResponse = await userService.listReadingHistory(pageNum, 24);
+      const response: ReadingHistoryResponse = (await usersReadingHistoryRetrieve({ page: pageNum, page_size: 24 })).data;
       setHistoryItems(response.results);
       setTotalPages(response.total_pages);
       setPage(pageNum);
@@ -79,7 +78,7 @@ const ReadingHistoryPage: React.FC = () => {
     if (target) {
       try {
         if (target.reading_history) {
-          await userService.deleteReadingHistory(target.reading_history.id);
+          await usersReadingHistoryDeleteDestroy(target.reading_history.id);
           setHistoryItems(prevItems => prevItems.filter(item => item !== target));
         }
         closeDeleteDialog();

@@ -1,28 +1,7 @@
-import type { Paginated } from './pagination';
-import { User } from './user_types';
+// Aliases of the generated chat types (src/generated/api/model); the API is the source of truth.
+import type { ChatMessage as GeneratedChatMessage } from '../generated/api/model/chatMessage';
+import type { ChatMessagePage } from '../generated/api/model/chatMessagePage';
 
-interface ChatParent {
-  id: string;
-  author_name: string;
-  message: string;
-}
+export type ChatMessage = GeneratedChatMessage;
 
-export interface ChatMessage {
-  id: string;
-  author_name: string;
-  message: string;
-  contains_spoiler: boolean;
-  created_at: string;
-  edited: boolean;
-  user: User | null;
-  parent: ChatParent | null;
-}
-
-export type ChatPageResponse = Paginated<ChatMessage>;
-
-export interface ChatMessagePayload {
-  author_name: string;
-  message: string;
-  contains_spoiler: boolean;
-  parent_id?: string;
-}
+export type ChatPageResponse = ChatMessagePage;

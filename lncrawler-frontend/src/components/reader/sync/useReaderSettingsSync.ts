@@ -5,7 +5,7 @@ import { getReaderSyncSnapshot, startReaderSync, stopReaderSync, subscribeReader
 // Mounted once at the app root: syncs reader settings while someone is signed in
 export const useReaderSettingsSync = (): void => {
   const { user } = useAuth();
-  const userId = user?.id ?? null;
+  const userId = user ? String(user.id) : null;
   // undefined until the first run, so the signed-out state at startup is not taken for a logout
   const previous = useRef<string | null | undefined>(undefined);
 

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNotification } from '@context/NotificationContext';
-import { jobService, novelService } from '@services/api';
+import { novelService } from '@services/novel.service';
+import { prepareSourceEpub } from '../generated/api/endpoints/novels/novels';
+import { getJob } from '../generated/api/endpoints/downloader/downloader';
 import { apiErrorMessage, isClientError } from '@utils/apiError';
 
 const POLL_INTERVAL_MS = 2000;
@@ -49,13 +51,15 @@ export function useEpubDownload(novelSlug: string, sourceSlug: string) {
 
   // Shows the build's state in the toast: opens it on the first call, updates it afterwards.
   const showJob = useCallback(
-    (job: { status: string; progress: number; total_items: number; progress_percentage: number }) => {
+    (job: { status?: string; progress?: number; total_items?: number; progress_percentage: number }) => {
+      const total = job.total_items ?? 0;
+      const done = job.progress ?? 0;
       const content =
         job.status === 'created'
           ? { message: t('sourceDetail.epubQueued'), progress: 'indeterminate' as const }
-          : job.total_items > 0
+          : total > 0
             ? {
-                message: t('sourceDetail.epubProgress', { done: job.progress, total: job.total_items }),
+                message: t('sourceDetail.epubProgress', { done, total }),
                 progress: job.progress_percentage,
               }
             : { message: t('sourceDetail.epubPreparing'), progress: 'indeterminate' as const };
@@ -96,7 +100,7 @@ export function useEpubDownload(novelSlug: string, sourceSlug: string) {
       setPreparingKey(key);
 
       try {
-        const result = await novelService.prepareSourceEpub(novelSlug, sourceSlug, volume);
+        const { data: result } = await prepareSourceEpub(novelSlug, sourceSlug, { volume });
         if (!mountedRef.current) return;
 
         if (result.state !== 'pending') {
@@ -105,8 +109,14 @@ export function useEpubDownload(novelSlug: string, sourceSlug: string) {
           return;
         }
 
-        const jobId = String(result.job.id);
-        showJob(result.job);
+        const preparedJob = result.job;
+        if (!preparedJob) {
+          finish();
+          notify({ message: t('sourceDetail.epubFailed'), severity: 'error' });
+          return;
+        }
+        const jobId = String(preparedJob.id);
+        showJob(preparedJob);
 
         // Poll with chained timeouts so requests never overlap.
         const run = {};
@@ -114,7 +124,7 @@ export function useEpubDownload(novelSlug: string, sourceSlug: string) {
         const poll = async () => {
           let job;
           try {
-            job = await jobService.getJobDetails(jobId);
+            job = (await getJob(jobId)).data;
           } catch (err) {
             if (runRef.current !== run) return;
             if (isClientError(err)) {

@@ -17,11 +17,13 @@ from django.db.models import (
 )
 from django.db.models.expressions import RawSQL
 from django.db.models.functions import Coalesce
+from drf_spectacular.utils import extend_schema_field
 from rest_framework.decorators import api_view
 from rest_framework.exceptions import ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from api_project.schema import extend_schema
 from lncrawler_api.models import (
     Author,
     AuthorAlias,
@@ -34,7 +36,7 @@ from lncrawler_api.models import (
     WeeklySourceView,
 )
 from lncrawler_api.models.reviews_models import Review
-from lncrawler_api.pagination import paginate
+from lncrawler_api.pagination import PAGE_PARAMETERS, page_serializer, paginate
 from lncrawler_api.serializers import NovelSerializer
 from lncrawler_api.serializers.novels_serializers import (
     AutocompleteSuggestionQuerySerializer,
@@ -47,6 +49,10 @@ from lncrawler_api.serializers.novels_serializers import (
     SearchNovelsExtrasSerializer,
     SearchNovelsQuerySerializer,
 )
+from lncrawler_api.serializers.reading_lists_serializers import (
+    ReadingListSerializer,
+)
+from lncrawler_api.serializers.reviews_serializers import ReviewSerializer
 from lncrawler_api.utils import get_client_ip, resolve_novel_slug
 from lncrawler_api.utils.query_helpers import (
     _canonical_tag_names,
@@ -63,6 +69,11 @@ from lncrawler_api.utils.query_helpers import (
 from lncrawler_api.utils.search import title_rank
 
 
+@extend_schema(
+    operation_id="list_novels",
+    parameters=PAGE_PARAMETERS,
+    responses={200: page_serializer(NovelSerializer)},
+)
 @api_view(["GET"])
 def list_novels(request: Request) -> Response:
     """
@@ -83,6 +94,11 @@ def list_novels(request: Request) -> Response:
     )
 
 
+@extend_schema(
+    operation_id="get_novel_detail",
+    parameters=[NovelDetailQuerySerializer],
+    responses={200: NovelSerializer(profile="detail")},
+)
 @api_view(["GET"])
 def novel_detail_by_slug(request: Request, novel_slug: str) -> Response:
     """
@@ -109,6 +125,9 @@ def novel_detail_by_slug(request: Request, novel_slug: str) -> Response:
     return Response(serializer.data)
 
 
+@extend_schema(
+    request=RateNovelInputSerializer, responses={200: RatingSummarySerializer}
+)
 @api_view(["POST"])
 def rate_novel(request: Request, novel_slug: str) -> Response:
     """
@@ -157,6 +176,12 @@ def rate_novel(request: Request, novel_slug: str) -> Response:
     )
 
 
+@extend_schema(
+    parameters=[SearchNovelsQuerySerializer, *PAGE_PARAMETERS],
+    responses={
+        200: page_serializer(NovelSerializer, extra=SearchNovelsExtrasSerializer)
+    },
+)
 @api_view(["GET"])
 def search_novels(request: Request) -> Response:
     """
@@ -373,6 +398,10 @@ def _name_suggestions[RowT: _NamedCountRow, AliasT: _AliasRow](
     return sorted(suggestions.values(), key=lambda s: (-s["count"], s["name"]))[:limit]
 
 
+@extend_schema(
+    parameters=[AutocompleteSuggestionQuerySerializer],
+    responses={200: AutocompleteSuggestionSerializer(many=True)},
+)
 @api_view(["GET"])
 def autocomplete_suggestion(request: Request) -> Response:
     """
@@ -437,6 +466,9 @@ def _in_order[ObjT: _HasPk](queryset: Iterable[ObjT], ids: Iterable[Any]) -> lis
     return [by_pk[pk] for pk in ids if pk in by_pk]
 
 
+@extend_schema(
+    parameters=[HomePageQuerySerializer], responses={200: HomePageSerializer}
+)
 @api_view(["GET"])
 def home_page(request: Request) -> Response:
     """
@@ -637,3 +669,16 @@ def home_page(request: Request) -> Response:
             context=serializer_context,
         ).data
     )
+
+
+# Schema fields for two NovelSerializer/HomePageSerializer method fields
+# whose serializers import novels_serializers (reading lists directly,
+# reviews through users_serializers): they cannot be referenced from
+# novels_serializers at module load (circular import), so they are attached
+# here, where every serializer module is already loaded.
+NovelSerializer.get_reading_lists = extend_schema_field(  # type: ignore[method-assign]  # reading_lists_serializers imports novels_serializers
+    ReadingListSerializer(many=True)
+)(NovelSerializer.get_reading_lists)
+HomePageSerializer.get_recent_reviews = extend_schema_field(  # type: ignore[method-assign]  # reviews_serializers imports novels_serializers through users_serializers
+    ReviewSerializer(many=True, profile="card")
+)(HomePageSerializer.get_recent_reviews)

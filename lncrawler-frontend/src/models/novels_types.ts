@@ -1,254 +1,52 @@
-import { ReadingList } from './readinglist_types';
-import type { CommentPreview } from './comments_types';
-import type { Paginated } from './pagination';
+// Aliases of the generated novel types (src/generated/api/model); the API is the source of truth.
+// Each alias names the payload the UI reads: a card, a library row, a source page, or a chapter.
+import type { ChapterCard } from '../generated/api/model/chapterCard';
+import type { ChapterCardSourceChaptersExtrasPage } from '../generated/api/model/chapterCardSourceChaptersExtrasPage';
+import type { ChapterContent as GeneratedChapterContent } from '../generated/api/model/chapterContent';
+import type { NovelCard } from '../generated/api/model/novelCard';
+import type { NovelCardSearchNovelsExtrasPage } from '../generated/api/model/novelCardSearchNovelsExtrasPage';
+import type { NovelDetail as GeneratedNovelDetail } from '../generated/api/model/novelDetail';
+import type { NovelSourceCard } from '../generated/api/model/novelSourceCard';
+import type { NovelSourceLibrary } from '../generated/api/model/novelSourceLibrary';
+import type { NovelSourceSummary } from '../generated/api/model/novelSourceSummary';
+import type { SimilarNovelCard } from '../generated/api/model/similarNovelCard';
+import type { SourceDetail } from '../generated/api/model/sourceDetail';
 
-export interface Novel {
-  id: string;
-  slug: string;
-  sources_count: number;
-  avg_rating: number | null;
-  rating_count: number;
-  total_views?: number;
-  weekly_views?: number;
-  suggested_source: NovelFromSource | null;
-  languages: string[];
-  is_bookmarked?: boolean | null;
-  comment_count: number;
-  created_at?: string;
-  reading_history?: ReadingHistory | null;
-  reading_source?: NovelFromSource | null;
-  similar_novels?: SimilarNovel[];
-  is_dmca?: boolean;
-  is_adult?: boolean;
-}
+// A novel card: the list payload (catalogue, home, search, reading lists).
+export type Novel = NovelCard;
 
-export interface LibraryFolder {
-  id: string;
-  name: string;
-  count: number;
-}
+export type LibrarySource = NovelSourceLibrary;
 
-// The library payload (the API's 'library' profiles): only what a library card reads.
-// Novel is assignable to these types, so the card helpers accept both.
-export type LibrarySource = Pick<
-  NovelFromSource,
-  'title' | 'source_slug' | 'novel_slug' | 'novel_id' | 'cover_min_url' | 'available_chapters_count' | 'latest_available_chapter' | 'is_adult'
+// What the source page can render: the full source (the detail fetch), or the preview a home card or a
+// library card hands over in router state (see isFullSource).
+export type SourceView = SourceDetail | CardSource | LibrarySource;
+
+// A home card's source (the card profile, as the home page's recently updated list sends it).
+export type CardSource = NovelSourceCard;
+
+// A row of a novel's source list (the summary profile, nested in NovelDetail.sources).
+export type SourceSummary = NovelSourceSummary;
+
+// The full source payload the source page reads (the API's 'detail' profile).
+export type NovelFromSource = SourceDetail;
+
+export type NovelDetail = GeneratedNovelDetail;
+
+export type SimilarNovel = SimilarNovelCard;
+
+export type ChapterContent = GeneratedChapterContent;
+
+// The fields the reader shows for a chapter that is not available.
+export type UnavailableChapterInfo = Pick<
+  GeneratedChapterContent,
+  'chapter_id' | 'number' | 'title' | 'display_title' | 'novel_title' | 'prev_chapter' | 'next_chapter'
 >;
 
-export type LibraryReadingHistory = Pick<
-  ReadingHistory,
-  'source_slug' | 'source_name' | 'current_chapter' | 'position' | 'unread_chapters' | 'source_latest_chapter' | 'resume'
->;
-
-export type LibraryNovel = Pick<Novel, 'id' | 'slug' | 'is_adult' | 'is_dmca' | 'is_bookmarked'> & {
-  suggested_source: LibrarySource | null;
-  reading_source?: LibrarySource | null;
-  reading_history?: LibraryReadingHistory | null;
-  // The bookmark's own columns, and the owner's rating of the novel.
-  bookmark_id?: string;
-  note?: string | null;
-  folder?: string | null;
-  folder_name?: string | null;
-  user_rating?: number | null;
-};
-
-// One reading-history list entry: a novel card with the kind and the time of the last read.
-export interface ReadingHistoryEntry extends Novel {
-  kind: 'read';
-  at: string;
-}
-
-export interface LibraryListResponse extends Paginated<LibraryNovel> {
-  recommendations?: Novel[];
-  folders?: LibraryFolder[];
-  sort?: string;
-}
-
-// What the source page can render: the full source, or the library card's preview of it (see isFullSource).
-export type SourceView = NovelFromSource | LibrarySource;
-
-export interface NovelFromSource {
-  id: string;
-  title: string;
-  source_url: string;
-  source_name: string;
-  // Free-form edition label from the crawler (or its title); null when unknown.
-  edition?: string | null;
-  source_slug: string;
-  has_crawler: boolean | null;
-  // The source's website is flagged dead (ExternalSource); only the novel detail's summary sources carry it.
-  is_disabled?: boolean;
-  cover_path: string | null;
-  authors: string[];
-  tags: string[];
-  // The source's genres: its tags the vote flagged `is_genre`, split out of `tags`.
-  // Only the detail profile carries them.
-  genres?: string[];
-  // 'web_novel' | 'light_novel' | 'published_novel' | 'fanfic' | 'unknown' on the detail
-  // profile; a v2 source reads 'unknown'.
-  work_type?: string | null;
-  // 'original' | 'fan_tl' | 'official_tl' | 'mtl' | 'unknown'; a v2 source reads 'unknown'.
-  translation_type?: string | null;
-  language: string;
-  status: string;
-  synopsis: string | null;
-  chapters_count: number;
-  available_chapters_count?: number;
-  volumes?: NovelVolume[];
-  last_chapter_update: string;
-  upvotes: number;
-  downvotes: number;
-  vote_score: number;
-  user_vote: 'up' | 'down' | null;
-  novel_id: string;
-  novel_slug: string;
-  novel_title: string;
-  cover_url: string | null;
-  cover_min_url: string | null;
-  overview_url: string | null;
-  latest_available_chapter: Chapter | null;
-  first_available_chapter: Chapter | null;
-  reading_history?: ReadingHistory | null;
-  novelupdates_url: string | null;
-  editors: string[];
-  translators: string[];
-  alternative_titles: string[];
-  original_publisher: string | null;
-  english_publisher: string | null;
-  is_adult?: boolean;
-  adult_tags?: string[];
-}
-
-interface NovelVolume {
-  volume_id: number;
-  title: string;
-  start_chapter: number;
-  final_chapter: number;
-  chapter_count: number;
-}
-
-export interface NovelDetail {
-  id: string;
-  slug: string;
-  sources: NovelFromSource[];
-  avg_rating: number | null;
-  rating_count: number;
-  user_rating: number | null;
-  total_views: number;
-  weekly_views: number;
-  suggested_source: NovelFromSource | null;
-  is_bookmarked?: boolean | null;
-  comment_count: number;
-  reading_history?: ReadingHistory | null;
-  similar_novels?: SimilarNovel[];
-  reading_lists?: ReadingList[];
-  is_dmca?: boolean;
-  is_adult?: boolean;
-}
-
-export interface SourceDetailResponse extends NovelFromSource {
-  novel: NovelDetail;
-}
-
-export interface SimilarNovel extends Novel {
-  similarity: number;
-}
-
-export interface ChapterContent {
-  id: string;
-  // The position, which the chapter URLs and the neighbour links are keyed on
-  chapter_id: number;
-  // What readers see as the chapter's number; display only, never a key
-  number: number;
-  title: string;
-  // The title as readers see it, numbered and in the novel's language; use this instead of title
-  display_title: string;
-  // The chapter's page on the source site, when it has one
-  url?: string;
-  novel_title: string;
-  novel_id: string;
-  novel_slug: string;
-  source_id: string;
-  source_name: string;
-  source_slug: string;
-  body: string;
-  prev_chapter?: number | null;
-  next_chapter?: number | null;
-  // The stored number of the chapter `next_chapter` points at, so the stream can name it
-  // without a second fetch; null when there is no next chapter. A lagging API omits it.
-  next_chapter_number?: number | null;
-  prev_chapter_id?: number | null;
-  next_chapter_id?: number | null;
-  images_path?: string;
-  source_overview_image_url?: string | null;
-  language?: string | null;
-  // Comments of the chapter, replies included, shared by every source with this chapter number
-  comment_count?: number;
-  top_comment?: CommentPreview | null;
-}
-
-export interface UnavailableChapterInfo {
-  chapter_id: number;
-  title: string;
-  display_title: string;
-  novel_title: string;
-  prev_chapter?: number | null;
-  next_chapter?: number | null;
-}
-
-export interface Chapter {
-  id: string;
-  // The chapter's position in the source: the URL key, not a label. Show `number` instead.
-  chapter_id: number;
-  // The number readers see: the number the source gave or the parser read,
-  // otherwise the position. Already display-ready (an int, or a float like 5.5).
-  number: number;
-  title: string;
-  display_title: string;
-  url: string;
-  volume: number;
-  volume_title: string | null;
-  has_content: boolean;
-}
+// A chapter row of a source's chapter list.
+export type Chapter = ChapterCard;
 
 // One page of a source's chapter list, as the chapters endpoint returns it.
-// `page` is the page served (the `around` page when none was asked for).
-export interface NovelChaptersResponse extends Paginated<Chapter> {
-  page: number;
-  novel_title: string;
-  source_name: string;
-  is_dmca: boolean;
-  source_overview_image_url?: string | null;
-  // Whether the source has several volumes or titled ones: the list shows volume headings
-  has_volumes: boolean;
-}
+export type NovelChaptersResponse = ChapterCardSourceChaptersExtrasPage;
 
 // One page of novel search results, with the adult matches the hide filter dropped
-export type NovelSearchResponse = Paginated<Novel> & {
-  hidden_adult: number;
-  filters: { statuses: string[] };
-};
-
-// Where the reader resumes: the chapter, and how far through it (0..1)
-export interface ReadingResume {
-  chapter: Chapter;
-  progress: number;
-}
-
-// The user's reading position in one novel: the chapter being read, and where Continue resumes
-export interface ReadingHistory {
-  id: string;
-  novel_slug: string;
-  source_slug: string;
-  // Display name of the source the row points at
-  source_name: string;
-  // The chapter being read, and how far through it (0..1)
-  current_chapter: Chapter | null;
-  position: number;
-  last_read_at: string;
-  // Null when up to date, or when there is no pointer
-  resume: ReadingResume | null;
-  // Content chapters after current_chapter
-  unread_chapters: number;
-  source_latest_chapter: Chapter | null;
-}
+export type NovelSearchResponse = NovelCardSearchNovelsExtrasPage;

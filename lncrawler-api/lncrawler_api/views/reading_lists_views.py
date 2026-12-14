@@ -14,6 +14,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from api_project.schema import extend_schema
 from auth_app.models import CustomUser
 from lncrawler_api.models.novels_models import Novel
 from lncrawler_api.models.users_models import (
@@ -21,7 +22,7 @@ from lncrawler_api.models.users_models import (
     ReadingListCollaborator,
     ReadingListItem,
 )
-from lncrawler_api.pagination import paginate
+from lncrawler_api.pagination import PAGE_PARAMETERS, page_serializer, paginate
 from lncrawler_api.serializers import (
     ReadingListCollaboratorSerializer,
     ReadingListItemSerializer,
@@ -60,6 +61,11 @@ def _load_list_for_role(
     return reading_list, cast(str, role)
 
 
+@extend_schema(
+    operation_id="list_reading_lists",
+    parameters=[ListAllReadingListsQuerySerializer, *PAGE_PARAMETERS],
+    responses={200: page_serializer(ReadingListSerializer)},
+)
 @api_view(["GET"])
 def list_all_reading_lists(request: Request) -> Response:
     """
@@ -82,6 +88,11 @@ def list_all_reading_lists(request: Request) -> Response:
     )
 
 
+@extend_schema(
+    operation_id="list_user_reading_lists",
+    parameters=PAGE_PARAMETERS,
+    responses={200: page_serializer(ReadingListSerializer)},
+)
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def get_user_reading_lists(request: Request) -> Response:
@@ -104,6 +115,10 @@ def get_user_reading_lists(request: Request) -> Response:
     )
 
 
+@extend_schema(
+    operation_id="get_reading_list",
+    responses={200: ReadingListSerializer(profile="detail")},
+)
 @api_view(["GET"])
 def reading_list_detail(request: Request, list_id: UUID) -> Response:
     """
@@ -123,6 +138,10 @@ def reading_list_detail(request: Request, list_id: UUID) -> Response:
     return Response(serializer.data)
 
 
+@extend_schema(
+    request=ReadingListSerializer,
+    responses={201: ReadingListSerializer},
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def create_reading_list(request: Request) -> Response:
@@ -135,6 +154,10 @@ def create_reading_list(request: Request) -> Response:
     return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
+@extend_schema(
+    request=ReadingListSerializer,
+    responses={200: ReadingListSerializer},
+)
 @api_view(["PUT"])
 @permission_classes([IsAuthenticated])
 def update_reading_list(request: Request, list_id: UUID) -> Response:
@@ -162,6 +185,7 @@ def update_reading_list(request: Request, list_id: UUID) -> Response:
     return Response(ReadingListSerializer(fresh, context={"request": request}).data)
 
 
+@extend_schema(responses={204: None})
 @api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
 def delete_reading_list(request: Request, list_id: UUID) -> Response:
@@ -179,6 +203,10 @@ def delete_reading_list(request: Request, list_id: UUID) -> Response:
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+@extend_schema(
+    request=AddNovelToListInputSerializer,
+    responses={201: ReadingListItemSerializer},
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def add_novel_to_list(request: Request, list_id: UUID) -> Response:
@@ -237,6 +265,10 @@ def add_novel_to_list(request: Request, list_id: UUID) -> Response:
         return Response(return_serializer.data, status=status.HTTP_201_CREATED)
 
 
+@extend_schema(
+    request=UpdateListItemInputSerializer,
+    responses={200: ReadingListItemSerializer},
+)
 @api_view(["PUT"])
 @permission_classes([IsAuthenticated])
 def update_list_item(request: Request, list_id: UUID, item_id: UUID) -> Response:
@@ -265,6 +297,7 @@ def update_list_item(request: Request, list_id: UUID, item_id: UUID) -> Response
     return Response(serializer.data)
 
 
+@extend_schema(responses={204: None})
 @api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
 def remove_novel_from_list(request: Request, list_id: UUID, item_id: UUID) -> Response:
@@ -294,6 +327,10 @@ def remove_novel_from_list(request: Request, list_id: UUID, item_id: UUID) -> Re
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+@extend_schema(
+    request=ReorderListItemsInputSerializer(many=True),
+    responses={200: ReadingListSerializer(profile="detail")},
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def reorder_list_items(request: Request, list_id: UUID) -> Response:
@@ -352,6 +389,18 @@ def reorder_list_items(request: Request, list_id: UUID) -> Response:
     return Response(serializer.data)
 
 
+@extend_schema(
+    methods=["GET"],
+    responses={200: ReadingListCollaboratorSerializer(many=True)},
+)
+@extend_schema(
+    methods=["POST"],
+    request=AddCollaboratorInputSerializer,
+    responses={
+        200: ReadingListCollaboratorSerializer,
+        201: ReadingListCollaboratorSerializer,
+    },
+)
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
 def manage_collaborators(request: Request, list_id: UUID) -> Response:
@@ -410,6 +459,12 @@ def manage_collaborators(request: Request, list_id: UUID) -> Response:
     )
 
 
+@extend_schema(
+    methods=["PUT"],
+    request=UpdateCollaboratorInputSerializer,
+    responses={200: ReadingListCollaboratorSerializer},
+)
+@extend_schema(methods=["DELETE"], responses={204: None})
 @api_view(["PUT", "DELETE"])
 @permission_classes([IsAuthenticated])
 def collaborator_detail(

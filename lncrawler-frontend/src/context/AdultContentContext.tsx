@@ -1,10 +1,10 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { useAuth } from '@context/AuthContext';
-import type { ShowR18 } from '../models/user_types';
+import type { ShowR18Enum } from '../generated/api/model';
 
 interface AdultContentContextType {
     // Account preference; anonymous visitors default to 'blur'.
-    showR18: ShowR18;
+    showR18: ShowR18Enum;
     // True when covers of adult novels must be blurred ('blur' preference).
     blurCovers: boolean;
     isRevealed: (id?: string) => boolean;
@@ -28,7 +28,7 @@ export const useAdultContent = () => useContext(AdultContentContext);
 
 export const AdultContentProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const { user } = useAuth();
-    const showR18: ShowR18 = user?.show_r18 ?? 'blur';
+    const showR18: ShowR18Enum = user?.show_r18 ?? 'blur';
     const blurCovers = showR18 === 'blur';
 
     // Covers the user chose to reveal this session, keyed by novel id.

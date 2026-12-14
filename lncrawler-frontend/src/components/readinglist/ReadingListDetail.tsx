@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, use } from 'react';
 import { useParams, useNavigate, useLoaderData, useRevalidator, Link as RouterLink } from 'react-router-dom';
-import { 
+import {
   Box, Typography, Button, Dialog, DialogTitle, DialogContent, DialogActions,
   TextField,
   Paper, Stack,
@@ -21,7 +21,7 @@ import {
   InputLabel,
 } from '@mui/material';
 import {
-  DndContext, 
+  DndContext,
   closestCenter,
   KeyboardSensor,
   PointerSensor,
@@ -38,8 +38,19 @@ import {
   useSortable
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { readingListService } from '@services/api';
-import { ReadingList, ReadingListItem } from '@models/readinglist_types';
+import {
+  readingListsCollaboratorsCreate,
+  readingListsCollaboratorsDestroy,
+  readingListsCollaboratorsUpdate,
+  readingListsDeleteDestroy,
+  readingListsItemsRemoveDestroy,
+  readingListsItemsUpdateUpdate,
+  readingListsReorderCreate,
+  readingListsUpdateUpdate,
+} from '../../generated/api/endpoints/reading-lists/reading-lists';
+import { usersSearchList } from '../../generated/api/endpoints/users/users';
+import type { UserCompact } from '../../generated/api/model/userCompact';
+import type { ReadingListDetail as ReadingListDetailData } from '@models/readinglist_types';
 import { useAuth } from '@context/AuthContext';
 import { useNotification } from '@context/NotificationContext';
 import EditIcon from '@mui/icons-material/Edit';
@@ -54,14 +65,13 @@ import ConfirmDialog from '@components/common/ConfirmDialog';
 import ReadingListFormDialog from '@components/common/ReadingListFormDialog';
 import { formatTimeAgo, getNovelSourceLink } from '@utils/Misc';
 import { useTranslation } from 'react-i18next';
-import { ReadingListCollaborator } from '@models/readinglist_types';
-import { User } from '@models/user_types';
+import { ReadingListCollaborator, ReadingListItem } from '@models/readinglist_types';
 import { useDebounce } from '@utils/useDebounce';
 import type { AsyncData, ReadingListDetailLoaderData } from '../../router/loaders';
 
 // Sortable novel item component
-const SortableNovelItem = ({ item, canEdit, onEditNote, onRemoveItem }: { 
-  item: ReadingListItem; 
+const SortableNovelItem = ({ item, canEdit, onEditNote, onRemoveItem }: {
+  item: ReadingListItem;
   index: number;
   canEdit: boolean;
   onEditNote: (itemId: string, note?: string) => void;
@@ -100,12 +110,12 @@ const SortableNovelItem = ({ item, canEdit, onEditNote, onRemoveItem }: {
       }}
     >
       {canEdit && (
-        <Box 
-          sx={{ 
+        <Box
+          sx={{
             width: 40,
             flexShrink: 0,
-            display: 'flex', 
-            alignItems: 'center', 
+            display: 'flex',
+            alignItems: 'center',
             justifyContent: 'center',
             bgcolor: 'action.hover',
             borderRadius: 1,
@@ -114,23 +124,23 @@ const SortableNovelItem = ({ item, canEdit, onEditNote, onRemoveItem }: {
             '&:active': {
               cursor: 'grabbing'
             }
-          }} 
-          {...attributes} 
+          }}
+          {...attributes}
           {...listeners}
         >
           <DragIndicatorIcon color="action" />
         </Box>
       )}
 
-      <Box sx={{ 
+      <Box sx={{
         flex: 1,
         minWidth: 0,
         overflow: 'hidden'
       }}>
         <ReadingListNovelCard
-          novel={item.novel} 
-          {...getNovelSourceLink(item.novel)} 
-          note={item.note}
+          novel={item.novel}
+          {...getNovelSourceLink(item.novel)}
+          note={item.note ?? undefined}
           canEdit={canEdit}
           onEditNote={onEditNote}
           onRemoveItem={onRemoveItem}
@@ -147,13 +157,13 @@ const ReadingListDetail = () => {
   const loaderData = use(readingListPromise);
   const revalidator = useRevalidator();
   const detail = loaderData.ok ? loaderData.data : null;
-  const [readingList, setReadingList] = useState<ReadingList | null>(detail);
+  const [readingList, setReadingList] = useState<ReadingListDetailData | null>(detail);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editIsPublic, setEditIsPublic] = useState(true);
   const [collaboratorsDialogOpen, setCollaboratorsDialogOpen] = useState(false);
-  const [userOptions, setUserOptions] = useState<User[]>([]);
+  const [userOptions, setUserOptions] = useState<UserCompact[]>([]);
   const [userSearchInput, setUserSearchInput] = useState('');
   const debouncedUserSearchInput = useDebounce(userSearchInput);
   const [newCollaboratorRole, setNewCollaboratorRole] = useState<'editor' | 'reader'>('editor');
@@ -204,7 +214,8 @@ const ReadingListDetail = () => {
     if (detail) {
       setEditTitle(detail.title);
       setEditDescription(detail.description || '');
-      setEditIsPublic(detail.is_public);
+      // The API marks is_public optional; a list is public unless it says otherwise, as on creation
+      setEditIsPublic(detail.is_public ?? true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- seed only when the list changes
   }, [listId]);
@@ -213,7 +224,7 @@ const ReadingListDetail = () => {
     if (!listId || !readingList || !canEdit()) return;
 
     try {
-      await readingListService.updateReadingList(listId, {
+      await readingListsUpdateUpdate(listId, {
         title: editTitle,
         description: editDescription,
         ...(isOwner() ? { is_public: editIsPublic } : {}),
@@ -231,8 +242,8 @@ const ReadingListDetail = () => {
       return;
     }
     let cancelled = false;
-    readingListService.searchUsers(debouncedUserSearchInput.trim())
-      .then((users) => { if (!cancelled) setUserOptions(users); })
+    usersSearchList({ q: debouncedUserSearchInput.trim() })
+      .then(({ data: users }) => { if (!cancelled) setUserOptions(users); })
       .catch((error) => {
         console.error('Error searching users:', error);
         if (!cancelled) setUserOptions([]);
@@ -240,10 +251,10 @@ const ReadingListDetail = () => {
     return () => { cancelled = true; };
   }, [debouncedUserSearchInput]);
 
-  const handleAddCollaborator = async (selected: User | null) => {
+  const handleAddCollaborator = async (selected: UserCompact | null) => {
     if (!listId || !selected) return;
     try {
-      await readingListService.addCollaborator(listId, {
+      await readingListsCollaboratorsCreate(listId, {
         username: selected.username,
         role: newCollaboratorRole,
       });
@@ -258,7 +269,7 @@ const ReadingListDetail = () => {
   const handleUpdateCollaboratorRole = async (collaboratorId: string, role: 'editor' | 'reader') => {
     if (!listId) return;
     try {
-      await readingListService.updateCollaborator(listId, collaboratorId, role);
+      await readingListsCollaboratorsUpdate(listId, collaboratorId, { role });
       void revalidator.revalidate();
     } catch (error) {
       console.error('Error updating collaborator:', error);
@@ -268,7 +279,7 @@ const ReadingListDetail = () => {
   const handleRemoveCollaborator = async (collaboratorId: string) => {
     if (!listId) return;
     try {
-      await readingListService.removeCollaborator(listId, collaboratorId);
+      await readingListsCollaboratorsDestroy(listId, collaboratorId);
       void revalidator.revalidate();
     } catch (error) {
       console.error('Error removing collaborator:', error);
@@ -279,7 +290,7 @@ const ReadingListDetail = () => {
     if (!listId || !readingList || !isOwner()) return;
 
     try {
-      await readingListService.deleteReadingList(listId);
+      await readingListsDeleteDestroy(listId);
       setDeleteDialogOpen(false);
       void navigate('/reading-lists');
     } catch (error) {
@@ -297,7 +308,7 @@ const ReadingListDetail = () => {
     if (!listId || !currentItemId || !canEdit()) return;
 
     try {
-      await readingListService.updateListItem(listId, currentItemId, { note: editingNote });
+      await readingListsItemsUpdateUpdate(listId, currentItemId, { note: editingNote });
       setEditNoteDialogOpen(false);
       void revalidator.revalidate();
     } catch (error) {
@@ -309,7 +320,7 @@ const ReadingListDetail = () => {
     if (!listId || !canEdit()) return;
 
     try {
-      await readingListService.removeNovelFromList(listId, itemId);
+      await readingListsItemsRemoveDestroy(listId, itemId);
       void revalidator.revalidate();
     } catch (error) {
       console.error('Error removing novel:', error);
@@ -333,39 +344,39 @@ const ReadingListDetail = () => {
 
   const handleDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event;
-    
+
     if (!over || active.id === over.id || !readingList?.items || !listId || !canEdit()) {
       return;
     }
-    
+
     // Find the indices of the dragged item and the target position
     const oldIndex = readingList.items.findIndex(item => item.id === active.id);
     const newIndex = readingList.items.findIndex(item => item.id === over.id);
-    
+
     if (oldIndex === -1 || newIndex === -1) return;
-    
+
     // Update the list locally first for immediate UI update
     const updatedItems = arrayMove([...readingList.items], oldIndex, newIndex);
-    
+
     // Update positions
     const updatedItemsWithPositions = updatedItems.map((item, index) => ({
       ...item,
       position: index
     }));
-    
+
     setReadingList({
       ...readingList,
       items: updatedItemsWithPositions
     });
-    
+
     // Send the update to the server
     try {
       const positionUpdates = updatedItemsWithPositions.map((item, index) => ({
         id: item.id,
         position: index
       }));
-      
-      await readingListService.reorderListItems(listId, positionUpdates);
+
+      await readingListsReorderCreate(listId, positionUpdates);
     } catch (error) {
       console.error('Error reordering items:', error);
       // If there's an error, refresh the list to get the correct order
@@ -542,25 +553,25 @@ const ReadingListDetail = () => {
           <Typography variant="body2" sx={{
             color: "text.secondary"
           }}>
-            {canEdit() ? 
+            {canEdit() ?
               t('readingLists.emptyOwnerHint') :
               t('readingLists.emptyOtherHint')}
           </Typography>
         </Paper>
       ) : (
-        <DndContext 
+        <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}
           onDragEnd={(event) => void handleDragEnd(event)}
         >
-          <SortableContext 
-            items={readingList?.items?.map(item => item.id) || []} 
+          <SortableContext
+            items={readingList?.items?.map(item => item.id) || []}
             strategy={verticalListSortingStrategy}
           >
             {readingList?.items?.map((item, index) => (
-              <SortableNovelItem 
+              <SortableNovelItem
                 key={item.id}
-                item={item} 
+                item={item}
                 index={index}
                 canEdit={canEdit()}
                 onEditNote={handleOpenNoteDialog}
@@ -600,8 +611,8 @@ const ReadingListDetail = () => {
       />
 
       {/* Edit Note Dialog */}
-      <Dialog 
-        open={editNoteDialogOpen} 
+      <Dialog
+        open={editNoteDialogOpen}
         onClose={() => setEditNoteDialogOpen(false)}
         fullWidth
         maxWidth="sm"
@@ -624,8 +635,8 @@ const ReadingListDetail = () => {
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setEditNoteDialogOpen(false)}>{t('common.cancel')}</Button>
-          <Button 
-            onClick={() => void handleSaveNote()} 
+          <Button
+            onClick={() => void handleSaveNote()}
             variant="contained"
           >
             {t('readingLists.saveNote')}

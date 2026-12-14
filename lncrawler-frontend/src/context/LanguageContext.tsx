@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
-import { authService } from '@services/api';
+import { authService } from '@services/auth.service';
+import { authProfileRetrieve } from '../generated/api/endpoints/auth/auth';
 import { availableLanguages } from '@utils/Misc';
 import { AUTH_TOKEN_KEY, readLocalStorage, writeLocalStorage } from '@utils/storage';
 import i18n, { isRtl } from '../i18n';
@@ -39,7 +40,7 @@ export const useLanguage = () => useContext(LanguageContext);
 
 interface ServerPreference {
     preferred_ui_language?: string;
-    preferred_languages?: string[];
+    preferred_languages?: string[] | null;
     language_filter_enabled?: boolean;
 }
 
@@ -77,7 +78,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         const syncFromServer = async () => {
             if (!authService.isAuthenticated()) return;
             try {
-                const profile: ServerPreference = await authService.getProfile();
+                const profile: ServerPreference = (await authProfileRetrieve()).data;
                 const serverUi = profile.preferred_ui_language ?? '';
                 const serverContent = onlySupported(profile.preferred_languages ?? []);
                 const serverFilter = profile.language_filter_enabled ?? true;

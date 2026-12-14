@@ -1,5 +1,6 @@
 from typing import Any, ClassVar, cast
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from lncrawler_api.models import Chapter, ReadingHistory
@@ -8,6 +9,13 @@ from lncrawler_api.serializers.mixins import ProfileFieldsMixin
 
 # From this position on the user has finished the chapter, so Continue opens the next one.
 FINISHED_POSITION = 0.95
+
+
+class ReadingResumeSerializer(serializers.Serializer[Any]):
+    """What Continue opens: the chapter card and how far through it (0..1)."""
+
+    chapter = ChapterSerializer(read_only=True)
+    progress = serializers.FloatField(read_only=True)
 
 
 class ReadingHistorySerializer(
@@ -22,12 +30,14 @@ class ReadingHistorySerializer(
     """
 
     current_chapter = ChapterSerializer(read_only=True)
-    resume = serializers.SerializerMethodField()
+    resume = serializers.SerializerMethodField(allow_null=True)
     unread_chapters = serializers.SerializerMethodField()
     novel_slug = serializers.SerializerMethodField()
     source_slug = serializers.SerializerMethodField()
     source_name = serializers.SerializerMethodField()
-    source_latest_chapter = serializers.SerializerMethodField()
+    source_latest_chapter = serializers.SerializerMethodField(allow_null=True)
+    # A model field with a default: always sent, so the schema marks it required.
+    position = serializers.FloatField(read_only=True)
 
     default_profile = "card"
     field_profiles: ClassVar[dict[str, list[str]]] = {
@@ -104,6 +114,7 @@ class ReadingHistorySerializer(
             .first()
         )
 
+    @extend_schema_field(ReadingResumeSerializer)
     def get_resume(self, obj: ReadingHistory) -> dict[str, Any] | None:
         """What Continue opens: the current chapter from ``position`` while the user is still in it, else the
         next chapter with content from its top. None without a current chapter, or when nothing follows."""
@@ -138,6 +149,7 @@ class ReadingHistorySerializer(
             has_content=True,
         ).count()
 
+    @extend_schema_field(ChapterSerializer)
     def get_source_latest_chapter(self, obj: ReadingHistory) -> dict[str, Any] | None:
         # The source's stored latest chapter: history querysets select it with the source.
         latest_chapter = obj.source.latest_available_chapter

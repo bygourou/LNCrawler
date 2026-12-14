@@ -1,39 +1,17 @@
-import { Novel } from './novels_types';
-import type { Paginated } from './pagination';
-import { User } from './user_types';
+// Aliases of the generated reading-list types (src/generated/api/model); the API is the source of truth.
+import type { ReadingListCard } from '../generated/api/model/readingListCard';
+import type { ReadingListCardPage } from '../generated/api/model/readingListCardPage';
+import type { ReadingListCollaborator as GeneratedReadingListCollaborator } from '../generated/api/model/readingListCollaborator';
+import type { ReadingListItem as GeneratedReadingListItem } from '../generated/api/model/readingListItem';
 
-export interface ReadingListItem {
-  id: string;
-  novel: Novel;
-  note?: string;
-  position: number;
-  added_at: string;
-}
+// A list as the card profile sends it (lists pages, profile tab, "add to list" dialog)
+export type ReadingList = ReadingListCard;
 
-type ReadingListRole = 'owner' | 'editor' | 'reader';
+// The single-list page: the same list with its items and collaborators
+export type { ReadingListDetail } from '../generated/api/model/readingListDetail';
 
-export interface ReadingListCollaborator {
-  id: string;
-  user: User;
-  role: 'editor' | 'reader';
-  created_at: string;
-}
+export type ReadingListResponse = ReadingListCardPage;
 
-export interface ReadingList {
-  id: string;
-  title: string;
-  description?: string;
-  is_public: boolean;
-  user: User;
-  user_role?: ReadingListRole | null;
-  collaborators?: ReadingListCollaborator[];
-  items_count?: number;
-  created_at: string;
-  updated_at: string;
-  items?: ReadingListItem[];
-  first_item?: ReadingListItem;
-  // Novel ids of the list's visible items (card profile only; the detail profile carries items instead)
-  items_ids?: string[];
-}
+export type ReadingListItem = GeneratedReadingListItem;
 
-export type ReadingListResponse = Paginated<ReadingList>;
+export type ReadingListCollaborator = GeneratedReadingListCollaborator;

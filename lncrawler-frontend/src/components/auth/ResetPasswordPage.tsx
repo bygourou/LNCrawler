@@ -11,7 +11,7 @@ import {
   Alert,
   CircularProgress
 } from '@mui/material';
-import { authService } from '../../services/auth.service';
+import { authResetPasswordCreate } from '../../generated/api/endpoints/auth/auth';
 import { apiErrorMessage, apiFieldErrors } from '@utils/apiError';
 
 const ResetPasswordPage: React.FC = () => {
@@ -50,7 +50,7 @@ const ResetPasswordPage: React.FC = () => {
     setError(null);
 
     try {
-      await authService.resetPassword({
+      await authResetPasswordCreate({
         token,
         new_password: newPassword,
         new_password2: confirmPassword

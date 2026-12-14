@@ -5,7 +5,7 @@ import MoreVertIcon from '@mui/icons-material/MoreVert';
 import BookmarkIcon from '@mui/icons-material/Bookmark';
 import BookmarkBorderIcon from '@mui/icons-material/BookmarkBorder';
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
-import { userService } from '@services/user.service';
+import { usersBookmarksNovelsAddCreate, usersBookmarksNovelsRemoveDestroy } from '../../generated/api/endpoints/users/users';
 import { useAuth } from '@context/AuthContext';
 import { useTranslation } from 'react-i18next';
 import AddToListDialog from '@components/readinglist/AddToListDialog';
@@ -50,10 +50,10 @@ const NovelActionsMenu: React.FC<NovelActionsMenuProps> = ({
     try {
       setBookmarkLoading(true);
       if (bookmarked) {
-        await userService.removeNovelBookmark(slug);
+        await usersBookmarksNovelsRemoveDestroy(slug);
         setBookmarked(false);
       } else {
-        await userService.addNovelBookmark(slug);
+        await usersBookmarksNovelsAddCreate(slug);
         setBookmarked(true);
       }
     } catch (error) {

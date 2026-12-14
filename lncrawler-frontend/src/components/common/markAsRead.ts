@@ -1,13 +1,28 @@
-import { LibraryNovel } from '@models/novels_types';
+// The fields the mark-as-read logic reads. Both the card novel and the library novel satisfy it.
+export interface MarkableNovel {
+  slug: string;
+  is_bookmarked?: boolean | null;
+  reading_history?: {
+    unread_chapters: number | null;
+    source_slug?: string | null;
+    source_latest_chapter?: { chapter_id: number } | null;
+    current_chapter?: { chapter_id: number } | null;
+  } | null;
+  suggested_source?: {
+    source_slug?: string | null;
+    available_chapters_count?: number | null;
+    latest_available_chapter?: { chapter_id: number } | null;
+  } | null;
+}
 
 /** True when the novel has chapters the user has not read yet. */
-export const hasUnreadChapters = (novel: LibraryNovel): boolean => {
-  if (novel.reading_history) return novel.reading_history.unread_chapters > 0;
+export const hasUnreadChapters = (novel: MarkableNovel): boolean => {
+  if (novel.reading_history) return (novel.reading_history.unread_chapters ?? 0) > 0;
   return Boolean(novel.is_bookmarked && novel.suggested_source?.latest_available_chapter);
 };
 
 /** Unread chapter count shown on the cover, or null when there is none. */
-export const getUnreadChapterCount = (novel: LibraryNovel): number | null => {
+export const getUnreadChapterCount = (novel: MarkableNovel): number | null => {
   if (novel.reading_history) {
     // Only chapters with content count (backend supplies the count), so
     // gaps left by failed downloads don't inflate the badge.
@@ -32,7 +47,7 @@ export interface MarkAsReadTarget {
 }
 
 export const getMarkAsReadTarget = (
-  novel: LibraryNovel
+  novel: MarkableNovel
 ): MarkAsReadTarget | null => {
   let sourceSlug: string;
   let chapterNumber: number;

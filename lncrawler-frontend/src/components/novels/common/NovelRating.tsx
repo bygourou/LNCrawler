@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Rating, Typography, Box, alpha, useTheme } from '@mui/material';
 import StarIcon from '@mui/icons-material/Star';
 import StarBorderIcon from '@mui/icons-material/StarBorder';
-import { novelService } from '../../../services/api';
+import { novelsRateCreate } from '../../../generated/api/endpoints/novels/novels';
 
 interface NovelRatingProps {
   novelSlug: string;
@@ -32,7 +32,7 @@ const NovelRating: React.FC<NovelRatingProps> = ({
 
     setRatingInProgress(true);
     try {
-      const ratingResponse = await novelService.rateNovel(novelSlug, value);
+      const { data: ratingResponse } = await novelsRateCreate(novelSlug, { rating: value });
       setUserRating(ratingResponse.user_rating);
       setAvgRating(ratingResponse.avg_rating);
       setRatingCount(ratingResponse.rating_count);
@@ -45,14 +45,14 @@ const NovelRating: React.FC<NovelRatingProps> = ({
   };
 
   return (
-    <Box 
-      sx={{ 
-        display: 'inline-flex', 
+    <Box
+      sx={{
+        display: 'inline-flex',
         alignItems: 'center',
         bgcolor: alpha('#f39c12', 0.3),
         backdropFilter: 'blur(10px)',
-        px: 2, 
-        py: 0.75, 
+        px: 2,
+        py: 0.75,
         borderRadius: 6,
         border: `1px solid ${alpha('#f39c12', 0.5)}`,
       }}
@@ -67,13 +67,13 @@ const NovelRating: React.FC<NovelRatingProps> = ({
         disabled={disabled || ratingInProgress}
         size={size}
       />
-      
-      <Typography 
-        variant="body2" 
+
+      <Typography
+        variant="body2"
         sx={{ ml: 1, color: theme.palette.common.white, fontWeight: 600 }}
       >
         {avgRating ? `${avgRating.toFixed(1)}` : 'No ratings'}
-        {ratingCount > 0 ? 
+        {ratingCount > 0 ?
           <Box component="span" sx={{ ml: 0.5, color: alpha(theme.palette.common.white, 0.7) }}>
             ({ratingCount} {ratingCount === 1 ? 'rating' : 'ratings'})
           </Box> : ''}

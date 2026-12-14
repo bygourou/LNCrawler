@@ -8,8 +8,9 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from api_project.schema import extend_schema
 from lncrawler_api.models.chat_models import ChatMessage
-from lncrawler_api.pagination import paginate
+from lncrawler_api.pagination import PAGE_PARAMETERS, page_serializer, paginate
 from lncrawler_api.serializers.chat_serializers import (
     AddChatMessageInputSerializer,
     ChatMessageSerializer,
@@ -18,6 +19,10 @@ from lncrawler_api.serializers.chat_serializers import (
 from lncrawler_api.utils import InvalidAuthoring, get_client_ip
 
 
+@extend_schema(
+    parameters=PAGE_PARAMETERS,
+    responses={200: page_serializer(ChatMessageSerializer)},
+)
 @api_view(["GET"])
 def list_chat(request: Request) -> Response:
     """List chat messages, newest first, in the shared paginated envelope."""
@@ -27,6 +32,10 @@ def list_chat(request: Request) -> Response:
     )
 
 
+@extend_schema(
+    request=AddChatMessageInputSerializer,
+    responses={201: ChatMessageSerializer},
+)
 @api_view(["POST"])
 def add_chat_message(request: Request) -> Response:
     """Post a chat message, optionally as a reply to an existing one."""
@@ -58,6 +67,10 @@ def add_chat_message(request: Request) -> Response:
     return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
+@extend_schema(
+    request=EditChatMessageInputSerializer,
+    responses={200: ChatMessageSerializer},
+)
 @api_view(["PUT"])
 @permission_classes([IsAuthenticated])
 def edit_chat_message(request: Request, message_id: UUID) -> Response:

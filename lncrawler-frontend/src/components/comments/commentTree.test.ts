@@ -11,9 +11,15 @@ const comment = (id: string, replies?: Comment[], extra: Partial<Comment> = {}):
   upvotes: 0,
   downvotes: 0,
   vote_score: 0,
-  user: { id: '', username: '', profile_pic: '' },
+  user: { id: 0, username: '', profile_pic: '' },
   edited: false,
-  replies,
+  replies: replies ?? [],
+  user_vote: null,
+  type: null,
+  chapter_display_title: null,
+  chapter_id: null,
+  source_name: null,
+  source_slug: null,
   ...extra,
 });
 
@@ -23,7 +29,7 @@ const deepTree = (): Comment[] => [
   comment('e'),
 ];
 
-const ids = (list: Comment[]) => list.map((item) => item.id);
+const ids = (list: readonly Comment[]) => list.map((item) => item.id);
 
 describe('findPath', () => {
   it('gives the chain from the root down to the target', () => {

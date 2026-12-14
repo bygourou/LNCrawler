@@ -1,4 +1,4 @@
-import type { NovelFromSource } from '@models/novels_types';
+import type { SourceSummary } from '@models/novels_types';
 
 export type SortKey = 'updated' | 'chapters' | 'rating' | 'name';
 export type SortDir = 'asc' | 'desc';
@@ -21,20 +21,22 @@ export interface SourceFilters {
   edition: string;
 }
 
-export const sourceChapterCount = (s: NovelFromSource): number => s.available_chapters_count ?? s.chapters_count ?? 0;
-export const languageKey = (s: NovelFromSource): string => (s.language ?? '').toLowerCase();
-export const editionKey = (s: NovelFromSource): string => (s.edition ?? '').trim().toLowerCase();
+export const sourceChapterCount = (s: SourceSummary): number => s.available_chapters_count ?? s.chapters_count ?? 0;
+export const languageKey = (s: SourceSummary): string => (s.language ?? '').toLowerCase();
+export const editionKey = (s: SourceSummary): string => (s.edition ?? '').trim().toLowerCase();
+// A source never updated (no chapter yet) sorts as the oldest.
+const updatedAt = (s: SourceSummary): number => (s.last_chapter_update ? Date.parse(s.last_chapter_update) : 0);
 
 const cleanName = (name: string): string => name.replace(/^www\./i, '');
 
 // The language filter starts on the current source's language, or on all of them when no other
 // source shares it (so the list never opens empty).
-export function defaultLanguage(others: NovelFromSource[], current: NovelFromSource | undefined): string {
+export function defaultLanguage(others: readonly SourceSummary[], current: SourceSummary | undefined): string {
   const language = current ? languageKey(current) : '';
   return language && others.some((s) => languageKey(s) === language) ? language : ALL;
 }
 
-export function matchesFilters(s: NovelFromSource, f: SourceFilters): boolean {
+export function matchesFilters(s: SourceSummary, f: SourceFilters): boolean {
   if (f.language !== ALL && languageKey(s) !== f.language) return false;
   if (f.edition !== ALL && editionKey(s) !== f.edition) return false;
   const query = f.query.trim().toLowerCase();
@@ -44,7 +46,7 @@ export function matchesFilters(s: NovelFromSource, f: SourceFilters): boolean {
 }
 
 // How many sources each value of one facet would list, with the other filters (and the search) applied.
-export function facetCounts(sources: NovelFromSource[], f: SourceFilters, facet: 'language' | 'edition'): Map<string, number> {
+export function facetCounts(sources: readonly SourceSummary[], f: SourceFilters, facet: 'language' | 'edition'): Map<string, number> {
   const counts = new Map<string, number>();
   for (const s of sources) {
     if (!matchesFilters(s, { ...f, [facet]: ALL })) continue;
@@ -57,15 +59,15 @@ export function facetCounts(sources: NovelFromSource[], f: SourceFilters, facet:
 // `ratings` is the score each source had when the list loaded: sorting on it keeps a row in place
 // while the reader votes on it.
 export function sortSources(
-  sources: NovelFromSource[],
+  sources: readonly SourceSummary[],
   key: SortKey,
   dir: SortDir,
   ratings: Record<string, number>,
-): NovelFromSource[] {
+): SourceSummary[] {
   const sign = dir === 'asc' ? 1 : -1;
   return [...sources].sort((a, b) => {
     let diff: number;
-    if (key === 'updated') diff = Date.parse(a.last_chapter_update) - Date.parse(b.last_chapter_update);
+    if (key === 'updated') diff = updatedAt(a) - updatedAt(b);
     else if (key === 'chapters') diff = sourceChapterCount(a) - sourceChapterCount(b);
     else if (key === 'rating') diff = (ratings[a.source_slug] ?? a.vote_score) - (ratings[b.source_slug] ?? b.vote_score);
     else diff = cleanName(a.source_name).localeCompare(cleanName(b.source_name));

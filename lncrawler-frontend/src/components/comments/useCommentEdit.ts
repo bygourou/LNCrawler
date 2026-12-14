@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { commentService } from '@services/comment.service';
+import { commentsEditUpdate } from '../../generated/api/endpoints/comments/comments';
 import { getApiErrorMessage } from '@utils/apiError';
 import { Comment } from '@models/comments_types';
 
@@ -9,14 +9,14 @@ export const useCommentEdit = (comment: Comment, onSaved: (updated: Comment) => 
   const { t } = useTranslation();
   const [isEditing, setIsEditing] = useState(false);
   const [message, setMessage] = useState(comment.message);
-  const [containsSpoiler, setContainsSpoiler] = useState(comment.contains_spoiler);
+  const [containsSpoiler, setContainsSpoiler] = useState(comment.contains_spoiler ?? false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const start = () => {
     setIsEditing(true);
     setMessage(comment.message);
-    setContainsSpoiler(comment.contains_spoiler);
+    setContainsSpoiler(comment.contains_spoiler ?? false);
   };
 
   const cancel = () => {
@@ -34,7 +34,7 @@ export const useCommentEdit = (comment: Comment, onSaved: (updated: Comment) => 
     setError(null);
 
     try {
-      const updatedComment = await commentService.editComment(comment.id, {
+      const { data: updatedComment } = await commentsEditUpdate(comment.id, {
         message,
         contains_spoiler: containsSpoiler
       });

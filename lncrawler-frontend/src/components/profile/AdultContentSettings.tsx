@@ -11,9 +11,9 @@ import {
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@context/AuthContext';
-import { ShowR18 } from '@models/user_types';
+import type { ShowR18Enum } from '../../generated/api/model';
 
-const VALUES: ShowR18[] = ['no', 'yes', 'blur'];
+const VALUES: ShowR18Enum[] = ['no', 'yes', 'blur'];
 
 const AdultContentSettings: React.FC = () => {
     const { t } = useTranslation();
@@ -23,7 +23,7 @@ const AdultContentSettings: React.FC = () => {
 
     const current = user?.show_r18 || 'blur';
 
-    const handleChange = async (value: ShowR18) => {
+    const handleChange = async (value: ShowR18Enum) => {
         setSaving(true);
         setError(null);
         try {

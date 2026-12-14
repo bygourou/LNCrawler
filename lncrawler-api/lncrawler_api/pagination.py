@@ -12,6 +12,8 @@ from typing import Any, cast
 from django.core.paginator import InvalidPage, Paginator
 from django.db.models import QuerySet
 from django.http import HttpRequest
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.pagination import (
     PageNumberPagination as _DRFPageNumberPagination,
@@ -28,11 +30,20 @@ from rest_framework.serializers import (
 )
 
 __all__ = [
+    "PAGE_PARAMETERS",
     "PageNumberPagination",
     "page_of",
     "page_serializer",
     "page_size_of",
     "paginate",
+]
+
+# Query parameters of every paginated endpoint, for @extend_schema(parameters=...).
+PAGE_PARAMETERS = [
+    OpenApiParameter("page", OpenApiTypes.INT, description="1-based page number."),
+    OpenApiParameter(
+        "page_size", OpenApiTypes.INT, description="Items per page (endpoint max)."
+    ),
 ]
 
 
@@ -107,8 +118,8 @@ class _SerializedPageSerializer(_PageSerializer):
     """Envelope for already-serialized ``results`` (``get_paginated_response``)."""
 
     count = IntegerField()
-    next = URLField(allow_null=True, required=False)
-    previous = URLField(allow_null=True, required=False)
+    next = URLField(allow_null=True)
+    previous = URLField(allow_null=True)
     total_pages = IntegerField()
     # ``data`` is already serialized by the view, so items pass through.
     results = ListField(child=JSONField())
@@ -129,17 +140,26 @@ def page_serializer(
     item_serializer_class: type[BaseSerializer[Any]],
     extra: type[Serializer[Any]] | None = None,
     *,
-    item_kwargs: Mapping[str, Any] | None = None,
+    profile: str | None = None,
 ) -> type[Serializer[Any]]:
     """Return (cached) the serializer class for one paginated envelope.
 
     ``extra`` is an output serializer class whose fields are declared next to
     ``results``; use it to declare the response shape for drf-spectacular via
     ``responses=page_serializer(ItemSerializer, extra=ExtraSerializer)``.
-    ``item_kwargs`` (e.g. ``{"profile": "library"}``) are forwarded to the
-    item serializer and are part of the cache key.
+    ``profile`` is forwarded to the item serializer and is part of the
+    cache key.
+
+    The class is named ``<Base><Profile><Extra>PageSerializer`` — the item
+    class name without its ``Serializer`` suffix, the effective profile
+    (the serializer's ``default_profile`` when none is given), and the extra
+    serializer's name without its ``Serializer`` suffix — so distinct
+    envelopes never collide on one component name.
     """
-    kwargs_key = tuple(sorted((item_kwargs or {}).items()))
+    effective_kwargs: dict[str, Any] = {}
+    if profile is not None:
+        effective_kwargs["profile"] = profile
+    kwargs_key = tuple(sorted(effective_kwargs.items()))
     key = (item_serializer_class, extra, kwargs_key)
     cached = _page_serializer_cache.get(key)
     if cached is not None:
@@ -147,19 +167,31 @@ def page_serializer(
     namespace: dict[str, Any] = {
         "__module__": __name__,
         "count": IntegerField(),
-        "next": URLField(allow_null=True, required=False),
-        "previous": URLField(allow_null=True, required=False),
+        "next": URLField(allow_null=True),
+        "previous": URLField(allow_null=True),
         "total_pages": IntegerField(),
-        "results": item_serializer_class(many=True, **dict(item_kwargs or {})),
+        "results": item_serializer_class(many=True, **effective_kwargs),
     }
     if extra is not None:
         # Envelope field names win over a colliding extra field.
         for field_name, field in extra._declared_fields.items():
             namespace.setdefault(field_name, field)
+    base_name = item_serializer_class.__name__
+    base_name = base_name.removesuffix("Serializer")
+    profile_name = str(
+        effective_kwargs.get("profile")
+        or getattr(item_serializer_class, "default_profile", None)
+        or ""
+    )
+    profile_segment = "".join(
+        part.capitalize() for part in profile_name.split("_") if part
+    )
+    extra_name = extra.__name__ if extra is not None else ""
+    extra_name = extra_name.removesuffix("Serializer")
     serializer_class = cast(
         _PageSerializerT,
         type(
-            f"{item_serializer_class.__name__}PageSerializer",
+            f"{base_name}{profile_segment}{extra_name}PageSerializer",
             (_PageSerializer,),
             namespace,
         ),
@@ -314,8 +346,7 @@ def paginate[ItemT](
         serializer_context.update(context)
     # The envelope and the extras are each rendered by their own serializer;
     # page_serializer(item, extra=type(extra)) declares the combined shape.
-    item_kwargs: dict[str, Any] = {"profile": profile} if profile is not None else {}
-    envelope = page_serializer(item_serializer_class, item_kwargs=item_kwargs)(
+    envelope = page_serializer(item_serializer_class, profile=profile)(
         payload, context=serializer_context
     ).data
     if extra is None:

@@ -7,7 +7,8 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import BookIcon from '@mui/icons-material/Book';
-import { readingListService } from '@services/api';
+import { getReadingList, readingListsAddNovelCreate, readingListsCreateCreate, readingListsItemsRemoveDestroy } from '../../generated/api/endpoints/reading-lists/reading-lists';
+import { listUserReadingLists } from '../../generated/api/endpoints/users/users';
 import { ReadingList } from '@models/readinglist_types';
 import { useTranslation } from 'react-i18next';
 
@@ -29,8 +30,8 @@ const AddToListDialog: React.FC<AddToListDialogProps> = ({ open, onClose, novelI
   const fetchUserLists = async () => {
     try {
       setLoading(true);
-      const response = await readingListService.getUserReadingLists();
-      setUserLists(response.results.filter(
+      const { data } = await listUserReadingLists({ page: 1, page_size: 20 });
+      setUserLists(data.results.filter(
         (list) => !list.user_role || list.user_role === 'owner' || list.user_role === 'editor'
       ));
     } catch (error) {
@@ -54,7 +55,7 @@ const AddToListDialog: React.FC<AddToListDialogProps> = ({ open, onClose, novelI
 
     try {
       setLoading(true);
-      const newList = await readingListService.createReadingList(newListTitle);
+      const { data: newList } = await readingListsCreateCreate({ title: newListTitle, is_public: true });
       await addNovelToList(newList.id);
       handleClose();
     } catch (error) {
@@ -65,7 +66,7 @@ const AddToListDialog: React.FC<AddToListDialogProps> = ({ open, onClose, novelI
 
   const addNovelToList = async (listId: string) => {
     try {
-      await readingListService.addNovelToList(listId, novelId);
+      await readingListsAddNovelCreate(listId, { novel_id: novelId });
       return true;
     } catch (error) {
       console.error('Error adding novel to list:', error);
@@ -90,25 +91,17 @@ const AddToListDialog: React.FC<AddToListDialogProps> = ({ open, onClose, novelI
     try {
       setLoading(true);
 
-      // Find the novel's item ID in the list
+      // The list card's items_ids say whether the novel is in the list at all: no detail read when it is not
       const list = userLists.find(l => l.id === listId);
-      if (!list || !list.items) {
-        // Get list details to find the item ID
-        const listDetails = await readingListService.getReadingListDetail(listId);
-        const item = listDetails.items?.find(item => item.novel.id === novelId);
+      if (list && !isNovelInList(list)) return;
 
-        if (item) {
-          await readingListService.removeNovelFromList(listId, item.id);
-          // Update the lists to reflect removal
-          void fetchUserLists();
-        }
-      } else {
-        const item = list.items.find(item => item.novel.id === novelId);
-        if (item) {
-          await readingListService.removeNovelFromList(listId, item.id);
-          // Update the lists to reflect removal
-          void fetchUserLists();
-        }
+      // The list card carries no item IDs: read the detail to find the novel's item ID
+      const { data: listDetails } = await getReadingList(listId);
+      const item = listDetails.items.find(item => item.novel.id === novelId);
+      if (item) {
+        await readingListsItemsRemoveDestroy(listId, item.id);
+        // Update the lists to reflect removal
+        void fetchUserLists();
       }
     } catch (error) {
       console.error('Error removing novel from list:', error);

@@ -8,7 +8,7 @@ import { getNovelSourceLink } from '@utils/Misc';
 import { useTranslation } from 'react-i18next';
 
 interface NovelRecommendationProps {
-  similarNovels?: SimilarNovel[];
+  similarNovels?: readonly SimilarNovel[];
   loading?: boolean;
   // Number of first covers loaded with high priority (above the fold).
   priorityCount?: number;

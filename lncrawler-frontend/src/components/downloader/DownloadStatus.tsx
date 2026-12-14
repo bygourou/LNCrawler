@@ -11,9 +11,10 @@ import {
   Container
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { downloadService } from '@services/api';
+import { downloaderDownloadResultsRetrieve, downloaderDownloadStatusRetrieve } from '../../generated/api/endpoints/downloader/downloader';
 import { getApiErrorMessage, isClientError } from '@utils/apiError';
-import { DownloadStatus as DownloadStatusType, DownloadResults } from '@models/downloader_types';
+import type { DownloadStatus as DownloadStatusType } from '../../generated/api/model/downloadStatus';
+import type { DownloadResults } from '../../generated/api/model/downloadResults';
 import { formatProgress } from '@utils/progressUnit';
 import DownloadStepper from './DownloadStepper';
 
@@ -39,12 +40,12 @@ const DownloadStatus = () => {
 
     const poll = async () => {
       try {
-        const statusResponse = await downloadService.getDownloadStatus(jobId);
+        const { data: statusResponse } = await downloaderDownloadStatusRetrieve(jobId);
         if (!active) return;
         failures = 0;
 
         if (statusResponse.download_completed) {
-          const resultsResponse = await downloadService.getDownloadResults(jobId);
+          const { data: resultsResponse } = await downloaderDownloadResultsRetrieve(jobId);
           if (!active) return;
           setResults(resultsResponse);
         }
@@ -134,6 +135,7 @@ const DownloadStatus = () => {
             {t('downloader.downloadComplete')}
           </Typography>
 
+          {results.selected_novel && (
           <Box sx={{ mb: 3 }}>
             <Typography variant="subtitle1" sx={{
               fontWeight: "bold"
@@ -146,6 +148,7 @@ const DownloadStatus = () => {
               {t('units.chapters', { count: results.selected_novel.chapters })}
             </Typography>
           </Box>
+          )}
 
           <Divider sx={{ mb: 2 }} />
           <Box sx={{ mt: 3 }}>

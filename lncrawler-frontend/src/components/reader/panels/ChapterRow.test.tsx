@@ -7,7 +7,7 @@ import { ChapterRow } from './ChapterRow';
 afterEach(cleanup);
 
 const chapter = (overrides: Partial<Chapter>): Chapter => ({
-  id: 'chapter-1',
+  id: 1,
   chapter_id: 1,
   number: 1,
   title: 'A chapter',

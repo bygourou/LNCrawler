@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, Card, Typography, ButtonBase, Skeleton } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
-import { NovelFromSource } from '@models/novels_types';
+import type { NovelSourceCard } from '../../../generated/api/model/novelSourceCard';
 import { formatTimeAgoOrUnknown, novelCoverUrl } from '@utils/Misc';
 import { Link } from 'react-router-dom';
 import type { To } from 'react-router-dom';
@@ -9,19 +9,21 @@ import { useTranslation } from 'react-i18next';
 import { NovelCover } from '@components/common/NovelCover';
 import CoverRowSkeleton from '@components/common/CoverRowSkeleton';
 
-interface ChapterCardProps {
-  source: NovelFromSource;
-  isLoading?: boolean;
+interface ChapterCardBase {
   to?: To;
   state?: unknown;
 }
 
-const ChapterCard: React.FC<ChapterCardProps> = ({ source, isLoading = false, to, state }) => {
+// The loading skeleton has no source; a loaded card always has one.
+type ChapterCardProps = ChapterCardBase &
+  ({ isLoading: true; source?: undefined } | { isLoading?: false; source: NovelSourceCard });
+
+const ChapterCard: React.FC<ChapterCardProps> = (props) => {
   const { t } = useTranslation();
   const coverHeight = 90;
   const coverWidth = coverHeight * 2/3;
 
-  if (isLoading) {
+  if (props.isLoading) {
     return (
       <CoverRowSkeleton coverHeight={coverHeight}>
         <Box>
@@ -36,14 +38,15 @@ const ChapterCard: React.FC<ChapterCardProps> = ({ source, isLoading = false, to
     );
   }
 
+  const { source, to, state } = props;
   return (
     <ButtonBase
       component={to ? Link : 'button'}
       to={to}
       state={to ? state : undefined}
-      sx={{ 
-        display: 'flex', 
-        justifyContent: 'flex-start', 
+      sx={{
+        display: 'flex',
+        justifyContent: 'flex-start',
         height: coverHeight + 'px',
         width: '100%',
         textAlign: 'left',
@@ -53,39 +56,39 @@ const ChapterCard: React.FC<ChapterCardProps> = ({ source, isLoading = false, to
         }
       }}
     >
-      <Card sx={{ 
+      <Card sx={{
         width: coverWidth,
         minWidth: coverWidth,
-        height: '100%', 
-        flexShrink: 0, 
+        height: '100%',
+        flexShrink: 0,
         borderRadius: 1.5,
         overflow: 'hidden',
-        boxShadow: 2, 
+        boxShadow: 2,
         position: 'relative',
       }}>
         <NovelCover
           src={novelCoverUrl(source)}
           alt={source.title}
-          novelId={source.id}
+          novelId={source.novel_id}
           isAdult={source.is_adult}
           sx={{ width: '100%', height: '100%' }}
         />
       </Card>
-      
-      <Box sx={{ 
+
+      <Box sx={{
         flexGrow: 1,
         flexShrink: 1,
         overflow: 'hidden',
         p: 1.5,
-        display: 'flex', 
-        flexDirection: 'column', 
+        display: 'flex',
+        flexDirection: 'column',
         justifyContent: 'space-between',
         height: '100%'
       }}>
         <Box>
-          <Typography 
+          <Typography
             variant="body2"
-            component="h4" 
+            component="h4"
             sx={{
               fontWeight: 'bold',
               overflow: 'hidden',
@@ -98,10 +101,10 @@ const ChapterCard: React.FC<ChapterCardProps> = ({ source, isLoading = false, to
           >
             {source.title}
           </Typography>
-          
-          <Typography 
+
+          <Typography
             variant="caption"
-            component="h5" 
+            component="h5"
             sx={{
               overflow: 'hidden',
               textOverflow: 'ellipsis',
@@ -115,18 +118,18 @@ const ChapterCard: React.FC<ChapterCardProps> = ({ source, isLoading = false, to
             {source.latest_available_chapter?.display_title}
           </Typography>
         </Box>
-        
-        <Box sx={{ 
-          display: 'flex', 
-          alignItems: 'center', 
+
+        <Box sx={{
+          display: 'flex',
+          alignItems: 'center',
           gap: 0.5,
           color: 'text.secondary'
         }}>
           <EditIcon sx={{ fontSize: 14, flexShrink: 0 }} />
-          <Typography 
+          <Typography
             variant="caption"
             noWrap
-            sx={{ 
+            sx={{
               overflow: 'hidden',
               textOverflow: 'ellipsis',
             }}

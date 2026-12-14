@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { Comment } from '@models/comments_types';
 import type { User } from '@models/user_types';
-import { commentAuthorName, isOwnComment, resolveAuthorName } from './commentAuthor';
+import { commentAuthorName, isOwnComment, resolveAuthorName, type CommentAuthor } from './commentAuthor';
 
-const account = { id: '1', username: 'alice', profile_pic: '' } as User;
-const otherAccount = { id: '2', username: 'bob', profile_pic: '' } as User;
+const account: User = { id: 1, username: 'alice', profile_pic: '' };
+const otherAccount: User = { id: 2, username: 'bob', profile_pic: '' };
 
-const commentBy = (user: User | null, authorName = 'guest-name') =>
-  ({ id: 'c1', author_name: authorName, user }) as Comment;
+const commentBy = (user: User | null, authorName = 'guest-name'): CommentAuthor => ({ author_name: authorName, user });
 
 describe('commentAuthorName', () => {
   it('uses the username of the account', () => {

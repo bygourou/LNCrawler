@@ -13,20 +13,20 @@ import CloseIcon from '@mui/icons-material/Close';
 import BookIcon from '@mui/icons-material/Book';
 import { useTranslation } from 'react-i18next';
 import { novelService } from '@services/novel.service';
-import { profileService } from '@services/profile.service';
-import type { Novel } from '@models/novels_types';
+import { usersProfilePinnedCreate, usersProfilePinnedDestroy } from '../../generated/api/endpoints/users/users';
+import type { NovelCard } from '../../generated/api/model';
 import { getNovelDisplayTitle } from '@utils/Misc';
 
 const MAX_PINNED = 6;
 
 interface PinnedNovelsPickerProps {
-    pinnedNovels: Novel[];
-    onChange: (novels: Novel[]) => void;
+    pinnedNovels: readonly NovelCard[];
+    onChange: (novels: NovelCard[]) => void;
 }
 
 const PinnedNovelsPicker: React.FC<PinnedNovelsPickerProps> = ({ pinnedNovels, onChange }) => {
     const { t } = useTranslation();
-    const [options, setOptions] = useState<Novel[]>([]);
+    const [options, setOptions] = useState<NovelCard[]>([]);
     const [searching, setSearching] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -46,12 +46,12 @@ const PinnedNovelsPicker: React.FC<PinnedNovelsPickerProps> = ({ pinnedNovels, o
         }
     };
 
-    const handleAdd = async (novel: Novel | null) => {
+    const handleAdd = async (novel: NovelCard | null) => {
         if (!novel) return;
         if (pinnedNovels.some((item) => item.id === novel.id)) return;
         setError(null);
         try {
-            await profileService.pinNovel(novel.id);
+            await usersProfilePinnedCreate(novel.id);
             onChange([...pinnedNovels, novel]);
         } catch (err) {
             console.error('Error pinning novel:', err);
@@ -59,9 +59,9 @@ const PinnedNovelsPicker: React.FC<PinnedNovelsPickerProps> = ({ pinnedNovels, o
         }
     };
 
-    const handleRemove = async (novel: Novel) => {
+    const handleRemove = async (novel: NovelCard) => {
         try {
-            await profileService.unpinNovel(novel.id);
+            await usersProfilePinnedDestroy(novel.id);
             onChange(pinnedNovels.filter((item) => item.id !== novel.id));
         } catch (err) {
             console.error('Error unpinning novel:', err);

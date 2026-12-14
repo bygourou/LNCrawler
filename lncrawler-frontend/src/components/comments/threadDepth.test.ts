@@ -11,8 +11,15 @@ const comment = (id: string): Comment => ({
   upvotes: 0,
   downvotes: 0,
   vote_score: 0,
-  user: { id: '', username: '', profile_pic: '' },
+  user: { id: 0, username: '', profile_pic: '' },
   edited: false,
+  replies: [],
+  user_vote: null,
+  type: null,
+  chapter_display_title: null,
+  chapter_id: null,
+  source_name: null,
+  source_slug: null,
 });
 
 // A chain of comments from a root down: depth 0 is `a`

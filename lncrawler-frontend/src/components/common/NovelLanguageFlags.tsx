@@ -7,7 +7,7 @@ const FLAG_WIDTH = 30
 const MAX_FLAGS_PER_ROW = 10
 
 interface NovelLanguageFlagsProps {
-  languages: string[];
+  languages: readonly string[];
   // 'large': the flags of the novel cards, in a column at the top right. 'small': the first two flags of the reading list cards, at the bottom right.
   size?: 'large' | 'small';
 }

@@ -7,12 +7,14 @@ import {
   Chip,
   useTheme,
 } from '@mui/material';
-import { reviewService, ReviewReaction } from '@services/review.service';
+import { reviewsReactionsAddCreate, reviewsReactionsRemoveDestroy } from '../../../generated/api/endpoints/reviews/reviews';
+import type { Reaction as ReviewReaction } from '../../../generated/api/model/reaction';
+import { ReviewReactionEnum } from '../../../generated/api/model/reviewReactionEnum';
 import { useTranslation } from 'react-i18next';
 
 interface ReviewReactionsProps {
   reviewId: string;
-  reactions: ReviewReaction[];
+  reactions: readonly ReviewReaction[];
   currentUserReaction: ReviewReaction | null;
 }
 
@@ -38,6 +40,10 @@ const REACTION_LABELS: Record<string, string> = {
   sick: 'disgusting',
 };
 
+const REVIEW_REACTIONS: readonly string[] = Object.values(ReviewReactionEnum);
+
+const isReviewReaction = (key: string): key is ReviewReactionEnum => REVIEW_REACTIONS.includes(key);
+
 const ReviewReactions: React.FC<ReviewReactionsProps> = ({
   reviewId,
   reactions: initialReactions,
@@ -46,7 +52,7 @@ const ReviewReactions: React.FC<ReviewReactionsProps> = ({
   const theme = useTheme();
   const { t } = useTranslation();
   const [loading, setLoading] = useState<string | null>(null);
-  const [reactions, setReactions] = useState<ReviewReaction[]>(initialReactions);
+  const [reactions, setReactions] = useState<readonly ReviewReaction[]>(initialReactions);
   const [currentUserReaction, setCurrentUserReaction] = useState<ReviewReaction | null>(initialUserReaction);
 
   // Update local state when props change
@@ -65,55 +71,55 @@ const ReviewReactions: React.FC<ReviewReactionsProps> = ({
   const sortedReactionEntries = Object.entries(REACTION_EMOJIS).sort(([keyA], [keyB]) => {
     const countA = reactionCounts[keyA] || 0;
     const countB = reactionCounts[keyB] || 0;
-    
+
     if (countA !== countB) {
       return countB - countA; // Sort by count descending
     }
     return keyA.localeCompare(keyB); // Sort alphabetically if counts are equal
   });
 
-  const handleReactionClick = async (reactionType: string) => {
+  const handleReactionClick = async (reactionType: ReviewReactionEnum) => {
     if (loading) return;
-    
+
     setLoading(reactionType);
-    
+
     try {
       const isCurrentReaction = currentUserReaction?.reaction === reactionType;
-      
+
       if (isCurrentReaction) {
         // Remove reaction - optimistically update UI
         const reactionToRemove = currentUserReaction;
         setCurrentUserReaction(null);
-        setReactions(prev => prev.filter(r => 
+        setReactions(prev => prev.filter(r =>
           !(r.id === reactionToRemove?.id && r.reaction === reactionToRemove?.reaction)
         ));
-        
+
         // Make API call
-        await reviewService.removeReaction(reviewId);
+        await reviewsReactionsRemoveDestroy(reviewId);
       } else {
         // Store the previous reaction if it exists
         const previousReaction = currentUserReaction;
-        
+
         // Create a temporary ID for optimistic updates
         const tempReaction: ReviewReaction = {
           id: `temp-${Date.now()}`,
           reaction: reactionType
         };
-        
+
         // Remove previous reaction if it exists
-        const updatedReactions = previousReaction 
+        const updatedReactions = previousReaction
           ? reactions.filter(r => r.id !== previousReaction.id)
           : [...reactions];
-        
+
         // Add new reaction
         updatedReactions.push(tempReaction);
-        
+
         // Update local state
         setCurrentUserReaction(tempReaction);
         setReactions(updatedReactions);
-        
+
         // Make API call
-        await reviewService.addReaction(reviewId, reactionType);
+        await reviewsReactionsAddCreate(reviewId, { reaction: reactionType });
       }
 
     } catch (error) {
@@ -131,12 +137,13 @@ const ReviewReactions: React.FC<ReviewReactionsProps> = ({
       <Typography variant="subtitle2" gutterBottom>
         {t('reactions.heading')}
       </Typography>
-      
+
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 2 }}>
         {sortedReactionEntries.map(([key, emoji]) => {
+          if (!isReviewReaction(key)) return null;
           const count = reactionCounts[key] || 0;
           const isActive = currentUserReaction?.reaction === key;
-          
+
           return (
             <Tooltip key={key} title={t(`reactions.${REACTION_LABELS[key]}`)}>
               <Box sx={{ display: 'flex', alignItems: 'center' }}>

@@ -12,20 +12,26 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from api_project.schema import extend_schema
 from auth_app.models import CustomUser
 from lncrawler_api.models.comments_models import Comment
 from lncrawler_api.models.novels_models import Novel
 from lncrawler_api.models.reviews_models import Review
 from lncrawler_api.models.users_models import ProfilePinnedNovel
-from lncrawler_api.pagination import paginate
+from lncrawler_api.pagination import PAGE_PARAMETERS, page_serializer, paginate
 from lncrawler_api.privacy import can_view
+from lncrawler_api.serializers.novels_serializers import NovelSerializer
 from lncrawler_api.serializers.profile_serializers import (
     ProfileCommentSerializer,
     ProfilePinnedNovelSerializer,
 )
 from lncrawler_api.serializers.reading_lists_serializers import ReadingListSerializer
 from lncrawler_api.serializers.reviews_serializers import ReviewSerializer
-from lncrawler_api.serializers.users_serializers import UserSerializer
+from lncrawler_api.serializers.users_serializers import (
+    LibraryExtrasSerializer,
+    LibraryQuerySerializer,
+    UserSerializer,
+)
 from lncrawler_api.utils.query_helpers import adult_allowed, exclude_adult
 from lncrawler_api.utils.responses import forbidden as _forbidden
 from lncrawler_api.views.comments_views import _load_replies, viewer_votes
@@ -75,6 +81,7 @@ def _comment_title_prefetches(viewer: Any) -> list[Any]:
     return prefetches
 
 
+@extend_schema(responses={200: UserSerializer(profile="public")})
 @api_view(["GET"])
 def user_public_profile(request: Request, username: str) -> Response:
     """Public profile header for a user (bio, banner, socials, pinned novels,
@@ -84,6 +91,14 @@ def user_public_profile(request: Request, username: str) -> Response:
     return Response(serializer.data)
 
 
+@extend_schema(
+    parameters=[LibraryQuerySerializer, *PAGE_PARAMETERS],
+    responses=page_serializer(
+        NovelSerializer,
+        extra=LibraryExtrasSerializer,
+        profile="library",
+    ),
+)
 @api_view(["GET"])
 def user_library(request: Request, username: str) -> Response:
     owner = _target(username)
@@ -103,6 +118,10 @@ def user_library(request: Request, username: str) -> Response:
     )
 
 
+@extend_schema(
+    parameters=[*PAGE_PARAMETERS],
+    responses=page_serializer(ReviewSerializer),
+)
 @api_view(["GET"])
 def user_reviews(request: Request, username: str) -> Response:
     owner = _target(username)
@@ -171,6 +190,10 @@ class _ProfileCommentRoots(Sequence[Comment]):
         return roots
 
 
+@extend_schema(
+    parameters=[*PAGE_PARAMETERS],
+    responses=page_serializer(ProfileCommentSerializer),
+)
 @api_view(["GET"])
 def user_comments(request: Request, username: str) -> Response:
     owner = _target(username)
@@ -202,6 +225,10 @@ def user_comments(request: Request, username: str) -> Response:
     )
 
 
+@extend_schema(
+    parameters=[*PAGE_PARAMETERS],
+    responses=page_serializer(ReadingListSerializer),
+)
 @api_view(["GET"])
 def user_reading_lists(request: Request, username: str) -> Response:
     owner = _target(username)
@@ -223,6 +250,10 @@ def user_reading_lists(request: Request, username: str) -> Response:
     )
 
 
+@extend_schema(
+    parameters=[*PAGE_PARAMETERS],
+    responses=page_serializer(UserSerializer, profile="compact"),
+)
 @api_view(["GET"])
 def user_friends(request: Request, username: str) -> Response:
     owner = _target(username)
@@ -241,6 +272,15 @@ def user_friends(request: Request, username: str) -> Response:
     )
 
 
+@extend_schema(
+    methods=["POST"],
+    request=None,
+    responses={
+        200: ProfilePinnedNovelSerializer,
+        201: ProfilePinnedNovelSerializer,
+    },
+)
+@extend_schema(methods=["DELETE"], responses={204: None})
 @api_view(["POST", "DELETE"])
 @permission_classes([IsAuthenticated])
 def pinned_novel(request: Request, novel_id: UUID) -> Response:

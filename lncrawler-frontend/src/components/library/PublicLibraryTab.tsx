@@ -10,13 +10,13 @@ import {
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import { DndContext } from '@dnd-kit/core';
-import { profileService } from '@services/profile.service';
-import type { LibrarySort } from '@services/user.service';
+import { usersProfileLibraryRetrieve } from '../../generated/api/endpoints/users/users';
+import { buildLibraryParams, type LibrarySort } from '@services/user.service';
 import LibraryNovelCard from '@components/library/LibraryNovelCard';
 import LibraryFolderBar from '@components/library/LibraryFolderBar';
 import LibrarySortSelect from '@components/common/LibrarySortSelect';
 import PageNav from '@components/common/PageNav';
-import { LibraryFolder, LibraryNovel } from '@models/novels_types';
+import type { LibraryFolder, NovelLibrary as LibraryNovel } from '../../generated/api/model';
 import { useDebounce } from '@utils/useDebounce';
 import { useTranslation } from 'react-i18next';
 
@@ -44,14 +44,14 @@ const PublicLibraryTab: React.FC<PublicLibraryTabProps> = ({ username, showNotes
     async (pageNum = 1) => {
       try {
         setLoading(true);
-        const data = await profileService.getUserLibrary(username, {
+        const data = (await usersProfileLibraryRetrieve(username, buildLibraryParams({
           page: pageNum,
           search: debouncedSearch,
           folder,
           sort,
-        });
+        }))).data;
         setItems(data.results);
-        setFolders(data.folders || []);
+        setFolders([...(data.folders ?? [])]);
         setTotalPages(data.total_pages);
         setPage(pageNum);
         if (folder === 'all' && !debouncedSearch) {

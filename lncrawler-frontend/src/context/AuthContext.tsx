@@ -1,13 +1,14 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { authService } from '../services/api';
-import { User } from '../models/user_types';
+import { authService } from '../services/auth.service';
+import { authProfileRetrieve } from '../generated/api/endpoints/auth/auth';
+import type { UserMe } from '../generated/api/model';
 import { AUTH_TOKEN_KEY, AUTH_USER_KEY } from '../utils/storage';
 import { clearHistoryCache } from '../router/loaders';
 import { clearSourceDetailCache } from '../components/novels/sourceDetail/useSourceDetail';
 
 interface AuthContextType {
   isAuthenticated: boolean;
-  user: User | null;
+  user: UserMe | null;
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -34,14 +35,14 @@ const forgetAccountPages = () => {
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<UserMe | null>(null);
 
   const checkAuthStatus = () => {
     const isLoggedIn = authService.isAuthenticated();
     // Keep the API auth header in sync (covers cross-tab login/logout).
     authService.syncAuthHeader();
     setIsAuthenticated(isLoggedIn);
-    
+
     if (isLoggedIn) {
       setUser(authService.getCurrentUser());
     } else {
@@ -51,7 +52,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     checkAuthStatus();
-    
+
     // Listen for storage events (for when user logs in/out in another tab)
     const handleStorage = (event: StorageEvent) => {
       if (event.key === AUTH_TOKEN_KEY || event.key === AUTH_USER_KEY) {
@@ -60,17 +61,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     };
     window.addEventListener('storage', handleStorage);
-    
+
     return () => {
       window.removeEventListener('storage', handleStorage);
     };
   }, []);
 
   const login = async (username: string, password: string) => {
-    const response = await authService._login({ username, password });
+    await authService._login({ username, password });
     forgetAccountPages();
     checkAuthStatus();
-    return response;
   };
 
   const logout = async () => {
@@ -83,7 +83,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const refreshUser = async () => {
     if (isAuthenticated) {
       try {
-        const userData = await authService.getProfile();
+        const userData = (await authProfileRetrieve()).data;
         setUser(userData);
         localStorage.setItem(AUTH_USER_KEY, JSON.stringify(userData));
       } catch (error) {

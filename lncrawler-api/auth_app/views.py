@@ -15,6 +15,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
+from api_project.schema import extend_schema
 from auth_app.models import CustomUser, PasswordResetToken
 from auth_app.serializers import (
     AuthTokenSerializer,
@@ -97,12 +98,14 @@ def send_password_reset_email(user: CustomUser, reset_token: str) -> bool:
     return message.send() > 0
 
 
+@extend_schema(responses={201: AuthTokenUserSerializer})
 class RegisterView(generics.CreateAPIView[CustomUser]):
     queryset = User.objects.all()  # ty: ignore[invalid-assignment] -- AUTH_USER_MODEL resolves to CustomUser under django-stubs (mypy); ty sees AbstractBaseUser
     serializer_class = RegisterSerializer
     permission_classes = (permissions.AllowAny,)
     throttle_classes = (RegisterRateThrottle,)
 
+    @extend_schema(request=RegisterSerializer)
     def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -121,6 +124,7 @@ class LoginView(APIView):
     permission_classes = (permissions.AllowAny,)
     throttle_classes = (LoginRateThrottle,)
 
+    @extend_schema(request=LoginSerializer, responses={200: AuthTokenUserSerializer})
     def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -143,6 +147,7 @@ class LoginView(APIView):
 class LogoutView(APIView):
     permission_classes = (IsAuthenticated,)
 
+    @extend_schema(request=None, responses={204: None})
     def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         auth_token = getattr(request.user, "auth_token", None)
         if auth_token is not None:
@@ -163,6 +168,9 @@ class UserExistsView(APIView):
     permission_classes = (permissions.AllowAny,)
     throttle_classes = (UserExistsRateThrottle,)
 
+    @extend_schema(
+        parameters=[UserExistsQuerySerializer], responses={200: UserExistsSerializer}
+    )
     def get(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         serializer = UserExistsQuerySerializer(data=request.query_params)
         serializer.is_valid(raise_exception=True)
@@ -187,6 +195,9 @@ class UserExistsView(APIView):
 class ChangePasswordView(APIView):
     permission_classes = (IsAuthenticated,)
 
+    @extend_schema(
+        request=ChangePasswordSerializer, responses={200: AuthTokenSerializer}
+    )
     def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         serializer = ChangePasswordSerializer(
             data=request.data, context={"request": request}
@@ -214,6 +225,7 @@ class ForgotPasswordView(APIView):
     permission_classes = (permissions.AllowAny,)
     throttle_classes = (PasswordResetRateThrottle,)
 
+    @extend_schema(request=ForgotPasswordSerializer, responses={204: None})
     def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         serializer = ForgotPasswordSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -242,6 +254,7 @@ class ResetPasswordView(APIView):
     permission_classes = (permissions.AllowAny,)
     throttle_classes = (PasswordResetRateThrottle,)
 
+    @extend_schema(request=ResetPasswordSerializer, responses={204: None})
     def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         serializer = ResetPasswordSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

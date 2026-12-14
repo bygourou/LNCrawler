@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { userService } from '../../../services/api';
+import { userService } from '../../../services/user.service';
 import type { ChapterContent as IChapterContent } from '@models/novels_types';
 import { chapterRange, sectionKeyOf } from './chapterRange';
 import {

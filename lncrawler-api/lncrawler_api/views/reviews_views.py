@@ -9,9 +9,10 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from api_project.schema import extend_schema
 from auth_app.models import CustomUser
 from lncrawler_api.models.reviews_models import Review, ReviewReaction
-from lncrawler_api.pagination import paginate
+from lncrawler_api.pagination import PAGE_PARAMETERS, page_serializer, paginate
 from lncrawler_api.serializers.reviews_serializers import (
     ReactionCreateSerializer,
     ReactionSerializer,
@@ -22,6 +23,10 @@ from lncrawler_api.utils import resolve_novel_slug
 from lncrawler_api.utils.ip_utils import get_client_ip
 
 
+@extend_schema(
+    parameters=PAGE_PARAMETERS,
+    responses={200: page_serializer(ReviewSerializer)},
+)
 @api_view(["GET"])
 def novel_reviews(request: Request, novel_slug: str) -> Response:
     """Get all reviews for a novel, in the shared paginated envelope."""
@@ -34,6 +39,10 @@ def novel_reviews(request: Request, novel_slug: str) -> Response:
     return paginate(request, reviews, ReviewSerializer, page_size=4, max_page_size=50)
 
 
+@extend_schema(
+    request=ReviewCreateSerializer,
+    responses={201: ReviewSerializer},
+)
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def add_review(request: Request, novel_slug: str) -> Response:
@@ -53,6 +62,12 @@ def add_review(request: Request, novel_slug: str) -> Response:
     return Response(response_serializer.data, status=status.HTTP_201_CREATED)
 
 
+@extend_schema(
+    methods=["PUT"],
+    request=ReviewCreateSerializer,
+    responses={200: ReviewSerializer},
+)
+@extend_schema(methods=["DELETE"], responses={204: None})
 @api_view(["PUT", "DELETE"])
 @permission_classes([IsAuthenticated])
 def review_detail(request: Request, review_id: UUID) -> Response:
@@ -74,6 +89,14 @@ def review_detail(request: Request, review_id: UUID) -> Response:
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+@extend_schema(
+    request=ReactionCreateSerializer,
+    responses={
+        201: ReactionSerializer,
+        200: ReactionSerializer,
+        204: None,
+    },
+)
 @api_view(["POST"])
 def add_reaction(request: Request, review_id: UUID) -> Response:
     """Add or update a reaction to a review"""
@@ -121,6 +144,7 @@ def add_reaction(request: Request, review_id: UUID) -> Response:
         )
 
 
+@extend_schema(responses={204: None})
 @api_view(["DELETE"])
 def remove_reaction(request: Request, review_id: UUID) -> Response:
     """Remove a reaction from a review"""

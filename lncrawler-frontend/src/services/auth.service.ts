@@ -1,41 +1,52 @@
 import api from './api';
 import { AUTH_TOKEN_KEY, AUTH_USER_KEY } from '../utils/storage';
+import { execute } from '../generated/api/endpoints/client-config';
+import {
+  authChangePasswordCreate,
+  authLoginCreate,
+  authLogoutCreate,
+  authProfilePartialUpdate,
+  authRegisterCreate,
+  getAuthProfilePartialUpdateUrl,
+  getAuthRegisterCreateUrl,
+  type authProfilePartialUpdateResponse,
+  type authRegisterCreateResponse,
+} from '../generated/api/endpoints/auth/auth';
+import type {
+  ChangePasswordRequest,
+  LoginRequest,
+  PatchedUserMeRequest,
+  RegisterRequest,
+  UserMe,
+} from '../generated/api/model';
 
-// Authentication service functions
+// Authentication service functions: the generated client plus the local session (token, user, header)
 export const authService = {
-  // Register a new user
-  register: async (userData: {
-    username: string;
-    email: string;
-    password: string;
-    password2: string;
-    profile_pic?: File;
-  }) => {
-    // Use FormData if there's a profile image upload
-    let formData;
+  // Register a new user. A profile picture needs a multipart body; the generated JSON call cannot send one.
+  register: async (userData: RegisterRequest) => {
     if (userData.profile_pic) {
-      formData = new FormData();
+      const formData = new FormData();
       formData.append('username', userData.username);
       formData.append('email', userData.email);
       formData.append('password', userData.password);
       formData.append('password2', userData.password2);
       formData.append('profile_pic', userData.profile_pic);
 
-      const response = await api.post('/auth/register/', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
+      const response = await execute<authRegisterCreateResponse>({
+        url: getAuthRegisterCreateUrl(),
+        method: 'POST',
+        body: formData,
+        contentType: 'multipart/form-data',
       });
       return response.data;
-    } else {
-      const response = await api.post('/auth/register/', userData);
-      return response.data;
     }
+    const response = await authRegisterCreate(userData);
+    return response.data;
   },
 
   // Login user
-  _login: async (credentials: { username: string; password: string }) => {
-    const response = await api.post('/auth/login/', credentials);
+  _login: async (credentials: LoginRequest) => {
+    const response = await authLoginCreate(credentials);
 
     // Store the token in localStorage
     if (response.data.token) {
@@ -53,7 +64,7 @@ export const authService = {
   _logout: async () => {
     try {
       // Revoke the token server-side before dropping it locally.
-      await api.post('/auth/logout/');
+      await authLogoutCreate();
     } finally {
       // Clear auth data from storage regardless of the server response.
       localStorage.removeItem(AUTH_TOKEN_KEY);
@@ -62,29 +73,9 @@ export const authService = {
     }
   },
 
-  // Get current user profile
-  getProfile: async () => {
-    const response = await api.get('/auth/profile/');
-    return response.data;
-  },
-
-  // Update user profile
-  _updateProfile: async (profileData: {
-    username?: string;
-    email?: string;
-    profile_pic?: File;
-    banner?: File;
-    bio?: string;
-    social_links?: Record<string, string>;
-    privacy_settings?: Record<string, string>;
-    preferred_ui_language?: string;
-    preferred_languages?: string[];
-    language_filter_enabled?: boolean;
-    discoverable?: boolean;
-    show_r18?: 'yes' | 'no' | 'blur';
-  }) => {
-    // Use FormData if there's an image upload (profile_pic or banner)
-    let response;
+  // Update user profile. A file (picture or banner) needs a multipart body, where object values travel as JSON strings.
+  _updateProfile: async (profileData: PatchedUserMeRequest) => {
+    let response: authProfilePartialUpdateResponse;
     if (profileData.profile_pic || profileData.banner) {
       const formData = new FormData();
 
@@ -99,13 +90,14 @@ export const authService = {
         }
       });
 
-      response = await api.patch('/auth/profile/', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
+      response = await execute<authProfilePartialUpdateResponse>({
+        url: getAuthProfilePartialUpdateUrl(),
+        method: 'PATCH',
+        body: formData,
+        contentType: 'multipart/form-data',
       });
     } else {
-      response = await api.patch('/auth/profile/', profileData);
+      response = await authProfilePartialUpdate(profileData);
     }
 
     // Update stored user info
@@ -116,23 +108,9 @@ export const authService = {
     return response.data;
   },
 
-  // Check if a username or email already exists
-  checkUserExists: async (field: { username?: string; email?: string }) => {
-    const params = new URLSearchParams();
-    if (field.username) params.append('username', field.username);
-    if (field.email) params.append('email', field.email);
-
-    const response = await api.get(`/auth/user-exists/?${params}`);
-    return response.data;
-  },
-
   // Change password
-  changePassword: async (passwordData: {
-    old_password: string;
-    new_password: string;
-    new_password2: string;
-  }) => {
-    const response = await api.post('/auth/change-password/', passwordData);
+  changePassword: async (passwordData: ChangePasswordRequest) => {
+    const response = await authChangePasswordCreate(passwordData);
 
     // Update token if returned
     if (response.data.token) {
@@ -141,20 +119,6 @@ export const authService = {
     }
 
     return response.data;
-  },
-
-  // Forgot password
-  forgotPassword: async (email: string) => {
-    await api.post('/auth/forgot-password/', { email });
-  },
-
-  // Reset password
-  resetPassword: async (resetData: {
-    token: string;
-    new_password: string;
-    new_password2: string;
-  }) => {
-    await api.post('/auth/reset-password/', resetData);
   },
 
   // Helper method to check if user is authenticated
@@ -175,7 +139,7 @@ export const authService = {
   },
 
   // Helper method to get current user
-  getCurrentUser: () => {
+  getCurrentUser: (): UserMe | null => {
     const userStr = localStorage.getItem(AUTH_USER_KEY);
     if (!userStr) return null;
     try {

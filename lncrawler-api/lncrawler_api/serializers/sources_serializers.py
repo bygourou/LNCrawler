@@ -1,10 +1,12 @@
 from typing import Any, ClassVar, cast
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.utils.serializer_helpers import ReturnDict
 
 from lncrawler_api.models import NovelFromSource
 from lncrawler_api.models.chapter_models import Chapter
+from lncrawler_api.models.source_votes_models import SourceVote
 from lncrawler_api.serializers.chapter_serializers import ChapterSerializer
 from lncrawler_api.serializers.downloader_serializers import JobSerializer
 from lncrawler_api.serializers.fields import LanguagesField
@@ -15,6 +17,16 @@ from lncrawler_api.serializers.reading_history_serializers import (
 from lncrawler_api.utils import build_media_url, get_client_ip
 from lncrawler_api.utils.crawler_registry import has_crawler
 from lncrawler_api.utils.query_helpers import reading_history_queryset
+
+
+class VolumeSummarySerializer(serializers.Serializer[Any]):
+    """One volume row of a source's volume listing (id, title, chapter span)."""
+
+    volume_id = serializers.IntegerField(read_only=True)
+    title = serializers.CharField(read_only=True)
+    start_chapter = serializers.IntegerField(read_only=True, allow_null=True)
+    final_chapter = serializers.IntegerField(read_only=True, allow_null=True)
+    chapter_count = serializers.IntegerField(read_only=True)
 
 
 class NovelSourceSerializer(
@@ -45,20 +57,22 @@ class NovelSourceSerializer(
         many=True, read_only=True, slug_field="name"
     )
     user_vote = serializers.SerializerMethodField()
-    novel_id = serializers.SerializerMethodField()
-    novel_slug = serializers.SerializerMethodField()
+    # The novel FK is non-null (CASCADE), so these are always present.
+    novel_id = serializers.CharField(source="novel.id", read_only=True)
+    novel_slug = serializers.CharField(source="novel.slug", read_only=True)
     novel_title = serializers.SerializerMethodField()
     vote_score = serializers.SerializerMethodField()
     cover_url = serializers.SerializerMethodField()
     cover_min_url = serializers.SerializerMethodField()
     overview_url = serializers.SerializerMethodField()
-    latest_available_chapter = serializers.SerializerMethodField()
-    first_available_chapter = serializers.SerializerMethodField()
-    reading_history = serializers.SerializerMethodField()
-    volumes = serializers.SerializerMethodField()
+    latest_available_chapter = serializers.SerializerMethodField(allow_null=True)
+    first_available_chapter = serializers.SerializerMethodField(allow_null=True)
+    reading_history = serializers.SerializerMethodField(allow_null=True)
+    volumes = serializers.SerializerMethodField(allow_null=True)
     source_name = serializers.CharField(
         source="external_source.source_name", read_only=True
     )
+    source_slug = serializers.CharField(read_only=True)
     edition = serializers.SerializerMethodField()
     synopsis = serializers.SerializerMethodField()
     has_crawler = serializers.SerializerMethodField()
@@ -240,12 +254,6 @@ class NovelSourceSerializer(
         except Exception:  # noqa: BLE001 -- a failed vote lookup must degrade to 'no vote', never break the payload
             return None
 
-    def get_novel_id(self, obj: NovelFromSource) -> str | None:
-        return str(obj.novel.id) if obj.novel else None
-
-    def get_novel_slug(self, obj: NovelFromSource) -> str | None:
-        return obj.novel.slug if obj.novel else None
-
     def get_novel_title(self, obj: NovelFromSource) -> str:
         return obj.title
 
@@ -262,12 +270,14 @@ class NovelSourceSerializer(
         )
         return self._child(ChapterSerializer).to_representation(chapter)
 
+    @extend_schema_field(ChapterSerializer)
     def get_latest_available_chapter(
         self, obj: NovelFromSource
     ) -> dict[str, Any] | None:
         # The stored FK; sources_queryset selects it, so this costs no query.
         return self._chapter_card(obj.latest_available_chapter, obj)
 
+    @extend_schema_field(ChapterSerializer)
     def get_first_available_chapter(
         self, obj: NovelFromSource
     ) -> dict[str, Any] | None:
@@ -276,6 +286,7 @@ class NovelSourceSerializer(
             return None
         return self._chapter_card(obj.first_available_chapter, obj)
 
+    @extend_schema_field(ReadingHistorySerializer(profile="detail"))
     def get_reading_history(self, obj: NovelFromSource) -> ReturnDict[str, Any] | None:
         """Return the current user's reading position in this novel, whichever of its sources it was read from"""
         # Card views use the novel-level reading_source instead.
@@ -299,6 +310,7 @@ class NovelSourceSerializer(
             ).data
         return None
 
+    @extend_schema_field(VolumeSummarySerializer(many=True))
     def get_volumes(self, obj: NovelFromSource) -> list[dict[str, Any]] | None:
         # Volume listing (id/title) is only needed for the download menu on the
         # detail page; lists skip the extra query.
@@ -334,7 +346,7 @@ class SourceDetailSerializer(NovelSourceSerializer):
         "detail": [*NovelSourceSerializer.field_profiles["detail"], "novel"],
     }
 
-    def get_novel(self, obj: NovelFromSource) -> Any:
+    def get_novel(self, obj: NovelFromSource) -> ReturnDict[str, Any]:
         # Imported here: novels_serializers imports this module, so a
         # module-level import of NovelSerializer would be a cycle.
         from lncrawler_api.serializers.novels_serializers import NovelSerializer
@@ -355,7 +367,7 @@ class SourceDetailQuerySerializer(serializers.Serializer[Any]):
 
 
 class VoteOnSourceInputSerializer(serializers.Serializer[Any]):
-    vote_type = serializers.ChoiceField(choices=["up", "down"])
+    vote_type = serializers.ChoiceField(choices=SourceVote.VOTE_CHOICES)
 
 
 class NovelChaptersBySourceQuerySerializer(serializers.Serializer[Any]):
@@ -381,18 +393,23 @@ class GalleryImageSerializer(serializers.Serializer[Any]):
 
 
 class VoteSummarySerializer(serializers.Serializer[Any]):
-    """Vote counts after a vote, on a source (dict) or a comment (object).
+    """Vote counts after a vote: the keys both vote endpoints emit."""
 
-    ``id`` and ``user_vote`` are optional so each endpoint emits only its
-    own keys: a source's dict carries no ``id``, a comment carries no
-    ``user_vote`` key of its own.
-    """
-
-    id = serializers.UUIDField(read_only=True, required=False)
     upvotes = serializers.IntegerField(read_only=True)
     downvotes = serializers.IntegerField(read_only=True)
     vote_score = serializers.IntegerField(read_only=True)
-    user_vote = serializers.CharField(read_only=True, required=False)
+
+
+class SourceVoteSummarySerializer(VoteSummarySerializer):
+    """A source vote's summary: the counts plus the vote just cast."""
+
+    user_vote = serializers.CharField(read_only=True)
+
+
+class CommentVoteSummarySerializer(VoteSummarySerializer):
+    """A comment vote's summary: the counts plus the comment's id."""
+
+    id = serializers.UUIDField(read_only=True)
 
 
 class SourceChaptersExtrasSerializer(serializers.Serializer[Any]):

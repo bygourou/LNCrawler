@@ -7,7 +7,7 @@ import FolderOffIcon from '@mui/icons-material/FolderOff';
 import CreateNewFolderIcon from '@mui/icons-material/CreateNewFolder';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import LibraryBooksIcon from '@mui/icons-material/LibraryBooks';
-import { LibraryFolder } from '@models/novels_types';
+import type { LibraryFolder } from '../../generated/api/model';
 import { useTranslation } from 'react-i18next';
 
 interface LibraryFolderBarProps {

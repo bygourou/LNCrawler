@@ -1,7 +1,9 @@
 from typing import Any
 
 from django.core.files.uploadedfile import UploadedFile
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from rest_framework.utils.serializer_helpers import ReturnDict
 
 from lncrawler_api.models.novels_models import Novel
 from lncrawler_api.serializers.novels_serializers import NovelSerializer
@@ -53,7 +55,7 @@ class NuImportEntryOutputSerializer(serializers.Serializer[Any]):
     volume = serializers.IntegerField(read_only=True)
     chapter = serializers.IntegerField(read_only=True)
     status = serializers.CharField(read_only=True)
-    novel = serializers.SerializerMethodField()
+    novel = serializers.SerializerMethodField(allow_null=True)
     candidates = serializers.SerializerMethodField()
 
     def _novel_data(self, novel: Novel) -> Any:
@@ -66,11 +68,13 @@ class NuImportEntryOutputSerializer(serializers.Serializer[Any]):
             cache[key] = data
         return data
 
-    def get_novel(self, obj: dict[str, Any]) -> Any:
+    @extend_schema_field(NovelSerializer)
+    def get_novel(self, obj: dict[str, Any]) -> ReturnDict[str, Any] | None:
         novel = obj.get("novel")
         return self._novel_data(novel) if novel is not None else None
 
-    def get_candidates(self, obj: dict[str, Any]) -> list[Any]:
+    @extend_schema_field(NovelSerializer(many=True))
+    def get_candidates(self, obj: dict[str, Any]) -> list[ReturnDict[str, Any]]:
         return [self._novel_data(novel) for novel in obj.get("candidates") or []]
 
 
