@@ -2,12 +2,33 @@
 failures; these patterns are the production regression set."""
 
 import json
+import time
+from datetime import UTC, datetime
 from typing import Any
 
-from django.test import SimpleTestCase
+from django.core.cache import cache
+from django.db import connection
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
+from lncrawler_api.services.rate_limit import hit_fixed_window
 from lncrawler_api.views.errors_views import _IGNORABLE, _is_extension_error
+
+_BROWSER_UA = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 "
+    "(KHTML, like Gecko) Version/17.4 Safari/605.1.15"
+)
+
+
+def _post_report(
+    client: Client, ip: str
+) -> Any:  # test-client response (django-stubs gap, cf. helpers.payload)
+    return client.post(
+        reverse("report_error"),
+        json.dumps({"message": "boom"}),
+        content_type="application/json",
+        headers={"user-agent": _BROWSER_UA, "x-forwarded-for": ip},
+    )
 
 
 class IgnorableMessageTests(SimpleTestCase):
@@ -43,6 +64,77 @@ class InjectedFrameTests(SimpleTestCase):
     def test_extension_scheme_frame_is_detected(self) -> None:
         stack = "    at handler (moz-extension://abcd/script.js:1:1)"
         self.assertTrue(_is_extension_error(stack))
+
+
+class RateLimitTests(SimpleTestCase):
+    def test_thirty_reports_per_ip_then_throttled(self) -> None:
+        # A unique IP per test: the cache is per-process and shared between
+        # tests in a worker, so 127.0.0.1 would carry other tests' reports
+        # into this test's (bucketed) key.
+        ip = "203.0.113.7"  # TEST-NET-3 range, never a real client
+        with self.assertLogs("frontend", level="ERROR"):
+            for _ in range(30):
+                self.assertEqual(_post_report(self.client, ip).status_code, 204)
+        self.assertEqual(_post_report(self.client, ip).status_code, 429)
+
+
+@override_settings(
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+            "LOCATION": "lncrawler_cache",
+            "MAX_ENTRIES": 10000,
+            "CULL_FREQUENCY": 3,
+        },
+        "sitemap": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
+    }
+)
+class DatabaseCacheRateLimitTests(TestCase):
+    """The limiter against the real shared cache (table from migration 0150)."""
+
+    def setUp(self) -> None:
+        cache.clear()
+
+    def _expires_at(self, key_fragment: str) -> datetime:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT expires FROM lncrawler_cache WHERE cache_key LIKE %s",
+                [f"%{key_fragment}%"],
+            )
+            row = cursor.fetchone()
+        assert row is not None
+        expires: datetime = row[0]
+        return expires
+
+    def test_fixed_window_expires_at_the_bucket_end(self) -> None:
+        window = 3600
+        bucket_end = (int(time.time() // window) + 1) * window
+        key = "report-error:198.51.100.1"
+        self.assertEqual(hit_fixed_window(key, window), 1)
+        self.assertEqual(hit_fixed_window(key, window), 2)
+        # Expiry is the bucket end, NOT now + window from the last hit: a
+        # sliding window would expire past the bucket end by however much
+        # of the bucket had already passed when the later hit landed.
+        # DatabaseCache truncates expiry to whole seconds, hence the slack.
+        expected = datetime.fromtimestamp(bucket_end, tz=UTC)
+        delta = abs((self._expires_at(f"{key}:") - expected).total_seconds())
+        self.assertLessEqual(delta, 2)
+
+    def test_report_error_throttles_at_31_against_database_cache(self) -> None:
+        now = time.time()
+        bucket_end = (int(now // 3600) + 1) * 3600
+        if bucket_end - now < 15:
+            self.skipTest("too close to the fixed-window boundary")
+        ip = "198.51.100.2"  # TEST-NET-2 range, never a real client
+        with self.assertLogs("frontend", level="ERROR"):
+            for _ in range(30):
+                self.assertEqual(_post_report(self.client, ip).status_code, 204)
+        self.assertEqual(_post_report(self.client, ip).status_code, 429)
+        expected = datetime.fromtimestamp(bucket_end, tz=UTC)
+        delta = abs(
+            (self._expires_at(f"report-error:{ip}:") - expected).total_seconds()
+        )
+        self.assertLessEqual(delta, 2)
 
 
 class BotUserAgentTests(SimpleTestCase):

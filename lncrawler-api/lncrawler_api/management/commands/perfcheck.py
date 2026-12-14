@@ -5,8 +5,8 @@ import uuid
 from typing import Any, TypedDict, cast
 from urllib.parse import quote
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db import connection
 from django.db.models import Count, Exists, OuterRef, Subquery
@@ -83,9 +83,12 @@ class Command(BaseCommand):
             "Without it the biggest source of the whole DB is used",
         )
         parser.add_argument(
-            "--no-cold",
+            "--cold",
             action="store_true",
-            help="Do not clear the cache before the first request of each endpoint",
+            help="Delete only the home-ranking and most-viewed cache entries "
+            "before the first request of each endpoint, so it is truly cold. "
+            "Off by default: the shared cache is never cleared wholesale, "
+            "because this may run against the live database",
         )
         parser.add_argument(
             "--only",
@@ -463,6 +466,32 @@ class Command(BaseCommand):
         )
         return cast(CustomUser, user)  # type: ignore[redundant-cast]  # ty types get_user_model() as AbstractBaseUser, mypy as CustomUser
 
+    def _delete_cold_keys(self) -> None:
+        """Delete only the cache entries the measured endpoints populate.
+
+        The home page rankings and the similar-novels most-viewed list are
+        the only cache reads on the measured paths. DatabaseCache has no
+        key-pattern API, so delete by key prefix directly in its table;
+        any other backend has no safe pattern delete, so --cold warns and
+        does nothing there.
+        """
+        default_cache = cast(dict[str, Any], settings.CACHES.get("default", {}))
+        backend = default_cache.get("BACKEND")
+        if backend != "django.core.cache.backends.db.DatabaseCache":
+            self.stderr.write(
+                f"--cold ignored: default cache backend is "
+                f"{backend!r}, not DatabaseCache."
+            )
+            return
+        table = connection.ops.quote_name(
+            str(default_cache.get("LOCATION") or "lncrawler_cache")
+        )
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"DELETE FROM {table} WHERE cache_key LIKE %s OR cache_key LIKE %s",  # noqa: S608 -- table name is quote_name()d settings value; key patterns are bound parameters
+                ["%home:rank:v1:%", "%similar:most_viewed:v4:%"],
+            )
+
     def _run(
         self,
         endpoints: list[tuple[str, str]],
@@ -473,11 +502,20 @@ class Command(BaseCommand):
         """Time each endpoint and print its row. Returns (label, best ms) pairs."""
         rows: list[tuple[str, float]] = []
         runs = max(1, options["repeat"])
+        if options["cold"]:
+            self.stderr.write(
+                "WARNING: --cold deletes the home-ranking and most-viewed "
+                "cache entries from the shared cache before each endpoint. "
+                "On a live database those pages briefly recompute for real "
+                "users. Throttle/report-error entries are not touched."
+            )
         for label, url in endpoints:
-            # Clearing the cache before the first request makes that request a
-            # true cold one; warm runs then show what a cache hit costs.
-            if not options["no_cold"]:
-                cache.clear()
+            # --cold deletes just the entries the measured endpoints read
+            # before the first request, making it a true cold one; warm runs
+            # then show what a cache hit costs. By default nothing is cleared:
+            # the cache is shared with the live site.
+            if options["cold"]:
+                self._delete_cold_keys()
 
             best: BestRun | None = None
             cold_ms: float | None = None

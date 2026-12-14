@@ -10,6 +10,9 @@ wait_for_db
 echo "Applying migrations..."
 python manage.py migrate --noinput
 
+# The DatabaseCache table comes from migration 0150 (applied above), so
+# every entry point finds it -- no createcachetable step here.
+
 # Spec §2.4: the registry's disabled/alive sync runs at every deploy. Fail-open by design —
 # this script runs under `set -e`, and a registry that will not load must not keep the api from
 # starting (the command writes nothing in that case and says so).

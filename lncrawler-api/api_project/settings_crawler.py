@@ -24,3 +24,10 @@ INSTALLED_APPS = [
 MIDDLEWARE = []
 TEMPLATES = []
 ROOT_URLCONF = None  # type: ignore[assignment]  # job subprocesses serve no URLs
+
+# No cache use at all: job subprocesses never serve HTTP, so never touch the
+# shared DatabaseCache the API throttles depend on (and never need its table).
+CACHES = {
+    "default": {"BACKEND": "django.core.cache.backends.dummy.DummyCache"},
+    "sitemap": {"BACKEND": "django.core.cache.backends.dummy.DummyCache"},
+}

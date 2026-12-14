@@ -167,6 +167,38 @@ DATABASES = {
     }
 }
 
+# Shared cache: one DatabaseCache for every gunicorn worker instead of the
+# default per-process LocMemCache, so the DRF throttles on
+# login/register/password-reset/user-exists (their histories live in the
+# default cache) and the /report-error/ limiter count across the 3 workers
+# instead of each allowing its own full rate. Best-effort only:
+# DatabaseCache.incr() is a get+set, so increments racing between workers can
+# be lost; strict limits would need Redis.
+# Sizing: the live keys in this alias are per-IP throttle/report-error
+# histories (TTLs of minutes to 1 h) plus two small fixed-shape families
+# (home rankings, most-viewed ids). MAX_ENTRIES stays well above that live
+# set (10000 small rows are cheap): when a set finds the table over the cap,
+# culling first sweeps expired rows, then deletes about a third by
+# cache_key order -- not LRU -- so a cap near the live set would arbitrarily
+# evict live throttle histories. (Every set already pays a COUNT(*) on this
+# table; at 10000 rows that stays trivial.) The table is created by
+# migration 0150_cache_table, so any entry point finds it.
+# The `sitemap` alias is deliberately NOT shared: the cache_page sitemap
+# bodies are large and freely regenerable, so they stay in a per-process
+# LocMemCache where they can neither bloat nor be culled from the table the
+# throttles depend on.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "lncrawler_cache",
+        "MAX_ENTRIES": 10000,
+        "CULL_FREQUENCY": 3,
+    },
+    "sitemap": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+    },
+}
+
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
 
@@ -678,6 +710,14 @@ EMAIL_SENDER_NAME = os.environ.get("EMAIL_SENDER_NAME", "LNCrawler")
 # The default PBKDF2 hasher is deliberately slow; tests create many users.
 if len(sys.argv) > 1 and sys.argv[1] == "test":
     PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+    # Tests run on LocMemCache: SimpleTestCase tests cannot touch the DB at
+    # all, and per-worker LocMem keeps the suite deterministic (tests that
+    # depend on cached values clear it). The one DB-backed limiter test
+    # overrides CACHES back to DatabaseCache explicitly.
+    CACHES = {
+        "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
+        "sitemap": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
+    }
     # Tests must never reach the real providers configured in .env.
     LLM_PROVIDERS = []
     LLM_PROVIDER_SETTINGS = {}
