@@ -3,11 +3,13 @@
 from collections.abc import Mapping
 from typing import Any
 
-from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
 from lncrawler_api.languages import SUPPORTED_LANGUAGES_SET, normalize_language
-from lncrawler_api.utils.authoring import MAX_AUTHOR_NAME_LENGTH
+from lncrawler_api.services.author_resolution import (
+    AuthorResolutionError,
+    resolve_author,
+)
 
 
 class RepeatedCharField(serializers.ListField):
@@ -76,47 +78,10 @@ class AuthorResolutionSerializer(serializers.Serializer[Any]):
         attrs = super().validate(attrs)
         request = self.context.get("request")
         user = getattr(request, "user", None)
-        resolved_user = user if user is not None and user.is_authenticated else None
-
-        author_name = attrs.get("author_name")
-        if author_name is not None:
-            if not isinstance(author_name, str):
-                raise serializers.ValidationError(
-                    {"author_name": "Invalid author name"}
-                )
-            author_name = author_name.strip()
-
-        if not author_name:
-            if resolved_user is not None:
-                attrs["author_name"] = resolved_user.username
-                attrs["user"] = resolved_user
-                return attrs
-            raise serializers.ValidationError(
-                {"author_name": "Author name is required for anonymous messages"}
-            )
-
-        if len(author_name) > MAX_AUTHOR_NAME_LENGTH:
-            raise serializers.ValidationError(
-                {
-                    "author_name": (
-                        f"Author name must be at most "
-                        f"{MAX_AUTHOR_NAME_LENGTH} characters"
-                    )
-                }
-            )
-
-        if resolved_user is None and (
-            get_user_model().objects.filter(username__iexact=author_name).exists()
-        ):
-            raise serializers.ValidationError(
-                {
-                    "author_name": (
-                        "This name belongs to a registered user. "
-                        "Please log in or pick another name."
-                    )
-                }
-            )
-
-        attrs["author_name"] = author_name
-        attrs["user"] = resolved_user
+        try:
+            resolved = resolve_author(user, attrs.get("author_name"))
+        except AuthorResolutionError as exc:
+            raise serializers.ValidationError({"author_name": exc.message}) from None
+        attrs["author_name"] = resolved.author_name
+        attrs["user"] = resolved.user
         return attrs

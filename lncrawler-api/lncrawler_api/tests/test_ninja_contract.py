@@ -48,7 +48,7 @@ DUPLICATE = {
     "code": "invalid",
     "errors": {"name": ["A folder with this name already exists."]},
 }
-WWW_AUTHENTICATE = 'Token realm="api"'
+WWW_AUTHENTICATE = "Token"
 
 
 def body(response: Any) -> Any:

@@ -5,7 +5,6 @@ from rest_framework.routers import DefaultRouter
 
 from lncrawler_api import views
 from lncrawler_api.views import (
-    chat_views,
     comments_views,
     friends_views,
     import_views,
@@ -42,14 +41,8 @@ sitemaps = {
 urlpatterns = [
     # API base routes
     path("", include(router.urls)),
-    # Chat endpoints
-    path("chat/", chat_views.list_chat, name="list_chat"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-    path("chat/add/", chat_views.add_chat_message, name="add_chat_message"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "chat/<uuid:message_id>/edit/",
-        chat_views.edit_chat_message,
-        name="edit_chat_message",
-    ),
+    # Chat lives in lncrawler_api/routers/chat.py (Django Ninja, mounted
+    # first in api_project/urls.py).
     # Novel comments
     path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "novels/<slug:novel_slug>/comments/",

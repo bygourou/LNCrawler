@@ -180,9 +180,9 @@ class OptionalAuth(AuthBase):
         return OptionalAuthResult(user)
 
 
-# DRF's TokenAuthentication.authenticate_header() value; DRF puts it on
-# every 401 so clients know the scheme that was tried.
-_WWW_AUTHENTICATE = 'Token realm="api"'
+# DRF's TokenAuthentication.keyword value; DRF puts it on every 401
+# so clients know the scheme that was tried.
+_WWW_AUTHENTICATE = "Token"
 
 
 def _error_response(

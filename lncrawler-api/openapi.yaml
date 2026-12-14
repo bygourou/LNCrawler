@@ -289,12 +289,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/EditChatMessageInputRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/EditChatMessageInputRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/EditChatMessageInputRequest'
         required: true
       security:
       - tokenAuth: []
@@ -315,12 +309,6 @@ paths:
       requestBody:
         content:
           application/json:
-            schema:
-              $ref: '#/components/schemas/AddChatMessageInputRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/AddChatMessageInputRequest'
-          multipart/form-data:
             schema:
               $ref: '#/components/schemas/AddChatMessageInputRequest'
         required: true
