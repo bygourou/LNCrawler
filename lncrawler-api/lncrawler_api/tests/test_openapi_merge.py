@@ -340,14 +340,17 @@ class RealNinjaSchemaMergeTests(SimpleTestCase):
     def test_real_ninja_schema_chat_security_matches_committed_yaml(self) -> None:
         committed_path = Path(__file__).resolve().parents[2] / "openapi.yaml"
         committed: dict[str, Any] = yaml.safe_load(committed_path.read_text())
-        # Simulate the spectacular half as it stands after the chat and
-        # library-folders ports: their paths removed, everything else
-        # (including tokenAuth/cookieAuth) as committed.
-        spectacular = copy.deepcopy(committed)
-        for path in list(spectacular["paths"]):
-            if path.startswith(("/chat", "/users/library/folders")):
-                del spectacular["paths"][path]
         ninja_schema = ninja_api.get_openapi_schema(path_prefix="")
+        # Simulate the spectacular half as it stands after the ports so far:
+        # every operation Ninja serves removed, everything else (including
+        # tokenAuth/cookieAuth) as committed.
+        spectacular = copy.deepcopy(committed)
+        for path, operations in ninja_schema["paths"].items():
+            committed_ops = spectacular["paths"].get(path, {})
+            for method in operations:
+                committed_ops.pop(method, None)
+            if path in spectacular["paths"] and not set(committed_ops) - {"parameters"}:
+                del spectacular["paths"][path]
         # The live Ninja schema really does carry the composite scheme
         # on the chat operations before merging.
         self.assertEqual(
