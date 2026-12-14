@@ -189,6 +189,7 @@ const AddToListDialog: React.FC<AddToListDialogProps> = ({ open, onClose, novelI
                         {list.first_item?.novel.suggested_source?.cover_min_url ? (
                           <Avatar
                             src={list.first_item.novel.suggested_source.cover_min_url}
+                            slotProps={{ img: { width: 200, height: 300, loading: 'lazy', decoding: 'async' } }}
                             alt={list.title}
                             variant="rounded"
                           />

@@ -36,6 +36,8 @@ const SourceCover = ({
           component="img"
           image={sourceCoverUrl(source) || defaultCover}
           alt={source.title}
+          width={200}
+          height={300}
           onClick={onCoverClick}
           sx={{
             position: 'absolute',

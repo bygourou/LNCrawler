@@ -38,11 +38,11 @@ const ReadingHistoryCard: React.FC<ReadingHistoryCardProps> = ({ novel, onDelete
   const sourceLink = getNovelSourceLink(novel);
 
   return (
-    <Card 
-      elevation={2} 
-      sx={{ 
-        display: 'flex', 
-        position: 'relative', 
+    <Card
+      elevation={2}
+      sx={{
+        display: 'flex',
+        position: 'relative',
         overflow: 'hidden',
         height: '100%',
         minHeight: 180,
@@ -53,13 +53,13 @@ const ReadingHistoryCard: React.FC<ReadingHistoryCardProps> = ({ novel, onDelete
     >
       {/* Delete button positioned absolutely in the top right */}
       <Tooltip title={t('cards.removeFromHistory')}>
-        <IconButton 
-          size="medium" 
+        <IconButton
+          size="medium"
           onClick={() => onDelete(novel.id)}
-          sx={{ 
-            position: 'absolute', 
-            top: 8, 
-            right: 8, 
+          sx={{
+            position: 'absolute',
+            top: 8,
+            right: 8,
             zIndex: 2,
           }}
         >
@@ -68,13 +68,14 @@ const ReadingHistoryCard: React.FC<ReadingHistoryCardProps> = ({ novel, onDelete
       </Tooltip>
 
       {/* Cover image with 2:3 aspect ratio */}
-      <Box 
+      <Box
         sx={{
           width: 120,
           minWidth: 120,
           alignSelf: 'stretch',
-          backgroundImage: displaySource?.cover_min_url 
-            ? `url(${displaySource.cover_min_url})` 
+          aspectRatio: '2/3',
+          backgroundImage: displaySource?.cover_min_url
+            ? `url(${displaySource.cover_min_url})`
             : 'linear-gradient(to bottom right, #6a11cb, #2575fc)',
           backgroundSize: 'cover',
           backgroundPosition: 'center',
@@ -120,7 +121,7 @@ const ReadingHistoryCard: React.FC<ReadingHistoryCardProps> = ({ novel, onDelete
               {getNovelDisplayTitle(novel)}
             </Typography>
           </Stack>
-          
+
           {novel.reading_history && currentChapter && (
             <Box sx={{ mt: 1 }}>
               <Stack
@@ -135,14 +136,14 @@ const ReadingHistoryCard: React.FC<ReadingHistoryCardProps> = ({ novel, onDelete
                 }}>
                   {t('cards.lastRead')}
                 </Typography>
-                <Chip 
-                  size="small" 
+                <Chip
+                  size="small"
                   label={formatTimeAgo(new Date(novel.reading_history.last_read_at), t)}
-                  color="primary" 
+                  color="primary"
                   variant="outlined"
                 />
               </Stack>
-              
+
               <Typography variant="body2" gutterBottom>
                 <strong>{t('cards.chapterLabel')}</strong> {currentChapter.display_title}
                 {novel.reading_history.position > 0 && (
@@ -151,13 +152,13 @@ const ReadingHistoryCard: React.FC<ReadingHistoryCardProps> = ({ novel, onDelete
                   </Box>
                 )}
               </Typography>
-              
+
               {currentChapter.volume_title && (
                 <Typography variant="body2" gutterBottom>
                   <strong>{t('cards.volumeLabel')}</strong> {currentChapter.volume_title}
                 </Typography>
               )}
-              
+
               <Typography
                 variant="caption"
                 sx={{
@@ -170,11 +171,11 @@ const ReadingHistoryCard: React.FC<ReadingHistoryCardProps> = ({ novel, onDelete
             </Box>
           )}
         </CardContent>
-        
+
         <CardActions sx={{ pt: 0 }}>
-          <Button 
-            size="small" 
-            color="primary" 
+          <Button
+            size="small"
+            color="primary"
             variant="contained"
             startIcon={<MenuBookIcon />}
             disabled={!novel.reading_history || !continue_chapter || novel.is_dmca}

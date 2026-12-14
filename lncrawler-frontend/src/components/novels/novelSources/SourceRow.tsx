@@ -43,8 +43,11 @@ export const SourceCover: React.FC<{ source: SourceSummary }> = ({ source }) => 
         component="img"
         src={source.cover_min_url}
         alt={t('novelSources.coverAlt', { name: source.source_name })}
+        width={200}
+        height={300}
         loading="lazy"
-        sx={{ ...frame, objectFit: 'cover' }}
+        decoding="async"
+        sx={{ ...frame, aspectRatio: '2/3', objectFit: 'cover' }}
       />
     );
   }

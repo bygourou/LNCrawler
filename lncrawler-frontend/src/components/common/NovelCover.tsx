@@ -48,12 +48,17 @@ export const NovelCover: React.FC<NovelCoverProps> = ({
           component="img"
           image={src}
           alt={alt}
+          // cover.min.webp fits within 200x300 (backend covers/resize) and cards
+          // display covers at 2:3: reserve that box before the image loads.
+          width={200}
+          height={300}
           fetchPriority={priority ? 'high' : undefined}
           loading={priority ? 'eager' : 'lazy'}
           decoding={priority ? undefined : 'async'}
           onClick={blurred ? revealHandler(novelId) : undefined}
           sx={[
             {
+              aspectRatio: '2/3',
               objectFit: 'cover',
               opacity: isDmca ? 0.55 : 1,
               cursor: blurred ? 'pointer' : undefined,

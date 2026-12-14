@@ -74,6 +74,7 @@ const NovelSelect: React.FC<NovelSelectProps> = ({ value, initialOptions, onChan
         <Box component="li" {...props} key={option.id} sx={{ gap: 1 }}>
           <Avatar
             src={option.suggested_source?.cover_min_url || undefined}
+            slotProps={{ img: { width: 200, height: 300, loading: 'lazy', decoding: 'async' } }}
             sx={{ width: 24, height: 24 }}
           >
             <BookIcon sx={{ fontSize: 16 }} />

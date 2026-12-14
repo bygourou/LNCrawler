@@ -626,7 +626,9 @@ const LibraryPage: React.FC = () => {
                 component="img"
                 src={activeNovel.reading_source?.cover_min_url || activeNovel.suggested_source?.cover_min_url || defaultCover}
                 alt=""
-                sx={{ width: '100%', display: 'block' }}
+                width={200}
+                height={300}
+                sx={{ width: '100%', display: 'block', aspectRatio: '2/3', objectFit: 'cover' }}
               />
               {activeDragIds.length > 1 && (
                 <Box

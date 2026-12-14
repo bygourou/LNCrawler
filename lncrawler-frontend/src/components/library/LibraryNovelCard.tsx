@@ -362,12 +362,17 @@ const CardShell: React.FC<LibraryNovelCardProps & { dnd?: DndHandle; isSortable?
               component="img"
               image={cover}
               alt={getNovelDisplayTitle(novel)}
+              width={200}
+              height={300}
+              loading="lazy"
+              decoding="async"
               onClick={blurred ? revealHandler(novel.id) : undefined}
               sx={{
                 position: 'absolute',
                 inset: 0,
                 width: '100%',
                 height: '100%',
+                aspectRatio: '2/3',
                 objectFit: 'cover',
                 opacity: novel.is_dmca ? 0.55 : 1,
                 cursor: blurred ? 'pointer' : undefined,
