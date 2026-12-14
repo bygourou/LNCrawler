@@ -113,13 +113,9 @@ urlpatterns = [
         users_views.remove_novel_bookmark,
         name="remove_novel_bookmark",
     ),
-    # Library folders / items / custom order
-    path("users/library/folders/", users_views.library_folders, name="library_folders"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "users/library/folders/<uuid:folder_id>/",
-        users_views.library_folder_detail,
-        name="library_folder_detail",
-    ),
+    # Library folders live in lncrawler_api/routers/library_folders.py
+    # (Django Ninja, mounted first in api_project/urls.py); library items /
+    # custom order stay DRF here.
     path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "users/library/items/<uuid:bookmark_id>/",
         users_views.update_library_item,

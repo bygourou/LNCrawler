@@ -8,6 +8,8 @@ Django + DRF API. Python tooling (ruff, mypy, ty, deptry, ast-grep) runs from th
   never replaces mypy.
 - Changing an API shape: the commit hook regenerates the committed schema and the frontend client
   (re-stage them). By hand: `npm run api:sync` (in lncrawler-frontend/); check.sh `openapi` verifies.
+- New endpoints go in Django Ninja routers (`lncrawler_api/routers/<domain>.py`, schemas in
+  `lncrawler_api/schemas/<domain>.py`, shared ones in `schemas/core.py`); DRF is only for unported domains.
 
 ## Database
 - After a migration, apply it in the container: `docker exec lncrawler-api-1 python manage.py migrate`.

@@ -1,0 +1,13 @@
+"""Register every Ninja router on ``ninja_api``.
+
+Importing this package (in ``api_project.urls`` and in the ``merge_openapi``
+command) is what puts the operations on the API and therefore into the
+URLconf and the merged OpenAPI schema. Add one import line per domain.
+"""
+
+from api_project.ninja_api import ninja_api
+from lncrawler_api.routers import library_folders
+
+ninja_api.add_router("", library_folders.router)
+
+__all__ = ["library_folders"]

@@ -1,0 +1,519 @@
+"""Django Ninja instance and the framework glue every Ninja operation shares.
+
+Ninja sits behind the same error contract as DRF
+(``api_project.exception_handler``) and the same auth semantics
+(``TokenAuthentication`` then ``SessionAuthentication``), so a
+domain-by-domain migration needs no frontend-visible change.
+
+Auth notes, measured against Ninja 1.8.0:
+
+- ``SessionAuth`` CSRF-checks even anonymous unsafe requests (its
+  ``APIKeyCookie._get_key`` runs ``check_csrf`` before looking at the user),
+  which would turn DRF's 401 for an unauthenticated POST into a 403.
+  ``DrfSessionAuth`` therefore replicates DRF's ``SessionAuthentication``
+  exactly: no user (or inactive) -> ``None`` with no CSRF check; session user
+  -> run ``CsrfViewMiddleware`` and raise DRF ``PermissionDenied`` with the
+  ``"CSRF Failed: <reason>"`` detail DRF produces.
+- DRF's token auth raises ``AuthenticationFailed`` for a present-but-invalid
+  ``Token`` header instead of falling through to session auth; ``DrfTokenAuth``
+  does the same so an expired token cannot silently ride on a stale cookie.
+- Ninja views are ``csrf_exempt`` at the Django middleware level, like DRF's,
+  so the CSRF check above is the only one, and token-authenticated unsafe
+  requests need no CSRF token -- as with DRF.
+- Views must read the authenticated user from ``request.auth`` (Ninja's auth
+  result), not ``request.user``: with token auth, ``request.user`` stays
+  anonymous (Django's AuthenticationMiddleware only knows the session).
+  Read it through :func:`request_user`, which also unwraps optional auth.
+- Three auth modes per operation: the protected default (API-level
+  ``auth=[DrfTokenAuth(), DrfSessionAuth()]``; anonymous -> 401), public
+  (``auth=None``) and viewer-aware (``auth=OptionalAuth()``: anonymous
+  proceeds with ``request_user(request) is None``, a present-but-invalid
+  token still 401s, session CSRF still applies on unsafe methods).
+- Path parameters carry their Django converter in the route template
+  (``{uuid:folder_id}``, ``{int:pk}``, ``{slug:...}``): Ninja's plain
+  ``{folder_id}`` matches any segment and defers to pydantic (a 400),
+  while a converter makes malformed values miss the route entirely and
+  404 as JSON, exactly like DRF's ``<uuid:...>`` converters did.
+"""
+
+import json
+from typing import Any, cast
+
+from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+from django.http import Http404, HttpRequest, JsonResponse
+from django.middleware.csrf import CsrfViewMiddleware
+from ninja import NinjaAPI
+from ninja.errors import AuthenticationError, HttpError
+from ninja.errors import ValidationError as NinjaValidationError
+from ninja.security import APIKeyHeader, SessionAuth
+from ninja.security.base import AuthBase
+from pydantic import BaseModel
+from rest_framework.authtoken.models import Token
+from rest_framework.exceptions import APIException, AuthenticationFailed, Throttled
+from rest_framework.exceptions import PermissionDenied as DrfPermissionDenied
+from rest_framework.exceptions import ValidationError as DrfValidationError
+
+from api_project.exception_handler import _code_for, _drf_validation_body
+from lncrawler_api.errors import DomainError
+
+# Per-field DRF error texts that pydantic's generic messages cannot reproduce:
+# LibraryFolderInputSerializer sets required/blank/null all to this text.
+_FIELD_REQUIRED_MESSAGES = {"name": "Folder name is required."}
+
+_SOURCES = {"payload", "query", "path", "header", "cookie", "form", "files", "body"}
+_JSON_ERRORS = (json.JSONDecodeError, UnicodeDecodeError)
+
+
+class DrfTokenAuth(APIKeyHeader):
+    """DRF ``TokenAuthentication`` as a Ninja auth callback (scheme ``Token``)."""
+
+    param_name = "Authorization"
+
+    def authenticate(self, request: HttpRequest, key: str | None) -> Any:
+        if not key:
+            return None
+        parts = key.split()
+        if not parts or parts[0].lower() != "token":
+            return None
+        if len(parts) == 1:
+            raise AuthenticationFailed("Invalid token header. No credentials provided.")
+        if len(parts) > 2:
+            raise AuthenticationFailed(
+                "Invalid token header. Token string should not contain spaces."
+            )
+        try:
+            token = Token.objects.select_related("user").get(key=parts[1])
+        except Token.DoesNotExist:
+            raise AuthenticationFailed("Invalid token.") from None
+        if not token.user.is_active:
+            raise AuthenticationFailed("User inactive or deleted.")
+        return token.user
+
+
+class DrfSessionAuth(SessionAuth):
+    """DRF ``SessionAuthentication`` (session user + CSRF), see module docstring."""
+
+    def __init__(self) -> None:
+        super().__init__(csrf=True)
+        # No scheme-name setting exists: Ninja 1.8 names security schemes
+        # after the auth class (``DrfSessionAuth`` here); the OpenAPI merge
+        # renames them to spectacular's ``cookieAuth``/``tokenAuth``.
+
+    def __call__(self, request: HttpRequest) -> Any:
+        user = getattr(request, "user", None)
+        if user is None or not user.is_authenticated or not user.is_active:
+            return None
+
+        def _no_response(_request: HttpRequest) -> JsonResponse:
+            return JsonResponse({})  # never called: process_view does not dispatch
+
+        # DRF's enforce_csrf, including its CSRFCheck subclass whose
+        # _reject returns the plain reason string (Django 6's default
+        # _reject renders the HTML failure page instead).
+        check = _DrfCsrfCheck(_no_response)
+        check.process_request(request)
+        reason = check.process_view(request, _no_response, (), {})
+        if reason is not None:
+            raise DrfPermissionDenied(f"CSRF Failed: {reason}")
+        return user
+
+
+class OptionalAuthResult:
+    """Truthy wrapper Ninja accepts as an auth pass; ``user`` may be None.
+
+    Ninja treats a falsy auth result as "try the next callback" and,
+    failing all, as 401 -- so an optional-auth callback cannot simply
+    return ``None`` for an anonymous request. It returns this wrapper
+    instead, and views read the real user (or ``None``) through
+    :func:`request_user`.
+    """
+
+    __slots__ = ("user",)
+
+    def __init__(self, user: Any) -> None:
+        self.user = user
+
+    def __bool__(self) -> bool:
+        return True
+
+
+def request_user(request: HttpRequest) -> Any:
+    """The authenticated user for a Ninja view, or ``None`` when anonymous.
+
+    Unwraps :class:`OptionalAuthResult` (optional-auth operations) and
+    passes protected operations' ``request.auth`` user through unchanged.
+    """
+    auth = getattr(request, "auth", None)
+    if isinstance(auth, OptionalAuthResult):
+        return auth.user
+    return auth
+
+
+class OptionalAuth(AuthBase):
+    """Token-then-session auth that also lets anonymous requests through.
+
+    For viewer-aware operations (``auth=OptionalAuth()``): a valid token
+    or session user lands on ``request.auth`` (read it via
+    :func:`request_user`); an absent/inactive one proceeds anonymously;
+    a present-but-invalid token still raises ``AuthenticationFailed``
+    (401), and session calls on unsafe methods still get the DRF CSRF
+    check (403). Public operations use ``auth=None`` instead.
+
+    The OpenAPI side is deliberately minimal -- one apiKey scheme named
+    after the class; expanding it to tokenAuth+cookieAuth in the merged
+    schema is per-domain work for the first optional-auth port.
+    """
+
+    openapi_type = "apiKey"
+    openapi_in = "header"
+    openapi_name = "Authorization"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._token_auth = DrfTokenAuth()
+        self._session_auth = DrfSessionAuth()
+
+    def __call__(self, request: HttpRequest) -> OptionalAuthResult:
+        user = self._token_auth(request)
+        if user is None:
+            user = self._session_auth(request)
+        return OptionalAuthResult(user)
+
+
+# DRF's TokenAuthentication.authenticate_header() value; DRF puts it on
+# every 401 so clients know the scheme that was tried.
+_WWW_AUTHENTICATE = 'Token realm="api"'
+
+
+def _error_response(
+    body: dict[str, Any],
+    status: int,
+    *,
+    authenticate: bool = False,
+    headers: dict[str, str] | None = None,
+) -> JsonResponse:
+    response = JsonResponse(body, status=status)
+    if authenticate:
+        response.headers["WWW-Authenticate"] = _WWW_AUTHENTICATE
+    for name, value in (headers or {}).items():
+        response.headers[name] = value
+    return response
+
+
+class _DrfCsrfCheck(CsrfViewMiddleware):
+    """DRF's CSRFCheck: the plain reason string, not Django's failure page."""
+
+    def _reject(self, request: HttpRequest, reason: str) -> str:
+        return reason
+
+
+def _drf_field_message(error: dict[str, Any], field: str) -> str:
+    """Translate one pydantic error to the message DRF would have produced."""
+    error_type = str(error.get("type", ""))
+    ctx: dict[str, Any] = error.get("ctx") or {}
+    # The per-field catalogue is keyed by the trailing field name, so a
+    # nested loc ("items.0.name") finds the same text as a top-level one.
+    leaf = field.rsplit(".", 1)[-1] if field else field
+    if error_type == "missing":
+        return _FIELD_REQUIRED_MESSAGES.get(leaf, "This field is required.")
+    if error_type == "string_too_short":
+        # Reached for blank-after-trim input (DRF CharField trims whitespace).
+        if leaf in _FIELD_REQUIRED_MESSAGES:
+            return _FIELD_REQUIRED_MESSAGES[leaf]
+        return f"Ensure this field has at least {ctx.get('min_length')} characters."
+    if error_type == "string_too_long":
+        return f"Ensure this field has no more than {ctx.get('max_length')} characters."
+    if error_type in {"string_type", "string_unicode_writer"}:
+        return "Not a valid string."
+    if error_type in {"int_parsing", "int_type"}:
+        return "A valid integer is required."
+    if error_type in {"float_parsing", "float_type"}:
+        return "A valid number is required."
+    if error_type in {"bool_parsing", "bool_type"}:
+        return "Must be a valid boolean."
+    if error_type in {
+        "greater_than_equal",
+        "less_than_equal",
+        "greater_than",
+        "less_than",
+    }:
+        operators = {
+            "greater_than_equal": ("greater than or equal to", "ge"),
+            "less_than_equal": ("less than or equal to", "le"),
+            "greater_than": ("greater than", "gt"),
+            "less_than": ("less than", "lt"),
+        }
+        words, ctx_key = operators[error_type]
+        return f"Ensure this value is {words} {ctx.get(ctx_key)}."
+    if error_type == "value_error":
+        # Custom field validators raise with DRF-ready text (see the schemas);
+        # pydantic prefixes it with "Value error, ".
+        return str(error.get("msg", "Invalid input.")).removeprefix("Value error, ")
+    return str(error.get("msg", "Invalid input."))
+
+
+ninja_api = NinjaAPI(
+    title="LNCrawler API",
+    version="1.0.0",
+    # The committed schema is built by the merge step (spectacular + Ninja);
+    # Ninja's own docs/openapi routes must not shadow DRF paths or leak in.
+    docs_url=None,
+    openapi_url=None,
+    urls_namespace="api",
+    auth=[DrfTokenAuth(), DrfSessionAuth()],
+)
+
+
+def _operations_of(func: Any) -> list[Any]:
+    """The Ninja operations behind a resolved view callable.
+
+    ``resolver_match.func`` is Ninja's per-path view wrapper (a closure
+    over its PathView, itself possibly wrapped by our urls.py 405
+    wrapper): unwrap ``__wrapped__`` and closure cells until an object
+    carrying ``.operations`` shows up.
+    """
+    seen: set[int] = set()
+    stack = [func] if func is not None else []
+    while stack:
+        current = stack.pop()
+        if id(current) in seen:
+            continue
+        seen.add(id(current))
+        group = getattr(current, "__self__", None)
+        if group is not None and getattr(group, "operations", None):
+            return list(group.operations)
+        operations = getattr(current, "operations", None)
+        if operations:
+            return list(operations)
+        wrapped = getattr(current, "__wrapped__", None)
+        if wrapped is not None:
+            stack.append(wrapped)
+        for cell in getattr(current, "__closure__", None) or ():
+            try:
+                contents = cell.cell_contents
+            except ValueError:
+                continue
+            if getattr(contents, "operations", None):
+                return list(contents.operations)
+            if callable(contents):
+                stack.append(contents)
+    return []
+
+
+def _body_shape(request: HttpRequest) -> tuple[str | None, list[str]] | None:
+    """The matched operation's body parameter: ``(wrapper, required_fields)``.
+
+    ``wrapper`` is the view function's body-parameter name when the
+    payload is a Schema model (the segment Ninja puts in error locs
+    before the field path), else ``None`` for a scalar body parameter
+    (whose name *is* the field). ``required_fields`` are the payload
+    model's required fields. Returns ``None`` when the operation cannot
+    be located (synthetic requests in handler unit tests); the caller
+    then falls back to a purely syntactic loc rewrite.
+    """
+    resolver_match = getattr(request, "resolver_match", None)
+    for operation in _operations_of(getattr(resolver_match, "func", None)):
+        if request.method not in getattr(operation, "methods", []):
+            continue
+        for model_cls in getattr(operation, "models", None) or []:
+            if getattr(model_cls, "__ninja_param_source__", None) != "body":
+                continue
+            fields = getattr(model_cls, "model_fields", None) or {}
+            if len(fields) != 1:
+                return None
+            param_name, field_info = next(iter(fields.items()))
+            annotation = getattr(field_info, "annotation", None)
+            if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+                required = [
+                    name
+                    for name, sub in annotation.model_fields.items()
+                    if sub.is_required()
+                ]
+                return param_name, required
+            return None, [param_name]
+    return None
+
+
+@ninja_api.exception_handler(NinjaValidationError)
+def _ninja_validation_handler(
+    request: HttpRequest, exc: NinjaValidationError
+) -> JsonResponse:
+    """Pydantic errors -> DRF's 400 contract (never Ninja's default 422)."""
+    non_field: list[str] = []
+    errors: dict[str, list[str]] = {}
+    shape = _body_shape(request)
+    for error in exc.errors:
+        loc = tuple(error.get("loc") or ())
+        was_body = bool(loc) and loc[0] == "body"
+        if loc and isinstance(loc[0], str) and loc[0] in _SOURCES:
+            loc = loc[1:]
+        # Empty/missing body: Ninja reports the whole payload parameter
+        # as missing (loc == ("body", <wrapper>)). DRF parsed an empty
+        # body as {} and reported every required field, so expand the
+        # payload model's required fields with their catalogue messages.
+        if (
+            was_body
+            and shape is not None
+            and shape[0] is not None
+            and loc == (shape[0],)
+            and str(error.get("type", "")) == "missing"
+        ):
+            for field_name in shape[1]:
+                message = _drf_field_message(
+                    {"type": "missing", "msg": "Field required"}, field_name
+                )
+                errors.setdefault(field_name, []).append(message)
+            continue
+        # Drop the source, then the body-parameter wrapper segment --
+        # whatever the view function named its payload parameter. A
+        # scalar body parameter (shape wrapper None) has no wrapper: its
+        # first loc segment is the field itself.
+        if (
+            was_body
+            and loc
+            and not (shape is not None and shape[0] is None)
+            and len(loc) > 1
+        ):
+            loc = loc[1:]
+        field = ".".join(str(part) for part in loc)
+        message = _drf_field_message(error, field)
+        if field:
+            errors.setdefault(field, []).append(message)
+        else:
+            non_field.append(message)
+    body: dict[str, Any] = {
+        "detail": next(
+            iter(non_field + [m for messages in errors.values() for m in messages]),
+            "Invalid input.",
+        ),
+        "code": "invalid",
+    }
+    if errors:
+        body["errors"] = errors
+    return _error_response(body, 400)
+
+
+@ninja_api.exception_handler(DrfValidationError)
+def _drf_validation_handler(
+    request: HttpRequest, exc: DrfValidationError
+) -> JsonResponse:
+    """DRF serializer errors raised inside a Ninja view, formatted by DRF's code."""
+    # Reuses api_project.exception_handler's formatter so a DRF serializer
+    # error raised in a Ninja view renders exactly as it would under DRF.
+    return _error_response(cast(dict[str, Any], _drf_validation_body(exc)), 400)
+
+
+@ninja_api.exception_handler(DomainError)
+def _domain_error_handler(request: HttpRequest, exc: DomainError) -> JsonResponse:
+    body: dict[str, Any] = {"detail": exc.detail, "code": exc.code}
+    if exc.context is not None:
+        body["context"] = dict(exc.context)
+    return _error_response(body, exc.status_code)
+
+
+@ninja_api.exception_handler(APIException)
+def _api_exception_handler(request: HttpRequest, exc: APIException) -> JsonResponse:
+    """Other DRF exceptions (auth failed, permission denied, throttled, ...).
+
+    Same rendering as ``api_exception_handler``'s generic branch: first code
+    of the exception, ``detail`` as DRF resolved it. ValidationError and
+    DomainError have their own handlers above (MRO lookup picks them first).
+    Headers mirror DRF's ``exception_handler``: ``exc.auth_header`` (set by
+    DRF when an authenticator supplied one; our token auth's canonical
+    value on any 401) becomes ``WWW-Authenticate``, and a throttled
+    exception's ``wait`` becomes ``Retry-After``.
+    """
+    headers: dict[str, str] = {}
+    auth_header = getattr(exc, "auth_header", None) or (
+        _WWW_AUTHENTICATE if exc.status_code == 401 else None
+    )
+    if auth_header:
+        headers["WWW-Authenticate"] = str(auth_header)
+    wait = getattr(exc, "wait", None)
+    if isinstance(exc, Throttled) and wait:
+        headers["Retry-After"] = str(int(wait))
+    return _error_response(
+        {"detail": str(exc.detail), "code": _code_for(exc)},
+        exc.status_code,
+        headers=headers,
+    )
+
+
+@ninja_api.exception_handler(AuthenticationError)
+def _authentication_error_handler(
+    request: HttpRequest, exc: AuthenticationError
+) -> JsonResponse:
+    """No auth callback produced a user: DRF's NotAuthenticated body."""
+    return _error_response(
+        {
+            "detail": "Authentication credentials were not provided.",
+            "code": "not_authenticated",
+        },
+        401,
+        authenticate=True,
+    )
+
+
+@ninja_api.exception_handler(DjangoPermissionDenied)
+def _django_permission_denied_handler(
+    request: HttpRequest, exc: DjangoPermissionDenied
+) -> JsonResponse:
+    return _error_response(
+        {
+            "detail": str(exc) or "You do not have permission to perform this action.",
+            "code": "permission_denied",
+        },
+        403,
+    )
+
+
+@ninja_api.exception_handler(Http404)
+def _http404_handler(request: HttpRequest, exc: Http404) -> JsonResponse:
+    return _error_response(
+        {"detail": str(exc) or "Not found.", "code": "not_found"}, 404
+    )
+
+
+@ninja_api.exception_handler(ValueError)
+def _json_parse_error_handler(request: HttpRequest, exc: ValueError) -> JsonResponse:
+    # Only JSON/Unicode decode errors reach here (see the two registrations
+    # below via _JSON_ERRORS); DRF's JSONParser turns any ValueError from
+    # json.load into ParseError("JSON parse error - ..."). Other ValueErrors
+    # are programming errors and must stay 500s, so this handler re-raises
+    # anything that is not a decode error. (Registered for ValueError itself
+    # because Ninja's handler lookup walks the MRO of JSONDecodeError and
+    # UnicodeDecodeError up to it.)
+    if not isinstance(exc, _JSON_ERRORS):
+        raise exc
+    return _error_response(
+        {"detail": f"JSON parse error - {exc}", "code": "parse_error"}, 400
+    )
+
+
+@ninja_api.exception_handler(HttpError)
+def _http_error_handler(request: HttpRequest, exc: HttpError) -> JsonResponse:
+    """Any other Ninja HttpError.
+
+    Malformed JSON arrives here: Ninja wraps the parser's decode error as
+    ``HttpError(400, "Cannot parse request body")`` keeping it as
+    ``__cause__``. Unwrap it to rebuild DRF's ``JSON parse error - ...``
+    detail (the cause carries line/column; the message alone does not).
+    """
+    cause = exc.__cause__
+    if exc.status_code == 400 and isinstance(cause, _JSON_ERRORS):
+        return _error_response(
+            {"detail": f"JSON parse error - {cause}", "code": "parse_error"}, 400
+        )
+    return _error_response({"detail": exc.message, "code": "error"}, exc.status_code)
+
+
+@ninja_api.exception_handler(Exception)
+def _reraise_handler(request: HttpRequest, exc: Exception) -> JsonResponse:
+    """Catch-all: unknown exceptions propagate to Django (handler500).
+
+    Ninja's default Exception handler renders a plaintext traceback when
+    ``DEBUG`` is on; re-raising keeps both DEBUG modes on Django's error
+    handling (and its logging), like DRF. Specific handlers above win by
+    MRO order, so only unhandled exception types reach this one.
+    """
+    raise exc

@@ -2395,12 +2395,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/LibraryFolderInputRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/LibraryFolderInputRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/LibraryFolderInputRequest'
         required: true
       security:
       - tokenAuth: []
@@ -2428,12 +2422,6 @@ paths:
       requestBody:
         content:
           application/json:
-            schema:
-              $ref: '#/components/schemas/LibraryFolderInputRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/LibraryFolderInputRequest'
-          multipart/form-data:
             schema:
               $ref: '#/components/schemas/LibraryFolderInputRequest'
         required: true

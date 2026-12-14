@@ -1,0 +1,43 @@
+id: ninja-operation-contract
+valid:
+  - |
+    @router.get("users/library/folders/", response=list[LibraryFolder], operation_id="users_library_folders_list", url_name="library_folders", tags=["users"])
+    def list_library_folders(request):
+        ...
+  - |
+    @router.delete("users/library/folders/{uuid:folder_id}/", response={204: None}, operation_id="users_library_folders_destroy", url_name="library_folder_detail", tags=["users"])
+    def delete_library_folder(request, folder_id):
+        ...
+  - |
+    @router.api_operation("GET", "users/library/folders/", response=list[LibraryFolder], operation_id="users_library_folders_list", url_name="library_folders", tags=["users"])
+    def list_library_folders(request):
+        ...
+invalid:
+  - |
+    @router.get("users/library/folders/", response=list[LibraryFolder], url_name="library_folders", tags=["users"])
+    def list_library_folders(request):
+        ...
+  - |
+    @router.post("users/library/folders/", operation_id="users_library_folders_create", url_name="library_folders", tags=["users"])
+    def create_library_folder(request, payload):
+        ...
+  - |
+    @router.put("users/library/folders/{uuid:folder_id}/", response=LibraryFolder, operation_id="users_library_folders_update", url_name="library_folder_detail")
+    def rename_library_folder(request, folder_id, payload):
+        ...
+  - |
+    @router.head("users/library/folders/", response=list[LibraryFolder], operation_id="users_library_folders_list", tags=["users"])
+    def head_library_folders(request):
+        ...
+  - |
+    @router.get("users/library/folders/", response=list[LibraryFolder], operation_id="", url_name="library_folders", tags=["users"])
+    def list_library_folders(request):
+        ...
+  - |
+    @router.get("users/library/folders/", response=wrap(url_name="library_folders"), operation_id="users_library_folders_list", tags=["users"])
+    def list_library_folders(request):
+        ...
+  - |
+    @router.options("users/library/folders/", response=list[LibraryFolder], operation_id=OP_ID, url_name="library_folders", tags=[])
+    def options_library_folders(request):
+        ...

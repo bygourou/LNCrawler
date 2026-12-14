@@ -1,0 +1,62 @@
+id: ninja-operation-contract
+snapshots:
+  "@other.get(\"/x/\")\ndef handler(request):\n    ...\n":
+    labels:
+    - source: "@other.get(\"/x/\")"
+      style: primary
+      start: 0
+      end: 17
+  "@router.get(\"users/library/folders/\", response=list[LibraryFolder])\ndef list_library_folders(request):\n    ...\n":
+    labels:
+    - source: "@router.get(\"users/library/folders/\", response=list[LibraryFolder])"
+      style: primary
+      start: 0
+      end: 67
+  "@router.get(\"users/library/folders/\", response=list[LibraryFolder], operation_id=\"\", url_name=\"library_folders\", tags=[\"users\"])\ndef list_library_folders(request):\n    ...\n":
+    labels:
+    - source: "@router.get(\"users/library/folders/\", response=list[LibraryFolder], operation_id=\"\", url_name=\"library_folders\", tags=[\"users\"])"
+      style: primary
+      start: 0
+      end: 128
+  "@router.get(\"users/library/folders/\", response=list[LibraryFolder], url_name=\"library_folders\", tags=[\"users\"])\ndef list_library_folders(request):\n    ...\n":
+    labels:
+    - source: "@router.get(\"users/library/folders/\", response=list[LibraryFolder], url_name=\"library_folders\", tags=[\"users\"])"
+      style: primary
+      start: 0
+      end: 111
+  "@router.get(\"users/library/folders/\", response=wrap(url_name=\"library_folders\"), operation_id=\"users_library_folders_list\", tags=[\"users\"])\ndef list_library_folders(request):\n    ...\n":
+    labels:
+    - source: "@router.get(\"users/library/folders/\", response=wrap(url_name=\"library_folders\"), operation_id=\"users_library_folders_list\", tags=[\"users\"])"
+      style: primary
+      start: 0
+      end: 139
+  "@router.head(\"users/library/folders/\", response=list[LibraryFolder], operation_id=\"users_library_folders_list\", tags=[\"users\"])\ndef head_library_folders(request):\n    ...\n":
+    labels:
+    - source: "@router.head(\"users/library/folders/\", response=list[LibraryFolder], operation_id=\"users_library_folders_list\", tags=[\"users\"])"
+      style: primary
+      start: 0
+      end: 127
+  "@router.options(\"users/library/folders/\", response=list[LibraryFolder], operation_id=OP_ID, url_name=\"library_folders\", tags=[])\ndef options_library_folders(request):\n    ...\n":
+    labels:
+    - source: "@router.options(\"users/library/folders/\", response=list[LibraryFolder], operation_id=OP_ID, url_name=\"library_folders\", tags=[])"
+      style: primary
+      start: 0
+      end: 128
+  "@router.post(\"users/library/folders/\", operation_id=\"users_library_folders_create\", url_name=\"library_folders\", tags=[\"users\"])\ndef create_library_folder(request, payload):\n    ...\n":
+    labels:
+    - source: "@router.post(\"users/library/folders/\", operation_id=\"users_library_folders_create\", url_name=\"library_folders\", tags=[\"users\"])"
+      style: primary
+      start: 0
+      end: 127
+  "@router.put(\"users/library/folders/{folder_id}/\", response=LibraryFolder, operation_id=\"users_library_folders_update\", tags=[\"users\"])\ndef rename_library_folder(request, folder_id, payload):\n    ...\n":
+    labels:
+    - source: "@router.put(\"users/library/folders/{folder_id}/\", response=LibraryFolder, operation_id=\"users_library_folders_update\", tags=[\"users\"])"
+      style: primary
+      start: 0
+      end: 134
+  "@router.put(\"users/library/folders/{uuid:folder_id}/\", response=LibraryFolder, operation_id=\"users_library_folders_update\", url_name=\"library_folder_detail\")\ndef rename_library_folder(request, folder_id, payload):\n    ...\n":
+    labels:
+    - source: "@router.put(\"users/library/folders/{uuid:folder_id}/\", response=LibraryFolder, operation_id=\"users_library_folders_update\", url_name=\"library_folder_detail\")"
+      style: primary
+      start: 0
+      end: 157

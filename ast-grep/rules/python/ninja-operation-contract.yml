@@ -1,0 +1,85 @@
+id: ninja-operation-contract
+language: Python
+severity: error
+message: 'Every Ninja operation decorator must pass operation_id=, response=, tags= and url_name= with non-empty literal values.'
+note: |
+  Pinning the four kwargs keeps the merged OpenAPI schema stable across the DRF -> Ninja
+  migration: operation_id and the component names (response=) are what the generated
+  frontend client is built from, tags reproduce the spectacular grouping, and url_name
+  keeps reverse("<namespace>:<name>") sites working. A Ninja default would silently
+  rename an operation, invent a component, regroup it or break a reverse() call, so
+  the values must be literals written on the decorator itself (operation_id/url_name
+  non-empty strings, tags a non-empty list) -- a variable, an empty value or a kwarg
+  buried in a nested call does not pin anything.
+files:
+  - "lncrawler-api/lncrawler_api/routers/**"
+rule:
+  all:
+    - any:
+        - pattern: "@$ROUTER.get($$$ARGS)"
+        - pattern: "@$ROUTER.post($$$ARGS)"
+        - pattern: "@$ROUTER.put($$$ARGS)"
+        - pattern: "@$ROUTER.patch($$$ARGS)"
+        - pattern: "@$ROUTER.delete($$$ARGS)"
+        - pattern: "@$ROUTER.head($$$ARGS)"
+        - pattern: "@$ROUTER.options($$$ARGS)"
+        - pattern: "@$ROUTER.api_operation($$$ARGS)"
+    - any:
+        # Missing, empty, non-literal, or nested-inside-another-call
+        # operation_id= (the has-chain only descends decorator -> call ->
+        # its own argument list -> direct keyword arguments).
+        - not:
+            has:
+              kind: call
+              has:
+                field: arguments
+                has:
+                  kind: keyword_argument
+                  all:
+                    - has:
+                        field: name
+                        pattern: operation_id
+                    - has:
+                        field: value
+                        kind: string
+                        regex: "^(?s:\".+\"|'.*')$"
+        - not:
+            has:
+              kind: call
+              has:
+                field: arguments
+                has:
+                  kind: keyword_argument
+                  has:
+                    field: name
+                    pattern: response
+        - not:
+            has:
+              kind: call
+              has:
+                field: arguments
+                has:
+                  kind: keyword_argument
+                  all:
+                    - has:
+                        field: name
+                        pattern: tags
+                    - has:
+                        field: value
+                        kind: list
+                        regex: "(?s)^\\[\\s*[^,\\]]"
+        - not:
+            has:
+              kind: call
+              has:
+                field: arguments
+                has:
+                  kind: keyword_argument
+                  all:
+                    - has:
+                        field: name
+                        pattern: url_name
+                    - has:
+                        field: value
+                        kind: string
+                        regex: "^(?s:\".+\"|'.*')$"

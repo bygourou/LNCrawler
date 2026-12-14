@@ -661,34 +661,6 @@ class LibraryQuerySerializer(serializers.Serializer[Any]):
             ) from None
 
 
-class LibraryFolderInputSerializer(serializers.Serializer[Any]):
-    """Create or rename a library folder. The owner (and, for a rename, the
-    folder to exclude) come through the context, so the duplicate-name check
-    lives here next to the other field validation."""
-
-    name = serializers.CharField(
-        max_length=255,
-        error_messages={
-            "required": "Folder name is required.",
-            "blank": "Folder name is required.",
-            "null": "Folder name is required.",
-        },
-    )
-
-    def validate_name(self, value: str) -> str:
-        user = self.context.get("user")
-        if user is not None:
-            taken = LibraryFolder.objects.filter(user=user, name=value)
-            exclude_pk = self.context.get("exclude_pk")
-            if exclude_pk is not None:
-                taken = taken.exclude(pk=exclude_pk)
-            if taken.exists():
-                raise serializers.ValidationError(
-                    "A folder with this name already exists."
-                )
-        return value
-
-
 class UpdateLibraryItemInputSerializer(serializers.Serializer[Any]):
     """Patch one library item: note and/or folder, each optional. A folder of
     null, ``""`` or ``"null"`` clears it, as the old hand parsing accepted;

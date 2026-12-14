@@ -43,8 +43,6 @@ from lncrawler_api.serializers.reading_history_serializers import (
 )
 from lncrawler_api.serializers.users_serializers import (
     LibraryExtrasSerializer,
-    LibraryFolderInputSerializer,
-    LibraryFolderSerializer,
     LibraryQuerySerializer,
     NovelBookmarkSerializer,
     ReaderSettingsSlotSerializer,
@@ -357,66 +355,8 @@ def _library_response(
     )
 
 
-@extend_schema(methods=["GET"], responses={200: LibraryFolderSerializer(many=True)})
-@extend_schema(
-    methods=["POST"],
-    request=LibraryFolderInputSerializer,
-    responses={201: LibraryFolderSerializer},
-)
-@api_view(["GET", "POST"])
-@permission_classes([IsAuthenticated])
-def library_folders(request: Request) -> Response:
-    """List or create the authenticated user's library folders."""
-    if request.method == "POST":
-        serializer = LibraryFolderInputSerializer(
-            data=request.data, context={"user": request.user}
-        )
-        serializer.is_valid(raise_exception=True)
-        folder = LibraryFolder.objects.create(
-            user=cast(CustomUser, request.user),
-            name=serializer.validated_data["name"],
-        )
-        return Response(
-            LibraryFolderSerializer(folder).data, status=status.HTTP_201_CREATED
-        )
-
-    folders = LibraryFolder.objects.filter(
-        user=cast(CustomUser, request.user)
-    ).annotate(count=_folder_count_annotation(adult_allowed(request.user)))
-    return Response(LibraryFolderSerializer(folders, many=True).data)
-
-
-@extend_schema(methods=["DELETE"], responses={204: None})
-@extend_schema(
-    methods=["PUT"],
-    request=LibraryFolderInputSerializer,
-    responses={200: LibraryFolderSerializer},
-)
-@api_view(["PUT", "DELETE"])
-@permission_classes([IsAuthenticated])
-def library_folder_detail(request: Request, folder_id: UUID) -> Response:
-    """Rename or delete one of the authenticated user's library folders."""
-    folder = get_object_or_404(
-        LibraryFolder, id=folder_id, user=cast(CustomUser, request.user)
-    )
-
-    if request.method == "DELETE":
-        folder.delete()
-        return Response(status=status.HTTP_204_NO_CONTENT)
-
-    serializer = LibraryFolderInputSerializer(
-        data=request.data,
-        context={"user": request.user, "exclude_pk": folder.pk},
-    )
-    serializer.is_valid(raise_exception=True)
-    folder.name = serializer.validated_data["name"]
-    folder.save(update_fields=["name"])
-    folder = (
-        LibraryFolder.objects.filter(pk=folder.pk)
-        .annotate(count=_folder_count_annotation(adult_allowed(request.user)))
-        .get()
-    )
-    return Response(LibraryFolderSerializer(folder).data)
+# The library-folders resource (list/create/rename/delete) lives in
+# lncrawler_api/routers/library_folders.py (Django Ninja).
 
 
 @extend_schema(

@@ -193,5 +193,13 @@ def payload(response: object) -> Any:
     Django's stubs type a test client response as ``_MonkeyPatchedWSGIResponse``, which has no
     ``data``; the objects DRF's ``APIClient`` returns do have it, and the tests read it everywhere.
     One cast here beats a suppression at each of the ~180 call sites.
+
+    Ninja views return plain ``JsonResponse`` objects (no ``.data``), so
+    fall back to parsing the content -- same parsed body, one helper for
+    both frameworks during the migration.
     """
-    return cast(Any, response).data
+    if hasattr(response, "data"):
+        return cast(Any, response).data
+    if not getattr(cast(Any, response), "content", b""):
+        return None
+    return cast(Any, response).json()

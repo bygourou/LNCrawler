@@ -390,7 +390,7 @@ class LibraryReworkTests(TestCase):
     def test_folder_assignment_and_filter(self) -> None:
         self.client.force_login(self.owner)
         created = self.client.post(
-            reverse("library_folders"),
+            reverse("api:library_folders"),
             data=json.dumps({"name": "Favorites"}),
             content_type="application/json",
         )
@@ -848,28 +848,28 @@ class UsersInputValidationTests(TestCase):
 
     def test_folder_blank_and_duplicate_names_are_400(self) -> None:
         blank = self.client.post(
-            reverse("library_folders"),
+            reverse("api:library_folders"),
             data=json.dumps({"name": "   "}),
             content_type="application/json",
         )
         self.assertEqual(blank.status_code, 400, payload(blank))
 
         created = self.client.post(
-            reverse("library_folders"),
+            reverse("api:library_folders"),
             data=json.dumps({"name": "Favorites"}),
             content_type="application/json",
         )
         self.assertEqual(created.status_code, 201, payload(created))
         folder_id = payload(created)["id"]
         duplicate = self.client.post(
-            reverse("library_folders"),
+            reverse("api:library_folders"),
             data=json.dumps({"name": "Favorites"}),
             content_type="application/json",
         )
         self.assertEqual(duplicate.status_code, 400, payload(duplicate))
 
         renamed_same = self.client.put(
-            reverse("library_folder_detail", kwargs={"folder_id": folder_id}),
+            reverse("api:library_folder_detail", kwargs={"folder_id": folder_id}),
             data=json.dumps({"name": "Favorites"}),
             content_type="application/json",
         )
