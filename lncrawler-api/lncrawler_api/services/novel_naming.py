@@ -80,15 +80,14 @@ def refresh_naming(novel: Novel) -> None:
     A novel without sources is left alone.
     """
     # A fresh query, not ``novel.sources.all()``: the instance may carry a prefetched list that
-    # still holds sources a merge or split has just deleted or moved.
-    sources = list(NovelFromSource.objects.filter(novel_id=novel.pk))
+    # still holds sources a merge or split has just deleted or moved. The join
+    # also brings the novel row, whose stored canonical id rides along.
+    sources = list(
+        NovelFromSource.objects.filter(novel_id=novel.pk).select_related("novel")
+    )
     if not sources:
         return
-    stored_id = (
-        Novel.objects.filter(pk=novel.pk)
-        .values_list("canonical_source_id", flat=True)
-        .first()
-    )
+    stored_id = sources[0].novel.canonical_source_id
     current = next((s for s in sources if s.pk == stored_id), None)
     chosen = choose_canonical(sources, current)
     assert chosen is not None  # noqa: S101 -- sources is non-empty, so a canonical source exists

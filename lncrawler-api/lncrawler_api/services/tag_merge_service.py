@@ -26,15 +26,16 @@ from typing import Any
 import numpy as np
 from django.conf import settings
 from django.db import connection, transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Q, prefetch_related_objects
 from scipy import sparse
 
 from lncrawler_api.db_locks import lock_pks
-from lncrawler_api.models import Candidate, Tag
+from lncrawler_api.models import Candidate, Tag, TagAlias
 from lncrawler_api.services import embedding_service, llm_service
 from lncrawler_api.services.candidate_blocks import blocked_pairs, pair_key
 from lncrawler_api.services.merge_common import sorted_pk_signature
 from lncrawler_api.services.merge_service import MergeError, apply_rename, fold_tag
+from lncrawler_api.utils.tag_utils import normalize_tag
 
 logger = logging.getLogger(__name__)
 
@@ -551,7 +552,7 @@ def parse_verify_response(content: str, set_ids: Iterable[str]) -> dict[str, lis
 
 
 def plan_sets(
-    sets: list[dict[str, Any]],
+    sets: list[dict[str, Any]], *, prefetch_links: bool = False
 ) -> tuple[list[dict[str, Any]], dict[int, int]]:
     """Resolve, for each proposed set, the members and the tag it will merge into.
 
@@ -563,12 +564,32 @@ def plan_sets(
     all_ids = {pk for proposed in sets for pk in proposed["members"]}
     live = Tag.objects.in_bulk(list(all_ids))
 
+    # The survivor each canonical name already resolves to (``Tag.find``),
+    # batched: one query for the tags, one for the aliases pointing at them.
+    keys = {normalize_tag(proposed["canonical"]) for proposed in sets}
+    tags_by_key = {
+        tag.normalized: tag for tag in Tag.objects.filter(normalized__in=keys)
+    }
+    alias_by_key: dict[str, Tag] = {}
+    missing = keys - tags_by_key.keys()
+    if missing:
+        for alias in (
+            TagAlias.objects.filter(normalized__in=missing)
+            .select_related("tag")
+            .order_by("name")
+        ):
+            alias_by_key.setdefault(alias.normalized, alias.tag)
+
+    def existing_for(proposed: dict[str, Any]) -> Tag | None:
+        key = normalize_tag(proposed["canonical"])
+        return tags_by_key.get(key) or alias_by_key.get(key)
+
     resolved: list[tuple[dict[str, Any], list[Tag], Tag | None]] = []
     for proposed in sets:
         members = [live[pk] for pk in proposed["members"] if pk in live]
         if len(members) < 2:
             continue
-        resolved.append((proposed, members, Tag.find(proposed["canonical"])))
+        resolved.append((proposed, members, existing_for(proposed)))
 
     usage = tag_usage(
         {tag.pk for _, members, _ in resolved for tag in members}
@@ -592,6 +613,18 @@ def plan_sets(
                 "outside": existing is not None and existing.pk not in member_ids,
                 "ids": member_ids | {survivor.pk},
             }
+        )
+    if prefetch_links:
+        # ``fold_tag`` reads each tag's novels, genre sources and aliases:
+        # load them for every member and survivor in one prefetch each. The
+        # caller (``apply_sets``) holds the locks, so the cache stays true.
+        involved_tags = {
+            id(tag): tag
+            for plan in plans
+            for tag in [*plan["members"], plan["survivor"]]
+        }
+        prefetch_related_objects(
+            list(involved_tags.values()), "novels", "genre_sources", "aliases"
         )
     return plans, usage
 
@@ -693,7 +726,7 @@ def apply_sets(
     signature = _plan_signature(plans)
     if lock_pks(Tag, involved) != involved:  # ty: ignore[invalid-argument-type]  # ty has no Django plugin: a model class has no `objects` there
         raise PlanChanged("a tag of the plan was merged away or deleted")
-    fresh, fresh_usage = plan_sets(sets)
+    fresh, fresh_usage = plan_sets(sets, prefetch_links=True)
     if _plan_signature(fresh) != signature:
         raise PlanChanged("the tags changed since the plan was made")
     # Same plan, but a safeguard may trip now that usage is read under the lock.

@@ -122,12 +122,12 @@ class MergeNovelForm(forms.Form):
     """Pick the duplicate novel and the canonical one to merge it into."""
 
     source_novel = forms.ModelChoiceField(
-        queryset=Novel.objects.all(),
+        queryset=Novel.objects.select_related("canonical_source"),
         label="Duplicate novel (deleted after merge)",
         widget=AutocompleteSelect(NOVEL_AUTOCOMPLETE_FIELD, admin.site),
     )
     target_novel = forms.ModelChoiceField(
-        queryset=Novel.objects.all(),
+        queryset=Novel.objects.select_related("canonical_source"),
         label="Canonical novel (kept)",
         widget=AutocompleteSelect(NOVEL_AUTOCOMPLETE_FIELD, admin.site),
     )
@@ -178,7 +178,7 @@ class SplitNovelForm(forms.Form):
         help_text="The slug is also the folder name of the new novel.",
     )
     target_novel = forms.ModelChoiceField(
-        queryset=Novel.objects.all(),
+        queryset=Novel.objects.select_related("canonical_source"),
         required=False,
         label="Existing novel",
         widget=AutocompleteSelect(NOVEL_AUTOCOMPLETE_FIELD, admin.site),
@@ -191,7 +191,9 @@ class SplitNovelForm(forms.Form):
             sources_field = cast(
                 "ModelMultipleChoiceField[Any]", self.fields["sources"]
             )
-            sources_field.queryset = novel.sources.all()  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
+            sources_field.queryset = novel.sources.select_related(  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
+                "novel", "external_source"
+            )
 
     def clean(self) -> dict[str, Any]:
         cleaned = super().clean() or {}
@@ -434,7 +436,7 @@ class NovelAdmin(TypedModelAdmin[Novel]):
             return render(request, "admin/lncrawler_api/novel/split.html", context)
 
         try:
-            novel = Novel.objects.get(pk=novel_id)
+            novel = Novel.objects.select_related("canonical_source").get(pk=novel_id)
         except Novel.DoesNotExist, ValidationError, ValueError:
             messages.error(request, "That novel could not be found.")
             context["choose_form"] = NovelChoiceForm()

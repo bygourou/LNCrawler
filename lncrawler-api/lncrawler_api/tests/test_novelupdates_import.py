@@ -265,6 +265,32 @@ class NovelUpdatesImportTests(TestCase):
         assert history.current_chapter is not None  # narrowing for mypy
         self.assertEqual(history.current_chapter.chapter_id, 823)
 
+    def test_exact_match_lowers_titles_in_the_database(self) -> None:
+        """Greek final sigma and Turkish İ: Python and Postgres lower differently.
+
+        ``'ΟΣ'.lower()`` ends in a final sigma (``'ος'``) where Postgres
+        ``lower`` gives ``'οσ'``, and ``'İ'`` lowers to ``'i`` + combining
+        dot in Python but plain ``'i'`` in Postgres. Lowering the input
+        titles in Python lost both exact hits (the old ``__iexact`` query
+        lowered both sides in the database and found them).
+        """
+        from lncrawler_api.services.novelupdates_import_service import match_entries
+
+        cases = [
+            ("greek-sigma", "ΟΣ"),
+            ("turkish-i", "İstanbul"),
+        ]
+        novels = {
+            title: make_novel(title=title, slug=slug, novel_path=slug)
+            for slug, title in cases
+        }
+
+        entries = match_entries([{"title": title} for _slug, title in cases])
+
+        for entry in entries:
+            self.assertEqual(entry["status"], "matched", entry["title"])
+            self.assertEqual(entry["novel"].pk, novels[entry["title"]].pk)
+
     def test_parse_ambiguous_when_titles_collide(self) -> None:
         from django.core.files.uploadedfile import SimpleUploadedFile
 

@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Q, prefetch_related_objects
 
 from lncrawler_api.db_locks import lock_pks
 from lncrawler_api.models import (
@@ -166,10 +166,14 @@ def pick_merge_survivor(a: Novel | None, b: Novel | None) -> Novel | None:
         return b
     if b is None:
         return a
+    # One prefetch for both sides when the caller did not load sources (a
+    # no-op per novel the caller already prefetched, as ``_pair_novels`` does).
+    prefetch_related_objects([a, b], "sources")
     comp_a, comp_b = _novel_completeness(a), _novel_completeness(b)
     if comp_a != comp_b:
         return a if comp_a > comp_b else b
-    count_a, count_b = a.sources.count(), b.sources.count()  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
+    count_a = len(list(a.sources.all()))  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
+    count_b = len(list(b.sources.all()))  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
     if count_a != count_b:
         return a if count_a > count_b else b
     return a if str(a.pk) <= str(b.pk) else b
@@ -367,7 +371,9 @@ def merge_novels(
             # Re-read under the lock: a rename or another move may have run since the call.
             source_novel.refresh_from_db(fields=["novel_path"])
             target_novel.refresh_from_db(fields=["novel_path"])
-            source_sources = list(source_novel.sources.all())  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
+            source_sources = list(
+                source_novel.sources.select_related("external_source", "novel")  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
+            )
             with file_journal() as files, transaction.atomic():
                 # Alias first, so the redirect never points at a deleted novel.
                 _record_aliases(source_novel, target_novel)
@@ -375,7 +381,13 @@ def merge_novels(
                 for source in source_sources:
                     duplicate = find_duplicate(target_novel, source)
                     if duplicate is None:
-                        move_source_to_novel(source, target_novel, files=files)
+                        move_source_to_novel(
+                            source,
+                            target_novel,
+                            files=files,
+                            old_novel_path=source_novel.novel_path,
+                            target_novel_path=target_novel.novel_path,
+                        )
                         moved_ids.append(source.pk)
                     elif source_completeness(source) > source_completeness(duplicate):
                         # Keep the incoming copy: fold the target's weaker copy into it
@@ -387,7 +399,13 @@ def merge_novels(
                             files=files,
                             dest_novel=target_novel,
                         )
-                        move_source_to_novel(source, target_novel, files=files)
+                        move_source_to_novel(
+                            source,
+                            target_novel,
+                            files=files,
+                            old_novel_path=source_novel.novel_path,
+                            target_novel_path=target_novel.novel_path,
+                        )
                         moved_ids.append(source.pk)
                     else:
                         # Keep the existing target copy: drop the incoming one.
@@ -449,6 +467,21 @@ def merge_novels(
     return target_novel
 
 
+def _invalidate_aliases_cache(*tags: Tag) -> None:
+    """Drop prefetched ``aliases`` on ``tags``.
+
+    A queryset ``update()``/``update_or_create()`` on the reverse FK does not
+    invalidate the prefetched cache (unlike the M2M managers, which pop it
+    themselves), so a tag prefetched earlier in a multi-set apply would keep
+    serving the aliases it had then: moved aliases would be missed by the
+    next fold and cascade-deleted with their tag.
+    """
+    for tag in tags:
+        cache = getattr(tag, "_prefetched_objects_cache", None)
+        if isinstance(cache, dict):
+            cache.pop("aliases", None)
+
+
 def fold_tag(
     source_tag: Tag, target_tag: Tag, candidate: Candidate | None = None
 ) -> dict[str, Any]:
@@ -473,14 +506,16 @@ def fold_tag(
     if len(lock_pks(Tag, [source_tag.pk, target_tag.pk])) != 2:  # ty: ignore[invalid-argument-type]  # ty has no Django plugin: a model class has no `objects` there
         raise MergeError("A tag was merged away concurrently; reload and try again.")
 
-    source_ids = list(source_tag.novels.values_list("pk", flat=True))  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
-    target_ids = set(target_tag.novels.values_list("pk", flat=True))  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
-    genre_source_ids = list(source_tag.genre_sources.values_list("pk", flat=True))  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
-    target_genre_ids = set(target_tag.genre_sources.values_list("pk", flat=True))  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
-    moved_alias_ids = list(
-        TagAlias.objects.filter(tag=source_tag).values_list("pk", flat=True)
-    )
+    # ``.all()`` reads the prefetched cache when the caller loaded the links
+    # (``plan_sets`` does, after locking); otherwise it queries here, after the
+    # lock above, which is what the lock is for.
+    source_ids = [s.pk for s in source_tag.novels.all()]  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
+    target_ids = {s.pk for s in target_tag.novels.all()}  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
+    genre_source_ids = [s.pk for s in source_tag.genre_sources.all()]  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
+    target_genre_ids = {s.pk for s in target_tag.genre_sources.all()}  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
+    moved_alias_ids = [a.pk for a in source_tag.aliases.all()]  # ty: ignore[missing-attribute]  # reverse FK relation (django-stubs knows it; ty has no Django plugin)
     TagAlias.objects.filter(pk__in=moved_alias_ids).update(tag=target_tag)
+    _invalidate_aliases_cache(source_tag, target_tag)
     target_tag.novels.add(*source_ids)  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
     target_tag.genre_sources.add(*genre_source_ids)  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
     source_was_adult, target_was_adult = source_tag.is_adult, target_tag.is_adult
@@ -497,6 +532,7 @@ def fold_tag(
         exclude_pk=candidate.pk if candidate is not None else None,
     )
     TagAlias.objects.update_or_create(name=name, defaults={"tag": target_tag})
+    _invalidate_aliases_cache(target_tag)
     logger.info("Merged tag '%s' into '%s'", name, target_tag.name)
     return {
         "type": "tag_merge",
@@ -586,6 +622,7 @@ def apply_rename(tag: Tag, new_name: str) -> dict[str, Any] | None:
                     TagAlias.objects.update_or_create(
                         name=old_name, defaults={"tag": tag}
                     )
+                    _invalidate_aliases_cache(tag)
                 tag.name = new_name
                 # The stored vector described the old name; drop it so it is re-embedded.
                 tag.embedding = None

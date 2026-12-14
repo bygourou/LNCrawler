@@ -184,7 +184,12 @@ def _destination_folder(
 
 
 def move_source_to_novel(
-    source: NovelFromSource, target_novel: Novel, files: FileJournal
+    source: NovelFromSource,
+    target_novel: Novel,
+    files: FileJournal,
+    *,
+    old_novel_path: str | None = None,
+    target_novel_path: str | None = None,
 ) -> None:
     """Reassign ``source`` to ``target_novel`` and move its folder on disk.
 
@@ -193,17 +198,27 @@ def move_source_to_novel(
     files behind would silently re-parent the source on the next crawl. A
     second source of the same site keeps its own folder (``<site> [..]``).
     ``files`` is the FileJournal of the surrounding operation.
+
+    ``old_novel_path``/``target_novel_path``: a caller looping over one old
+    novel's sources under the folder lock (``merge_novels``) passes the paths
+    it already re-read there, instead of a refresh per source. None (the
+    default) re-reads that novel here.
     """
     from lncrawler_api.models import NovelFromSource
 
     # The caller holds the folder lock of both novels: the folder names are read now, not
     # from objects loaded before it was taken.
-    if source.novel_id is not None:
-        source.novel.refresh_from_db(fields=["novel_path"])
-    target_novel.refresh_from_db(fields=["novel_path"])
-    # The source path follows its novel, so the old location is read before the change.
     old_novel_id = source.novel_id
-    old_novel_path = source.novel.novel_path if source.novel_id else None
+    if old_novel_id is not None and old_novel_path is None:
+        source.novel.refresh_from_db(fields=["novel_path"])
+        old_novel_path = source.novel.novel_path
+    elif old_novel_id is None:
+        old_novel_path = None
+    if target_novel_path is None:
+        target_novel.refresh_from_db(fields=["novel_path"])
+    else:
+        target_novel.novel_path = target_novel_path
+    # The source path follows its novel, so the old location is read before the change.
     old_folder = source.source_folder
     old_abs = source.absolute_source_path
     source.novel = target_novel

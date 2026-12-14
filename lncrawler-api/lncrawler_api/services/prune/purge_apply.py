@@ -572,7 +572,7 @@ class PurgeApplyMixin:
             "novel_deleted": False,
         }
         source = (
-            NovelFromSource.objects.select_related("novel")
+            NovelFromSource.objects.select_related("novel", "external_source")
             .filter(pk=decision["source"]["id"])
             .first()
         )

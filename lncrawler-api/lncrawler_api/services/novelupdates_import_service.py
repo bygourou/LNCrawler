@@ -17,12 +17,16 @@ local library.
 """
 
 import re
+from collections import defaultdict
 from typing import Any
 
+from django.db import connection
 from django.db.models import Q
+from django.db.models.functions import Lower
 from lxml import etree
 
 from lncrawler_api.errors import DomainError
+from lncrawler_api.models import AlternativeTitle, NovelFromSource
 from lncrawler_api.models.novels_models import Novel
 
 
@@ -121,26 +125,61 @@ def _title_query(value: str) -> Q:
     )
 
 
-def _find_match(title: str) -> tuple[Novel | None, list[Novel]]:
-    """Return ``(novel, candidates)`` for a title.
+def _database_lowers(titles: list[str]) -> dict[str, str]:
+    """Map each distinct title to ``lower(title)`` as Postgres computes it.
 
-    ``novel`` is set on an exact (case-insensitive) title hit. Otherwise
-    ``candidates`` holds up to 5 fuzzy matches for the user to pick from.
+    The stored titles are lowered by Postgres (``Lower`` below), so the
+    input titles must be lowered there too: Python's ``str.lower`` differs
+    (Greek final sigma: ``'ΟΣ'.lower()`` is ``'ος'``, Postgres ``lower``
+    gives ``'οσ'``; Turkish ``'İ'``: Python gives ``'i\u0307'``, Postgres
+    ``'i'``), and either mismatch silently loses an exact hit that the old
+    per-title ``__iexact`` query (both sides lowered by the database)
+    found. One batched ``unnest`` query lowers every title at once.
     """
-    exact = list(
-        Novel.objects.filter(
-            Q(sources__title__iexact=title)
-            | Q(sources__alternative_titles__name__iexact=title)
-        )
-        .distinct()
-        .order_by("id")[:5]
-    )
-    if len(exact) == 1:
-        return exact[0], []
-    if exact:
-        # Several novels share the title: let the user disambiguate.
-        return None, exact
+    unique = list(dict.fromkeys(titles))
+    if not unique:
+        return {}
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT x, lower(x) FROM unnest(%s::text[]) AS x", [unique])
+        return {str(title): str(lowered) for title, lowered in cursor.fetchall()}
 
+
+def _exact_matches(titles: list[str]) -> dict[str, list[Novel]]:
+    """Exact (case-insensitive) title hits for every title, in two grouped queries.
+
+    Maps each title as given to its novels in id order (the order the
+    per-title query returned), capped at the 5 the caller considers.
+    """
+    lowers_by_title = _database_lowers(titles)
+    lowers = set(lowers_by_title.values())
+    hits: dict[str, set[Any]] = defaultdict(set)
+    for lower, novel_id in (
+        NovelFromSource.objects.annotate(_lower=Lower("title"))
+        .filter(_lower__in=lowers)
+        .values_list("_lower", "novel_id")
+    ):
+        hits[str(lower)].add(novel_id)
+    for lower, novel_id in (
+        AlternativeTitle.objects.annotate(_lower=Lower("name"))
+        .filter(_lower__in=lowers)
+        .values_list("_lower", "novels__novel_id")
+    ):
+        if novel_id is not None:
+            hits[str(lower)].add(novel_id)
+    novels = Novel.objects.in_bulk([pk for ids in hits.values() for pk in ids])
+    by_lower = {
+        lower: [novels[pk] for pk in sorted(ids) if pk in novels][:5]
+        for lower, ids in hits.items()
+    }
+    return {
+        title: by_lower[lower]
+        for title, lower in lowers_by_title.items()
+        if lower in by_lower
+    }
+
+
+def _fuzzy_candidates(title: str) -> list[Novel]:
+    """Up to 5 substring matches for a title with no exact hit."""
     candidates = list(
         Novel.objects.filter(_title_query(title)).distinct().order_by("id")[:5]
     )
@@ -153,14 +192,22 @@ def _find_match(title: str) -> tuple[Novel | None, list[Novel]]:
             candidates = list(
                 Novel.objects.filter(_title_query(token)).distinct().order_by("id")[:5]
             )
-    return None, candidates
+    return candidates
 
 
 def match_entries(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Annotate parsed entries with ``status``, ``novel`` and ``candidates``."""
+    exact_by_title = _exact_matches([entry["title"] for entry in entries])
     for index, entry in enumerate(entries):
         entry["index"] = index
-        novel, candidates = _find_match(entry["title"])
+        exact = exact_by_title.get(entry["title"], [])
+        if len(exact) == 1:
+            novel, candidates = exact[0], []
+        elif exact:
+            # Several novels share the title: let the user disambiguate.
+            novel, candidates = None, exact
+        else:
+            novel, candidates = None, _fuzzy_candidates(entry["title"])
         if novel is not None:
             entry["status"] = "matched"
         elif candidates:

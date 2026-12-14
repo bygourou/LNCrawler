@@ -275,8 +275,11 @@ class OverviewGenerator:
 
         current_y += 10
 
-        if source.authors:
-            author_names = ", ".join([a.name for a in source.authors.all()])
+        # One fetch per relation (the cache when the caller prefetched, as
+        # ``mark_placeholder`` does): bool()/exists() would query twice.
+        authors = list(source.authors.all())
+        if authors:
+            author_names = ", ".join(a.name for a in authors)
             author_text = f"by {author_names}"
             author_font = self._get_font_instance(author_text, self.AUTHOR_FONT_SIZE)
             draw.text(
@@ -300,10 +303,11 @@ class OverviewGenerator:
         )
         current_y += 40
 
-        if hasattr(source, "tags") and source.tags.exists():
+        tags = list(source.tags.all()[:8]) if hasattr(source, "tags") else []
+        if tags:
             current_x: float = left_margin
 
-            for tag in source.tags.all()[:8]:
+            for tag in tags:
                 tag_text = tag.name
                 tag_font_obj = self._get_font_instance(tag_text, self.TAG_FONT_SIZE)
                 tag_width = tag_font_obj.getbbox(tag_text)[2] + 20

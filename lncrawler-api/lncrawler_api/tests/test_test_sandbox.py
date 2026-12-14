@@ -4,6 +4,8 @@ Django's runner has already run when these tests do: what is asserted is its eff
 one place where an unexpected error is turned into a file.
 """
 
+import contextlib
+import io
 import logging
 import os
 import subprocess
@@ -11,6 +13,7 @@ import sys
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, cast
 from unittest import mock
 from uuid import uuid4
@@ -18,6 +21,7 @@ from uuid import uuid4
 from django.conf import settings
 from django.test import SimpleTestCase
 from django.test.runner import DiscoverRunner
+from pytest_queryguard import django as queryguard_django
 
 from api_project import test_runner
 
@@ -53,6 +57,46 @@ def _handler_filenames(handlers: list[logging.Handler]) -> set[Path]:
         for handler in handlers
         if (filename := getattr(handler, "baseFilename", None))
     }
+
+
+def _preserve_queryguard_worker_state(test: SimpleTestCase) -> None:
+    """Restore this worker's queryguard state after a nested runner runs.
+
+    Constructing ``LncrawlerTestRunner`` mid-worker runs
+    ``QueryGuardRunner.__init__``, which resets the library state and clears
+    its CLI overrides, and the nested setup clears the used-rules set this
+    worker has been recording. Without restoring them, rules this worker
+    matched before the test vanished from the shards and the full-run
+    unused-rule check could fail on rules that are alive.
+    """
+    overrides = getattr(queryguard_django, "_overrides", None)
+    saved_overrides = dict(overrides) if isinstance(overrides, dict) else {}
+    saved_state = getattr(queryguard_django, "_state", None)
+    saved_queryset_len_on = getattr(queryguard_django, "_queryset_len_on", False)
+    saved_seen = set(test_runner._seen_in_process)
+
+    def restore() -> None:
+        if isinstance(overrides, dict):
+            overrides.clear()
+            overrides.update(saved_overrides)
+        queryguard_django._state = saved_state
+        queryguard_django._queryset_len_on = saved_queryset_len_on
+        test_runner._seen_in_process.clear()
+        test_runner._seen_in_process.update(saved_seen)
+
+    test.addCleanup(restore)
+
+
+def _bare_runner(
+    *, labels: list[str] | None = None, mode: str = "fail"
+) -> test_runner.LncrawlerTestRunner:
+    """A runner without ``__init__``: no queryguard library state is touched."""
+    runner = object.__new__(test_runner.LncrawlerTestRunner)
+    runner._test_labels = labels
+    runner._queryguard_mode = mode
+    runner._unused_rules = []
+    runner._qg_used_dir = None
+    return runner
 
 
 class SandboxTests(SimpleTestCase):
@@ -172,6 +216,7 @@ class SandboxTests(SimpleTestCase):
             name: sorted(str(p) for p in _file_handlers(logging.getLogger(name)))
             for name in cast(dict[str, Any], settings.LOGGING)["loggers"]
         }
+        _preserve_queryguard_worker_state(self)
         runner = test_runner.LncrawlerTestRunner()
         # This nested runner re-configures logging for real, which closes handlers this worker
         # already had (a test module's basicConfig, say). Accepted: its teardown re-arms them
@@ -208,6 +253,125 @@ class SandboxTests(SimpleTestCase):
                     filenames,
                     name,
                 )
+
+
+class QueryGuardDetectorTests(SimpleTestCase):
+    """The unused-rule detector in ``api_project.test_runner``.
+
+    Runners are built without ``__init__`` (``_bare_runner``) so these tests
+    never reset the worker's queryguard state.
+    """
+
+    def _rules(self) -> list[str]:
+        config = queryguard_django.read_config(settings.QUERYGUARD)
+        return [str(rule) for rule in config.ignore]
+
+    def test_is_full_run_label_variants(self) -> None:
+        cases: list[tuple[list[str] | None, bool]] = [
+            (None, True),
+            ([], True),
+            (["."], True),
+            (["./"], True),
+            (["lncrawler_api", "auth_app"], True),
+            (["lncrawler_api/", "auth_app/"], True),
+            (["auth_app", "lncrawler_api", "auth_app"], True),
+            (["lncrawler_api"], False),
+            (["lncrawler_api.tests.test_tags"], False),
+            (
+                [
+                    "lncrawler_api.tests.test_tags",
+                    "auth_app.tests.test_something",
+                ],
+                False,
+            ),
+            (["lncrawler_api", "lncrawler_api.tests.test_tags"], False),
+        ]
+        for labels, expected in cases:
+            with self.subTest(labels=labels):
+                self.assertEqual(_bare_runner(labels=labels)._is_full_run(), expected)
+
+    def test_find_unused_rules_unions_shards_and_seen_set(self) -> None:
+        rules = self._rules()
+        self.assertGreaterEqual(len(rules), 2)
+        with tempfile.TemporaryDirectory() as directory:
+            # Every rule except the first two matched in a (fabricated) worker.
+            Path(directory, "4242.txt").write_text(
+                "".join(f"{rule}\n" for rule in rules[2:]), encoding="utf-8"
+            )
+            runner = _bare_runner(labels=["lncrawler_api", "auth_app"])
+            with (
+                mock.patch.dict(os.environ, {test_runner._USED_RULES_ENV: directory}),
+                mock.patch.object(test_runner, "_seen_in_process", {rules[1]}),
+            ):
+                self.assertEqual(runner._find_unused_rules(), [rules[0]])
+                # A subset run is never judged, however empty the shards are.
+                subset = _bare_runner(labels=["lncrawler_api.tests.test_tags"])
+                self.assertEqual(subset._find_unused_rules(), [])
+
+    def test_mode_off_skips_the_check_and_warn_does_not_fail(self) -> None:
+        rules = self._rules()
+        result = SimpleNamespace(failures=[], errors=[], unexpectedSuccesses=[])
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            mock.patch.dict(os.environ, {test_runner._USED_RULES_ENV: directory}),
+            mock.patch.object(test_runner, "_seen_in_process", set()),
+        ):
+            off = _bare_runner(labels=["lncrawler_api", "auth_app"], mode="off")
+            self.assertEqual(off._find_unused_rules(), [])
+            warn = _bare_runner(labels=["lncrawler_api", "auth_app"], mode="warn")
+            self.assertEqual(warn._find_unused_rules(), rules)
+        for mode, expected in (("off", 0), ("warn", 0), ("fail", 1)):
+            with self.subTest(mode=mode):
+                runner = _bare_runner(labels=["lncrawler_api", "auth_app"], mode=mode)
+                runner._unused_rules = [rules[0]]
+                self.assertEqual(runner.suite_result(None, result), expected)
+
+    def test_run_suite_warn_prints_unused_rules_without_failing(self) -> None:
+        rules = self._rules()
+        used_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(used_dir.cleanup)
+        Path(used_dir.name, "4242.txt").write_text(
+            "".join(f"{rule}\n" for rule in rules[1:]), encoding="utf-8"
+        )
+        runner = _bare_runner(labels=["lncrawler_api", "auth_app"], mode="warn")
+        runner._qg_used_dir = used_dir
+        runner.logger = None
+        runner.verbosity = 2
+        stream = io.StringIO()
+        sentinel = object()
+        with (
+            mock.patch.object(test_runner, "_seen_in_process", set()),
+            mock.patch.object(
+                queryguard_django.QueryGuardRunner,
+                "run_suite",
+                return_value=sentinel,
+            ),
+            contextlib.redirect_stdout(stream),
+        ):
+            self.assertIs(runner.run_suite(None), sentinel)
+        output = stream.getvalue()
+        self.assertIn(rules[0], output)
+        self.assertIn("warning", output)
+        self.assertNotIn(rules[1], output)
+
+    def test_used_rules_env_var_is_restored_on_teardown(self) -> None:
+        runner = _bare_runner()
+        sentinel = "before-the-nested-runner"
+        with (
+            mock.patch.object(DiscoverRunner, "setup_test_environment"),
+            mock.patch.object(DiscoverRunner, "teardown_test_environment"),
+            mock.patch.dict(os.environ, {test_runner._USED_RULES_ENV: sentinel}),
+            mock.patch.object(test_runner, "_seen_in_process", set()),
+        ):
+            runner.setup_test_environment()
+            try:
+                nested = os.environ[test_runner._USED_RULES_ENV]
+                self.assertNotEqual(nested, sentinel)
+                self.assertTrue(Path(nested).is_dir())
+            finally:
+                runner.teardown_test_environment()
+            self.assertEqual(os.environ[test_runner._USED_RULES_ENV], sentinel)
+            self.assertFalse(Path(nested).exists())
 
 
 class IssueReportTargetTests(SimpleTestCase):

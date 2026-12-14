@@ -4,7 +4,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, cast
 
-from django.db.models import Exists, OuterRef
+from django.db.models import Count, Exists, OuterRef, Prefetch
 
 from lncrawler_api.models import (
     Chapter,
@@ -47,7 +47,14 @@ class EmptySourcesMixin:
         never extracted into the library. A read that fails raises, so the caller keeps the
         source instead of treating it as empty.
         """
-        pending = list(source.chapters.filter(has_content=False))  # ty: ignore[missing-attribute]  # reverse FK relation (django-stubs knows it; ty has no Django plugin)
+        # ``.all()`` reads the prefetched cache when the phase loaded the
+        # chapters (the phase prefetches only the content-less ones, which
+        # are exactly the pending ones).
+        pending = [
+            chapter
+            for chapter in source.chapters.all()  # ty: ignore[missing-attribute]  # reverse FK relation (django-stubs knows it; ty has no Django plugin)
+            if not chapter.has_content
+        ]
         if not pending:
             return True  # every chapter already has content
         names = {chapter.pk: chapter_access.body_path(chapter) for chapter in pending}
@@ -79,7 +86,12 @@ class EmptySourcesMixin:
         base = source.absolute_source_path
         if not base:
             return None
-        if not source.chapters.exists():  # ty: ignore[missing-attribute]  # reverse FK relation (django-stubs knows it; ty has no Django plugin)
+        # ``_phase_empty_sources`` annotates the row count; direct callers pay the EXISTS.
+        chapter_rows = getattr(source, "_chapter_rows", None)
+        has_chapter_rows = (
+            chapter_rows > 0 if chapter_rows is not None else source.chapters.exists()  # ty: ignore[missing-attribute]  # reverse FK relation (django-stubs knows it; ty has no Django plugin)
+        )
+        if not has_chapter_rows:
             if self._chapter_files_on_disk(base):
                 return "chapter files on disk but no rows"
             return None
@@ -102,12 +114,22 @@ class EmptySourcesMixin:
                         )
                     )
                 )
-            ).select_related("novel", "external_source"),
+            )
+            .select_related("novel", "external_source")
+            # Only the content-less chapters are prefetched:
+            # ``_repair_has_content`` re-checks exactly those on disk, and
+            # every chapter of these sources is content-less by construction
+            # (the filter above). The ``Count`` annotation still counts
+            # every chapter row; a Prefetch queryset does not affect it.
+            .prefetch_related(
+                Prefetch("chapters", queryset=Chapter.objects.filter(has_content=False))
+            )
+            .annotate(_chapter_rows=Count("chapters")),
             field="novel_id",
         )
         examined = 0
         last_pk: int | None = None
-        for source in self._window(empties, "empty").iterator():
+        for source in self._window(empties, "empty").iterator(chunk_size=20):
             last_pk = source.pk
             examined += 1
             keep = self._keep_reason(source)

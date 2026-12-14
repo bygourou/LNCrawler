@@ -14,11 +14,11 @@ from typing import Any, ClassVar, cast
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Prefetch, Q
 from django.utils import timezone
 from django.utils.html import strip_tags
 
-from lncrawler_api.models import Author, Candidate, LLMCall, Novel, Tag
+from lncrawler_api.models import Author, AuthorAlias, Candidate, LLMCall, Novel, Tag
 from lncrawler_api.models.sources_models import refresh_adult_for_tags
 from lncrawler_api.services import llm_service
 from lncrawler_api.services import tag_merge_service as tms
@@ -648,15 +648,23 @@ def _pair_novels(candidate: Candidate) -> list[Novel | None]:
     """The two novels of a novel_merge candidate, in ``target_ids`` order. None for a gone one."""
     found = {
         str(novel.pk): novel
-        for novel in Novel.objects.filter(pk__in=candidate.target_ids).prefetch_related(
-            "sources__alternative_titles"
-        )
+        for novel in Novel.objects.filter(pk__in=candidate.target_ids)
+        .select_related("canonical_source")
+        .prefetch_related("sources__alternative_titles")
     }
     return [found.get(str(pk)) for pk in candidate.target_ids]
 
 
 def _pair_authors(candidate: Candidate) -> list[Author]:
-    return list(Author.objects.filter(pk__in=candidate.target_ids).order_by("pk"))
+    """The candidate's authors, aliases prefetched (name order) and novels counted."""
+    return list(
+        Author.objects.filter(pk__in=candidate.target_ids)
+        .order_by("pk")
+        .annotate(_novels_count=Count("novels", distinct=True))
+        .prefetch_related(
+            Prefetch("aliases", queryset=AuthorAlias.objects.order_by("name"))
+        )
+    )
 
 
 @register
@@ -922,8 +930,9 @@ class NovelMergeTask(LLMTask):
 def _author_payload(candidate: Candidate, authors: list[Author]) -> dict[str, Any]:
     """Names only, plus known aliases: the shared novel and the finder signals prove nothing."""
     entry = {"id": candidate.pk, "names": [author.name for author in authors]}
+    # ``_pair_authors`` prefetched the aliases in name order: ``.all()`` reads the cache.
     aliases = [
-        list(author.aliases.order_by("name").values_list("name", flat=True))  # ty: ignore[missing-attribute]  # reverse FK relation (django-stubs knows it; ty has no Django plugin)
+        [alias.name for alias in author.aliases.all()]  # ty: ignore[missing-attribute]  # reverse FK relation (django-stubs knows it; ty has no Django plugin)
         for author in authors
     ]
     if any(aliases):
@@ -1031,20 +1040,26 @@ class AuthorMergeTask(LLMTask):
         '"evidence": "<a few words: what differs>", "relation": "<relation>", "confidence": <0..1>}]}.'
     )
 
-    def prepare(self, batch: list[Candidate]) -> tuple[list[Candidate], None]:
+    def prepare(
+        self, batch: list[Candidate]
+    ) -> tuple[list[Candidate], list[list[Author]]]:
         kept: list[Candidate] = []
+        pairs: list[list[Author]] = []
         for candidate in batch:
-            if len(_pair_authors(candidate)) == 2:
+            authors = _pair_authors(candidate)
+            if len(authors) == 2:
                 kept.append(candidate)
+                pairs.append(authors)
             else:
                 _drop(candidate, "an author of the pair no longer exists")
-        return kept, None
+        return kept, pairs
 
     def build_messages(
         self, kept: list[Candidate], context: Any
     ) -> list[dict[str, str]]:
         payload = [
-            _author_payload(candidate, _pair_authors(candidate)) for candidate in kept
+            _author_payload(candidate, authors)
+            for candidate, authors in zip(kept, context, strict=True)
         ]
         return [
             {"role": "system", "content": self.SYSTEM_PROMPT},
@@ -1120,6 +1135,19 @@ def _label_groups(
         )
         label_maps.append({label: tag.pk for label, tag in labelled})
     return groups, label_maps
+
+
+def _tag_merge_batch_tags(batch: list[Candidate]) -> dict[Any, Tag]:
+    """Every live tag named by a claimed tag_merge batch, in one ``in_bulk``.
+
+    Only ``TagMergeTask.prepare`` reads tags this way (the other tasks'
+    ``prepare`` hooks load their own models), so the queryguard ignore rule
+    for this repeated read can name this helper and mean exactly that one
+    ``prepare``.
+    """
+    return Tag.objects.in_bulk(
+        [pk for candidate in batch for pk in candidate.target_ids]
+    )
 
 
 @register
@@ -1214,9 +1242,9 @@ class TagMergeTask(LLMTask):
     def prepare(self, batch: list[Candidate]) -> tuple[list[Candidate], Any]:
         kept: list[Candidate] = []
         tag_lists: list[list[Tag]] = []
+        found_all = _tag_merge_batch_tags(batch)
         for candidate in batch:
-            found = Tag.objects.in_bulk(candidate.target_ids)
-            tags = [found[pk] for pk in candidate.target_ids if pk in found]
+            tags = [found_all[pk] for pk in candidate.target_ids if pk in found_all]
             if len(tags) < 2:
                 _drop(candidate, "fewer than 2 tags left")
                 continue

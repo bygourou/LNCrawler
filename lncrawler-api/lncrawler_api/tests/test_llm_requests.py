@@ -404,6 +404,25 @@ class ProviderChainTests(MergeTestCase):
             [c.kwargs["provider"].name for c in post.call_args_list], ["cerebras"]
         )
 
+    @override_settings(LLM_PROVIDERS=["groq", "groq"])
+    def test_second_entry_with_a_cooled_name_is_skipped(self) -> None:
+        """A duplicated provider name: its 429 cooldown must skip the second entry.
+
+        ``chat`` re-snapshots budget/cooldown per attempt; with the snapshot
+        taken once before the loop, the second ``groq`` entry still looked
+        ready and was sent a second request.
+        """
+        with (
+            mock.patch.object(
+                llm_service, "_post_chat", side_effect=_answers({"groq": RateLimited()})
+            ) as post,
+            self.assertRaises(RateLimited),
+        ):
+            llm_service.chat([], 10, "tag_r18")
+
+        self.assertEqual(post.call_count, 1)
+        self.assertTrue(LLMProviderCooldown.objects.filter(name="groq").exists())
+
     def test_every_provider_rate_limited_gives_the_candidate_back(self) -> None:
         candidate = self.make_candidate()
         replies: dict[str, tuple[str, int, LLMCall | None] | Exception] = {

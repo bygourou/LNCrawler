@@ -1979,6 +1979,75 @@ class RollbackTests(TestCase):
         self.assertFalse(TagAlias.objects.exists())
 
 
+class OverlappingSetsAliasTests(TestCase):
+    """Regression: the survivor of one set folded away by a later set.
+
+    ``plan_sets`` prefetches every tag's aliases before any set applies;
+    folding Mu into Sigma moves Mu's aliases with a queryset ``update()``,
+    which does not invalidate Sigma's prefetched cache, and renaming Sigma
+    creates its old-name alias the same way. Without invalidating that
+    cache, folding Sigma into Tau read the stale list, missed both sets of
+    aliases, and they were cascade-deleted with Sigma.
+    """
+
+    def test_aliases_survive_the_survivors_fold_and_its_undo_entry(self) -> None:
+        sigma = Tag.objects.create(name="Sigma")
+        mu = Tag.objects.create(name="Mu")
+        tau = Tag.objects.create(name="Tau")
+        alias = TagAlias.objects.create(name="Muformer", tag=mu)
+        candidate = tag_candidate(sigma, mu, tau)
+        candidate.verdict = {
+            "sets": [
+                {
+                    "members": [mu.pk, sigma.pk],
+                    "canonical": "Sigma Prime",
+                    "confidence": 0.99,
+                },
+                {
+                    "members": [sigma.pk, tau.pk],
+                    "canonical": "Tau",
+                    "confidence": 0.99,
+                },
+            ]
+        }
+        candidate.save(update_fields=["verdict"])
+
+        entries = tms.apply_sets(candidate)
+
+        self.assertEqual(set(Tag.objects.values_list("name", flat=True)), {"Tau"})
+        aliases = dict(TagAlias.objects.values_list("name", "tag_id"))
+        self.assertEqual(
+            aliases,
+            {
+                "Muformer": tau.pk,
+                "Mu": tau.pk,
+                "Sigma": tau.pk,
+                "Sigma Prime": tau.pk,
+            },
+        )
+        folds = [entry for entry in entries if entry["type"] == "tag_merge"]
+        self.assertEqual(len(folds), 2)
+        self.assertEqual(folds[0]["moved_alias_ids"], [alias.pk])
+        # The second fold's entry lists every alias Sigma had gained:
+        # Mu's own alias, the alias Mu's fold created, and the alias
+        # Sigma's rename created.
+        self.assertEqual(
+            set(folds[1]["moved_alias_ids"]),
+            {
+                alias.pk,
+                TagAlias.objects.get(name="Mu").pk,
+                TagAlias.objects.get(name="Sigma").pk,
+            },
+        )
+        restored_id = merge_service.undo_tag_entry(folds[1])["source_id"]
+        restored = Tag.objects.get(pk=restored_id)
+        self.assertEqual(restored.name, "Sigma Prime")
+        self.assertEqual(
+            set(TagAlias.objects.filter(tag=restored).values_list("name", flat=True)),
+            {"Muformer", "Mu", "Sigma"},
+        )
+
+
 class ReviewUnderLockTests(TestCase):
     def test_safeguard_tripping_under_the_lock_sends_the_candidate_to_review(
         self,

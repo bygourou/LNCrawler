@@ -111,7 +111,11 @@ def delete_novel(
     ):
         novel.refresh_from_db(fields=["novel_path"])
         folder, novel_pk = novel.novel_path, novel.pk
-        sources = list(NovelFromSource.objects.filter(novel_id=novel_pk).order_by("pk"))
+        sources = list(
+            NovelFromSource.objects.select_related("novel", "external_source")
+            .filter(novel_id=novel_pk)
+            .order_by("pk")
+        )
         removable = _removable_novel_folder(
             folder, {s.source_folder for s in sources if s.source_folder}, novel_pk
         )

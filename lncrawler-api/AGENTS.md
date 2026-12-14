@@ -24,6 +24,7 @@ docker exec lncrawler-api-1 python manage.py test lncrawler_api auth_app --paral
 ```
 
 - Subset: pass a dotted label, e.g. `lncrawler_api.tests.test_tags`. Slowest: `--durations 20`.
+- Queryguard fails N+1s in tests (`QUERYGUARD` in settings, default thresholds, `mode: fail`); an unused ignore rule fails only full runs (both apps or no labels) — subset runs still fail on findings, and `--queryguard-mode warn` triages them.
 - Set `API_MEM_LIMIT=2g` and `API_TEST_DEPS=true` (tblib: parallel failures get reported) in `.env`,
   then `docker compose build api`. Keep `--parallel 4`: with 8 workers some get OOM-killed and
   the run dies as `_init_worker failed` / `database test_lncrawler_9 does not exist`.

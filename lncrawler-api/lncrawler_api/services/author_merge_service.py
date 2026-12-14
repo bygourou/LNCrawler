@@ -26,7 +26,15 @@ class AuthorMergeRefused(MergeError):
 
 def pick_target(a: Author, b: Author) -> Author:
     """The author with more novel sources survives; a tie keeps the lower pk."""
-    return min((a, b), key=lambda author: (-author.novels.count(), author.pk))  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
+
+    def novels_count(author: Author) -> int:
+        # ``_pair_authors`` annotates the count; direct callers pay one COUNT each.
+        count = getattr(author, "_novels_count", None)
+        if count is not None:
+            return int(count)
+        return author.novels.count()  # ty: ignore[missing-attribute]  # reverse FK/M2M relation (django-stubs knows it; ty has no Django plugin)
+
+    return min((a, b), key=lambda author: (-novels_count(author), author.pk))
 
 
 def merge_authors(

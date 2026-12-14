@@ -154,6 +154,11 @@ class MergeTestCase(TestCase):
         # Reload: the stored stats were written after the instance was created.
         refresh_chapter_stats([source.pk])
         source.refresh_from_db()
+        # The refresh dropped the FK caches create() set; restore them from
+        # the objects just saved, so reading paths/str on the returned source
+        # does not re-query its novel and external source.
+        source.novel = novel
+        source.external_source = external_source
         refresh_naming(novel)
         return source
 

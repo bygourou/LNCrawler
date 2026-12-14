@@ -10,7 +10,16 @@ from typing import Any
 
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
-from django.db.models import Case, F, FloatField, IntegerField, QuerySet, Value, When
+from django.db.models import (
+    Case,
+    F,
+    FloatField,
+    IntegerField,
+    Prefetch,
+    QuerySet,
+    Value,
+    When,
+)
 from django.db.models.functions import Coalesce
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
@@ -21,7 +30,7 @@ from django.utils.text import Truncator
 
 from lncrawler_api.admin._typed import TypedModelAdmin
 from lncrawler_api.admin.merge_common import _pretty_json, undo_and_report
-from lncrawler_api.models import Author, Candidate, Novel, Tag
+from lncrawler_api.models import Author, Candidate, Novel, NovelFromSource, Tag
 from lncrawler_api.services import candidate_service, llm_tasks
 from lncrawler_api.services.merge_service import MergeError
 from lncrawler_api.services.tag_merge_service import tag_usage
@@ -468,6 +477,15 @@ class CandidateAdmin(TypedModelAdmin[Candidate]):
         found = {
             str(novel.pk): novel
             for novel in Novel.objects.filter(pk__in=candidate.target_ids)
+            .select_related("canonical_source")
+            .prefetch_related(
+                Prefetch(
+                    "sources",
+                    queryset=NovelFromSource.objects.select_related(
+                        "external_source"
+                    ).prefetch_related("authors", "alternative_titles", "tags"),
+                )
+            )
         }
         novels = [found.get(str(pk)) for pk in candidate.target_ids]
         return {"sides": [self._novel_side(novel) for novel in novels]}
@@ -476,15 +494,13 @@ class CandidateAdmin(TypedModelAdmin[Candidate]):
         """Everything the reviewer needs about one side of a novel_merge candidate."""
         if novel is None:
             return None
-        sources = novel.sources.select_related(  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
-            "external_source"
-        ).prefetch_related("authors", "alternative_titles", "tags")
+        sources = list(novel.sources.all())  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
         return {
             "id": novel.pk,
             "title": str(novel),
             "slug": novel.slug,
             "admin_url": reverse("admin:lncrawler_api_novel_change", args=[novel.pk]),
-            "source_count": novel.sources.count(),  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
+            "source_count": len(sources),
             "sources": [
                 {
                     "name": s.external_source.source_name if s.external_source else "-",

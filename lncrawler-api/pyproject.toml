@@ -36,6 +36,7 @@ dependencies = [
 [dependency-groups]
 # Installed in the API image only with INSTALL_TEST_DEPS=true (see Dockerfile).
 test = [
+    "pytest-queryguard==1.2.1",
     "tblib==3.2.2",
 ]
 dev = [
@@ -129,4 +130,8 @@ known_first_party = ["lncrawl"]
 #   INSTALLED_APPS and the DEFAULT_SCHEMA_CLASS string in settings.py.
 # - gunicorn: launched as a CLI (see start.sh / gunicorn.conf.py).
 # - psycopg-binary: binary wheel wanted at runtime by psycopg, not imported.
-per_rule_ignores = { DEP002 = ["django-cors-headers", "drf-spectacular", "gunicorn", "psycopg-binary"] }
+# DEP004 = imported in code but declared only in a non-runtime group:
+# - pytest-queryguard: imported by api_project/test_runner.py, which only the
+#   test runner loads; it is in the ``test`` group (the API image installs
+#   that group only with API_TEST_DEPS=true, prod never does).
+per_rule_ignores = { DEP002 = ["django-cors-headers", "drf-spectacular", "gunicorn", "psycopg-binary"], DEP004 = ["pytest_queryguard"] }

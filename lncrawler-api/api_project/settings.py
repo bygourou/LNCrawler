@@ -449,6 +449,71 @@ ISSUE_REPORTS_DIR = os.environ.get("ISSUE_REPORTS_DIR") or os.path.join(
 # module in a fresh interpreter (Python 3.14 forkserver).
 TEST_RUNNER = "api_project.test_runner.LncrawlerTestRunner"
 
+# pytest-queryguard N+1 gate (test runner only; never imported in prod):
+# default thresholds, fail mode. Each ignore rule is one deliberate
+# per-unit-of-work query shape (see its reason); the runner fails a full
+# run if a rule ever stops matching (api_project/test_runner.py).
+QUERYGUARD = {
+    "mode": "fail",
+    "ignore": [
+        # Each source is fingerprinted from a fresh read on purpose: a crawl may
+        # write chapters between sources, and a mid-source freeze must re-read
+        # only that source (run_background_runner fetches one source at a time).
+        "relationship-load NovelFromSource.chapters file=lncrawler_api/services/background_runner.py function=_fingerprint_source",
+        # The admin deletion confirmation renders str() for sources Django's
+        # deletion collector loaded; no queryset of ours fetches them to join onto.
+        "relationship-load NovelFromSource.external_source file=lncrawler_api/models/sources_models.py function=__str__",
+        # Every candidate settles in its own transaction under its row lock, so
+        # a lost claim (or a PlanChanged) rolls back only that candidate.
+        'repeated-statement SELECT "lncrawler_api_candidate"."id"* file=lncrawler_api/services/llm_tasks.py function=_claimed',
+        # Budget snapshot re-read once per claimed batch; grouped by provider,
+        # one query per figure however long the provider chain is.
+        'repeated-statement SELECT "lncrawler_api_llmcall"."provider"* file=lncrawler_api/services/llm_service.py function=_provider_snapshot',
+        # Same snapshot: the grouped cooldown read (see _provider_snapshot).
+        'repeated-statement SELECT "lncrawler_api_llmprovidercooldown"."name"* file=lncrawler_api/services/llm_service.py function=_provider_snapshot',
+        # One novel refreshed per call inside the caller's transaction (the
+        # import/merge/split unit); its sources must be re-read fresh, as a
+        # merge may have just moved or deleted them.
+        'repeated-statement SELECT "lncrawler_api_novelfromsource"."id"* file=lncrawler_api/services/novel_naming.py function=refresh_naming',
+        # Each unit of work locks its rows once, in pk order (db_locks); units
+        # settle one transaction at a time, so the lock query repeats per unit.
+        'repeated-statement SELECT * AS "pk"* file=lncrawler_api/db_locks.py function=lock_pks',
+        # Already one grouped query; re-read per judge batch/plan because
+        # merges applied since change the counts.
+        'repeated-statement SELECT "lncrawler_api_tag"."id" AS "pk", COUNT(* file=lncrawler_api/services/tag_merge_service.py function=tag_usage',
+        # One in_bulk for the whole claimed batch; batches are judged one at a
+        # time, so it repeats across batches in a run_queue test. The helper
+        # is TagMergeTask.prepare's own read (llm_tasks has several ``prepare``
+        # hooks), so naming it targets the tag_merge one.
+        'repeated-statement SELECT "lncrawler_api_tag"."id", "lncrawler_api_tag"."name"* file=lncrawler_api/services/llm_tasks.py function=_tag_merge_batch_tags',
+        # Members fetched in_bulk once per plan; plan_sets runs per candidate
+        # (before and after locking), so it repeats across candidates.
+        'repeated-statement SELECT "lncrawler_api_tag"."id", "lncrawler_api_tag"."name"* file=lncrawler_api/services/tag_merge_service.py function=plan_sets',
+        # Renames in one candidate apply sequentially: each must see the names
+        # and aliases earlier renames in the same candidate just created.
+        'repeated-statement SELECT "lncrawler_api_tagalias"."id"* file=lncrawler_api/services/merge_service.py function=apply_rename',
+        # Same sequential renames: the name-collision check must see names
+        # claimed by earlier renames.
+        'repeated-statement SELECT %s AS "a" FROM "lncrawler_api_tag" WHERE ("lncrawler_api_tag"."normalized"* file=lncrawler_api/services/merge_service.py function=apply_rename',
+        # Sets apply sequentially; a member may have been folded away by an
+        # earlier set in the same candidate, so existence is re-checked per member.
+        'repeated-statement SELECT %s AS "a" FROM "lncrawler_api_tag" WHERE "lncrawler_api_tag"."id" = %s* file=lncrawler_api/services/tag_merge_service.py function=_apply_set',
+        # Each import re-reads its source's chapters inside its own
+        # transaction; the second read follows the row write, which may have
+        # deleted a duplicate row that held chapters.
+        'repeated-statement SELECT "lncrawler_api_chapter"."id"* file=lncrawler_api/services/importer.py function=_existing_chapters',
+        # Checked once per import under the novel folder lock; must read the
+        # current folder owners, not a list loaded before the lock.
+        'repeated-statement SELECT "lncrawler_api_novelfromsource"."id"* file=lncrawler_api/models/sources_models.py function=_folder_owner',
+        # Keyset pagination by design: each id-range batch is fetched once,
+        # and sources created while the pass runs are picked up too.
+        "repeated-statement SELECT id FROM lncrawler_api_novelfromsource WHERE id > %s ORDER BY id LIMIT %s file=lncrawler_api/services/chapter_stats.py function=_batches",
+        # Substring search per unmatched entry: each title is a different
+        # pattern (exact hits are batched in _exact_matches).
+        'repeated-statement SELECT DISTINCT "lncrawler_api_novel"."id"* file=lncrawler_api/services/novelupdates_import_service.py function=_fuzzy_candidates',
+    ],
+}
+
 # Identifies which runner produced a log/issue: api / crawler / scheduler / harvest.
 SERVICE_NAME = os.environ.get("SERVICE_NAME") or "api"
 

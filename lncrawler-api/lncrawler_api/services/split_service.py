@@ -18,6 +18,7 @@ from uuid import UUID
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import prefetch_related_objects
 
 from lncrawler_api.models import Novel, NovelAlias, NovelFromSource, ReadingHistory
 from lncrawler_api.services.folder_guard import locked_move
@@ -194,14 +195,26 @@ def _repoint_reading_history(original_novel: Novel, target_novel: Novel) -> None
             row.delete()
 
 
-def _run_target_moves(plan: SplitPlan, files: FileJournal) -> None:
+def _run_target_moves(
+    plan: SplitPlan,
+    files: FileJournal,
+    *,
+    old_novel_path: str | None = None,
+    target_novel_path: str | None = None,
+) -> None:
     """Move/dedupe plan.sources into plan.target_novel."""
     target_novel = plan.target_novel
     assert target_novel is not None  # noqa: S101 -- only called for target-novel plans
     for source in plan.sources:
         duplicate = find_duplicate(target_novel, source)
         if duplicate is None:
-            move_source_to_novel(source, target_novel, files=files)
+            move_source_to_novel(
+                source,
+                target_novel,
+                files=files,
+                old_novel_path=old_novel_path,
+                target_novel_path=target_novel_path,
+            )
         elif source_completeness(source) > source_completeness(duplicate):
             dedupe_source(
                 duplicate,
@@ -209,7 +222,13 @@ def _run_target_moves(plan: SplitPlan, files: FileJournal) -> None:
                 files=files,
                 dest_novel=target_novel,
             )
-            move_source_to_novel(source, target_novel, files=files)
+            move_source_to_novel(
+                source,
+                target_novel,
+                files=files,
+                old_novel_path=old_novel_path,
+                target_novel_path=target_novel_path,
+            )
         else:
             dedupe_source(
                 source,
@@ -231,6 +250,8 @@ def _reload_sources(sources: list[NovelFromSource]) -> list[NovelFromSource]:
             source.refresh_from_db()
         except NovelFromSource.DoesNotExist:
             pass
+    # Repopulate the FK caches the refreshes dropped, in two grouped queries.
+    prefetch_related_objects(sources, "novel", "external_source")
     return sources
 
 
@@ -268,7 +289,13 @@ def split_novel(
                 # The new novel folder is created here, explicitly and undoably: moves never create parents.
                 files.mkdir(os.path.join(settings.LNCRAWL_OUTPUT_PATH, plan.new_slug))
                 for source in plan.sources:
-                    move_source_to_novel(source, target, files=files)
+                    move_source_to_novel(
+                        source,
+                        target,
+                        files=files,
+                        old_novel_path=novel.novel_path,
+                        target_novel_path=target.novel_path,
+                    )
 
                 _repoint_reading_history(novel, target)
                 refresh_naming(novel)
@@ -279,12 +306,12 @@ def split_novel(
     except FileOperationError as exc:
         raise SplitError(str(exc)) from exc
 
+    # Slugs, not the novels: formatting a Novel lazily loads its canonical
+    # source (__str__), one query per novel just to write a log line.
     logger.info(
-        "Split %d source(s) from '%s' (%s) into new novel '%s' (%s)",
+        "Split %d source(s) from novel %s into new novel %s",
         len(plan.sources),
-        novel,
         novel.slug,
-        target,
         target.slug,
     )
     return target
@@ -306,7 +333,12 @@ def move_sources(
                 target_novel=target_novel,
             )
             with file_journal() as files, transaction.atomic():
-                _run_target_moves(plan, files)
+                _run_target_moves(
+                    plan,
+                    files,
+                    old_novel_path=novel.novel_path,
+                    target_novel_path=target_novel.novel_path,
+                )
                 _repoint_reading_history(novel, target_novel)
                 refresh_naming(novel)
                 refresh_naming(target_novel)
@@ -317,11 +349,9 @@ def move_sources(
         raise SplitError(str(exc)) from exc
 
     logger.info(
-        "Moved %d source(s) from '%s' (%s) into '%s' (%s)",
+        "Moved %d source(s) from novel %s into novel %s",
         len(plan.sources),
-        novel,
         novel.slug,
-        target_novel,
         target_novel.slug,
     )
     return target_novel

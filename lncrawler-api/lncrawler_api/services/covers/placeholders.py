@@ -24,11 +24,17 @@ def mark_placeholder(phash: str) -> PlaceholderCover:
     from lncrawler_api.services.covers.resize import remove_cover
 
     placeholder, _ = PlaceholderCover.objects.get_or_create(cover_phash=phash)
-    sources = NovelFromSource.objects.filter(cover_phash=phash).select_related("novel")
+    # One materialized list (both loops below read it): authors/tags prefetched
+    # for the overview re-render ``remove_cover`` does per source.
+    sources = list(
+        NovelFromSource.objects.filter(cover_phash=phash)
+        .select_related("novel")
+        .prefetch_related("authors", "tags")
+    )
 
     # Keep one thumbnail of the blocked image so the admin can still see it.
     if not placeholder.sample_path:
-        for source in sources.iterator():
+        for source in sources:
             if not source.cover_min_path:
                 continue
             src_file = Path(settings.LNCRAWL_OUTPUT_PATH) / source.cover_min_path
@@ -42,7 +48,7 @@ def mark_placeholder(phash: str) -> PlaceholderCover:
             break
 
     removed = 0
-    for source in sources.iterator():
+    for source in sources:
         try:
             remove_cover(source)
         except Exception:

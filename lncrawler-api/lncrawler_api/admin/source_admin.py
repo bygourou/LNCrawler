@@ -576,7 +576,7 @@ class ExternalSourceAdmin(TypedModelAdmin[ExternalSource]):
             novel_ids = list(
                 obj.novels.values_list("novel_id", flat=True).distinct()  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
             )
-            for source in obj.novels.order_by("pk"):  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
+            for source in obj.novels.select_related("novel").order_by("pk"):  # ty: ignore[missing-attribute]  # ty does not synthesize reverse-FK managers
                 novel_id = source.novel_id
                 source.delete(files=files)
                 after_source_deleted(novel_id, files=files)

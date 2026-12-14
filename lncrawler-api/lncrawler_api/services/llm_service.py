@@ -22,7 +22,7 @@ import math
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Any, cast
 
 import requests
@@ -479,19 +479,91 @@ def minute_usage(provider: Provider | None = None) -> tuple[int, int]:
     return int(used["requests"] or 0), int(used["tokens"] or 0)
 
 
-def _affordable(provider: Provider) -> bool:
-    """Whether the limits of ``provider`` still cover one more call. A None cap is no cap.
+# (minute_requests, minute_tokens, today_requests, today_tokens, cooling) per
+# provider name; a today value is None when no snapped provider set the
+# matching daily cap, so it was not queried.
+_ProviderUsage = tuple[int, int, int | None, int | None, bool]
 
-    Providers cap requests and tokens per day and per minute. A call only starts when
-    it fits under every cap that is set, charged at CALL_TOKENS.
+
+def _provider_snapshot(
+    providers: list[Provider], *, with_cooldown: bool = False
+) -> dict[str, _ProviderUsage]:
+    """Usage and cooldowns for ``providers`` in grouped queries, one per figure.
+
+    The queue runner re-checks the budget before every batch; grouping by
+    provider keeps that check at a fixed number of queries however long the
+    chain is. Today figures are queried only when a daily cap is set.
     """
-    minute_requests, minute_tokens = minute_usage(provider)
+    names = [provider.name for provider in providers]
+    if not names:
+        return {}
+    since = timezone.now() - timedelta(seconds=60)
+    minute: dict[str, tuple[int, int]] = dict.fromkeys(names, (0, 0))
+    for name, req_count, tokens in (
+        _usage(None)
+        .filter(created_at__gte=since, provider__in=names)
+        .values("provider")
+        .annotate(requests=Count("pk"), tokens=Sum("tokens"))
+        .values_list("provider", "requests", "tokens")
+    ):
+        minute[str(name)] = (int(req_count or 0), int(tokens or 0))
+    today_requests: dict[str, int] | None = None
+    if any(provider.daily_requests is not None for provider in providers):
+        today_requests = dict.fromkeys(names, 0)
+        today = timezone.localdate()
+        for name, count in (
+            _usage(None)
+            .filter(created_at__date=today, provider__in=names)
+            .values("provider")
+            .annotate(n=Count("pk"))
+            .values_list("provider", "n")
+        ):
+            today_requests[str(name)] = int(count)
+    today_tokens: dict[str, int] | None = None
+    if any(provider.daily_tokens is not None for provider in providers):
+        today_tokens = dict.fromkeys(names, 0)
+        today = timezone.localdate()
+        for name, total in (
+            _usage(None)
+            .filter(created_at__date=today, provider__in=names)
+            .values("provider")
+            .annotate(total=Sum("tokens"))
+            .values_list("provider", "total")
+        ):
+            today_tokens[str(name)] = int(total or 0)
+    cooling: set[str] = set()
+    if with_cooldown:
+        cooling = set(
+            LLMProviderCooldown.objects.filter(
+                name__in=names, until__gt=timezone.now()
+            ).values_list("name", flat=True)
+        )
+    return {
+        name: (
+            minute[name][0],
+            minute[name][1],
+            today_requests[name] if today_requests is not None else None,
+            today_tokens[name] if today_tokens is not None else None,
+            name in cooling,
+        )
+        for name in names
+    }
+
+
+def _fits(provider: Provider, usage: _ProviderUsage) -> bool:
+    """Whether ``usage`` still leaves room for one more call under every cap set."""
+    minute_requests, minute_tokens, today_requests, today_tokens, _cooling = usage
     if (
         provider.daily_requests is not None
-        and requests_used_today(provider) >= provider.daily_requests
+        and today_requests is not None
+        and today_requests >= provider.daily_requests
     ):
         return False
-    if provider.daily_tokens is not None and token_budget_left(provider) < CALL_TOKENS:
+    if (
+        provider.daily_tokens is not None
+        and today_tokens is not None
+        and provider.daily_tokens - today_tokens < CALL_TOKENS
+    ):
         return False
     if (
         provider.requests_per_minute is not None
@@ -504,12 +576,13 @@ def _affordable(provider: Provider) -> bool:
     )
 
 
-def cooldown_until(provider: Provider) -> datetime | None:
-    """When ``provider`` stops cooling down, or None when it is ready."""
-    cooling = LLMProviderCooldown.objects.filter(
-        name=provider.name, until__gt=timezone.now()
-    ).first()
-    return cooling.until if cooling else None
+def _affordable(provider: Provider) -> bool:
+    """Whether the limits of ``provider`` still cover one more call. A None cap is no cap.
+
+    Providers cap requests and tokens per day and per minute. A call only starts when
+    it fits under every cap that is set, charged at CALL_TOKENS.
+    """
+    return _fits(provider, _provider_snapshot([provider])[provider.name])
 
 
 def start_cooldown(provider: Provider, seconds: float, reason: str) -> None:
@@ -551,9 +624,12 @@ def can_afford(provider: Provider | None = None) -> bool:
     """
     if provider is not None:
         return _affordable(provider)
+    configured = [p for p in providers() if p.configured]
+    if not configured:
+        return False
+    snapshot = _provider_snapshot(configured, with_cooldown=True)
     return any(
-        p.configured and cooldown_until(p) is None and _affordable(p)
-        for p in providers()
+        not snapshot[p.name][4] and _fits(p, snapshot[p.name]) for p in configured
     )
 
 
@@ -581,12 +657,13 @@ def chat(
     """
     error: LLMError | None = None
     reasons: list[str] = []
-    for provider in providers():
-        if (
-            not provider.configured
-            or cooldown_until(provider)
-            or not _affordable(provider)
-        ):
+    chain = [p for p in providers() if p.configured]
+    for provider in chain:
+        # Re-snapshot per attempt: a 429 above may have cooled this name
+        # down (a later chain entry can carry the same provider name), and
+        # usage may have moved since the call started.
+        usage = _provider_snapshot([provider], with_cooldown=True)[provider.name]
+        if usage[4] or not _fits(provider, usage):
             continue
         try:
             content, tokens, call = _post_chat(
@@ -623,11 +700,12 @@ def chat(
 
     if error is not None:
         raise error
-    ends = [
-        until
-        for until in (cooldown_until(p) for p in providers() if p.configured)
-        if until
-    ]
+    # Fresh read: providers that 429'd above were cooled down during the loop.
+    ends = list(
+        LLMProviderCooldown.objects.filter(
+            name__in=[p.name for p in chain], until__gt=timezone.now()
+        ).values_list("until", flat=True)
+    )
     retry_after = None
     if ends:
         retry_after = max(math.ceil((min(ends) - timezone.now()).total_seconds()), 1)

@@ -345,7 +345,7 @@ def run_background_runner(
                 capacity,
             )
             break
-        source = NovelFromSource.objects.filter(pk=pk).first()
+        source = NovelFromSource.objects.select_related("novel").filter(pk=pk).first()
         if source is None:
             continue
         outcome = _fingerprint_source(source)
