@@ -1,0 +1,14 @@
+[
+  {
+    "name": "index",
+    "path": "dist/assets/index-*.js",
+    "limit": "320 kB",
+    "gzip": true
+  },
+  {
+    "name": "ChapterReader",
+    "path": "dist/assets/ChapterReader-*.js",
+    "limit": "68 kB",
+    "gzip": true
+  }
+]
