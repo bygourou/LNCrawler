@@ -290,3 +290,8 @@ The service `command:` tuning (`shared_buffers=384MB`,
 `max_parallel_workers_per_gather=0`, `jit=off`) and the 1536m limits apply
 to PG18 unchanged; the healthcheck (`pg_isready -U ${POSTGRES_USER}`) is
 still valid in the 18 image.
+
+Two diagnostic settings were added later and apply unchanged to any
+future major-version upgrade: `shared_preload_libraries=pg_stat_statements`
+and `log_min_duration_statement=500ms`, plus a 10 MB × 3 cap on the
+container log. See [Postgres statement statistics](pg-stat-statements.md).

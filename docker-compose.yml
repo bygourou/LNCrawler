@@ -25,6 +25,22 @@ services:
       # Short OLTP queries: JIT compiling (30-40 ms) costs more than it saves.
       - -c
       - jit=off
+      # Statement statistics (docs/pg-stat-statements.md): the library must be
+      # preloaded at server start; the extension itself is created by
+      # migration 0149, and querying the view errors until both are in place.
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      # Slow-query log: statements slower than this land in the container
+      # log (capped below).
+      - -c
+      - log_min_duration_statement=500ms
+    # Postgres logs to stdout (docker logs); cap the json-file so the
+    # slow-query log above cannot grow without bound.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     mem_limit: 1536m
     memswap_limit: 1536m
     volumes:
