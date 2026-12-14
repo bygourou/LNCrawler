@@ -1,0 +1,187 @@
+id: ninja-resolver-no-orm
+snapshots:
+  "class LibraryFolder(Schema):\n    @staticmethod\n    def resolve_count(obj):\n        return LibraryFolderModel.objects.get(id=obj.id)\n":
+    labels:
+    - source: LibraryFolderModel.objects.get(id=obj.id)
+      style: primary
+      start: 90
+      end: 131
+    - source: resolve_count
+      style: secondary
+      start: 55
+      end: 68
+    - source: |-
+        def resolve_count(obj):
+                return LibraryFolderModel.objects.get(id=obj.id)
+      style: secondary
+      start: 51
+      end: 131
+    - source: |-
+        class LibraryFolder(Schema):
+            @staticmethod
+            def resolve_count(obj):
+                return LibraryFolderModel.objects.get(id=obj.id)
+      style: secondary
+      start: 0
+      end: 131
+  "class LibraryFolder(Schema):\n    def resolve_active_tags(self):\n        return obj.tags.filter(active=True)\n":
+    labels:
+    - source: obj.tags.filter(active=True)
+      style: primary
+      start: 79
+      end: 107
+    - source: resolve_active_tags
+      style: secondary
+      start: 37
+      end: 56
+    - source: |-
+        def resolve_active_tags(self):
+                return obj.tags.filter(active=True)
+      style: secondary
+      start: 33
+      end: 107
+    - source: |-
+        class LibraryFolder(Schema):
+            def resolve_active_tags(self):
+                return obj.tags.filter(active=True)
+      style: secondary
+      start: 0
+      end: 107
+  "class LibraryFolder(Schema):\n    def resolve_bookmark_count(self):\n        return Bookmark.objects.filter(folder=self.folder).count()\n":
+    labels:
+    - source: Bookmark.objects.filter(folder=self.folder)
+      style: primary
+      start: 82
+      end: 125
+    - source: resolve_bookmark_count
+      style: secondary
+      start: 37
+      end: 59
+    - source: |-
+        def resolve_bookmark_count(self):
+                return Bookmark.objects.filter(folder=self.folder).count()
+      style: secondary
+      start: 33
+      end: 133
+    - source: |-
+        class LibraryFolder(Schema):
+            def resolve_bookmark_count(self):
+                return Bookmark.objects.filter(folder=self.folder).count()
+      style: secondary
+      start: 0
+      end: 133
+  "class LibraryFolder(Schema):\n    def resolve_chapter_count(self):\n        return obj.chapters.count()\n":
+    labels:
+    - source: obj.chapters.count()
+      style: primary
+      start: 81
+      end: 101
+    - source: resolve_chapter_count
+      style: secondary
+      start: 37
+      end: 58
+    - source: |-
+        def resolve_chapter_count(self):
+                return obj.chapters.count()
+      style: secondary
+      start: 33
+      end: 101
+    - source: |-
+        class LibraryFolder(Schema):
+            def resolve_chapter_count(self):
+                return obj.chapters.count()
+      style: secondary
+      start: 0
+      end: 101
+  "class LibraryFolder(Schema):\n    def resolve_first_tag(self):\n        return obj.tags.first()\n":
+    labels:
+    - source: obj.tags.first()
+      style: primary
+      start: 77
+      end: 93
+    - source: resolve_first_tag
+      style: secondary
+      start: 37
+      end: 54
+    - source: |-
+        def resolve_first_tag(self):
+                return obj.tags.first()
+      style: secondary
+      start: 33
+      end: 93
+    - source: |-
+        class LibraryFolder(Schema):
+            def resolve_first_tag(self):
+                return obj.tags.first()
+      style: secondary
+      start: 0
+      end: 93
+  "class LibraryFolder(Schema):\n    def resolve_has_tags(self):\n        return obj.tags.exists()\n":
+    labels:
+    - source: obj.tags.exists()
+      style: primary
+      start: 76
+      end: 93
+    - source: resolve_has_tags
+      style: secondary
+      start: 37
+      end: 53
+    - source: |-
+        def resolve_has_tags(self):
+                return obj.tags.exists()
+      style: secondary
+      start: 33
+      end: 93
+    - source: |-
+        class LibraryFolder(Schema):
+            def resolve_has_tags(self):
+                return obj.tags.exists()
+      style: secondary
+      start: 0
+      end: 93
+  "class LibraryFolder(Schema):\n    def resolve_rating(self):\n        return obj.ratings.aggregate(avg=Avg(\"score\"))\n":
+    labels:
+    - source: obj.ratings.aggregate(avg=Avg("score"))
+      style: primary
+      start: 74
+      end: 113
+    - source: resolve_rating
+      style: secondary
+      start: 37
+      end: 51
+    - source: |-
+        def resolve_rating(self):
+                return obj.ratings.aggregate(avg=Avg("score"))
+      style: secondary
+      start: 33
+      end: 113
+    - source: |-
+        class LibraryFolder(Schema):
+            def resolve_rating(self):
+                return obj.ratings.aggregate(avg=Avg("score"))
+      style: secondary
+      start: 0
+      end: 113
+  "class LibraryFolder(Schema):\n    def resolve_tags(self):\n        return self.tags.all()\n":
+    labels:
+    - source: self.tags.all()
+      style: primary
+      start: 72
+      end: 87
+    - source: resolve_tags
+      style: secondary
+      start: 37
+      end: 49
+    - source: |-
+        def resolve_tags(self):
+                return self.tags.all()
+      style: secondary
+      start: 33
+      end: 87
+    - source: |-
+        class LibraryFolder(Schema):
+            def resolve_tags(self):
+                return self.tags.all()
+      style: secondary
+      start: 0
+      end: 87

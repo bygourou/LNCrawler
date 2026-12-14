@@ -1,0 +1,39 @@
+id: ninja-resolver-no-orm
+language: Python
+severity: error
+message: 'Do not run ORM queries inside a Ninja schema resolver (resolve_*): a resolver runs once per item.'
+note: |
+  A resolver runs once per serialized item, so a query in it is an N+1: one extra query for
+  every row in the response. Do the work once in the router query instead -- annotate the
+  value (annotate(bookmark_count=Count(...))) or select_related / prefetch_related the
+  relation -- and read the plain attribute here (obj.bookmark_count, obj.prefetched_tags).
+  A dict's .get(...) and plain attribute reads are not queries and stay allowed; .get on a
+  relation manager is outside this rule because it cannot be told apart from a dict lookup.
+files:
+  - "lncrawler-api/lncrawler_api/schemas/**"
+rule:
+  all:
+    - any:
+        # Any manager call: Folder.objects.filter(...), .get(...), .annotate(...),
+        # including the first link of a chain (Folder.objects.filter(...).count()).
+        - pattern: $MODEL.objects.$METHOD($$$ARGS)
+        # Queryset calls on a relation attribute: obj.tags.all(), self.chapters.count().
+        # The receiver must be an attribute access, so a plain variable's .count(x) or a
+        # dict's .get(...) never matches.
+        - pattern: $OBJ.$REL.all($$$ARGS)
+        - pattern: $OBJ.$REL.count($$$ARGS)
+        - pattern: $OBJ.$REL.exists($$$ARGS)
+        - pattern: $OBJ.$REL.filter($$$ARGS)
+        - pattern: $OBJ.$REL.first($$$ARGS)
+        - pattern: $OBJ.$REL.aggregate($$$ARGS)
+    - inside:
+        kind: function_definition
+        stopBy: end
+        has:
+          field: name
+          regex: '^resolve_'
+    # A resolver is a method of a Schema class: a module-level resolve_*
+    # helper in a schemas file (a validator, a mapper) is not a resolver.
+    - inside:
+        kind: class_definition
+        stopBy: end
