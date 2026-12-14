@@ -12,7 +12,6 @@ from lncrawler_api.serializers.fields import AuthorResolutionSerializer
 from lncrawler_api.serializers.mixins import ProfileFieldsMixin
 from lncrawler_api.serializers.users_serializers import UserSerializer
 from lncrawler_api.utils.authoring import MAX_MESSAGE_LENGTH
-from lncrawler_api.utils.ip_utils import get_client_ip
 
 
 def chapter_comment_context(request: HttpRequest, chapter: Chapter) -> dict[str, Any]:
@@ -150,11 +149,9 @@ class CommentSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Comment]
         if "comment_user_votes" in self.context:
             return cast("str | None", self.context["comment_user_votes"].get(obj.id))
         request = self.context.get("request")
-        if request:
-            ip_address = get_client_ip(request)
-            vote = CommentVote.objects.filter(
-                comment=obj, ip_address=ip_address
-            ).first()
+        user = getattr(request, "user", None) if request else None
+        if user is not None and user.is_authenticated:
+            vote = CommentVote.objects.filter(comment=obj, user=user).first()
             if vote:
                 return vote.vote_type
         return None

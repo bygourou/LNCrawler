@@ -17,11 +17,13 @@ export const useCommentVote = (comment: Comment, onVoted?: (comment: Comment) =>
         commentId: comment.id,
         data: { vote_type: voteType },
       });
+      // The response carries the resulting vote (null when the same vote was
+      // clicked again to remove it), so the cache follows it, not the click.
       onVoted?.({
         ...comment,
         upvotes: updatedCommentData.upvotes,
         downvotes: updatedCommentData.downvotes,
-        user_vote: voteType,
+        user_vote: voteOf(updatedCommentData.user_vote),
       });
     } catch (error) {
       console.error('Failed to vote on comment:', error);

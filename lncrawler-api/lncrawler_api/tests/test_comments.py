@@ -2,11 +2,12 @@
 posted on a chapter, the comment summary of the chapter content payload, the
 profile comments tab, and the write endpoints (add, vote, edit)."""
 
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.db import connection
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
@@ -406,6 +407,25 @@ class CommentWriteTests(TestCase):
     def vote_url(self, comment: Comment) -> str:
         return reverse("vote_comment", kwargs={"comment_id": comment.id})
 
+    def listed_user_vote(self, comment: Comment) -> Any:
+        url = reverse("novel_comments", kwargs={"novel_slug": "writes"})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200, payload(response))
+        item = next(
+            result
+            for result in payload(response)["results"]
+            if result["id"] == str(comment.id)
+        )
+        return item["user_vote"]
+
+    def vote_summary(self, comment: Comment, vote_type: str) -> Any:
+        response = self.client.post(
+            self.vote_url(comment), {"vote_type": vote_type}, format="json"
+        )
+        self.assertEqual(response.status_code, 200, payload(response))
+        body = payload(response)
+        return (body["upvotes"], body["downvotes"], body["user_vote"])
+
     def test_vote_rejects_an_unknown_vote_type(self) -> None:
         comment = self.make_comment()
         response = self.client.post(
@@ -420,6 +440,7 @@ class CommentWriteTests(TestCase):
             self.vote_url(comment), {"vote_type": "up"}, format="json"
         )
         self.assertEqual(payload(up)["id"], str(comment.id))
+        self.assertEqual(payload(up)["user_vote"], "up")
         self.assertEqual(
             (
                 payload(up)["upvotes"],
@@ -432,6 +453,7 @@ class CommentWriteTests(TestCase):
         down = self.client.post(
             self.vote_url(comment), {"vote_type": "down"}, format="json"
         )
+        self.assertEqual(payload(down)["user_vote"], "down")
         self.assertEqual(
             (
                 payload(down)["upvotes"],
@@ -440,6 +462,250 @@ class CommentWriteTests(TestCase):
             ),
             (0, 1, -1),
         )
+
+    def test_voting_the_same_type_again_removes_the_vote(self) -> None:
+        comment = self.make_comment()
+        self.client.force_login(self.owner)
+
+        up = self.client.post(
+            self.vote_url(comment), {"vote_type": "up"}, format="json"
+        )
+        self.assertEqual((payload(up)["upvotes"], payload(up)["user_vote"]), (1, "up"))
+
+        again = self.client.post(
+            self.vote_url(comment), {"vote_type": "up"}, format="json"
+        )
+        self.assertEqual(again.status_code, 200, payload(again))
+        self.assertEqual(
+            (
+                payload(again)["upvotes"],
+                payload(again)["downvotes"],
+                payload(again)["vote_score"],
+                payload(again)["user_vote"],
+            ),
+            (0, 0, 0, None),
+        )
+        self.assertFalse(CommentVote.objects.filter(comment=comment).exists())
+        comment.refresh_from_db()
+        self.assertEqual((comment.upvotes, comment.downvotes), (0, 0))
+
+    def test_guest_voting_the_same_type_again_removes_the_vote(self) -> None:
+        comment = self.make_comment()
+        self.client.post(self.vote_url(comment), {"vote_type": "down"}, format="json")
+        again = self.client.post(
+            self.vote_url(comment), {"vote_type": "down"}, format="json"
+        )
+        self.assertEqual(
+            (payload(again)["downvotes"], payload(again)["user_vote"]), (0, None)
+        )
+        self.assertFalse(CommentVote.objects.filter(comment=comment).exists())
+
+    def test_guest_vote_is_adopted_on_login_then_same_type_removes_it(self) -> None:
+        # A guest who logs in on the same IP keeps their vote: it is adopted
+        # into their account row, then the toggle applies to it.
+        comment = self.make_comment()
+        CommentVote.objects.create(
+            comment=comment, ip_address="127.0.0.1", vote_type="up"
+        )
+        comment.refresh_from_db()
+        self.assertEqual(comment.upvotes, 1)
+
+        self.client.force_login(self.owner)
+        removed = self.client.post(
+            self.vote_url(comment), {"vote_type": "up"}, format="json"
+        )
+        self.assertEqual(
+            (
+                payload(removed)["upvotes"],
+                payload(removed)["downvotes"],
+                payload(removed)["user_vote"],
+            ),
+            (0, 0, None),
+        )
+        self.assertFalse(CommentVote.objects.filter(comment=comment).exists())
+        comment.refresh_from_db()
+        self.assertEqual((comment.upvotes, comment.downvotes), (0, 0))
+
+    def test_guest_vote_is_adopted_on_login_then_other_type_switches_it(self) -> None:
+        comment = self.make_comment()
+        guest = CommentVote.objects.create(
+            comment=comment, ip_address="127.0.0.1", vote_type="down"
+        )
+        comment.refresh_from_db()
+        self.assertEqual(comment.downvotes, 1)
+
+        self.client.force_login(self.owner)
+        switched = self.client.post(
+            self.vote_url(comment), {"vote_type": "up"}, format="json"
+        )
+        self.assertEqual(
+            (
+                payload(switched)["upvotes"],
+                payload(switched)["downvotes"],
+                payload(switched)["user_vote"],
+            ),
+            (1, 0, "up"),
+        )
+        # Adopted, not duplicated: still the one guest row, now the owner's
+        # (and IP-less, as every authenticated vote is).
+        adopted = CommentVote.objects.get(comment=comment)
+        self.assertEqual(adopted.pk, guest.pk)
+        self.assertEqual(adopted.user, self.owner)
+        self.assertIsNone(adopted.ip_address)
+        self.assertEqual(adopted.vote_type, "up")
+        comment.refresh_from_db()
+        self.assertEqual((comment.upvotes, comment.downvotes), (1, 0))
+
+    def test_two_accounts_on_the_same_ip_vote_switch_and_toggle_independently(
+        self,
+    ) -> None:
+        comment = self.make_comment()
+
+        self.client.force_login(self.owner)
+        self.assertEqual(self.vote_summary(comment, "up"), (1, 0, "up"))
+
+        # The second account on the same IP gets its own vote, not a toggle
+        # of (or adoption of) the owner's.
+        self.client.force_login(self.other)
+        self.assertEqual(self.vote_summary(comment, "up"), (2, 0, "up"))
+        self.assertEqual(
+            set(
+                CommentVote.objects.filter(comment=comment).values_list(
+                    "user__username", "vote_type"
+                )
+            ),
+            {("owner", "up"), ("other", "up")},
+        )
+        self.assertEqual(self.listed_user_vote(comment), "up")
+
+        self.assertEqual(self.vote_summary(comment, "down"), (1, 1, "down"))
+        self.client.force_login(self.owner)
+        self.assertEqual(self.listed_user_vote(comment), "up")
+
+        self.client.force_login(self.other)
+        self.assertEqual(self.listed_user_vote(comment), "down")
+        self.assertEqual(self.vote_summary(comment, "down"), (1, 0, None))
+        self.assertEqual(
+            [
+                (vote.user, vote.vote_type)
+                for vote in CommentVote.objects.filter(comment=comment)
+            ],
+            [(self.owner, "up")],
+        )
+        self.assertIsNone(self.listed_user_vote(comment))
+        self.client.force_login(self.owner)
+        self.assertEqual(self.listed_user_vote(comment), "up")
+
+    def test_switching_as_an_authenticated_user_moves_the_counts(self) -> None:
+        comment = self.make_comment()
+        self.client.force_login(self.owner)
+        self.assertEqual(self.vote_summary(comment, "up"), (1, 0, "up"))
+        vote = CommentVote.objects.get(comment=comment)
+        self.assertEqual(vote.user, self.owner)
+        self.assertIsNone(vote.ip_address)
+
+        self.assertEqual(self.vote_summary(comment, "down"), (0, 1, "down"))
+        vote.refresh_from_db()
+        self.assertEqual(
+            (vote.user, vote.vote_type, vote.ip_address), (self.owner, "down", None)
+        )
+
+    def test_authenticated_vote_without_remote_addr(self) -> None:
+        comment = self.make_comment()
+        self.client.force_login(self.owner)
+        response = self.client.post(
+            self.vote_url(comment),
+            {"vote_type": "up"},
+            format="json",
+            REMOTE_ADDR="",
+        )
+        self.assertEqual(response.status_code, 200, payload(response))
+        self.assertEqual(payload(response)["user_vote"], "up")
+        vote = CommentVote.objects.get(comment=comment)
+        self.assertEqual(vote.user, self.owner)
+        self.assertIsNone(vote.ip_address)
+        self.assertEqual(self.listed_user_vote(comment), "up")
+
+    def test_deleting_accounts_sharing_an_ip_with_a_guest_vote(self) -> None:
+        comment = self.make_comment()
+        self.client.force_login(self.owner)
+        self.assertEqual(self.vote_summary(comment, "up"), (1, 0, "up"))
+        self.client.force_login(self.other)
+        self.assertEqual(self.vote_summary(comment, "up"), (2, 0, "up"))
+        self.client.logout()
+        self.assertEqual(self.vote_summary(comment, "up"), (3, 0, "up"))
+
+        # SET_NULL must not collide with the guest row sharing the IP:
+        # authenticated rows carry no IP, so both accounts delete cleanly,
+        # sequentially, and their votes survive as IP-less guest rows.
+        self.owner.delete()
+        self.other.delete()
+        votes = list(CommentVote.objects.filter(comment=comment))
+        self.assertEqual(len(votes), 3)
+        self.assertTrue(all(vote.user_id is None for vote in votes))
+        self.assertEqual(
+            sorted(str(vote.ip_address) for vote in votes),
+            ["127.0.0.1", "None", "None"],
+        )
+        comment.refresh_from_db()
+        self.assertEqual(comment.upvotes, 3)
+
+    def test_queryset_delete_recomputes_the_counts(self) -> None:
+        # The admin bulk action deletes through the queryset too.
+        comment = self.make_comment()
+        self.client.force_login(self.owner)
+        self.vote_summary(comment, "up")
+        self.client.force_login(self.other)
+        self.vote_summary(comment, "down")
+
+        CommentVote.objects.filter(comment=comment, user=self.owner).delete()
+        comment.refresh_from_db()
+        self.assertEqual((comment.upvotes, comment.downvotes), (0, 1))
+
+        CommentVote.objects.filter(comment=comment).delete()
+        comment.refresh_from_db()
+        self.assertEqual((comment.upvotes, comment.downvotes), (0, 0))
+
+    def test_stale_copy_double_delete_does_not_drive_counts_negative(self) -> None:
+        comment = self.make_comment()
+        self.client.force_login(self.owner)
+        self.vote_summary(comment, "up")
+        first = CommentVote.objects.get(comment=comment)
+        stale = CommentVote.objects.get(comment=comment)
+
+        first.delete()
+        stale.delete()
+        comment.refresh_from_db()
+        self.assertEqual((comment.upvotes, comment.downvotes), (0, 0))
+        self.assertFalse(CommentVote.objects.filter(comment=comment).exists())
+
+    def test_user_vote_is_only_the_voters_not_another_account_on_the_same_ip(
+        self,
+    ) -> None:
+        comment = self.make_comment()
+        list_url = reverse("novel_comments", kwargs={"novel_slug": "writes"})
+
+        def listed_user_vote() -> Any:
+            response = self.client.get(list_url)
+            self.assertEqual(response.status_code, 200, payload(response))
+            item = next(
+                result
+                for result in payload(response)["results"]
+                if result["id"] == str(comment.id)
+            )
+            return item["user_vote"]
+
+        self.client.force_login(self.owner)
+        self.client.post(self.vote_url(comment), {"vote_type": "up"}, format="json")
+        self.assertEqual(listed_user_vote(), "up")
+
+        # A freshly registered account on the same IP (the test client is
+        # 127.0.0.1 throughout) must not inherit the owner's vote.
+        self.client.force_login(self.other)
+        self.assertIsNone(listed_user_vote())
+
+        self.client.logout()
+        self.assertIsNone(listed_user_vote())
 
     def edit_url(self, comment: Comment) -> str:
         return reverse("edit_comment", kwargs={"comment_id": comment.id})
@@ -516,6 +782,42 @@ class CommentWriteTests(TestCase):
         self.assertEqual(payload(response)["replies"], [])
 
 
+class CommentVoteConcurrencyTests(TransactionTestCase):
+    def test_concurrent_votes_from_distinct_accounts_all_count_once(self) -> None:
+        novel = make_novel("Concurrent votes", "concurrent-votes")
+        comment = Comment.objects.create(
+            novel=novel, author_name="reader", message="Hello"
+        )
+        users = [
+            get_user_model().objects.create_user(
+                username=f"voter{index}",
+                email=f"voter{index}@example.com",
+                password="x",
+            )
+            for index in range(8)
+        ]
+        url = reverse("vote_comment", kwargs={"comment_id": comment.id})
+
+        def vote(user: Any) -> Any:
+            client = APIClient()
+            client.force_login(user)
+            try:
+                return client.post(url, {"vote_type": "up"}, format="json")
+            finally:
+                connection.close()
+
+        with ThreadPoolExecutor(max_workers=8) as executor:
+            responses = list(executor.map(vote, users))
+
+        self.assertTrue(all(response.status_code == 200 for response in responses))
+        comment.refresh_from_db()
+        self.assertEqual((comment.upvotes, comment.downvotes), (8, 0))
+        votes = list(CommentVote.objects.filter(comment=comment))
+        self.assertEqual(len(votes), 8)
+        self.assertEqual({vote.user_id for vote in votes}, {user.pk for user in users})
+        self.assertTrue(all(vote.ip_address is None for vote in votes))
+
+
 class ProfileCommentsTests(TestCase):
     def setUp(self) -> None:
         self.client = APIClient()
@@ -540,8 +842,8 @@ class ProfileCommentsTests(TestCase):
     def add_chain(
         self, label: str, on_chapter: bool = False, depth: int = 3
     ) -> tuple[Comment, list[Comment]]:
-        # Every comment in the chain carries the test client's vote, so the
-        # profile endpoint has a user_vote to resolve for each of them.
+        # Every comment in the chain carries a guest (IP-keyed) vote, so its
+        # count is real; user_vote itself only resolves for a signed-in voter.
         target = {"chapter": self.chapter} if on_chapter else {"novel": self.novel}
         root = Comment.objects.create(
             user=self.owner, author_name="commenter", message=f"{label} root", **target
@@ -578,10 +880,11 @@ class ProfileCommentsTests(TestCase):
         novel_item = by_id[str(novel_root.id)]
         self.assertEqual(novel_item["target_type"], "novel")
         self.assertEqual(novel_item["target_slug"], "profiled")
-        self.assertEqual(novel_item["user_vote"], "up")
+        # Anonymous viewers get no user_vote, even though guest votes exist.
+        self.assertIsNone(novel_item["user_vote"])
         reply = novel_item["replies"][0]
         self.assertEqual(reply["id"], str(novel_replies[0].id))
-        self.assertEqual(reply["user_vote"], "down")
+        self.assertIsNone(reply["user_vote"])
         self.assertEqual(reply["replies"][0]["id"], str(novel_replies[1].id))
         self.assertEqual(
             reply["replies"][0]["replies"][0]["id"], str(novel_replies[2].id)
@@ -595,10 +898,15 @@ class ProfileCommentsTests(TestCase):
         self.assertEqual(chapter_item["target_chapter_number"], 1)
         self.assertEqual(chapter_item["replies"][0]["id"], str(chapter_replies[0].id))
 
-        # An authenticated viewer gets the same IP-keyed votes, and the novel
-        # target title prefers the source they read — on replies too.
+        # An authenticated viewer gets only their own (user-keyed) votes,
+        # and the novel target title prefers the source they read — on
+        # replies too.
         viewer = get_user_model().objects.create_user(
             username="viewer", email="viewer@example.com", password="x"
+        )
+        CommentVote.objects.create(comment=novel_root, user=viewer, vote_type="up")
+        CommentVote.objects.create(
+            comment=novel_replies[0], user=viewer, vote_type="down"
         )
         ReadingHistory.objects.create(
             user=viewer,

@@ -5,6 +5,8 @@ from uuid import UUID
 from django.conf import settings
 from django.db import models
 from django.db.models import QuerySet
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 
 if TYPE_CHECKING:
     from lncrawler_api.models.novels_models import Novel
@@ -168,16 +170,43 @@ class CommentVote(models.Model):
     ]
 
     comment = models.ForeignKey(Comment, on_delete=models.CASCADE, related_name="votes")
-    ip_address = models.GenericIPAddressField()
+    # An authenticated vote belongs to its user (and stores no IP), so
+    # ``user_vote`` never leaks another account's vote to a viewer sharing
+    # their IP, and deleting the account (``SET_NULL`` below) can never
+    # collide with a guest vote from that IP. A guest vote has no user and
+    # is keyed by IP instead.
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="comment_votes",
+    )
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
     vote_type = models.CharField(max_length=4, choices=VOTE_CHOICES)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        unique_together = ("comment", "ip_address")
+        constraints: ClassVar[list[Any]] = [
+            models.UniqueConstraint(
+                fields=["comment", "user"],
+                condition=models.Q(user__isnull=False),
+                name="unique_comment_vote_per_user",
+            ),
+            models.UniqueConstraint(
+                fields=["comment", "ip_address"],
+                condition=models.Q(user__isnull=True, ip_address__isnull=False),
+                name="unique_comment_vote_per_anon_ip",
+            ),
+        ]
 
     def __str__(self) -> str:
-        return f"{self.get_vote_type_display()} for comment {self.comment_id} by {self.ip_address}"
+        user = self.user
+        voter = user.username if user is not None else self.ip_address
+        return (
+            f"{self.get_vote_type_display()} for comment {self.comment_id} by {voter}"
+        )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         old_vote_type = None
@@ -215,3 +244,23 @@ class CommentVote(models.Model):
                 Comment.objects.filter(pk=comment_pk).update(
                     downvotes=models.F("downvotes") + 1, upvotes=models.F("upvotes") - 1
                 )
+
+
+@receiver(
+    post_delete, sender=CommentVote, dispatch_uid="commentvote_recompute_comment_counts"
+)
+def _recompute_comment_counts_on_vote_delete(
+    sender: type[CommentVote], instance: CommentVote, **kwargs: Any
+) -> None:
+    # A deleted vote (instance delete, queryset/admin bulk delete alike)
+    # takes its count back by recomputing from the rows that remain.
+    # Recomputation is idempotent, so a stale double delete cannot drive a
+    # count negative. (Deleting the comment itself lands here too; the
+    # update then simply matches no row.)
+    counts = CommentVote.objects.filter(comment_id=instance.comment_id).aggregate(
+        upvotes=models.Count("id", filter=models.Q(vote_type="up")),
+        downvotes=models.Count("id", filter=models.Q(vote_type="down")),
+    )
+    Comment.objects.filter(pk=instance.comment_id).update(
+        upvotes=counts["upvotes"], downvotes=counts["downvotes"]
+    )

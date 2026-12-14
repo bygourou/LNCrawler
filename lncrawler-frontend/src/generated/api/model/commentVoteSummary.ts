@@ -6,11 +6,14 @@
  */
 
 /**
- * A comment vote's summary: the counts plus the comment's id.
+ * A comment vote's summary: the counts, the comment's id, and the
+ * voter's resulting vote (null when voting the same type again removed it).
  */
 export interface CommentVoteSummary {
   readonly upvotes: number;
   readonly downvotes: number;
   readonly vote_score: number;
   readonly id: string;
+  /** @nullable */
+  readonly user_vote: string | null;
 }

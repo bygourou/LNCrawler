@@ -2,6 +2,7 @@ from collections.abc import Iterable, Sequence
 from typing import Any, overload
 from uuid import UUID
 
+from django.db import transaction
 from django.db.models import QuerySet
 from django.http import Http404
 from django.shortcuts import get_object_or_404
@@ -87,16 +88,17 @@ def _load_replies(
 def viewer_votes(request: Request, comment_ids: Iterable[UUID]) -> dict[UUID, str]:
     """The viewer's vote on each of ``comment_ids``, in one query.
 
-    Returns ``{comment_id: vote_type}`` keyed by the viewer's IP (votes are
-    IP-keyed, not user-keyed), or ``{}`` when the request carries no client
-    IP. Shared by the thread views and the profile comments tab.
+    Returns ``{comment_id: vote_type}`` for the requesting user only, so a
+    viewer sharing another account's IP never inherits its votes; anonymous
+    requests get ``{}`` (``user_vote`` is null for them). Shared by the
+    thread views and the profile comments tab.
     """
-    client_ip = get_client_ip(request)
-    if not client_ip:
+    user = getattr(request, "user", None)
+    if user is None or not user.is_authenticated:
         return {}
     return dict(
         CommentVote.objects.filter(
-            comment_id__in=list(comment_ids), ip_address=client_ip
+            comment_id__in=list(comment_ids), user=user
         ).values_list("comment_id", "vote_type")
     )
 
@@ -358,23 +360,80 @@ def vote_comment(request: Request, comment_id: UUID) -> Response:
     """
     Vote on a comment (upvote or downvote).
     """
-    comment = get_object_or_404(Comment, id=comment_id)
     input_serializer = VoteOnCommentInputSerializer(data=request.data)
     input_serializer.is_valid(raise_exception=True)
     vote_type = input_serializer.validated_data["vote_type"]
     client_ip = get_client_ip(request)
-
-    if not client_ip:
+    # An authenticated vote is keyed by its user and stores no IP; a guest vote
+    # stays IP-keyed (its row carries no user, so no account ever reads it
+    # back as its own).
+    user = request.user if request.user.is_authenticated else None
+    if user is None and not client_ip:
         raise ValidationError("Could not identify the voter.")
 
-    CommentVote.objects.update_or_create(
-        comment=comment, ip_address=client_ip, defaults={"vote_type": vote_type}
-    )
+    # One transaction with the comment row locked, so concurrent votes on
+    # the same comment serialize instead of racing to double-count.
+    with transaction.atomic():
+        comment = get_object_or_404(Comment.objects.select_for_update(), id=comment_id)
+        # Voting the same type again removes the vote; the other type switches it.
+        existing = (
+            CommentVote.objects.select_for_update()
+            .filter(comment=comment, user=user)
+            .first()
+            if user
+            else CommentVote.objects.select_for_update()
+            .filter(comment=comment, user__isnull=True, ip_address=client_ip)
+            .first()
+        )
+        if existing is None and user is not None and client_ip:
+            # Guest-to-login continuity: a guest who logs in on the same IP
+            # keeps their vote, so adopt this IP's guest (user-less) row
+            # instead of creating a second one, then apply the toggle/switch
+            # semantics to it. Clearing the IP keeps the now-authenticated
+            # row out of the guest constraint when the account is deleted;
+            # saving with only ``user``/``ip_address`` changed leaves the
+            # counts untouched.
+            existing = (
+                CommentVote.objects.select_for_update()
+                .filter(comment=comment, user__isnull=True, ip_address=client_ip)
+                .first()
+            )
+            if existing is not None:
+                existing.user = user
+                existing.ip_address = None
+                existing.save(update_fields=["user", "ip_address", "updated_at"])
+        if existing is not None and existing.vote_type == vote_type:
+            existing.delete()
+            user_vote: str | None = None
+        elif existing is not None:
+            existing.vote_type = vote_type
+            if user is not None:
+                existing.ip_address = None
+            existing.save()
+            user_vote = vote_type
+        else:
+            CommentVote.objects.create(
+                comment=comment,
+                user=user,
+                ip_address=None if user is not None else client_ip,
+                vote_type=vote_type,
+            )
+            user_vote = vote_type
 
-    # Re-fetch comment to get updated vote counts
-    comment.refresh_from_db()
+        # Re-fetch comment to get updated vote counts
+        comment.refresh_from_db()
 
-    return Response(CommentVoteSummarySerializer(comment).data)
+        return Response(
+            CommentVoteSummarySerializer(
+                {
+                    "id": comment.id,
+                    "upvotes": comment.upvotes,
+                    "downvotes": comment.downvotes,
+                    "vote_score": comment.vote_score,
+                    "user_vote": user_vote,
+                }
+            ).data
+        )
 
 
 @extend_schema(

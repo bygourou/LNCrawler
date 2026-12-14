@@ -3871,7 +3871,9 @@ components:
       - total_pages
     CommentVoteSummary:
       type: object
-      description: 'A comment vote''s summary: the counts plus the comment''s id.'
+      description: |-
+        A comment vote's summary: the counts, the comment's id, and the
+        voter's resulting vote (null when voting the same type again removed it).
       properties:
         upvotes:
           type: integer
@@ -3886,10 +3888,15 @@ components:
           type: string
           format: uuid
           readOnly: true
+        user_vote:
+          type: string
+          readOnly: true
+          nullable: true
       required:
       - downvotes
       - id
       - upvotes
+      - user_vote
       - vote_score
     CurrentlyReading:
       type: object
