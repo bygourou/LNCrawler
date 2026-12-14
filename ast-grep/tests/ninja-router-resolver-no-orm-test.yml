@@ -1,0 +1,31 @@
+id: ninja-router-resolver-no-orm
+valid:
+  - |
+    @router.get("/folders", response=list[LibraryFolderOut])
+    def list_folders(request):
+        return LibraryFolderModel.objects.filter(owner=request.user)
+  - |
+    def folder_queryset(user):
+        return LibraryFolderModel.objects.filter(owner=user)
+  - |
+    class LibraryFolderOut(Schema):
+        def resolve_name(self):
+            return self.name
+  - |
+    class LibraryFolderOut(Schema):
+        def resolve_metadata(self):
+            return self.metadata.get("key")
+invalid:
+  - |
+    class LibraryFolderOut(Schema):
+        def resolve_tags(self):
+            return self.tags.all()
+  - |
+    class LibraryFolderOut(Schema):
+        @staticmethod
+        def resolve_count(obj):
+            return LibraryFolderModel.objects.get(id=obj.id)
+  - |
+    class LibraryFolderOut(Schema):
+        def resolve_first_tag(self):
+            return folder_tags_qs(self.folder).first()

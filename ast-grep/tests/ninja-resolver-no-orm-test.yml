@@ -31,38 +31,8 @@ valid:
             return list(filter(lambda tag: tag.active, self.tags))
   - |
     class LibraryFolder(Schema):
-        def annotated_count(self):
-            return LibraryFolderModel.objects.count()
-  - |
-    def folder_queryset(user):
-        return LibraryFolderModel.objects.filter(owner=user)
-  - |
-    class LibraryFolder(Schema):
-        def get_tags(self):
-            return self.tags.all()
-  - |
-    class LibraryFolder(Schema):
-        def get_tag_count(self):
-            return self.tags.count()
-  - |
-    class LibraryFolder(Schema):
-        def get_has_tags(self):
-            return obj.tags.exists()
-  - |
-    class LibraryFolder(Schema):
-        def get_active_tags(self):
-            return obj.tags.filter(active=True)
-  - |
-    class LibraryFolder(Schema):
-        def get_first_tag(self):
-            return obj.tags.first()
-  - |
-    class LibraryFolder(Schema):
-        def get_rating(self):
-            return obj.ratings.aggregate(avg=Avg("score"))
-  - |
-    def resolve_folder_name(folder):
-        return FolderModel.objects.get(id=folder.id).name
+        def resolve_name(self):
+            return self.get_name().upper()
 invalid:
   - |
     class LibraryFolder(Schema):
@@ -97,3 +67,62 @@ invalid:
     class LibraryFolder(Schema):
         def resolve_rating(self):
             return obj.ratings.aggregate(avg=Avg("score"))
+  - |
+    def folder_queryset(user):
+        return LibraryFolderModel.objects.filter(owner=user)
+  - |
+    class LibraryFolder(Schema):
+        def _tag_count(self):
+            return self.tags.count()
+  - |
+    class LibraryFolder(Schema):
+        def resolve_first_tag(self):
+            return folder_tags_qs(self.folder).first()
+  - |
+    class LibraryFolder(Schema):
+        def resolve_has_tags(self):
+            return folder_tags_qs(self.folder).distinct().exists()
+  - |
+    class LibraryFolder(Schema):
+        def resolve_tag_names(self):
+            return obj.tags.values("name")
+  - |
+    class LibraryFolder(Schema):
+        def resolve_tag_names(self):
+            return obj.tags.values_list("name", flat=True)
+  - |
+    class LibraryFolder(Schema):
+        def resolve_tags(self):
+            return obj.tags.iterator()
+  - |
+    class LibraryFolder(Schema):
+        def resolve_tag_count(self):
+            return obj.tags.annotate(tag_count=Count("id"))
+  - |
+    class LibraryFolder(Schema):
+        def resolve_inactive_tags(self):
+            return obj.tags.exclude(active=False)
+  - |
+    class LibraryFolder(Schema):
+        def resolve_tags(self):
+            return obj.tags.order_by("name")
+  - |
+    class LibraryFolder(Schema):
+        def resolve_bookmarks(self):
+            return obj.bookmarks.select_related("folder")
+  - |
+    class LibraryFolder(Schema):
+        def resolve_bookmarks(self):
+            return obj.bookmarks.prefetch_related("folder")
+  - |
+    class LibraryFolder(Schema):
+        def resolve_tags(self):
+            return obj.tags.distinct()
+  - |
+    class LibraryFolder(Schema):
+        def resolve_tag_names(self):
+            return obj.tags.only("name")
+  - |
+    class LibraryFolder(Schema):
+        def resolve_tag_names(self):
+            return obj.tags.defer("slug")
