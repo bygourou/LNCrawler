@@ -45,7 +45,7 @@ class ReadingHistoryListTests(TestCase):
         return entry
 
     def history(self, query: str = "") -> Any:
-        return self.client.get(reverse("list_reading_history") + query)
+        return self.client.get(reverse("api:list_reading_history") + query)
 
     def test_read_item_has_kind_and_at(self) -> None:
         self.read("bar", days_ago=3)
@@ -137,7 +137,7 @@ class ReadingHistoryListTests(TestCase):
         entry = self.read("bar", days_ago=1)
 
         response = self.client.delete(
-            reverse("delete_reading_history", args=[entry.pk])
+            reverse("api:delete_reading_history", args=[entry.pk])
         )
 
         self.assertEqual(response.status_code, 204)
@@ -150,7 +150,7 @@ class ReadingHistoryListTests(TestCase):
         entry = self.read("bar", days_ago=1, user=other)
 
         response = self.client.delete(
-            reverse("delete_reading_history", args=[entry.pk])
+            reverse("api:delete_reading_history", args=[entry.pk])
         )
 
         self.assertEqual(response.status_code, 404)
@@ -158,7 +158,7 @@ class ReadingHistoryListTests(TestCase):
 
     def test_unknown_entry_is_404(self) -> None:
         response = self.client.delete(
-            reverse("delete_reading_history", args=[uuid.uuid4()])
+            reverse("api:delete_reading_history", args=[uuid.uuid4()])
         )
 
         self.assertEqual(response.status_code, 404)
@@ -169,7 +169,7 @@ class ReadingHistoryListTests(TestCase):
         self.client.logout()
 
         response = self.client.delete(
-            reverse("delete_reading_history", args=[entry.pk])
+            reverse("api:delete_reading_history", args=[entry.pk])
         )
 
         self.assertIn(response.status_code, (401, 403))

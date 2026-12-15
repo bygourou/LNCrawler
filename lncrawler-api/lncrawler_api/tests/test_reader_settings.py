@@ -1,28 +1,27 @@
+import json
 from typing import Any
 
-from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
-from rest_framework.test import APIClient
 
+from auth_app.models import CustomUser
 from lncrawler_api.models.users_models import ReaderSettingsSlot
-from lncrawler_api.serializers.users_serializers import READER_SETTINGS_MAX_BYTES
+from lncrawler_api.services.library import READER_SETTINGS_MAX_BYTES
 from lncrawler_api.tests.helpers import payload
 
 
 class ReaderSettingsTests(TestCase):
     def setUp(self) -> None:
-        self.client = APIClient()
-        self.user = get_user_model().objects.create_user(
+        self.user = CustomUser.objects.create_user(
             username="reader", email="reader@example.com", password="x"
         )
-        self.other = get_user_model().objects.create_user(
+        self.other = CustomUser.objects.create_user(
             username="other", email="other@example.com", password="x"
         )
-        self.client.force_authenticate(self.user)
+        self.client.force_login(self.user)
 
     def slot_url(self, slot: str = "desktop") -> str:
-        return reverse("reader_settings_slot", kwargs={"slot": slot})
+        return reverse("api:reader_settings_slot", kwargs={"slot": slot})
 
     def put(
         self,
@@ -33,19 +32,21 @@ class ReaderSettingsTests(TestCase):
     ) -> Any:  # test-client response (django-stubs gap, cf. helpers.payload)
         return self.client.put(
             self.slot_url(slot),
-            {
-                "data": data,
-                "schema_version": schema_version,
-                "base_revision": base_revision,
-            },
-            format="json",
+            data=json.dumps(
+                {
+                    "data": data,
+                    "schema_version": schema_version,
+                    "base_revision": base_revision,
+                }
+            ),
+            content_type="application/json",
         )
 
     def test_requires_authentication(self) -> None:
-        anonymous = APIClient()
+        anonymous = Client()
         self.assertEqual(anonymous.get(self.slot_url()).status_code, 401)
         self.assertEqual(
-            anonymous.get(reverse("list_reader_settings")).status_code, 401
+            anonymous.get(reverse("api:list_reader_settings")).status_code, 401
         )
 
     def test_missing_copy_is_404(self) -> None:
@@ -105,7 +106,7 @@ class ReaderSettingsTests(TestCase):
         self.assertEqual(
             payload(self.client.get(self.slot_url("mobile")))["data"], {"fontSize": 16}
         )
-        listing = payload(self.client.get(reverse("list_reader_settings")))
+        listing = payload(self.client.get(reverse("api:list_reader_settings")))
         self.assertEqual([row["slot"] for row in listing], ["desktop", "mobile"])
         self.assertNotIn("data", listing[0])
 
@@ -128,7 +129,9 @@ class ReaderSettingsTests(TestCase):
         )
 
         self.assertEqual(self.client.get(self.slot_url()).status_code, 404)
-        self.assertEqual(payload(self.client.get(reverse("list_reader_settings"))), [])
+        self.assertEqual(
+            payload(self.client.get(reverse("api:list_reader_settings"))), []
+        )
         self.assertEqual(self.put({"fontSize": 20}, None).status_code, 200)
         self.assertEqual(
             ReaderSettingsSlot.objects.get(user=self.other).data, {"fontSize": 40}

@@ -50,57 +50,9 @@ urlpatterns = [
         novels_views.autocomplete_suggestion,
         name="autocomplete_suggestion",
     ),  # Add this new endpoint
-    # User-specific Novel Bookmarking
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "users/bookmarks/novels/",
-        users_views.list_bookmarked_novels,
-        name="list_bookmarked_novels",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "users/bookmarks/novels/<slug:novel_slug>/add/",
-        users_views.add_novel_bookmark,
-        name="add_novel_bookmark",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "users/bookmarks/novels/<slug:novel_slug>/remove/",
-        users_views.remove_novel_bookmark,
-        name="remove_novel_bookmark",
-    ),
-    # Library folders live in lncrawler_api/routers/library_folders.py
-    # (Django Ninja, mounted first in api_project/urls.py); library items /
-    # custom order stay DRF here.
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "users/library/items/<uuid:bookmark_id>/",
-        users_views.update_library_item,
-        name="update_library_item",
-    ),
-    path("users/library/reorder/", users_views.reorder_library, name="reorder_library"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-    # User Reading History
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "users/reader-settings/",
-        users_views.list_reader_settings,
-        name="list_reader_settings",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "users/reader-settings/<str:slot>/",
-        users_views.reader_settings_slot,
-        name="reader_settings_slot",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "users/reading-history/",
-        users_views.list_reading_history,
-        name="list_reading_history",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "users/reading-history/<uuid:history_id>/delete/",
-        users_views.delete_reading_history,
-        name="delete_reading_history",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "users/reading-history/position/<slug:novel_slug>/<slug:source_slug>/chapter/<int:chapter_number>/",
-        users_views.save_reading_position,
-        name="save_reading_position",
-    ),
+    # The library (bookmarks, items, reorder), reader settings and
+    # reading history live in lncrawler_api/routers/library.py
+    # (Django Ninja, mounted first in api_project/urls.py).
     # Reviews live in lncrawler_api/routers/reviews.py (Django Ninja,
     # mounted first in api_project/urls.py).
     # Novel detail and source endpoints

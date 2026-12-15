@@ -636,7 +636,7 @@ def home_page(request: Request) -> Response:
     # entirely, so the public home path is untouched.
     recommended_novels: list[Any] | QuerySet[Novel] = []
     if request.user.is_authenticated:
-        from lncrawler_api.views.users_views import get_novel_recommendations
+        from lncrawler_api.services.library import get_novel_recommendations
 
         # One ordered fetch serves both the similarity seeds (last five) and
         # the exclusion set (every novel already read).

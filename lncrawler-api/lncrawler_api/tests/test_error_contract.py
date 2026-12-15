@@ -1,5 +1,6 @@
 """Endpoint-level checks of the API error contract (detail + code + context/errors)."""
 
+import json
 import uuid
 
 from django.contrib.auth import get_user_model
@@ -211,12 +212,13 @@ class AuthErrorContractTests(TestCase):
         self.assertIn("email", payload(response)["errors"])
 
     def test_revision_conflict_carries_current_slot_in_context(self) -> None:
-        client = APIClient()
-        client.force_authenticate(self.user)
-        response = client.put(
-            reverse("reader_settings_slot", kwargs={"slot": "desktop"}),
-            {"data": {"fontSize": 20}, "base_revision": 3, "schema_version": 1},
-            format="json",
+        self.client.force_login(self.user)
+        response = self.client.put(
+            reverse("api:reader_settings_slot", kwargs={"slot": "desktop"}),
+            data=json.dumps(
+                {"data": {"fontSize": 20}, "base_revision": 3, "schema_version": 1}
+            ),
+            content_type="application/json",
         )
         self.assertEqual(response.status_code, 409)
         body = payload(response)
