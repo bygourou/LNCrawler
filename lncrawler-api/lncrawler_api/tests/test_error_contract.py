@@ -177,7 +177,7 @@ class AuthErrorContractTests(TestCase):
         )
 
     def test_register_field_errors_carry_errors_key(self) -> None:
-        response = self.client.post(reverse("register"), {}, format="json")
+        response = self.client.post(reverse("api:register"), {}, format="json")
         self.assertEqual(response.status_code, 400)
         body = payload(response)
         self.assertEqual(body["code"], "invalid")
@@ -186,7 +186,7 @@ class AuthErrorContractTests(TestCase):
 
     def test_invalid_login_is_401(self) -> None:
         response = self.client.post(
-            reverse("login"),
+            reverse("api:login"),
             {"username": "contract", "password": "wrong"},
             format="json",
         )
@@ -197,14 +197,16 @@ class AuthErrorContractTests(TestCase):
         )
 
     def test_user_exists_reports_taken_username(self) -> None:
-        response = self.client.get(reverse("user_exists"), {"username": "contract"})
+        response = self.client.get(reverse("api:user_exists"), {"username": "contract"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             payload(response), {"username_exists": True, "email_exists": False}
         )
 
     def test_user_exists_invalid_email_is_400(self) -> None:
-        response = self.client.get(reverse("user_exists"), {"email": "not-an-email"})
+        response = self.client.get(
+            reverse("api:user_exists"), {"email": "not-an-email"}
+        )
         self.assertEqual(response.status_code, 400)
         self.assertIn("email", payload(response)["errors"])
 

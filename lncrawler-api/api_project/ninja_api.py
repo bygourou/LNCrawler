@@ -37,14 +37,21 @@ Auth notes, measured against Ninja 1.8.0:
 """
 
 import json
-from typing import Any, cast
+import re
+from functools import cache
+from io import BytesIO
+from types import UnionType
+from typing import Annotated, Any, Union, cast, get_args, get_origin
 
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
-from django.http import Http404, HttpRequest, JsonResponse
+from django.http import Http404, HttpRequest, JsonResponse, QueryDict
+from django.http.multipartparser import MultiPartParser, MultiPartParserError
 from django.middleware.csrf import CsrfViewMiddleware
 from ninja import NinjaAPI
 from ninja.errors import AuthenticationError, HttpError
+from ninja.errors import Throttled as NinjaThrottled
 from ninja.errors import ValidationError as NinjaValidationError
+from ninja.parser import Parser
 from ninja.security import APIKeyHeader, SessionAuth
 from ninja.security.base import AuthBase
 from pydantic import BaseModel
@@ -184,6 +191,154 @@ class OptionalAuth(AuthBase):
 # so clients know the scheme that was tried.
 _WWW_AUTHENTICATE = "Token"
 
+_BRACKET_KEY_RE = re.compile(r"^(?P<name>[^\[\]]+)\[(?P<index>\d+)\](?P<rest>.*)$")
+
+
+def _html_body_model(request: HttpRequest) -> type[BaseModel] | None:
+    """The opted-in payload schema of the matched operation, if any.
+
+    Auth schemas set ``__ninja_html_body__``: under DRF their form and
+    multipart bodies parsed through HTML-input semantics (and the
+    frontend uploads profile pictures that way), unlike the domains
+    ported before them, which are JSON-only. Every other operation
+    keeps the JSON parser, so this stays scoped to the auth domain.
+    """
+    resolver_match = getattr(request, "resolver_match", None)
+    for operation in _operations_of(getattr(resolver_match, "func", None)):
+        if request.method not in getattr(operation, "methods", []):
+            continue
+        for model_cls in getattr(operation, "models", None) or []:
+            if getattr(model_cls, "__ninja_param_source__", None) != "body":
+                continue
+            fields = getattr(model_cls, "model_fields", None) or {}
+            if len(fields) != 1:
+                continue
+            annotation = next(iter(fields.values())).annotation
+            if isinstance(annotation, type) and getattr(
+                annotation, "__ninja_html_body__", False
+            ):
+                return cast("type[BaseModel]", annotation)
+    return None
+
+
+def _is_list_annotation(annotation: Any) -> bool:
+    origin = get_origin(annotation)
+    if origin is Annotated:
+        args = get_args(annotation)
+        return bool(args) and _is_list_annotation(args[0])
+    if origin is Union or origin is UnionType:
+        return any(_is_list_annotation(arg) for arg in get_args(annotation))
+    return origin in (list, set, tuple) or annotation in (list, set, tuple)
+
+
+@cache
+def _list_field_names(model: type[BaseModel]) -> frozenset[str]:
+    """Fields of ``model`` whose values are lists (repeated-key form fields).
+
+    Derived from the annotations plus the published JSON schema, so
+    ``Any``-annotated fields published as arrays (``preferred_languages``)
+    count too.
+    """
+    names = {
+        name
+        for name, field in model.model_fields.items()
+        if _is_list_annotation(field.annotation)
+    }
+    properties = model.model_json_schema().get("properties") or {}
+    for name, prop in properties.items():
+        if isinstance(prop, dict) and prop.get("type") == "array":
+            names.add(name)
+    return frozenset(names)
+
+
+def _parse_html_body(
+    request: HttpRequest, model: type[BaseModel] | None = None
+) -> dict[str, Any]:
+    """Rebuild the dict DRF's form/multipart parsers handed serializers.
+
+    Django only populates ``request.POST``/``request.FILES`` for POST,
+    so multipart bodies (profile updates are PUT/PATCH) are parsed
+    directly, streamed like DRF's ``MultiPartParser``: the request
+    itself is the parser's stream (its ``read`` delegates to the
+    underlying stream) unless Ninja's body check already read it
+    into memory, in which case the cached bytes are replayed — the
+    same choice Django's own ``_load_post_and_files`` makes. File
+    parts go through ``request.upload_handlers``, so large uploads
+    spill to ``TemporaryFileUploadHandler`` instead of being held
+    in memory twice over. Plain keys keep their last value
+    (``QueryDict.get`` semantics), except the payload schema's
+    list-typed fields, which keep every value; ``a.b`` keys nest
+    under ``a`` (DRF's dotted HTML dicts) and ``a[0]`` keys collect
+    into a list (DRF's HTML lists); uploaded files land under
+    their field name.
+    """
+    content_type = (request.content_type or "").lower()
+    if "multipart/form-data" in content_type:
+        # META as-is: its CONTENT_TYPE carries the boundary, whereas
+        # ``request.content_type`` is the bare media type.
+        meta = request.META.copy()
+        cached_body = getattr(request, "_body", None)
+        stream: Any = (
+            BytesIO(cached_body) if isinstance(cached_body, bytes) else request
+        )
+        post, files = MultiPartParser(
+            meta, stream, request.upload_handlers, request.encoding
+        ).parse()
+    else:
+        post = QueryDict(request.body)
+        files = QueryDict()
+    # Like DRF, stash the result where Django expects it so uploaded
+    # files are closable objects the request handler cleans up.
+    # (The stubs do not declare these private attributes on HttpRequest.)
+    django_request: Any = request
+    django_request._post = post
+    django_request._files = files
+    list_fields = _list_field_names(model) if model is not None else frozenset()
+    data: dict[str, Any] = {}
+    bracketed: dict[str, dict[int, Any]] = {}
+    for key in post:
+        values = post.getlist(key)
+        bracket = _BRACKET_KEY_RE.match(key)
+        if bracket:
+            by_index = bracketed.setdefault(bracket["name"], {})
+            index = int(bracket["index"])
+            rest = bracket["rest"]
+            if rest:
+                entry = by_index.get(index)
+                if not isinstance(entry, dict):
+                    entry = {}
+                    by_index[index] = entry
+                entry[rest.lstrip(".")] = values[-1]
+            else:
+                by_index[index] = values[0] if len(values) == 1 else list(values)
+        elif "." in key:
+            prefix, rest = key.split(".", 1)
+            nested = data.get(prefix)
+            if not isinstance(nested, dict):
+                nested = {}
+                data[prefix] = nested
+            nested[rest] = values[-1]
+        else:
+            data[key] = list(values) if key in list_fields else values[-1]
+    for name, by_index in bracketed.items():
+        data[name] = [by_index[index] for index in sorted(by_index)]
+    for key in files:
+        data[key] = files[key]
+    return data
+
+
+class _HtmlAwareParser(Parser):
+    """JSON parser that also reads HTML form bodies for opted-in operations."""
+
+    def parse_body(self, request: HttpRequest) -> dict[str, Any]:
+        content_type = (getattr(request, "content_type", "") or "").lower()
+        if (
+            "multipart/form-data" in content_type
+            or "application/x-www-form-urlencoded" in content_type
+        ) and (model := _html_body_model(request)) is not None:
+            return _parse_html_body(request, model)
+        return super().parse_body(request)
+
 
 def _error_response(
     body: dict[str, Any],
@@ -261,6 +416,7 @@ ninja_api = NinjaAPI(
     openapi_url=None,
     urls_namespace="api",
     auth=[DrfTokenAuth(), DrfSessionAuth()],
+    parser=_HtmlAwareParser(),
 )
 
 
@@ -439,6 +595,18 @@ def _api_exception_handler(request: HttpRequest, exc: APIException) -> JsonRespo
     )
 
 
+@ninja_api.exception_handler(NinjaThrottled)
+def _ninja_throttled_handler(request: HttpRequest, exc: NinjaThrottled) -> JsonResponse:
+    """Ninja's own throttle refusal, rendered as DRF's ``Throttled``.
+
+    Ninja's ``throttle=`` check (which runs before body validation,
+    as DRF's did) raises ``ninja.errors.Throttled``; converting it to
+    DRF's exception reuses the rendering above -- same detail text
+    (with the ``wait`` suffix), ``code`` and ``Retry-After`` header.
+    """
+    return _api_exception_handler(request, Throttled(wait=exc.wait))
+
+
 @ninja_api.exception_handler(AuthenticationError)
 def _authentication_error_handler(
     request: HttpRequest, exc: AuthenticationError
@@ -498,11 +666,22 @@ def _http_error_handler(request: HttpRequest, exc: HttpError) -> JsonResponse:
     ``HttpError(400, "Cannot parse request body")`` keeping it as
     ``__cause__``. Unwrap it to rebuild DRF's ``JSON parse error - ...``
     detail (the cause carries line/column; the message alone does not).
+    Malformed multipart bodies arrive the same way, with Django's
+    ``MultiPartParserError`` as the cause; DRF's parser turned that
+    into ``ParseError("Multipart form parse error - ...")``.
     """
     cause = exc.__cause__
     if exc.status_code == 400 and isinstance(cause, _JSON_ERRORS):
         return _error_response(
             {"detail": f"JSON parse error - {cause}", "code": "parse_error"}, 400
+        )
+    if exc.status_code == 400 and isinstance(cause, MultiPartParserError):
+        return _error_response(
+            {
+                "detail": f"Multipart form parse error - {cause}",
+                "code": "parse_error",
+            },
+            400,
         )
     return _error_response({"detail": exc.message, "code": "error"}, exc.status_code)
 

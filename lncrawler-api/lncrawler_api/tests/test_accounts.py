@@ -2,14 +2,18 @@
 
 import json
 import re
+from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework.authtoken.models import Token
-from rest_framework.test import APIClient
 
 from auth_app.models import PasswordResetToken
+
+
+def _body(response: Any) -> Any:
+    return response.json()
 
 
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
@@ -25,7 +29,7 @@ class ForgotPasswordEmailTests(TestCase):
         from auth_app.models import PasswordResetToken
 
         response = self.client.post(
-            reverse("forgot_password"),
+            reverse("api:forgot_password"),
             data=json.dumps({"email": self.user.email}),
             content_type="application/json",
         )
@@ -52,62 +56,69 @@ class ForgotPasswordEmailTests(TestCase):
 
 class AuthResponseContractTests(TestCase):
     def setUp(self) -> None:
-        self.api = APIClient()
         self.user = get_user_model().objects.create_user(  # ty: ignore[missing-attribute] -- AUTH_USER_MODEL manager has create_user; ty resolves the user model as AbstractBaseUser
             username="contractuser",
             email="contractuser@example.com",
             password="OldStr0ng!Pass1",
         )
 
+    def _post(self, name: str, data: dict[str, Any], **extra: Any) -> Any:
+        return self.client.post(
+            reverse(f"api:{name}"),
+            data=json.dumps(data),
+            content_type="application/json",
+            **extra,
+        )
+
     def test_register_returns_token_and_user(self) -> None:
-        response = self.api.post(
-            reverse("register"),
+        response = self._post(
+            "register",
             {
                 "username": "newuser",
                 "email": "newuser@example.com",
                 "password": "Str0ng!Passw0rd",
                 "password2": "Str0ng!Passw0rd",
             },
-            format="json",
         )
         self.assertEqual(response.status_code, 201)
-        self.assertEqual(set(response.json()), {"token", "user"})
-        self.assertTrue(response.json()["token"])
-        self.assertEqual(response.json()["user"]["username"], "newuser")
+        self.assertEqual(set(_body(response)), {"token", "user"})
+        self.assertTrue(_body(response)["token"])
+        self.assertEqual(_body(response)["user"]["username"], "newuser")
 
     def test_login_returns_token_and_user(self) -> None:
-        response = self.api.post(
-            reverse("login"),
+        response = self._post(
+            "login",
             {"username": "contractuser", "password": "OldStr0ng!Pass1"},
-            format="json",
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(set(response.json()), {"token", "user"})
-        self.assertEqual(response.json()["user"]["username"], "contractuser")
+        self.assertEqual(set(_body(response)), {"token", "user"})
+        self.assertEqual(_body(response)["user"]["username"], "contractuser")
 
     def test_logout_returns_204_and_revokes_token(self) -> None:
         token = Token.objects.create(user=self.user)
-        self.api.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
-        response = self.api.post(reverse("logout"))
+        response = self.client.post(
+            reverse("api:logout"),
+            HTTP_AUTHORIZATION=f"Token {token.key}",
+        )
         self.assertEqual(response.status_code, 204)
         self.assertEqual(response.content, b"")
         self.assertFalse(Token.objects.filter(user=self.user).exists())
 
     def test_change_password_returns_new_token_only(self) -> None:
-        self.api.force_authenticate(self.user)
-        response = self.api.post(
-            reverse("change_password"),
+        token = Token.objects.create(user=self.user)
+        response = self._post(
+            "change_password",
             {
                 "old_password": "OldStr0ng!Pass1",
                 "new_password": "NewStr0ng!Pass2",
                 "new_password2": "NewStr0ng!Pass2",
             },
-            format="json",
+            HTTP_AUTHORIZATION=f"Token {token.key}",
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(set(response.json()), {"token"})
+        self.assertEqual(set(_body(response)), {"token"})
         self.assertTrue(
-            Token.objects.filter(key=response.json()["token"], user=self.user).exists()
+            Token.objects.filter(key=_body(response)["token"], user=self.user).exists()
         )
 
     def test_reset_password_returns_204(self) -> None:
@@ -115,14 +126,13 @@ class AuthResponseContractTests(TestCase):
         PasswordResetToken.objects.create(
             user=self.user, token=PasswordResetToken.hash_token(raw_reset_value)
         )
-        response = self.api.post(
-            reverse("reset_password"),
+        response = self._post(
+            "reset_password",
             {
                 "token": raw_reset_value,
                 "new_password": "NewStr0ng!Pass2",
                 "new_password2": "NewStr0ng!Pass2",
             },
-            format="json",
         )
         self.assertEqual(response.status_code, 204)
         self.assertEqual(response.content, b"")
@@ -130,14 +140,16 @@ class AuthResponseContractTests(TestCase):
         self.assertTrue(self.user.check_password("NewStr0ng!Pass2"))
 
     def test_user_exists_returns_flags(self) -> None:
-        response = self.api.get(reverse("user_exists"), {"username": "contractuser"})
+        response = self.client.get(
+            reverse("api:user_exists"), {"username": "contractuser"}
+        )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
-            response.json(), {"username_exists": True, "email_exists": False}
+            _body(response), {"username_exists": True, "email_exists": False}
         )
 
     def test_csrf_token_returns_204_and_sets_cookie(self) -> None:
-        response = self.api.get(reverse("csrf_token"))
+        response = self.client.get(reverse("csrf_token"))
         self.assertEqual(response.status_code, 204)
         self.assertEqual(response.content, b"")
         self.assertIn("csrftoken", response.cookies)
