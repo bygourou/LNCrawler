@@ -136,13 +136,13 @@ class UserLanguagePreferenceTests(TestCase):
         self.client.force_login(self.user)
 
     def test_defaults_and_round_trip(self) -> None:
-        response = self.client.get(reverse("user_profile"))
+        response = self.client.get(reverse("api:user_profile"))
         self.assertEqual(payload(response)["preferred_ui_language"], "")
         self.assertEqual(payload(response)["preferred_languages"], [])
         self.assertTrue(payload(response)["language_filter_enabled"])
 
         response = self.client.patch(
-            reverse("user_profile"),
+            reverse("api:user_profile"),
             data=json.dumps(
                 {
                     "preferred_ui_language": "FR",
@@ -160,14 +160,14 @@ class UserLanguagePreferenceTests(TestCase):
 
     def test_invalid_language_rejected(self) -> None:
         response = self.client.patch(
-            reverse("user_profile"),
+            reverse("api:user_profile"),
             data=json.dumps({"preferred_languages": ["xx"]}),
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 400)
 
         response = self.client.patch(
-            reverse("user_profile"),
+            reverse("api:user_profile"),
             data=json.dumps({"preferred_ui_language": "xx"}),
             content_type="application/json",
         )
@@ -178,7 +178,7 @@ class UserLanguagePreferenceTests(TestCase):
         self.user.save()
 
         response = self.client.patch(
-            reverse("user_profile"),
+            reverse("api:user_profile"),
             data=json.dumps({"preferred_languages": []}),
             content_type="application/json",
         )
@@ -188,7 +188,7 @@ class UserLanguagePreferenceTests(TestCase):
 
     def test_non_list_languages_rejected_not_500(self) -> None:
         response = self.client.patch(
-            reverse("user_profile"),
+            reverse("api:user_profile"),
             data=json.dumps({"preferred_languages": 123}),
             content_type="application/json",
         )

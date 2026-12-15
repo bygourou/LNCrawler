@@ -37,14 +37,23 @@ Auth notes, measured against Ninja 1.8.0:
 """
 
 import json
+import re
+from io import BytesIO
 from typing import Any, cast
 
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
-from django.http import Http404, HttpRequest, JsonResponse
+from django.core.files.uploadhandler import (
+    MemoryFileUploadHandler,
+    TemporaryFileUploadHandler,
+)
+from django.http import Http404, HttpRequest, JsonResponse, QueryDict
+from django.http.multipartparser import MultiPartParser
 from django.middleware.csrf import CsrfViewMiddleware
 from ninja import NinjaAPI
 from ninja.errors import AuthenticationError, HttpError
+from ninja.errors import Throttled as NinjaThrottled
 from ninja.errors import ValidationError as NinjaValidationError
+from ninja.parser import Parser
 from ninja.security import APIKeyHeader, SessionAuth
 from ninja.security.base import AuthBase
 from pydantic import BaseModel
@@ -184,6 +193,100 @@ class OptionalAuth(AuthBase):
 # so clients know the scheme that was tried.
 _WWW_AUTHENTICATE = "Token"
 
+_BRACKET_KEY_RE = re.compile(r"^(?P<name>[^\[\]]+)\[(?P<index>\d+)\](?P<rest>.*)$")
+
+
+def _is_html_body_operation(request: HttpRequest) -> bool:
+    """Whether the matched operation opted into form/multipart bodies.
+
+    Auth schemas set ``__ninja_html_body__``: under DRF their form and
+    multipart bodies parsed through HTML-input semantics (and the
+    frontend uploads profile pictures that way), unlike the domains
+    ported before them, which are JSON-only. Every other operation
+    keeps the JSON parser, so this stays scoped to the auth domain.
+    """
+    resolver_match = getattr(request, "resolver_match", None)
+    for operation in _operations_of(getattr(resolver_match, "func", None)):
+        if request.method not in getattr(operation, "methods", []):
+            continue
+        for model_cls in getattr(operation, "models", None) or []:
+            if getattr(model_cls, "__ninja_param_source__", None) != "body":
+                continue
+            fields = getattr(model_cls, "model_fields", None) or {}
+            if len(fields) != 1:
+                continue
+            annotation = next(iter(fields.values())).annotation
+            if isinstance(annotation, type) and getattr(
+                annotation, "__ninja_html_body__", False
+            ):
+                return True
+    return False
+
+
+def _parse_html_body(request: HttpRequest) -> dict[str, Any]:
+    """Rebuild the dict DRF's form/multipart parsers handed serializers.
+
+    Django only populates ``request.POST``/``request.FILES`` for POST,
+    so multipart bodies (profile updates are PUT/PATCH) are parsed
+    directly. Plain keys keep their last value (a list when repeated,
+    which the list fields consume), ``a.b`` keys nest under ``a``
+    (DRF's dotted HTML dicts) and ``a[0]`` keys collect into a list
+    (DRF's HTML lists); uploaded files land under their field name.
+    """
+    content_type = (request.content_type or "").lower()
+    if "multipart/form-data" in content_type:
+        handlers = [MemoryFileUploadHandler(), TemporaryFileUploadHandler()]
+        post, files = MultiPartParser(
+            request.META, BytesIO(request.body), handlers
+        ).parse()
+    else:
+        post = QueryDict(request.body)
+        files = QueryDict()
+    data: dict[str, Any] = {}
+    bracketed: dict[str, dict[int, Any]] = {}
+    for key in post:
+        values = post.getlist(key)
+        bracket = _BRACKET_KEY_RE.match(key)
+        if bracket:
+            by_index = bracketed.setdefault(bracket["name"], {})
+            index = int(bracket["index"])
+            rest = bracket["rest"]
+            if rest:
+                entry = by_index.get(index)
+                if not isinstance(entry, dict):
+                    entry = {}
+                    by_index[index] = entry
+                entry[rest.lstrip(".")] = values[-1]
+            else:
+                by_index[index] = values[0] if len(values) == 1 else list(values)
+        elif "." in key:
+            prefix, rest = key.split(".", 1)
+            nested = data.get(prefix)
+            if not isinstance(nested, dict):
+                nested = {}
+                data[prefix] = nested
+            nested[rest] = values[-1]
+        else:
+            data[key] = values[0] if len(values) == 1 else list(values)
+    for name, by_index in bracketed.items():
+        data[name] = [by_index[index] for index in sorted(by_index)]
+    for key in files:
+        data[key] = files[key]
+    return data
+
+
+class _HtmlAwareParser(Parser):
+    """JSON parser that also reads HTML form bodies for opted-in operations."""
+
+    def parse_body(self, request: HttpRequest) -> dict[str, Any]:
+        content_type = (getattr(request, "content_type", "") or "").lower()
+        if (
+            "multipart/form-data" in content_type
+            or "application/x-www-form-urlencoded" in content_type
+        ) and _is_html_body_operation(request):
+            return _parse_html_body(request)
+        return super().parse_body(request)
+
 
 def _error_response(
     body: dict[str, Any],
@@ -261,6 +364,7 @@ ninja_api = NinjaAPI(
     openapi_url=None,
     urls_namespace="api",
     auth=[DrfTokenAuth(), DrfSessionAuth()],
+    parser=_HtmlAwareParser(),
 )
 
 
@@ -437,6 +541,18 @@ def _api_exception_handler(request: HttpRequest, exc: APIException) -> JsonRespo
         exc.status_code,
         headers=headers,
     )
+
+
+@ninja_api.exception_handler(NinjaThrottled)
+def _ninja_throttled_handler(request: HttpRequest, exc: NinjaThrottled) -> JsonResponse:
+    """Ninja's own throttle refusal, rendered as DRF's ``Throttled``.
+
+    Ninja's ``throttle=`` check (which runs before body validation,
+    as DRF's did) raises ``ninja.errors.Throttled``; converting it to
+    DRF's exception reuses the rendering above -- same detail text
+    (with the ``wait`` suffix), ``code`` and ``Retry-After`` header.
+    """
+    return _api_exception_handler(request, Throttled(wait=exc.wait))
 
 
 @ninja_api.exception_handler(AuthenticationError)

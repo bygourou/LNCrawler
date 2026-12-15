@@ -390,7 +390,7 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.AllowAny",
     ],
     "COERCE_DECIMAL_TO_STRING": False,
-    # Scoped rates consumed by the throttle classes in auth_app.views.
+    # Scoped rates consumed by ScopedAnonRateThrottle (services/rate_limit.py).
     "DEFAULT_THROTTLE_RATES": {
         "login": os.environ.get("THROTTLE_LOGIN", "10/min"),
         "register": os.environ.get("THROTTLE_REGISTER", "10/hour"),

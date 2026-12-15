@@ -89,7 +89,6 @@ urlpatterns: list[Any] = [
     # Ninja operations first: ported routes must win over the DRF includes.
     path("", include((_ninja_patterns, _ninja_app_name), namespace=_ninja_namespace)),
     path("", include("lncrawler_api.urls")),
-    path("auth/", include("auth_app.urls")),
 ]
 
 # handler404/handler500 above are looked up on this module by Django
