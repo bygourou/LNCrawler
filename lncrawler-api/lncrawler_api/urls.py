@@ -6,7 +6,6 @@ from rest_framework.routers import DefaultRouter
 from lncrawler_api.views import (
     novels_views,
     profile_views,
-    reading_lists_views,
     seo_views,
     sources_views,
     users_views,
@@ -189,67 +188,8 @@ urlpatterns = [
         seo_views.seo_chapter,
         name="seo_chapter",
     ),
-    # Reading List endpoints
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "reading-lists/",
-        reading_lists_views.list_all_reading_lists,
-        name="list_all_reading_lists",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "reading-lists/create/",
-        reading_lists_views.create_reading_list,
-        name="create_reading_list",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "reading-lists/<uuid:list_id>/",
-        reading_lists_views.reading_list_detail,
-        name="reading_list_detail",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "reading-lists/<uuid:list_id>/update/",
-        reading_lists_views.update_reading_list,
-        name="update_reading_list",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "reading-lists/<uuid:list_id>/delete/",
-        reading_lists_views.delete_reading_list,
-        name="delete_reading_list",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "reading-lists/<uuid:list_id>/add-novel/",
-        reading_lists_views.add_novel_to_list,
-        name="add_novel_to_list",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "reading-lists/<uuid:list_id>/reorder/",
-        reading_lists_views.reorder_list_items,
-        name="reorder_list_items",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "reading-lists/<uuid:list_id>/items/<uuid:item_id>/update/",
-        reading_lists_views.update_list_item,
-        name="update_list_item",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "reading-lists/<uuid:list_id>/items/<uuid:item_id>/remove/",
-        reading_lists_views.remove_novel_from_list,
-        name="remove_novel_from_list",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "reading-lists/<uuid:list_id>/collaborators/",
-        reading_lists_views.manage_collaborators,
-        name="manage_collaborators",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "reading-lists/<uuid:list_id>/collaborators/<uuid:collaborator_id>/",
-        reading_lists_views.collaborator_detail,
-        name="collaborator_detail",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "users/reading-lists/",
-        reading_lists_views.get_user_reading_lists,
-        name="get_user_reading_lists",
-    ),
+    # Reading lists live in lncrawler_api/routers/reading_lists.py
+    # (Django Ninja, mounted first in api_project/urls.py).
     path("users/search/", users_views.search_users, name="search_users"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
     # NovelUpdates reading-list import lives in routers/imports.py
     # (Django Ninja, mounted first in api_project/urls.py).

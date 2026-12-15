@@ -1716,12 +1716,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/AddNovelToListInputRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/AddNovelToListInputRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/AddNovelToListInputRequest'
         required: true
       security:
       - tokenAuth: []
@@ -1776,13 +1770,9 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AddCollaboratorInputRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/AddCollaboratorInputRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/AddCollaboratorInputRequest'
+              allOf:
+              - $ref: '#/components/schemas/AddCollaboratorInputRequest'
+        required: false
       security:
       - tokenAuth: []
       - cookieAuth: []
@@ -1805,13 +1795,13 @@ paths:
       description: Change a collaborator's role or remove them. Owner only.
       parameters:
       - in: path
-        name: collaborator_id
+        name: list_id
         schema:
           type: string
           format: uuid
         required: true
       - in: path
-        name: list_id
+        name: collaborator_id
         schema:
           type: string
           format: uuid
@@ -1821,12 +1811,6 @@ paths:
       requestBody:
         content:
           application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateCollaboratorInputRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/UpdateCollaboratorInputRequest'
-          multipart/form-data:
             schema:
               $ref: '#/components/schemas/UpdateCollaboratorInputRequest'
         required: true
@@ -1845,13 +1829,13 @@ paths:
       description: Change a collaborator's role or remove them. Owner only.
       parameters:
       - in: path
-        name: collaborator_id
+        name: list_id
         schema:
           type: string
           format: uuid
         required: true
       - in: path
-        name: list_id
+        name: collaborator_id
         schema:
           type: string
           format: uuid
@@ -1890,13 +1874,13 @@ paths:
         items.
       parameters:
       - in: path
-        name: item_id
+        name: list_id
         schema:
           type: string
           format: uuid
         required: true
       - in: path
-        name: list_id
+        name: item_id
         schema:
           type: string
           format: uuid
@@ -1917,13 +1901,13 @@ paths:
         The owner and editors can edit items.
       parameters:
       - in: path
-        name: item_id
+        name: list_id
         schema:
           type: string
           format: uuid
         required: true
       - in: path
-        name: list_id
+        name: item_id
         schema:
           type: string
           format: uuid
@@ -1934,13 +1918,9 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdateListItemInputRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/UpdateListItemInputRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/UpdateListItemInputRequest'
+              allOf:
+              - $ref: '#/components/schemas/UpdateListItemInputRequest'
+        required: false
       security:
       - tokenAuth: []
       - cookieAuth: []
@@ -1970,19 +1950,9 @@ paths:
         content:
           application/json:
             schema:
-              type: array
               items:
                 $ref: '#/components/schemas/ReorderListItemsInputRequest'
-          application/x-www-form-urlencoded:
-            schema:
               type: array
-              items:
-                $ref: '#/components/schemas/ReorderListItemsInputRequest'
-          multipart/form-data:
-            schema:
-              type: array
-              items:
-                $ref: '#/components/schemas/ReorderListItemsInputRequest'
         required: true
       security:
       - tokenAuth: []
@@ -2014,12 +1984,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ReadingListCardRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/ReadingListCardRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/ReadingListCardRequest'
         required: true
       security:
       - tokenAuth: []
@@ -2040,12 +2004,6 @@ paths:
       requestBody:
         content:
           application/json:
-            schema:
-              $ref: '#/components/schemas/ReadingListCardRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/ReadingListCardRequest'
-          multipart/form-data:
             schema:
               $ref: '#/components/schemas/ReadingListCardRequest'
         required: true
@@ -5897,11 +5855,6 @@ components:
       - created_at
       - id
       - user
-    ReadingListCollaboratorRequest:
-      type: object
-      properties:
-        role:
-          $ref: '#/components/schemas/ReadingListRoleEnum'
     ReadingListDetail:
       type: object
       description: |-
@@ -5933,14 +5886,14 @@ components:
           readOnly: true
         collaborators:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/ReadingListCollaborator'
-          readOnly: true
         items:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/ReadingListItem'
-          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -5974,8 +5927,8 @@ components:
           nullable: true
         position:
           type: integer
-          maximum: 2147483647
           minimum: 0
+          maximum: 2147483647
         added_at:
           type: string
           format: date-time
@@ -7000,29 +6953,6 @@ components:
       - previous
       - results
       - total_pages
-    UserCompactRequest:
-      type: object
-      description: |-
-        Serializes a user through one of three profiles.
-
-        ``me`` is the owner's editable payload (default); ``compact`` is the tiny
-        identity other payloads nest; ``public`` is the public profile header,
-        whose section payloads (stats, genres, recent reads) are only included when
-        the owner's privacy settings allow the requesting viewer.
-      properties:
-        username:
-          type: string
-          minLength: 1
-          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
-            only.
-          pattern: ^[\w.@+-]+$
-          maxLength: 150
-        profile_pic:
-          type: string
-          format: binary
-          nullable: true
-      required:
-      - username
     UserExists:
       type: object
       properties:
