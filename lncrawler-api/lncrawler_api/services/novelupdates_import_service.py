@@ -1,4 +1,4 @@
-"""Read-only import of a NovelUpdates reading-list XML export.
+"""Import of a NovelUpdates reading-list XML export: parse/match, then apply.
 
 The export lives behind NovelUpdates > Reading List > Global Settings >
 "Export Reading List" and looks like this::
@@ -17,17 +17,26 @@ local library.
 """
 
 import re
+import uuid
 from collections import defaultdict
 from typing import Any
 
-from django.db import connection
-from django.db.models import Q
+from django.db import connection, transaction
+from django.db.models import Max, Q
 from django.db.models.functions import Lower
 from lxml import etree
 
+from auth_app.models import CustomUser
 from lncrawler_api.errors import DomainError
 from lncrawler_api.models import AlternativeTitle, NovelFromSource
 from lncrawler_api.models.novels_models import Novel
+from lncrawler_api.models.sources_models import Chapter, Volume
+from lncrawler_api.models.users_models import (
+    LibraryFolder,
+    NovelBookmark,
+    ReadingHistory,
+)
+from lncrawler_api.services.reading_history import set_reading_position
 
 
 class InvalidImport(DomainError):
@@ -217,3 +226,173 @@ def match_entries(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
         entry["novel"] = novel
         entry["candidates"] = candidates
     return entries
+
+
+def parse_import(data: bytes) -> list[dict[str, Any]]:
+    """Parse export bytes and annotate each entry with its match outcome."""
+    return match_entries(parse_nu_export(data))
+
+
+def _resolve_chapter(novel: Novel, chapter_id: int, volume_id: int) -> Chapter | None:
+    """Best-effort local Chapter for an NU progress marker, or ``None``."""
+    if chapter_id > 0:
+        chapter = (
+            Chapter.objects.filter(
+                novel_from_source__novel=novel, chapter_id=chapter_id
+            )
+            .order_by("novel_from_source_id")
+            .first()
+        )
+        if chapter is not None:
+            return chapter
+
+    if volume_id > 0:
+        target = (
+            Volume.objects.filter(novel_from_source__novel=novel, volume_id=volume_id)
+            .exclude(start_chapter__isnull=True)
+            .order_by("novel_from_source_id")
+            .values_list("start_chapter", flat=True)
+            .first()
+        )
+        if target is None:
+            target = (
+                Chapter.objects.filter(novel_from_source__novel=novel, volume=volume_id)
+                .order_by("chapter_id")
+                .values_list("chapter_id", flat=True)
+                .first()
+            )
+        if target is not None:
+            return (
+                Chapter.objects.filter(
+                    novel_from_source__novel=novel, chapter_id=target
+                )
+                .order_by("novel_from_source_id")
+                .first()
+            )
+    return None
+
+
+def apply_novelupdates_import(
+    user: CustomUser, entries: list[dict[str, Any]]
+) -> dict[str, int]:
+    """Create bookmarks/folders/progress from resolved entries, in one transaction.
+
+    ``entries`` are validated dicts (``novel_id``/``folder``/``volume``/
+    ``chapter`` keys). Returns the apply counters. Unknown novels are
+    skipped; progress never moves backwards.
+    """
+    wanted_ids = {item["novel_id"] for item in entries}
+    novels = {str(n.id): n for n in Novel.objects.filter(id__in=wanted_ids)}
+
+    counters: dict[str, int] = {
+        "bookmarked": 0,
+        "already_bookmarked": 0,
+        "skipped": 0,
+        "progress_set": 0,
+        "folders_created": 0,
+    }
+
+    with transaction.atomic():
+        max_position = NovelBookmark.objects.filter(user=user).aggregate(
+            max_position=Max("position")
+        )["max_position"]
+        # ponytail: position is read once then handed out; concurrent applies by
+        # the same user can duplicate positions (ordering only). Lock if it matters.
+        next_position = int(max_position + 1) if max_position is not None else 0
+
+        # One read for every wanted folder, then one bulk INSERT for
+        # the missing ones (ignore_conflicts keeps a concurrent
+        # apply's folder authoritative; the re-read below picks it
+        # up), instead of a get_or_create SELECT per entry.
+        # Only folders of entries that will not be skipped: a skipped
+        # (unknown) novel must not create its folder, as before.
+        # First-appearance entry order, not sorted: every import
+        # folder lands at position=0 and the library lists by
+        # (position, created_at), so creation order is listing order
+        # (DRF created folders as it walked the entries).
+        wanted_folders = list(
+            dict.fromkeys(
+                item["folder"].strip()
+                for item in entries
+                if str(item["novel_id"]) in novels and item["folder"].strip()
+            )
+        )
+        folders: dict[str, LibraryFolder] = {
+            folder.name: folder
+            for folder in LibraryFolder.objects.filter(
+                user=user, name__in=wanted_folders
+            )
+        }
+        missing_folders = [name for name in wanted_folders if name not in folders]
+        if missing_folders:
+            # bulk_create returns every input object even when
+            # ignore_conflicts skips the insert (preset UUID pks), so
+            # its return value says nothing about who won a race:
+            # trust only a re-read, and count a re-read row as created
+            # here only if its pk is one generated locally.
+            new_folders = [
+                LibraryFolder(id=uuid.uuid4(), user=user, name=name)
+                for name in missing_folders
+            ]
+            generated_ids = {folder.pk for folder in new_folders}
+            LibraryFolder.objects.bulk_create(new_folders, ignore_conflicts=True)
+            reread = {
+                folder.name: folder
+                for folder in LibraryFolder.objects.filter(
+                    user=user, name__in=missing_folders
+                )
+            }
+            counters["folders_created"] += sum(
+                folder.pk in generated_ids for folder in reread.values()
+            )
+            folders.update(reread)
+        seen_bookmarks: set[Any] = set()
+        for item in entries:
+            novel = novels.get(str(item["novel_id"]))
+            if novel is None:
+                counters["skipped"] += 1
+                continue
+
+            folder = folders.get(item["folder"].strip())
+
+            # A novel repeated in one payload reuses the first
+            # entry's outcome: counts as already bookmarked, no
+            # second get_or_create (its folder/progress handling
+            # below still follows this entry, as before).
+            if novel.pk in seen_bookmarks:
+                created = False  # the counter block below counts it
+            else:
+                seen_bookmarks.add(novel.pk)
+                _, created = NovelBookmark.objects.get_or_create(
+                    user=user,
+                    novel=novel,
+                    defaults={"position": next_position, "folder": folder},
+                )
+            if created:
+                next_position += 1
+                counters["bookmarked"] += 1
+            else:
+                counters["already_bookmarked"] += 1
+
+            chapter_id = item["chapter"]
+            volume_id = item["volume"]
+            if chapter_id or volume_id:
+                chapter = _resolve_chapter(novel, chapter_id, volume_id)
+                if chapter is not None:
+                    # Best-effort: never move a user's progress backwards. Only a row that changed counts.
+                    before = (
+                        ReadingHistory.objects.filter(user=user, novel=novel)
+                        .values_list("current_chapter_id", "position")
+                        .first()
+                    )
+                    row = set_reading_position(
+                        user,
+                        novel,
+                        chapter.novel_from_source,
+                        chapter,
+                        1,
+                        forward_only=True,
+                    )
+                    if (row.current_chapter_id, row.position) != before:
+                        counters["progress_set"] += 1
+    return counters
