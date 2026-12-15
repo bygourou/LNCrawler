@@ -142,13 +142,15 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedUserMeRequest'
+              allOf:
+              - $ref: '#/components/schemas/PatchedUserMeRequest'
           application/x-www-form-urlencoded:
             schema:
               $ref: '#/components/schemas/PatchedUserMeRequest'
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/PatchedUserMeRequest'
+        required: false
       security:
       - tokenAuth: []
       - cookieAuth: []
@@ -3174,16 +3176,16 @@ components:
       properties:
         old_password:
           type: string
-          writeOnly: true
           minLength: 1
+          writeOnly: true
         new_password:
           type: string
-          writeOnly: true
           minLength: 1
+          writeOnly: true
         new_password2:
           type: string
-          writeOnly: true
           minLength: 1
+          writeOnly: true
       required:
       - new_password
       - new_password2
@@ -4387,8 +4389,8 @@ components:
           minLength: 1
         password:
           type: string
-          writeOnly: true
           minLength: 1
+          writeOnly: true
       required:
       - password
       - username
@@ -5193,11 +5195,11 @@ components:
       properties:
         username:
           type: string
-          minLength: 1
           description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
             only.
-          pattern: ^[\w.@+-]+$
+          minLength: 1
           maxLength: 150
+          pattern: ^[\w.@+-]+$
         email:
           type: string
           format: email
@@ -5226,10 +5228,10 @@ components:
           maxLength: 10
         preferred_languages:
           type: array
+          nullable: true
           items:
             type: string
             minLength: 1
-          nullable: true
         language_filter_enabled:
           type: boolean
         discoverable:
@@ -5237,15 +5239,15 @@ components:
         show_r18:
           $ref: '#/components/schemas/ShowR18Enum'
     PrivacyLevelEnum:
-      enum:
-      - public
-      - friends
-      - private
       type: string
       description: |-
         * `public` - public
         * `friends` - friends
         * `private` - private
+      enum:
+      - public
+      - friends
+      - private
     PrivacySettings:
       type: object
       description: Per-section visibility choices; unset sections keep their default.
@@ -6110,19 +6112,19 @@ components:
       properties:
         username:
           type: string
-          minLength: 1
           description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
             only.
-          pattern: ^[\w.@+-]+$
+          minLength: 1
           maxLength: 150
+          pattern: ^[\w.@+-]+$
         password:
           type: string
-          writeOnly: true
           minLength: 1
+          writeOnly: true
         password2:
           type: string
-          writeOnly: true
           minLength: 1
+          writeOnly: true
         email:
           type: string
           format: email
@@ -6181,12 +6183,12 @@ components:
           minLength: 1
         new_password:
           type: string
-          writeOnly: true
           minLength: 1
+          writeOnly: true
         new_password2:
           type: string
-          writeOnly: true
           minLength: 1
+          writeOnly: true
       required:
       - new_password
       - new_password2
@@ -6529,15 +6531,15 @@ components:
       - url
       - volumes
     ShowR18Enum:
-      enum:
-      - 'yes'
-      - 'no'
-      - blur
       type: string
       description: |-
         * `yes` - Yes
         * `no` - No
         * `blur` - Blur
+      enum:
+      - 'yes'
+      - 'no'
+      - blur
     SimilarNovelCard:
       type: object
       description: |-
@@ -7098,8 +7100,8 @@ components:
           type: string
           description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
             only.
-          pattern: ^[\w.@+-]+$
           maxLength: 150
+          pattern: ^[\w.@+-]+$
         email:
           type: string
           format: email
@@ -7141,9 +7143,9 @@ components:
           maxLength: 10
         preferred_languages:
           type: array
+          nullable: true
           items:
             type: string
-          nullable: true
         language_filter_enabled:
           type: boolean
         discoverable:
@@ -7152,9 +7154,9 @@ components:
           $ref: '#/components/schemas/ShowR18Enum'
         pinned_novels:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/NovelCard'
-          readOnly: true
       required:
       - chapters_not_read_yet_count
       - chapters_read_count
@@ -7176,11 +7178,11 @@ components:
       properties:
         username:
           type: string
-          minLength: 1
           description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
             only.
-          pattern: ^[\w.@+-]+$
+          minLength: 1
           maxLength: 150
+          pattern: ^[\w.@+-]+$
         email:
           type: string
           format: email
@@ -7209,10 +7211,10 @@ components:
           maxLength: 10
         preferred_languages:
           type: array
+          nullable: true
           items:
             type: string
             minLength: 1
-          nullable: true
         language_filter_enabled:
           type: boolean
         discoverable:
