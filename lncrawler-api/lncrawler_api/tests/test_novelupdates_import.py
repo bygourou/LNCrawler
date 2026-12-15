@@ -254,6 +254,64 @@ class NovelUpdatesImportTests(TestCase):
         self.assertEqual(payload(response)["folders_created"], 0)
         self.assertFalse(LibraryFolder.objects.exists())
 
+    def test_apply_folders_created_in_entry_order(self) -> None:
+        from lncrawler_api.models import LibraryFolder
+
+        # Same novel twice (its second bookmark reuses the first, as
+        # in the frontend replay): both folders are still created, in
+        # the order first seen.
+        response = self._apply(
+            [
+                {"novel_id": str(self.novel.id), "folder": "b"},
+                {"novel_id": str(self.novel.id), "folder": "a"},
+            ]
+        )
+        self.assertEqual(response.status_code, 200, payload(response))
+        self.assertEqual(payload(response)["folders_created"], 2)
+        # All import folders sit at position=0, so the library's
+        # (position, created_at) listing is creation order: entry
+        # order (DRF), not alphabetical.
+        names = [
+            folder.name
+            for folder in LibraryFolder.objects.filter(user=self.user).order_by(
+                "position", "created_at"
+            )
+        ]
+        self.assertEqual(names, ["b", "a"])
+
+    def test_apply_folder_created_by_concurrent_apply_is_reused(self) -> None:
+        """A folder appearing between the preload and the bulk INSERT
+        is reused, not shadowed by bulk_create's phantom return row."""
+        from unittest.mock import patch
+
+        from django.db.models.query import QuerySet
+
+        from lncrawler_api.models import LibraryFolder
+
+        original_bulk_create = QuerySet.bulk_create
+
+        def racing_bulk_create(qs: Any, objs: Any, *args: Any, **kwargs: Any) -> Any:
+            if qs.model is LibraryFolder and any(
+                obj.name == "RaceFolder" for obj in objs
+            ):
+                LibraryFolder.objects.get_or_create(user=self.user, name="RaceFolder")
+            return original_bulk_create(qs, objs, *args, **kwargs)
+
+        with patch.object(QuerySet, "bulk_create", racing_bulk_create):
+            response = self._apply(
+                [{"novel_id": str(self.novel.id), "folder": "RaceFolder"}]
+            )
+        self.assertEqual(response.status_code, 200, payload(response))
+        self.assertEqual(payload(response)["bookmarked"], 1)
+        self.assertEqual(payload(response)["folders_created"], 0)
+        folder = LibraryFolder.objects.get(user=self.user, name="RaceFolder")
+        bookmark = NovelBookmark.objects.get(user=self.user, novel=self.novel)
+        self.assertEqual(bookmark.folder_id, folder.pk)
+        self.assertEqual(
+            LibraryFolder.objects.filter(user=self.user, name="RaceFolder").count(),
+            1,
+        )
+
     def test_parse_rejects_a_missing_file(self) -> None:
         self.client.force_login(self.user)
         response = self.client.post(reverse("api:parse_novelupdates_import"), data={})
@@ -396,6 +454,13 @@ class NovelUpdatesImportTests(TestCase):
                 "json empty object",
                 {"data": json.dumps({}), "content_type": "application/json"},
             ),
+            (
+                "urlencoded without file",
+                {
+                    "data": "other=1",
+                    "content_type": "application/x-www-form-urlencoded",
+                },
+            ),
         ):
             with self.subTest(label=label):
                 response = self.client.post(self.PARSE_URL, **cast(Any, kwargs))
@@ -410,6 +475,13 @@ class NovelUpdatesImportTests(TestCase):
         expected = self._invalid(message, {"file": [message]})
         cases = (
             ("multipart text", {"data": {"file": "hello"}}),
+            (
+                "urlencoded text",
+                {
+                    "data": "file=hello",
+                    "content_type": "application/x-www-form-urlencoded",
+                },
+            ),
             (
                 "json string",
                 {
@@ -592,6 +664,25 @@ class NovelUpdatesImportTests(TestCase):
                 "detail": 'Unsupported media type "text/plain" in request.',
                 "code": "unsupported_media_type",
             },
+        )
+        # A present body with no Content-Type matched no DRF parser:
+        # 415 for "". An empty body parsed as empty data ("no file").
+        no_type = self.client.post(self.PARSE_URL, data=b"hello", content_type="")
+        self.assertEqual(no_type.status_code, 415)
+        self.assertEqual(
+            payload(no_type),
+            {
+                "detail": 'Unsupported media type "" in request.',
+                "code": "unsupported_media_type",
+            },
+        )
+        empty_no_type = self.client.post(self.PARSE_URL, data=b"", content_type="")
+        self.assertEqual(empty_no_type.status_code, 400, payload(empty_no_type))
+        self.assertEqual(
+            payload(empty_no_type),
+            self._invalid(
+                "No file was submitted.", {"file": ["No file was submitted."]}
+            ),
         )
         # Characterization (accepted, pinned; same as friends/chat/
         # downloader): apply is JSON-only now, so text/plain carrying

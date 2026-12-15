@@ -735,6 +735,16 @@ def _json_parse_error_handler(request: HttpRequest, exc: ValueError) -> JsonResp
     )
 
 
+def _multipart_error_response(
+    request: HttpRequest, exc: MultiPartParserError
+) -> JsonResponse:
+    """DRF's ``ParseError("Multipart form parse error - ...")`` rendering."""
+    return _error_response(
+        {"detail": f"Multipart form parse error - {exc}", "code": "parse_error"},
+        400,
+    )
+
+
 @ninja_api.exception_handler(HttpError)
 def _http_error_handler(request: HttpRequest, exc: HttpError) -> JsonResponse:
     """Any other Ninja HttpError.
@@ -753,13 +763,7 @@ def _http_error_handler(request: HttpRequest, exc: HttpError) -> JsonResponse:
             {"detail": f"JSON parse error - {cause}", "code": "parse_error"}, 400
         )
     if exc.status_code == 400 and isinstance(cause, MultiPartParserError):
-        return _error_response(
-            {
-                "detail": f"Multipart form parse error - {cause}",
-                "code": "parse_error",
-            },
-            400,
-        )
+        return _multipart_error_response(request, cause)
     return _error_response({"detail": exc.message, "code": "error"}, exc.status_code)
 
 
@@ -769,14 +773,9 @@ def _multipart_parse_error_handler(
 ) -> JsonResponse:
     """Malformed multipart reaching a ``File`` parameter's FILES read.
 
-    Same rendering as the wrapped-cause branch above: DRF's parser
-    turned Django's ``MultiPartParserError`` into
-    ``ParseError("Multipart form parse error - ...")``.
+    Same rendering as the wrapped-cause branch above.
     """
-    return _error_response(
-        {"detail": f"Multipart form parse error - {exc}", "code": "parse_error"},
-        400,
-    )
+    return _multipart_error_response(request, exc)
 
 
 @ninja_api.exception_handler(Exception)

@@ -119,11 +119,15 @@ def _validated_upload(
 
     Multipart is the real path (the ``File`` parameter); form and
     JSON bodies replay DRF's other default parsers: a FileField
-    under the form parser only ever saw the files mapping (so a
-    urlencoded text value reads as "no file"), while JSON values
-    read as "not a file" (``null`` keeps the null message). Other
-    media types are DRF's 415. Malformed JSON raises its decode
-    error, which the shared handler renders as ``parse_error``.
+    under the form parser saw a urlencoded text value in the data
+    mapping but no uploaded file ("not a file", and "no file" when
+    no ``file`` field is present at all), while JSON values read
+    as "not a file" (``null`` keeps the null message). A present
+    body with no Content-Type matched no DRF parser, so it is
+    DRF's 415 for ``""``; an empty body parsed as empty data under
+    every media type ("no file"). Other media types are DRF's
+    415. Malformed JSON raises its decode error, which the shared
+    handler renders as ``parse_error``.
     """
     content_type = (request.content_type or "").lower()
     value: DjangoUploadedFile[Any]
@@ -138,8 +142,26 @@ def _validated_upload(
             raise _file_error("No file was submitted.")
         value = file
     elif "application/x-www-form-urlencoded" in content_type:
+        if "file" in request.POST:
+            # A text value arrived under ``file`` but no file did.
+            raise _file_error(
+                "The submitted data was not a file. "
+                "Check the encoding type on the form."
+            )
         raise _file_error("No file was submitted.")
-    elif content_type in {"application/json", ""} or content_type.endswith("+json"):
+    elif content_type == "":
+        # DRF parsed an empty body as empty data whatever the media
+        # type; a present body matched no parser, so negotiation
+        # 415'd on "" without reading the body. CONTENT_LENGTH is
+        # exactly what DRF's stream check used.
+        try:
+            content_length = int(request.META.get("CONTENT_LENGTH") or 0)
+        except ValueError:
+            content_length = 0
+        if content_length == 0:
+            raise _file_error("No file was submitted.")
+        raise UnsupportedMediaType("")
+    elif content_type == "application/json" or content_type.endswith("+json"):
         raw = request.body or b""
         if not raw.strip():
             raise _file_error("No file was submitted.")

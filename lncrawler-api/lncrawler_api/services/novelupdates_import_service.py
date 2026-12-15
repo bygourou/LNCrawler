@@ -17,6 +17,7 @@ local library.
 """
 
 import re
+import uuid
 from collections import defaultdict
 from typing import Any
 
@@ -305,38 +306,46 @@ def apply_novelupdates_import(
         # up), instead of a get_or_create SELECT per entry.
         # Only folders of entries that will not be skipped: a skipped
         # (unknown) novel must not create its folder, as before.
-        wanted_folders = {
-            item["folder"].strip()
-            for item in entries
-            if str(item["novel_id"]) in novels and item["folder"].strip()
-        }
+        # First-appearance entry order, not sorted: every import
+        # folder lands at position=0 and the library lists by
+        # (position, created_at), so creation order is listing order
+        # (DRF created folders as it walked the entries).
+        wanted_folders = list(
+            dict.fromkeys(
+                item["folder"].strip()
+                for item in entries
+                if str(item["novel_id"]) in novels and item["folder"].strip()
+            )
+        )
         folders: dict[str, LibraryFolder] = {
             folder.name: folder
             for folder in LibraryFolder.objects.filter(
                 user=user, name__in=wanted_folders
             )
         }
-        missing_folders = wanted_folders - folders.keys()
+        missing_folders = [name for name in wanted_folders if name not in folders]
         if missing_folders:
-            created_folders = LibraryFolder.objects.bulk_create(
-                [
-                    LibraryFolder(user=user, name=name)
-                    for name in sorted(missing_folders)
-                ],
-                ignore_conflicts=True,
-            )
-            counters["folders_created"] += len(created_folders)
-            folders.update({folder.name: folder for folder in created_folders})
-            lost_races = wanted_folders - folders.keys()
-            if lost_races:
-                folders.update(
-                    {
-                        folder.name: folder
-                        for folder in LibraryFolder.objects.filter(
-                            user=user, name__in=lost_races
-                        )
-                    }
+            # bulk_create returns every input object even when
+            # ignore_conflicts skips the insert (preset UUID pks), so
+            # its return value says nothing about who won a race:
+            # trust only a re-read, and count a re-read row as created
+            # here only if its pk is one generated locally.
+            new_folders = [
+                LibraryFolder(id=uuid.uuid4(), user=user, name=name)
+                for name in missing_folders
+            ]
+            generated_ids = {folder.pk for folder in new_folders}
+            LibraryFolder.objects.bulk_create(new_folders, ignore_conflicts=True)
+            reread = {
+                folder.name: folder
+                for folder in LibraryFolder.objects.filter(
+                    user=user, name__in=missing_folders
                 )
+            }
+            counters["folders_created"] += sum(
+                folder.pk in generated_ids for folder in reread.values()
+            )
+            folders.update(reread)
         seen_bookmarks: set[Any] = set()
         for item in entries:
             novel = novels.get(str(item["novel_id"]))
