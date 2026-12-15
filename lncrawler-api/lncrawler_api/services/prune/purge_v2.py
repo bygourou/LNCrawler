@@ -350,36 +350,62 @@ def _pick_mtl_sibling(candidates: list[dict[str, Any]]) -> dict[str, Any]:
 # -- user data ----------------------------------------------------------------
 
 
-def _user_data(
-    source_id: int, matched_chapter_pks: list[Any] | None
-) -> tuple[dict[str, Any], dict[str, Any]]:
-    """The comments the apply step would lose and the reading-history rows it would move.
+def _user_data_bulk(
+    requests: dict[int, list[Any] | None],
+) -> dict[int, tuple[dict[str, Any], dict[str, Any]]]:
+    """The comments the apply step would lose and the reading-history rows it would move, per source.
 
     A comment survives only through step 1 of the mapping (the fingerprint match): steps 2
     and 3 move reading history, whose progress is approximate by nature, but never comments,
     so an unmapped comment is a lost comment.
-    ``matched_chapter_pks`` is None when nothing can match (an MTL source: the texts differ).
+    ``requests`` maps a source id to its matched chapter pks, or None when nothing can
+    match (an MTL source: the texts differ); those chapters' comments are not lost.
+
+    Read for every requested source in chunked grouped queries (like
+    ``_fingerprints``): comments grouped by (source, chapter) with their count, so
+    the grouped rows stay bounded by distinct chapters and ``count`` remains the
+    number of comment rows, matched chapters excluded here in Python because the
+    matched set differs per source.
     """
-    comments = Comment.objects.filter(chapter__novel_from_source_id=source_id)
-    if matched_chapter_pks is not None:
-        comments = comments.exclude(chapter_id__in=matched_chapter_pks)
-    rows = list(
-        comments.values_list("chapter_id", "chapter__chapter_id").order_by("chapter_id")
-    )
-    history = sorted(
-        str(pk)
-        for pk in ReadingHistory.objects.filter(source_id=source_id).values_list(
-            "pk", flat=True
+    if not requests:
+        return {}
+    grouped: dict[int, list[tuple[int, Any, int]]] = defaultdict(list)
+    for chunk in _chunks(requests):
+        rows = (
+            Comment.objects.filter(chapter__novel_from_source_id__in=chunk)
+            .values(
+                "chapter__novel_from_source_id", "chapter_id", "chapter__chapter_id"
+            )
+            .annotate(n=Count("id"))
         )
-    )
-    return (
-        {
-            "count": len(rows),
-            "chapter_ids": sorted({chapter for chapter, _ in rows}),
-            "positions": sorted({position for _, position in rows}),
-        },
-        {"count": len(history), "ids": history},
-    )
+        for row in rows:
+            grouped[row["chapter__novel_from_source_id"]].append(
+                (row["chapter_id"], row["chapter__chapter_id"], row["n"])
+            )
+    history_by_source: dict[int, list[Any]] = defaultdict(list)
+    for chunk in _chunks(requests):
+        for source_id, pk in ReadingHistory.objects.filter(
+            source_id__in=chunk
+        ).values_list("source_id", "pk"):
+            history_by_source[source_id].append(pk)
+    result: dict[int, tuple[dict[str, Any], dict[str, Any]]] = {}
+    for source_id, matched in requests.items():
+        excluded = set(matched) if matched is not None else set()
+        kept_rows = [
+            (chapter, position, n)
+            for chapter, position, n in grouped.get(source_id, [])
+            if chapter not in excluded
+        ]
+        history = sorted(str(pk) for pk in history_by_source.get(source_id, []))
+        result[source_id] = (
+            {
+                "count": sum(n for _, _, n in kept_rows),
+                "chapter_ids": sorted({chapter for chapter, _, _ in kept_rows}),
+                "positions": sorted({position for _, position, _ in kept_rows}),
+            },
+            {"count": len(history), "ids": history},
+        )
+    return result
 
 
 # -- one record per candidate -------------------------------------------------
@@ -456,8 +482,13 @@ def _coverage_decision(
     novel: dict[str, Any],
     content: dict[int, int],
     fingerprints: dict[int, list[tuple[int, int, int]]],
-) -> dict[str, Any]:
-    """The dead/disabled decision: delete only on ≥ 0.95 coverage by a live sibling."""
+) -> tuple[dict[str, Any], tuple[int, list[Any] | None] | None]:
+    """The dead/disabled decision: delete only on ≥ 0.95 coverage by a live sibling.
+
+    Returns the record and, for a delete, the ``_user_data_bulk`` request for
+    its source (matched chapter pks); ``evaluate`` fills the record's
+    user-data fields from the bulk read once every decision is known.
+    """
     x_values = fingerprints.get(source.id, [])
     compared = len(x_values)
     with_content = content.get(source.id, 0)
@@ -472,7 +503,7 @@ def _coverage_decision(
             "no live sibling: nothing could receive its user data, so it is kept",
             [],
             sample=sample,
-        )
+        ), None
 
     # The siblings are listed even when coverage is not computed: the spot-check reads why a
     # source was left alone next to what the alternatives were.
@@ -514,7 +545,7 @@ def _coverage_decision(
             ),
             entries,
             sample=sample,
-        )
+        ), None
 
     candidates = [entry for entry in entries if entry["fingerprinted"]]
     if not candidates:
@@ -529,7 +560,7 @@ def _coverage_decision(
             ),
             entries,
             sample=sample,
-        )
+        ), None
 
     best = _pick_sibling(candidates)
     assert best is not None  # noqa: S101 -- candidates are non-empty and coverage was computed above
@@ -552,9 +583,8 @@ def _coverage_decision(
             entries,
             sample=sample,
             coverage=coverage,
-        )
+        ), None
 
-    comments, history = _user_data(source.id, matched_by_sibling[best["source_id"]])
     record = _record(
         source,
         novel,
@@ -569,8 +599,8 @@ def _coverage_decision(
         sample=sample,
         coverage=coverage,
         chosen_by=_chosen_by(best, candidates),
-        comments_lost=comments,
-        reading_history=history,
+        comments_lost={"count": 0, "chapter_ids": [], "positions": []},
+        reading_history={"count": 0, "ids": []},
     )
     record["sibling"] = {
         key: best[key]
@@ -584,7 +614,7 @@ def _coverage_decision(
             "coverage",
         )
     }
-    return record
+    return record, (source.id, matched_by_sibling[best["source_id"]])
 
 
 def _mtl_decision(
@@ -592,8 +622,12 @@ def _mtl_decision(
     siblings: list[_Source],
     novel: dict[str, Any],
     content: dict[int, int],
-) -> dict[str, Any]:
-    """The MTL decision: always deleted; the novel with it when no source is left."""
+) -> tuple[dict[str, Any], tuple[int, list[Any] | None] | None]:
+    """The MTL decision: always deleted; the novel with it when no source is left.
+
+    Returns the record and its ``_user_data_bulk`` request ``(source id, None)``
+    (nothing can match); ``evaluate`` fills the user-data fields in bulk.
+    """
     entries = [_mtl_entry(sibling, content.get(sibling.id, 0)) for sibling in siblings]
     label = (
         "translation_type = 'mtl'"
@@ -603,7 +637,6 @@ def _mtl_decision(
     if not entries:
         # The novel is deleted with its last source by the apply step; here the decision
         # is the same one, and every comment is lost either way.
-        comments, history = _user_data(source.id, None)
         return _record(
             source,
             novel,
@@ -611,13 +644,12 @@ def _mtl_decision(
             "mtl_last_source",
             f"MTL ({label}) and no live sibling is left: the source goes, then the novel",
             entries,
-            comments_lost=comments,
-            reading_history=history,
+            comments_lost={"count": 0, "chapter_ids": [], "positions": []},
+            reading_history={"count": 0, "ids": []},
             novel_deleted=True,
-        )
+        ), (source.id, None)
 
     winner = _pick_mtl_sibling(entries)
-    comments, history = _user_data(source.id, None)
     record = _record(
         source,
         novel,
@@ -630,13 +662,13 @@ def _mtl_decision(
         ),
         entries,
         chosen_by=_mtl_chosen_by(winner, entries),
-        comments_lost=comments,
-        reading_history=history,
+        comments_lost={"count": 0, "chapter_ids": [], "positions": []},
+        reading_history={"count": 0, "ids": []},
     )
     record["sibling"] = {
         key: winner[key] for key in ("source_id", "source_name", "title", "content")
     }
-    return record
+    return record, (source.id, None)
 
 
 def _mtl_chosen_by(winner: dict[str, Any], entries: list[dict[str, Any]]) -> str:
@@ -683,6 +715,7 @@ def evaluate(
     fingerprints_read = sum(len(values) for values in fingerprints.values())
 
     decisions: list[dict[str, Any]] = []
+    user_data_requests: dict[int, list[Any] | None] = {}
     for source in sorted(candidates, key=lambda s: (str(s.novel_id), s.id)):
         siblings = [
             other
@@ -693,11 +726,19 @@ def evaluate(
             source.novel_id, {"id": str(source.novel_id), "slug": "", "title": ""}
         )
         if source.case == "mtl":
-            decisions.append(_mtl_decision(source, siblings, novel, content))
+            record, request = _mtl_decision(source, siblings, novel, content)
         else:
-            decisions.append(
-                _coverage_decision(source, siblings, novel, content, fingerprints)
+            record, request = _coverage_decision(
+                source, siblings, novel, content, fingerprints
             )
+        if request is not None:
+            user_data_requests[request[0]] = request[1]
+        decisions.append(record)
+    by_source = {record["source"]["id"]: record for record in decisions}
+    for source_id, (comments, history) in _user_data_bulk(user_data_requests).items():
+        record = by_source[source_id]
+        record["comments_lost"] = comments
+        record["reading_history"] = history
 
     return {
         "status": "evaluated",

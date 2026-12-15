@@ -245,12 +245,35 @@ def _reload_sources(sources: list[NovelFromSource]) -> list[NovelFromSource]:
     afterwards. A source that no longer exists is left as it is, and the selection check in
     ``build_split_plan`` refuses it.
     """
+    fresh_by_pk = NovelFromSource.objects.in_bulk(
+        [source.pk for source in sources if source.pk is not None]
+    )
     for source in sources:
-        try:
-            source.refresh_from_db()
-        except NovelFromSource.DoesNotExist:
-            pass
-    # Repopulate the FK caches the refreshes dropped, in two grouped queries.
+        fresh = fresh_by_pk.get(source.pk)
+        if fresh is None:
+            continue  # gone (or unsaved): left as it is, as a failed refresh did
+        # Copy the fresh concrete values onto the caller's object, then drop
+        # its cached relations the way refresh_from_db does; the prefetch
+        # below repopulates the two FK caches it needs.
+        for f in NovelFromSource._meta.concrete_fields:
+            setattr(source, f.attname, getattr(fresh, f.attname))
+        cache = getattr(source, "_prefetched_objects_cache", None)
+        if isinstance(cache, dict):
+            cache.clear()
+        relations = (
+            *NovelFromSource._meta.fields,
+            *NovelFromSource._meta.related_objects,
+        )
+        for rel in relations:
+            is_cached = getattr(rel, "is_cached", None)
+            delete_cached_value = getattr(rel, "delete_cached_value", None)
+            if (
+                callable(is_cached)
+                and is_cached(source)
+                and callable(delete_cached_value)
+            ):
+                delete_cached_value(source)
+    # Repopulate the FK caches the reload dropped, in two grouped queries.
     prefetch_related_objects(sources, "novel", "external_source")
     return sources
 

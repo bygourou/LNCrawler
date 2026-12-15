@@ -7,6 +7,7 @@ from django.contrib import admin, messages
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import PermissionDenied
 from django.db import connection
+from django.db.models import Count
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect
 from django.urls import path, reverse
@@ -207,10 +208,12 @@ def operations_context(request: HttpRequest) -> dict[str, Any] | None:
         return None
     from lncrawler_api.scheduler import scheduler, scheduler_enabled
 
-    counts = {
-        status: HarvestCandidate.objects.filter(status=status).count()
-        for status, _ in HarvestCandidate.STATUS_CHOICES
-    }
+    counts = {status: 0 for status, _ in HarvestCandidate.STATUS_CHOICES}
+    counts.update(
+        HarvestCandidate.objects.values("status")
+        .annotate(n=Count("pk"))
+        .values_list("status", "n")
+    )
     return {
         "action_url": reverse("admin:lncrawler_api_scheduledtask_management"),
         "config": HarvestConfig.get_solo(),

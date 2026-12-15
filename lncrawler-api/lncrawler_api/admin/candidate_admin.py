@@ -12,6 +12,7 @@ from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.db.models import (
     Case,
+    Count,
     F,
     FloatField,
     IntegerField,
@@ -113,13 +114,17 @@ class CandidateAdmin(TypedModelAdmin[Candidate]):
     ) -> HttpResponse:
         extra_context = extra_context or {}
         if self.has_change_permission(request):
+            counts = dict(
+                Candidate.objects.filter(status=Candidate.STATUS_REVIEW)
+                .values("kind")
+                .annotate(n=Count("pk"))
+                .values_list("kind", "n")
+            )
             extra_context["review_links"] = [
                 {
                     "url": reverse("admin:lncrawler_api_candidate_review", args=[kind]),
                     "label": label,
-                    "count": Candidate.objects.filter(
-                        kind=kind, status=Candidate.STATUS_REVIEW
-                    ).count(),
+                    "count": counts.get(kind, 0),
                 }
                 for kind, label in Candidate.KIND_CHOICES
             ]

@@ -74,19 +74,13 @@ def _set_source_tags(
     whether the rest of the import continues.
     """
     names = [name for name in names if name]
+    genres = [name for name in genre_names if name] if genre_names is not None else None
     for _ in range(TAG_IMPORT_ATTEMPTS):
         try:
             with transaction.atomic():
-                tags = {}
-                for name in names:
-                    tag = Tag.resolve(name)
-                    tags[tag.pk] = tag
-                genre_tags = {}
-                if genre_names is not None:
-                    for name in genre_names:
-                        if name:
-                            tag = Tag.resolve(name)
-                            genre_tags[tag.pk] = tag
+                resolved = Tag.resolve_many([*names, *(genres or [])])
+                tags = {tag.pk: tag for tag in resolved[: len(names)]}
+                genre_tags = {tag.pk: tag for tag in resolved[len(names) :]}
                 pks = sorted(tags)
                 if lock_pks(Tag, sorted(set(tags) | set(genre_tags))) != set(  # ty: ignore[invalid-argument-type] -- concrete model class satisfies the _LockableModel protocol under django-stubs (mypy); ty does not
                     tags

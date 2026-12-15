@@ -51,8 +51,7 @@ def _set_source_authors(
         try:
             with transaction.atomic():
                 authors = {}
-                for name in names:
-                    author = Author.resolve(name)
+                for author in Author.resolve_many(names):
                     if author is not None:
                         authors[author.pk] = author
                 pks = sorted(authors)
