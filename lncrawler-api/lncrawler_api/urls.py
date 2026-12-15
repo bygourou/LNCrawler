@@ -8,7 +8,6 @@ from lncrawler_api.views import (
     profile_views,
     seo_views,
     sources_views,
-    users_views,
 )
 from lncrawler_api.views.csrf import get_csrf_token
 from lncrawler_api.views.sitemap import (
@@ -142,7 +141,8 @@ urlpatterns = [
     ),
     # Reading lists live in lncrawler_api/routers/reading_lists.py
     # (Django Ninja, mounted first in api_project/urls.py).
-    path("users/search/", users_views.search_users, name="search_users"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
+    # User search lives in lncrawler_api/routers/users.py (Django Ninja,
+    # mounted first in api_project/urls.py).
     # NovelUpdates reading-list import lives in routers/imports.py
     # (Django Ninja, mounted first in api_project/urls.py).
     # Public profiles

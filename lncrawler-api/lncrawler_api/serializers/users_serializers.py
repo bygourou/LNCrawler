@@ -592,18 +592,3 @@ class LibraryQuerySerializer(serializers.Serializer[Any]):
             raise serializers.ValidationError(
                 "folder must be 'all', 'unfiled' or a folder id."
             ) from None
-
-
-class SearchUsersQuerySerializer(serializers.Serializer[Any]):
-    """Query string of the user search. A missing ``q`` keeps the old empty
-    result; a present one must have at least two characters after trimming."""
-
-    q = serializers.CharField(required=False, default="", allow_blank=True)
-
-    def validate_q(self, value: str) -> str:
-        # "" (missing or blank q) keeps the old empty result; a present
-        # non-blank q must have at least two characters after trimming
-        # (values are not trimmed: length is checked as sent).
-        if value and len(value) < 2:
-            raise serializers.ValidationError("q must be at least 2 characters.")
-        return value
