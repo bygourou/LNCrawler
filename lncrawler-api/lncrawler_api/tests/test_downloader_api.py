@@ -16,10 +16,10 @@ import json
 import uuid
 from typing import Any
 
-from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from rest_framework.authtoken.models import Token
 
+from auth_app.models import CustomUser
 from lncrawler_api.models import Job
 from lncrawler_api.tests.helpers import payload
 
@@ -1089,10 +1089,10 @@ class DownloaderAuthTests(TestCase):
     """AllowAny + optional user: no ownership checks anywhere (pinned)."""
 
     def setUp(self) -> None:
-        self.user = get_user_model().objects.create_user(
+        self.user = CustomUser.objects.create_user(
             username="owner", email="owner@example.com", password="x"
         )
-        self.other = get_user_model().objects.create_user(
+        self.other = CustomUser.objects.create_user(
             username="other", email="other@example.com", password="x"
         )
         self.token = Token.objects.create(user=self.user)
