@@ -259,7 +259,7 @@ def user_friends(request: Request, username: str) -> Response:
     owner = _target(username)
     if not can_view(request.user, owner, "friends"):
         _forbidden("This user's friends are private.")
-    from lncrawler_api.views.friends_views import friend_user_queryset
+    from lncrawler_api.services.friends import friend_user_queryset
 
     friends = friend_user_queryset(owner).order_by("username")
     return paginate(

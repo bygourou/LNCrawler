@@ -6,7 +6,6 @@ from rest_framework.routers import DefaultRouter
 from lncrawler_api import views
 from lncrawler_api.views import (
     comments_views,
-    friends_views,
     import_views,
     novels_views,
     profile_views,
@@ -391,26 +390,6 @@ urlpatterns = [
         profile_views.user_friends,
         name="user_friends",
     ),
-    # Friends
-    path("friends/", friends_views.list_friends, name="list_friends"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "friends/requests/",
-        friends_views.list_friend_requests,
-        name="list_friend_requests",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "friends/requests/<str:username>/send/",
-        friends_views.send_friend_request,
-        name="send_friend_request",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "friends/requests/<uuid:friendship_id>/respond/",
-        friends_views.respond_friend_request,
-        name="respond_friend_request",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "friends/<str:username>/remove/",
-        friends_views.remove_friend,
-        name="remove_friend",
-    ),
+    # Friends live in lncrawler_api/routers/friends.py (Django Ninja,
+    # mounted first in api_project/urls.py).
 ]

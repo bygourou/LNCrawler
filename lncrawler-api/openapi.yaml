@@ -740,12 +740,12 @@ paths:
       - in: query
         name: type
         schema:
+          type: string
           enum:
           - incoming
           - outgoing
-          type: string
-          default: incoming
           minLength: 1
+          default: incoming
         description: |-
           * `incoming` - incoming
           * `outgoing` - outgoing
@@ -777,12 +777,6 @@ paths:
       requestBody:
         content:
           application/json:
-            schema:
-              $ref: '#/components/schemas/RespondFriendRequestInputRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/RespondFriendRequestInputRequest'
-          multipart/form-data:
             schema:
               $ref: '#/components/schemas/RespondFriendRequestInputRequest'
         required: true
@@ -3037,13 +3031,13 @@ paths:
 components:
   schemas:
     ActionEnum:
-      enum:
-      - accept
-      - decline
       type: string
       description: |-
         * `accept` - accept
         * `decline` - decline
+      enum:
+      - accept
+      - decline
     AddChatMessageInputRequest:
       type: object
       description: |-
@@ -4075,13 +4069,13 @@ components:
       - results
       - total_pages
     FriendshipStatusEnum:
-      enum:
-      - pending
-      - accepted
       type: string
       description: |-
         * `pending` - Pending
         * `accepted` - Accepted
+      enum:
+      - pending
+      - accepted
     GalleryImage:
       type: object
       description: Serializes image information for the gallery

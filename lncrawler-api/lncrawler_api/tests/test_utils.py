@@ -9,7 +9,7 @@ class DedupHelperTests(TestCase):
 
     def test_friend_user_queryset_returns_accepted_either_direction(self) -> None:
         from lncrawler_api.models.users_models import Friendship
-        from lncrawler_api.views.friends_views import friend_user_queryset
+        from lncrawler_api.services.friends import friend_user_queryset
 
         User = get_user_model()
         alice = User.objects.create_user(
