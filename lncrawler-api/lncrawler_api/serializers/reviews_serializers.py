@@ -95,23 +95,3 @@ class ReviewSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Review]):
                 return ReactionSerializer(reaction).data
 
         return None
-
-
-class ReviewCreateSerializer(serializers.ModelSerializer[Review]):
-    """Serializer for creating and updating reviews"""
-
-    rating = serializers.IntegerField(min_value=1, max_value=5)
-
-    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
-        model = Review
-        fields = ("title", "content", "rating")
-
-
-class ReactionCreateSerializer(serializers.ModelSerializer[ReviewReaction]):
-    """Serializer for adding reactions to reviews"""
-
-    reaction = serializers.ChoiceField(choices=ReviewReaction.REACTION_CHOICES)
-
-    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
-        model = ReviewReaction
-        fields = ("reaction",)

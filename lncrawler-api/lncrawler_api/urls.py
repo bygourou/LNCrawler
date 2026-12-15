@@ -9,7 +9,6 @@ from lncrawler_api.views import (
     novels_views,
     profile_views,
     reading_lists_views,
-    reviews_views,
     seo_views,
     sources_views,
     users_views,
@@ -138,30 +137,8 @@ urlpatterns = [
         users_views.save_reading_position,
         name="save_reading_position",
     ),
-    # Review endpoints
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "novels/<slug:novel_slug>/reviews/",
-        reviews_views.novel_reviews,
-        name="novel_reviews",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "novels/<slug:novel_slug>/reviews/add/",
-        reviews_views.add_review,
-        name="add_review",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "reviews/<uuid:review_id>/", reviews_views.review_detail, name="review_detail"
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "reviews/<uuid:review_id>/reactions/add/",
-        reviews_views.add_reaction,
-        name="add_reaction",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "reviews/<uuid:review_id>/reactions/remove/",
-        reviews_views.remove_reaction,
-        name="remove_reaction",
-    ),
+    # Reviews live in lncrawler_api/routers/reviews.py (Django Ninja,
+    # mounted first in api_project/urls.py).
     # Novel detail and source endpoints
     path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "novels/<slug:novel_slug>/",
