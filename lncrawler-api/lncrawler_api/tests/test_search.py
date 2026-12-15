@@ -15,6 +15,7 @@ from lncrawler_api.models import (
 from lncrawler_api.models.sources_models import refresh_novel_adult
 from lncrawler_api.services.novel_naming import refresh_naming
 from lncrawler_api.tests.helpers import bare_novel, make_novel, make_source, payload
+from lncrawler_api.utils.query_helpers import filter_genres
 
 
 class FuzzyTitleSearchTests(TestCase):
@@ -400,6 +401,12 @@ class GenreFilterTests(TestCase):
             data = self._data(genre=blank)
             self.assertEqual(data["count"], 0, repr(blank))
             self.assertEqual(data["results"], [], repr(blank))
+
+    def test_a_none_genre_element_matches_nothing(self) -> None:
+        # A None element is a blank value (the pre-batching guard was
+        # ``value and value.strip()``): it must match nothing, not raise.
+        values: list[Any] = ["Fantasy", None]
+        self.assertEqual(list(filter_genres(Novel.objects.all(), values)), [])
 
     def test_a_novel_with_two_sources_of_the_genre_counts_once(self) -> None:
         second = make_source(self.fantasy_source.novel)

@@ -565,7 +565,7 @@ def filter_genres[ModelQS: QuerySet[Any, Any]](
         return queryset
     values = list(genres)
     for value, tag in zip(values, Tag.find_many(values), strict=True):
-        if not value.strip() or tag is None:
+        if not value or not value.strip() or tag is None:
             return queryset.none()
         queryset = queryset.filter(**{f"{path}sources__tags__pk": tag.pk})
     return queryset.distinct()

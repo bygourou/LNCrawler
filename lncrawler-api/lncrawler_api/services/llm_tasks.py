@@ -750,7 +750,11 @@ class TagR18Task(LLMTask):
     def prepare(self, batch: list[Candidate]) -> tuple[list[Candidate], None]:
         live = set(
             Tag.objects.filter(
-                pk__in={candidate.target_ids[0] for candidate in batch},
+                pk__in={
+                    candidate.target_ids[0]
+                    for candidate in batch
+                    if candidate.target_ids
+                },
                 is_adult=False,
             ).values_list("pk", flat=True)
         )

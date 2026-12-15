@@ -12,6 +12,7 @@ from lncrawler_api.models import (
     Author,
     AuthorAlias,
     Candidate,
+    Chapter,
     NovelFromSource,
     Tag,
     TagAlias,
@@ -49,6 +50,40 @@ class AuthorBulkTests(TestCase):
         self.assertEqual(Author.find_many(["old name"]), [author])
         self.assertEqual(Author.resolve_many(["Old Name"]), [author])
 
+    def test_direct_match_wins_over_alias_of_another_author(self) -> None:
+        direct = Author.objects.create(name="Shared Name")
+        other = Author.objects.create(name="Canonical Other")
+        AuthorAlias.objects.create(name="shared name", author=other)
+
+        self.assertEqual(Author.find_many(["Shared Name"]), [direct])
+        self.assertEqual(
+            Author.find_many(["Shared Name"]), [Author.find("Shared Name")]
+        )
+        self.assertEqual(Author.resolve_many(["shared name"]), [direct])
+        self.assertEqual(
+            Author.resolve_many(["shared name"]), [Author.resolve("shared name")]
+        )
+        self.assertEqual(Author.objects.count(), 2)  # nothing created
+
+    def test_blocked_direct_match_beats_visible_alias(self) -> None:
+        # _find_any short-circuits on the direct (blocked) row: the alias is
+        # never consulted, so the name resolves to None rather than the
+        # visible author the alias points at.
+        Author.all_objects.create(name="Blocked Shared", is_blocked=True)
+        visible = Author.objects.create(name="Visible Canonical")
+        AuthorAlias.objects.create(name="blocked shared", author=visible)
+        before = Author.all_objects.count()
+
+        self.assertEqual(Author.find_many(["Blocked Shared"]), [None])
+        self.assertEqual(
+            Author.find_many(["Blocked Shared"]), [Author.find("Blocked Shared")]
+        )
+        self.assertEqual(Author.resolve_many(["blocked shared"]), [None])
+        self.assertEqual(
+            Author.resolve_many(["blocked shared"]), [Author.resolve("blocked shared")]
+        )
+        self.assertEqual(Author.all_objects.count(), before)
+
     def test_resolve_many_creates_once_per_normalized_key(self) -> None:
         resolved = Author.resolve_many(
             ["New Author", "new  author", "Other Author", "NEW AUTHOR"]
@@ -76,6 +111,17 @@ class TagBulkTests(TestCase):
             [tag, tag, tag, None],
         )
 
+    def test_direct_match_wins_over_alias_of_another_tag(self) -> None:
+        direct = Tag.objects.create(name="Shared Tag")
+        other = Tag.objects.create(name="Canonical Other")
+        TagAlias.objects.create(name="shared tag", tag=other)
+
+        self.assertEqual(Tag.find_many(["Shared Tag"]), [direct])
+        self.assertEqual(Tag.find_many(["Shared Tag"]), [Tag.find("Shared Tag")])
+        self.assertEqual(Tag.resolve_many(["shared tag"]), [direct])
+        self.assertEqual(Tag.resolve_many(["shared tag"]), [Tag.resolve("shared tag")])
+        self.assertEqual(Tag.objects.count(), 2)  # nothing created
+
     def test_resolve_many_creates_once_per_normalized_key(self) -> None:
         resolved = Tag.resolve_many(["Fresh Tag", "fresh tags", "Other"])
 
@@ -102,6 +148,78 @@ class ReloadSourcesTests(TestCase):
         self.assertEqual(result[0].title, "Changed")
         self.assertEqual(result[1].title, "Second")  # gone: left as it was
         self.assertEqual(result[0].novel.pk, novel.pk)  # FK caches repopulated
+
+    def test_reload_populates_deferred_fields(self) -> None:
+        novel = bare_novel("reload-deferred")
+        row = make_source(novel, title="First", synopsis="Old synopsis")
+        deferred = NovelFromSource.objects.only("title").get(pk=row.pk)
+        self.assertIn("synopsis", deferred.get_deferred_fields())
+        NovelFromSource.objects.filter(pk=row.pk).update(
+            title="Changed", synopsis="New synopsis"
+        )
+
+        result = _reload_sources([deferred])
+
+        self.assertIs(result[0], deferred)
+        self.assertEqual(result[0].title, "Changed")
+        self.assertEqual(result[0].synopsis, "New synopsis")
+        self.assertNotIn("synopsis", result[0].get_deferred_fields())
+
+    def test_reload_picks_up_an_fk_retargeted_in_the_database(self) -> None:
+        novel = bare_novel("reload-fk-old")
+        other_novel = bare_novel("reload-fk-new")
+        row = make_source(novel, title="Moving")
+        stale = NovelFromSource.objects.select_related("novel").get(pk=row.pk)
+        self.assertEqual(stale.novel.pk, novel.pk)  # old novel cached
+        NovelFromSource.objects.filter(pk=row.pk).update(novel=other_novel)
+
+        result = _reload_sources([stale])
+
+        self.assertEqual(result[0].novel_id, other_novel.pk)
+        self.assertEqual(result[0].novel.pk, other_novel.pk)  # no stale cached FK
+
+    def test_reload_clears_stale_prefetched_m2m_and_reverse_caches(self) -> None:
+        novel = bare_novel("reload-stale-caches")
+        row = make_source(novel, title="Stale")
+        old_tag = Tag.objects.create(name="Old Tag")
+        new_tag = Tag.objects.create(name="New Tag")
+        author = Author.objects.create(name="Stale Author")
+        row.tags.add(old_tag)
+        row.authors.add(author)
+        Chapter.objects.create(
+            novel_from_source=row,
+            chapter_id=1,
+            url="https://example.test/1",
+            title="Old Chapter",
+        )
+        prefetched = NovelFromSource.objects.prefetch_related(
+            "tags", "authors", "chapters"
+        ).get(pk=row.pk)
+        self.assertEqual(list(prefetched.tags.all()), [old_tag])
+        self.assertEqual(list(prefetched.authors.all()), [author])
+        self.assertEqual(
+            [chapter.title for chapter in prefetched.chapters.all()],  # ty: ignore[missing-attribute]  # reverse FK relation (django-stubs knows it; ty has no Django plugin)
+            ["Old Chapter"],
+        )
+        # Mutate the relations in the database behind this instance's back.
+        other = NovelFromSource.objects.get(pk=row.pk)
+        other.tags.set([new_tag])
+        other.authors.clear()
+        Chapter.objects.create(
+            novel_from_source=row,
+            chapter_id=2,
+            url="https://example.test/2",
+            title="New Chapter",
+        )
+
+        result = _reload_sources([prefetched])
+
+        self.assertEqual(list(result[0].tags.all()), [new_tag])
+        self.assertEqual(list(result[0].authors.all()), [])
+        self.assertEqual(
+            [chapter.title for chapter in result[0].chapters.all()],  # ty: ignore[missing-attribute]  # reverse FK relation (django-stubs knows it; ty has no Django plugin)
+            ["Old Chapter", "New Chapter"],
+        )
 
 
 class PairAuthorsBatchTests(TestCase):

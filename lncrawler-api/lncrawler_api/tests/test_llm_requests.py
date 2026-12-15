@@ -146,6 +146,20 @@ class TagR18TaskTests(MergeTestCase):
         self.chat.assert_not_called()
         self.assertFalse(Candidate.objects.filter(pk=candidate.pk).exists())
 
+    def test_prepare_drops_gone_candidates_before_an_empty_target_ids(self) -> None:
+        # The batched live read must not evaluate target_ids[0] for every
+        # candidate up front: an empty target_ids raises in the loop, at its
+        # own turn, exactly as the per-item code did — after earlier gone
+        # candidates have already been dropped.
+        gone = make_candidate("tag_r18", [999999])
+        empty = make_candidate("tag_r18", [])
+
+        with self.assertRaises(IndexError):
+            llm_tasks.REGISTRY["tag_r18"].prepare([gone, empty])
+
+        self.assertFalse(Candidate.objects.filter(pk=gone.pk).exists())
+        self.assertTrue(Candidate.objects.filter(pk=empty.pk).exists())
+
     def test_parse_drops_unknown_ids_and_non_finite_confidence(self) -> None:
         tag = Tag.objects.create(name="Smut")
         candidate = make_candidate("tag_r18", [tag.pk])
