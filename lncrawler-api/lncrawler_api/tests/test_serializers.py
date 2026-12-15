@@ -668,7 +668,7 @@ class SerializerProfileTests(TestCase):
     def test_novel_detail_endpoint_serializes_nested_sources(self) -> None:
         novel = self._make_novel(1)
         response = self.client.get(
-            reverse("novel_detail_by_slug", kwargs={"novel_slug": novel.slug})
+            reverse("api:novel_detail_by_slug", kwargs={"novel_slug": novel.slug})
         )
         self.assertEqual(response.status_code, 200, payload(response))
         self.assertEqual(len(payload(response)["sources"]), 1)
@@ -738,7 +738,7 @@ class SerializerProfileTests(TestCase):
             vote_type="up",
         )
         response = self.client.get(
-            reverse("novel_detail_by_slug", kwargs={"novel_slug": novel.slug})
+            reverse("api:novel_detail_by_slug", kwargs={"novel_slug": novel.slug})
         )
         self.assertEqual(response.status_code, 200, payload(response))
         self.assertEqual(payload(response)["sources"][0]["user_vote"], "up")

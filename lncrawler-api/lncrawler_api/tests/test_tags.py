@@ -174,7 +174,7 @@ class TagAutocompleteAliasTests(TestCase):
 
     def _suggest(self, query: str) -> Any:
         response = self.client.get(
-            reverse("autocomplete_suggestion"), {"type": "tag", "query": query}
+            reverse("api:autocomplete_suggestion"), {"type": "tag", "query": query}
         )
         self.assertEqual(response.status_code, 200)
         return payload(response)
@@ -212,7 +212,7 @@ class TagAutocompleteCountTests(TestCase):
 
     def _suggest(self, query: str, **params: Any) -> Any:
         response = self.client.get(
-            reverse("autocomplete_suggestion"),
+            reverse("api:autocomplete_suggestion"),
             {"type": "tag", "query": query, **params},
         )
         self.assertEqual(response.status_code, 200)

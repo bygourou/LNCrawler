@@ -33,7 +33,12 @@ from lncrawler_api.serializers.users_serializers import (
     ReadingHistoryListItemSerializer,
 )
 from lncrawler_api.services.reading_history import history_queryset
-from lncrawler_api.tests.helpers import make_novel, payload
+from lncrawler_api.tests.helpers import (
+    assert_same_json,
+    drf_json,
+    make_novel,
+    payload,
+)
 from lncrawler_api.tests.test_reading_position import make_novel_with_sources
 from lncrawler_api.utils.query_helpers import novel_queryset
 
@@ -871,21 +876,6 @@ class ReadingPositionContractTests(TestCase):
 class LibraryKeyOrderTests(LibraryContractBase):
     """JSON key order stays byte-identical to DRF's, nested objects included."""
 
-    def _assert_same_key_order(self, actual: Any, expected: Any) -> None:
-        if isinstance(expected, dict):
-            self.assertIsInstance(actual, dict)
-            self.assertEqual(list(actual), list(expected))
-            for key, expected_value in expected.items():
-                self._assert_same_key_order(actual[key], expected_value)
-        elif isinstance(expected, list):
-            self.assertIsInstance(actual, list)
-            self.assertEqual(len(actual), len(expected))
-            for actual_item, expected_item in zip(actual, expected, strict=True):
-                self._assert_same_key_order(actual_item, expected_item)
-
-    def _drf_json(self, data: Any) -> Any:
-        return json.loads(json.dumps(data, default=str))
-
     def test_nested_key_order_matches_drf(self) -> None:
         source = NovelFromSource.objects.get(novel=self.novel)
         source.source_slug = "source-a"
@@ -931,10 +921,10 @@ class LibraryKeyOrderTests(LibraryContractBase):
         )
         self.assertIsNotNone(history)
         assert history is not None
-        expected_position = self._drf_json(
+        expected_position = drf_json(
             ReadingHistorySerializer(history, profile="detail", context=context).data
         )
-        self._assert_same_key_order(payload(position_response), expected_position)
+        assert_same_json(self, payload(position_response), expected_position)
 
         # Library card, against the DRF library profile for the same novel
         # (fetched and attached exactly as the router fetches it).
@@ -946,7 +936,7 @@ class LibraryKeyOrderTests(LibraryContractBase):
         assert card_novel is not None
         cast(Any, card_novel).library_bookmark = bookmark
         cast(Any, card_novel).user_bookmarks = [True]
-        expected_card = self._drf_json(
+        expected_card = drf_json(
             NovelSerializer(
                 card_novel,
                 profile="library",
@@ -955,18 +945,14 @@ class LibraryKeyOrderTests(LibraryContractBase):
         )
         library_response = self.client.get(LIBRARY_URL)
         self.assertEqual(library_response.status_code, 200, payload(library_response))
-        self._assert_same_key_order(
-            payload(library_response)["results"][0], expected_card
-        )
+        assert_same_json(self, payload(library_response)["results"][0], expected_card)
 
         # History item, against the DRF list serializer for the same row.
-        expected_item = self._drf_json(
+        expected_item = drf_json(
             ReadingHistoryListItemSerializer(
                 history_queryset(self.owner).first(), context=context
             ).data
         )
         history_response = self.client.get(HISTORY_URL)
         self.assertEqual(history_response.status_code, 200, payload(history_response))
-        self._assert_same_key_order(
-            payload(history_response)["results"][0], expected_item
-        )
+        assert_same_json(self, payload(history_response)["results"][0], expected_item)

@@ -28,7 +28,7 @@ class FuzzyTitleSearchTests(TestCase):
         )
 
     def _titles(self, query: str) -> list[str]:
-        response = self.client.get(reverse("search_novels"), {"query": query})
+        response = self.client.get(reverse("api:search_novels"), {"query": query})
         self.assertEqual(response.status_code, 200)
         return [n["suggested_source"]["title"] for n in payload(response)["results"]]
 
@@ -62,7 +62,7 @@ class HiddenAdultCountTests(TestCase):
         refresh_novel_adult()
 
     def _search(self, **params: Any) -> Any:
-        response = self.client.get(reverse("search_novels"), params)
+        response = self.client.get(reverse("api:search_novels"), params)
         self.assertEqual(response.status_code, 200)
         return payload(response)
 
@@ -124,7 +124,7 @@ class MultiTitleSearchTests(TestCase):
 
     def _titles(self, query: str) -> list[str]:
         response = self.client.get(
-            reverse("search_novels"), {"query": query, "adult": "show"}
+            reverse("api:search_novels"), {"query": query, "adult": "show"}
         )
         self.assertEqual(response.status_code, 200)
         return [n["suggested_source"]["title"] for n in payload(response)["results"]]
@@ -185,7 +185,7 @@ class MultiTitleSearchTests(TestCase):
             language="en",
         )
         response = self.client.get(
-            reverse("search_novels"),
+            reverse("api:search_novels"),
             {
                 "query": "sorted story",
                 "adult": "show",
@@ -212,7 +212,7 @@ class MultiTitleSearchTests(TestCase):
             )
             refresh_naming(novel)
         response = self.client.get(
-            reverse("search_novels"),
+            reverse("api:search_novels"),
             {
                 "query": "twin title",
                 "adult": "show",
@@ -250,7 +250,7 @@ class HiddenAdultDistinctCountTests(TestCase):
         refresh_novel_adult()
 
     def _data(self, **params: Any) -> Any:
-        response = self.client.get(reverse("search_novels"), params)
+        response = self.client.get(reverse("api:search_novels"), params)
         self.assertEqual(response.status_code, 200)
         return payload(response)
 
@@ -307,7 +307,7 @@ class GenreFilterTests(TestCase):
         self.isekai_source.genres.add(self.isekai)
 
     def _data(self, **params: Any) -> Any:
-        response = self.client.get(reverse("search_novels"), params)
+        response = self.client.get(reverse("api:search_novels"), params)
         self.assertEqual(response.status_code, 200)
         return payload(response)
 
@@ -321,7 +321,7 @@ class GenreFilterTests(TestCase):
 
     def test_empty_autocomplete_query_returns_an_empty_list(self) -> None:
         response = self.client.get(
-            reverse("autocomplete_suggestion"), {"type": "tag", "query": ""}
+            reverse("api:autocomplete_suggestion"), {"type": "tag", "query": ""}
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(payload(response), [])
@@ -331,7 +331,8 @@ class GenreFilterTests(TestCase):
             name="Fantasy Tales"
         )  # matching name, but not flagged a genre
         response = self.client.get(
-            reverse("autocomplete_suggestion"), {"type": "genre", "query": "fantasy"}
+            reverse("api:autocomplete_suggestion"),
+            {"type": "genre", "query": "fantasy"},
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual([s["name"] for s in payload(response)], ["Fantasy"])
@@ -350,14 +351,15 @@ class GenreFilterTests(TestCase):
         TagAlias.objects.create(name="Wyverns", tag=dragons)
 
         genre_alias = self.client.get(
-            reverse("autocomplete_suggestion"), {"type": "genre", "query": "fantasia"}
+            reverse("api:autocomplete_suggestion"),
+            {"type": "genre", "query": "fantasia"},
         )
         self.assertEqual(genre_alias.status_code, 200)
         self.assertEqual([s["name"] for s in payload(genre_alias)], ["Fantasy"])
         self.assertEqual(payload(genre_alias)[0].get("alias"), "Fantasia")
 
         plain_alias = self.client.get(
-            reverse("autocomplete_suggestion"), {"type": "genre", "query": "wyvern"}
+            reverse("api:autocomplete_suggestion"), {"type": "genre", "query": "wyvern"}
         )
         self.assertEqual(plain_alias.status_code, 200)
         self.assertEqual(payload(plain_alias), [])
@@ -443,7 +445,7 @@ class SearchQueryValidationTests(TestCase):
             {"languages": "xx"},
             {"language": "xx"},
         ):
-            response = self.client.get(reverse("search_novels"), params)
+            response = self.client.get(reverse("api:search_novels"), params)
             self.assertEqual(response.status_code, 400, params)
 
     def test_invalid_autocomplete_params_are_400(self) -> None:
@@ -455,7 +457,7 @@ class SearchQueryValidationTests(TestCase):
             {"type": "tag", "query": "x", "limit": "0"},
         ]
         for params in cases:
-            response = self.client.get(reverse("autocomplete_suggestion"), params)
+            response = self.client.get(reverse("api:autocomplete_suggestion"), params)
             self.assertEqual(response.status_code, 400, params)
 
 
@@ -472,7 +474,7 @@ class NovelsPaginationEnvelopeTests(TestCase):
             )
 
     def test_list_envelope_keys(self) -> None:
-        response = self.client.get(reverse("list_novels"))
+        response = self.client.get(reverse("api:list_novels"))
         self.assertEqual(response.status_code, 200)
         data = payload(response)
         self.assertEqual(
@@ -482,7 +484,7 @@ class NovelsPaginationEnvelopeTests(TestCase):
         self.assertEqual(len(data["results"]), 3)
 
     def test_search_envelope_keys_and_extras(self) -> None:
-        response = self.client.get(reverse("search_novels"), {"query": "Env"})
+        response = self.client.get(reverse("api:search_novels"), {"query": "Env"})
         self.assertEqual(response.status_code, 200)
         data = payload(response)
         self.assertEqual(
@@ -504,14 +506,14 @@ class NovelsPaginationEnvelopeTests(TestCase):
         )
 
     def test_bad_page_size_is_400_with_a_field_error(self) -> None:
-        for name in ("list_novels", "search_novels"):
+        for name in ("api:list_novels", "api:search_novels"):
             with self.subTest(endpoint=name):
                 response = self.client.get(reverse(name), {"page_size": "51"})
                 self.assertEqual(response.status_code, 400)
                 self.assertIn("page_size", payload(response)["errors"])
 
     def test_page_past_the_last_is_404(self) -> None:
-        for name in ("list_novels", "search_novels"):
+        for name in ("api:list_novels", "api:search_novels"):
             with self.subTest(endpoint=name):
                 response = self.client.get(
                     reverse(name), {"page": "2", "page_size": "20"}

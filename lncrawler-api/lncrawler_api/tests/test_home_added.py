@@ -223,7 +223,7 @@ class HomeAddedSectionsTests(TestCase):
             make_source(novel, title=title)
 
     def test_recently_added_lists_all_novels_newest_first(self) -> None:
-        response = self.client.get(reverse("home_page"))
+        response = self.client.get(reverse("api:home_page"))
         self.assertEqual(response.status_code, 200, payload(response))
         ids = [n["id"] for n in payload(response)["recently_added"]]
         self.assertEqual(
@@ -233,7 +233,7 @@ class HomeAddedSectionsTests(TestCase):
     def test_novel_in_two_sections_keeps_each_section_order(self) -> None:
         # The same three novels fill top_novels (by title) and recently_added (newest first). One card fetch
         # feeds both sections, so each must still come out in its own order.
-        response = self.client.get(reverse("home_page"))
+        response = self.client.get(reverse("api:home_page"))
         self.assertEqual(response.status_code, 200, payload(response))
         top = payload(response)["top_novels"]
         added = payload(response)["recently_added"]
@@ -255,15 +255,15 @@ class HomeAddedSectionsTests(TestCase):
         # card fetch of the four novel sections (novel, sources, authors, tags: 4 instead of 4 per section),
         # 3 for recently_updated and 1 for reviews.
         with self.assertNumQueries(13):
-            self.client.get(reverse("home_page"))
+            self.client.get(reverse("api:home_page"))
 
     def test_warm_rankings_still_drop_dmca_and_adult_novels(self) -> None:
         # The ranking ids are cached; the card fetch re-applies DMCA and adult so a takedown is immediate.
-        self.client.get(reverse("home_page"))
+        self.client.get(reverse("api:home_page"))
         self.mine.is_dmca = True
         self.mine.save(update_fields=["is_dmca"])
         set_adult(NovelFromSource.objects.get(novel=self.theirs))
-        response = self.client.get(reverse("home_page"))
+        response = self.client.get(reverse("api:home_page"))
         for section in (
             "top_novels",
             "trending_novels",
@@ -291,7 +291,7 @@ class HomeAddedSectionsTests(TestCase):
         self.user.show_r18 = "no"
         self.user.save(update_fields=["show_r18"])
         self.client.force_login(self.user)
-        response = self.client.get(reverse("home_page"))
+        response = self.client.get(reverse("api:home_page"))
         added_ids = {n["id"] for n in payload(response)["recently_added"]}
         self.assertNotIn(str(self.mine.id), added_ids)
         self.assertNotIn(str(adult.id), added_ids)

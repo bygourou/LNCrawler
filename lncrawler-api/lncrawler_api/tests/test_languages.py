@@ -33,7 +33,7 @@ class LanguageHelperTests(TestCase):
 
 class HomeLanguageFilterTests(LanguageAwareSourceTestCase):
     def test_no_languages_param_returns_all_novels(self) -> None:
-        response = self.client.get(reverse("home_page"))
+        response = self.client.get(reverse("api:home_page"))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self._novel_slugs(response), ["bilingue"])
 
@@ -47,7 +47,7 @@ class HomeLanguageFilterTests(LanguageAwareSourceTestCase):
             language="ja",
         )
 
-        response = self.client.get(reverse("home_page"), {"languages": "fr,en"})
+        response = self.client.get(reverse("api:home_page"), {"languages": "fr,en"})
         self.assertEqual(response.status_code, 200)
         titles = self._novel_slugs(response)
         self.assertIn("bilingue", titles)
@@ -66,13 +66,15 @@ class HomeLanguageFilterTests(LanguageAwareSourceTestCase):
                 language=lang,
             )
 
-        response = self.client.get(reverse("home_page"), {"languages": ["fr", "en"]})
+        response = self.client.get(
+            reverse("api:home_page"), {"languages": ["fr", "en"]}
+        )
         titles = self._novel_slugs(response)
         self.assertEqual(titles.count("both"), 1)
         self.assertEqual(titles.count("bilingue"), 1)
 
     def test_language_filtered_suggested_source_matches_language(self) -> None:
-        response = self.client.get(reverse("home_page"), {"languages": "fr"})
+        response = self.client.get(reverse("api:home_page"), {"languages": "fr"})
         novel = next(
             n for n in payload(response)["top_novels"] if n["slug"] == "bilingue"
         )
@@ -80,7 +82,7 @@ class HomeLanguageFilterTests(LanguageAwareSourceTestCase):
 
     def test_suggested_source_falls_back_when_language_absent(self) -> None:
         # English source (worst votes) wins only because fr is excluded.
-        response = self.client.get(reverse("home_page"), {"languages": "en"})
+        response = self.client.get(reverse("api:home_page"), {"languages": "en"})
         novel = next(
             n for n in payload(response)["top_novels"] if n["slug"] == "bilingue"
         )
@@ -90,7 +92,7 @@ class HomeLanguageFilterTests(LanguageAwareSourceTestCase):
         NovelFromSource.objects.filter(pk=self.en_source.pk).update(total_views=100)
         NovelFromSource.objects.filter(pk=self.fr_source.pk).update(total_views=7)
 
-        response = self.client.get(reverse("home_page"), {"languages": "fr"})
+        response = self.client.get(reverse("api:home_page"), {"languages": "fr"})
         novel = next(
             n for n in payload(response)["top_novels"] if n["slug"] == "bilingue"
         )
@@ -119,14 +121,14 @@ class ReadingSourceSerializationTests(LanguageAwareSourceTestCase):
         )
 
         self.client.force_login(user)
-        response = self.client.get(reverse("home_page"))
+        response = self.client.get(reverse("api:home_page"))
         self.assertEqual(response.status_code, 200)
         novel = self._novel(response)
         self.assertEqual(novel["suggested_source"]["title"], "Français")
         self.assertEqual(novel["reading_source"]["title"], "English")
 
     def test_reading_source_absent_for_anonymous(self) -> None:
-        response = self.client.get(reverse("home_page"))
+        response = self.client.get(reverse("api:home_page"))
         self.assertIsNone(self._novel(response)["reading_source"])
 
     def test_deleted_current_chapter_yields_no_reading_history(self) -> None:
@@ -145,7 +147,7 @@ class ReadingSourceSerializationTests(LanguageAwareSourceTestCase):
         chapter.delete()
 
         self.client.force_login(user)
-        response = self.client.get(reverse("home_page"))
+        response = self.client.get(reverse("api:home_page"))
         self.assertEqual(response.status_code, 200)
         self.assertIsNone(self._novel(response)["reading_history"])
 
@@ -177,7 +179,7 @@ class AdultContentFilterTests(LanguageAwareSourceTestCase):
 
     def test_anonymous_hides_adult_novels_on_home(self) -> None:
         self._flag_adult()
-        response = self.client.get(reverse("home_page"))
+        response = self.client.get(reverse("api:home_page"))
         self.assertEqual(response.status_code, 200)
         self.assertNotIn("bilingue", self._home_titles(response))
         self.assertIn("clean", self._home_titles(response))
@@ -188,24 +190,24 @@ class AdultContentFilterTests(LanguageAwareSourceTestCase):
             username="adult-fan", password="x", show_r18="yes"
         )
         self.client.force_login(user)
-        response = self.client.get(reverse("home_page"))
+        response = self.client.get(reverse("api:home_page"))
         self.assertIn("bilingue", self._home_titles(response))
 
     def test_search_adult_only_and_hide(self) -> None:
         self._flag_adult()
-        only = self.client.get(reverse("search_novels"), {"adult": "only"})
+        only = self.client.get(reverse("api:search_novels"), {"adult": "only"})
         self.assertEqual(self._search_titles(only), ["bilingue"])
 
-        hide = self.client.get(reverse("search_novels"), {"adult": "hide"})
+        hide = self.client.get(reverse("api:search_novels"), {"adult": "hide"})
         self.assertNotIn("bilingue", self._search_titles(hide))
 
     def test_search_ignores_novel_with_only_half_adult_sources(self) -> None:
         # 1 of 2 sources adult: not more than half, so the novel is not adult.
         set_adult(self.en_source)
-        only = self.client.get(reverse("search_novels"), {"adult": "only"})
+        only = self.client.get(reverse("api:search_novels"), {"adult": "only"})
         self.assertEqual(self._search_titles(only), [])
 
-        hide = self.client.get(reverse("search_novels"), {"adult": "hide"})
+        hide = self.client.get(reverse("api:search_novels"), {"adult": "hide"})
         self.assertIn("bilingue", self._search_titles(hide))
         self.assertEqual(payload(hide)["hidden_adult"], 0)
 
@@ -255,14 +257,14 @@ class AdultContentFilterTests(LanguageAwareSourceTestCase):
 
 class SearchLanguageFilterTests(LanguageAwareSourceTestCase):
     def test_legacy_single_language_param_still_works(self) -> None:
-        response = self.client.get(reverse("search_novels"), {"language": "fr"})
+        response = self.client.get(reverse("api:search_novels"), {"language": "fr"})
         self.assertEqual(response.status_code, 200)
         titles = [n["slug"] for n in payload(response)["results"]]
         self.assertEqual(titles, ["bilingue"])
 
     def test_multi_language_param_merges_without_duplicates(self) -> None:
         response = self.client.get(
-            reverse("search_novels"), {"languages": ["fr", "en"]}
+            reverse("api:search_novels"), {"languages": ["fr", "en"]}
         )
         self.assertEqual(response.status_code, 200)
         titles = [n["slug"] for n in payload(response)["results"]]
@@ -270,9 +272,9 @@ class SearchLanguageFilterTests(LanguageAwareSourceTestCase):
 
     def test_unsupported_language_is_a_400_everywhere(self) -> None:
         for view_name, kwargs in (
-            ("home_page", {}),
-            ("search_novels", {}),
-            ("novel_detail_by_slug", {"novel_slug": self.novel.slug}),
+            ("api:home_page", {}),
+            ("api:search_novels", {}),
+            ("api:novel_detail_by_slug", {"novel_slug": self.novel.slug}),
         ):
             response = self.client.get(
                 reverse(view_name, kwargs=kwargs), {"languages": "xx"}
