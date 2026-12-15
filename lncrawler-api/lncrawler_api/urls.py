@@ -3,7 +3,6 @@ from django.urls import include, path, re_path
 from django.views.decorators.cache import cache_page
 from rest_framework.routers import DefaultRouter
 
-from lncrawler_api import views
 from lncrawler_api.views import (
     comments_views,
     import_views,
@@ -205,41 +204,8 @@ urlpatterns = [
         sources_views.prepare_source_epub,
         name="prepare_source_epub",
     ),
-    # downloader endpoints
-    path("downloader/search/start/", views.start_search, name="start_search"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "downloader/search/status/<uuid:job_id>/",
-        views.get_search_status,
-        name="get_search_status",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "downloader/search/results/<uuid:job_id>/",
-        views.get_search_results,
-        name="get_search_results",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "downloader/download/start/<uuid:job_id>/",
-        views.start_download,
-        name="start_download",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "downloader/download/start-direct/",
-        views.start_direct_download,
-        name="start_direct_download",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "downloader/download/status/<uuid:job_id>/",
-        views.get_download_status,
-        name="get_download_status",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "downloader/download/results/<uuid:job_id>/",
-        views.get_download_results,
-        name="get_download_results",
-    ),
-    path("downloader/jobs/cancel/<uuid:job_id>/", views.cancel_job, name="cancel_job"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-    path("downloader/jobs/", views.list_jobs, name="list_jobs"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-    path("downloader/jobs/<uuid:job_id>/", views.job_details, name="job_details"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
+    # Downloader/jobs endpoints live in lncrawler_api/routers/downloader.py
+    # (Django Ninja, mounted first in api_project/urls.py).
     # CSRF token endpoint
     path("csrf-token/", get_csrf_token, name="csrf_token"),
     # Frontend error reporting (browser -> backend -> GitHub issue) lives in
