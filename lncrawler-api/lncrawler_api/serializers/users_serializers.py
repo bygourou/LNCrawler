@@ -1,5 +1,3 @@
-import json
-import math
 from collections.abc import Iterable
 from typing import Any, ClassVar, cast
 from uuid import UUID
@@ -34,7 +32,6 @@ from lncrawler_api.models.users_models import (
     LibraryFolder,
     NovelBookmark,
     ProfilePinnedNovel,
-    ReaderSettingsSlot,
     ReadingHistory,
 )
 from lncrawler_api.privacy import are_friends, can_view
@@ -515,15 +512,6 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]
         return representation
 
 
-class NovelBookmarkSerializer(serializers.ModelSerializer[NovelBookmark]):
-    """One library bookmark row, as returned by the bookmark endpoints."""
-
-    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
-        model = NovelBookmark
-        fields = ("id", "novel", "folder", "note", "position", "created_at")
-        read_only_fields = fields
-
-
 class LibraryFolderSerializer(serializers.ModelSerializer[LibraryFolder]):
     """A library folder with its bookmark count, as ``_folder_count_annotation`` computed it."""
 
@@ -578,61 +566,6 @@ class ReadingHistoryListItemSerializer(NovelSerializer):
         return data
 
 
-class ReaderSettingsSlotSerializer(serializers.ModelSerializer[ReaderSettingsSlot]):
-    """A saved reader-settings slot, settings included."""
-
-    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
-        model = ReaderSettingsSlot
-        fields = ("slot", "data", "schema_version", "revision", "updated_at")
-        read_only_fields = fields
-
-
-class ReaderSettingsSlotSummarySerializer(
-    serializers.ModelSerializer[ReaderSettingsSlot]
-):
-    """A saved reader-settings slot without the settings themselves."""
-
-    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
-        model = ReaderSettingsSlot
-        fields = ("slot", "revision", "updated_at")
-        read_only_fields = fields
-
-
-# Settings are a flat set of about fifty values; this leaves plenty of room
-READER_SETTINGS_MAX_BYTES = 32 * 1024
-
-
-def reader_settings_slot_data(slot: ReaderSettingsSlot) -> dict[str, Any]:
-    return {
-        "slot": slot.slot,
-        "data": slot.data,
-        "schema_version": slot.schema_version,
-        "revision": slot.revision,
-        "updated_at": slot.updated_at,
-    }
-
-
-class ReaderSettingsWriteSerializer(serializers.Serializer[Any]):
-    """
-    A save of one device type's reader settings. `base_revision` is the revision the client
-    started from, or null when it has never seen a copy. The keys inside `data` are not checked:
-    the client cleans them on load.
-    """
-
-    data: Any = (
-        serializers.JSONField()
-    )  # DRF declared field named data shadows the BaseSerializer.data property
-    schema_version = serializers.IntegerField(min_value=1)
-    base_revision = serializers.IntegerField(min_value=1, allow_null=True)
-
-    def validate_data(self, value: Any) -> dict[str, Any]:
-        if not isinstance(value, dict):
-            raise serializers.ValidationError("Expected an object.")
-        if len(json.dumps(value).encode("utf-8")) > READER_SETTINGS_MAX_BYTES:
-            raise serializers.ValidationError("Settings are too large.")
-        return value
-
-
 # --- Library input serializers ---
 
 LIBRARY_SORTS: list[str] = ["custom", "title", "date_added", "rating"]
@@ -659,56 +592,6 @@ class LibraryQuerySerializer(serializers.Serializer[Any]):
             raise serializers.ValidationError(
                 "folder must be 'all', 'unfiled' or a folder id."
             ) from None
-
-
-class UpdateLibraryItemInputSerializer(serializers.Serializer[Any]):
-    """Patch one library item: note and/or folder, each optional. A folder of
-    null, ``""`` or ``"null"`` clears it, as the old hand parsing accepted;
-    ``folder`` validates to ``UUID | None``."""
-
-    note = serializers.CharField(
-        required=False, allow_null=True, allow_blank=True, trim_whitespace=False
-    )
-    folder = serializers.CharField(required=False, allow_null=True, allow_blank=True)
-
-    def validate_note(self, value: str | None) -> str | None:
-        return value or None
-
-    def validate_folder(self, value: str | None) -> UUID | None:
-        if value in (None, "", "null"):
-            return None
-        try:
-            return UUID(value)
-        except ValueError:
-            raise serializers.ValidationError(
-                "folder must be a folder id or null."
-            ) from None
-
-
-class ReorderLibraryItemInputSerializer(serializers.Serializer[Any]):
-    """One entry of the library reorder body: a bookmark id and its position."""
-
-    id = serializers.UUIDField()
-    position = serializers.IntegerField(min_value=0)
-
-
-class _ProgressField(serializers.FloatField):
-    """A JSON number strictly: booleans and numeric strings are not numbers,
-    and the value must be finite. The range itself is the field's min/max."""
-
-    def to_internal_value(self, data: Any) -> float:
-        if isinstance(data, bool) or not isinstance(data, (int, float)):
-            self.fail("invalid")
-        value = super().to_internal_value(data)
-        if not math.isfinite(value):
-            self.fail("invalid")
-        return value
-
-
-class SaveReadingPositionInputSerializer(serializers.Serializer[Any]):
-    """Body of a reading-position save: ``progress`` from 0 (top) to 1 (end)."""
-
-    progress = _ProgressField(min_value=0, max_value=1)
 
 
 class SearchUsersQuerySerializer(serializers.Serializer[Any]):

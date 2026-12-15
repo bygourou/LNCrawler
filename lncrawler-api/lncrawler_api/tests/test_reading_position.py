@@ -78,7 +78,7 @@ class ReadingPositionEndpointTests(TestCase):
         self, source: NovelFromSource, chapter_number: int, body: Any
     ) -> Any:  # test-client response (django-stubs gap, cf. helpers.payload)
         url = reverse(
-            "save_reading_position",
+            "api:save_reading_position",
             kwargs={
                 "novel_slug": self.novel.slug,
                 "source_slug": source.source_slug,
@@ -149,7 +149,7 @@ class ReadingPositionEndpointTests(TestCase):
 
     def test_nan_progress_is_refused(self) -> None:
         url = reverse(
-            "save_reading_position",
+            "api:save_reading_position",
             kwargs={
                 "novel_slug": self.novel.slug,
                 "source_slug": self.source_a.source_slug,

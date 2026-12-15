@@ -213,7 +213,7 @@ class RecommendationDedupTests(TestCase):
             )
 
         self.client.force_login(user)
-        response = self.client.get(reverse("list_bookmarked_novels"))
+        response = self.client.get(reverse("api:list_bookmarked_novels"))
         self.assertEqual(response.status_code, 200)
         ids = [n["id"] for n in payload(response)["recommendations"]]
         self.assertEqual(len(ids), len(set(ids)))
@@ -337,7 +337,7 @@ class RecommendationScoringTests(TestCase):
         )
 
     def test_weighted_similarity_outranks_seed_vote_count(self) -> None:
-        from lncrawler_api.views.users_views import get_novel_recommendations
+        from lncrawler_api.services.library import get_novel_recommendations
 
         seed_a = make_novel("seed-a", "seed-a")
         seed_b = make_novel("seed-b", "seed-b")
@@ -356,7 +356,7 @@ class RecommendationScoringTests(TestCase):
         self.assertEqual([novel.id for novel in recommendations], [strong.id, weak.id])
 
     def test_zero_similarity_rows_are_not_recommended(self) -> None:
-        from lncrawler_api.views.users_views import get_novel_recommendations
+        from lncrawler_api.services.library import get_novel_recommendations
 
         seed_a = make_novel("seed-a", "seed-a")
         seed_b = make_novel("seed-b", "seed-b")
@@ -378,7 +378,7 @@ class RecommendationScoringTests(TestCase):
         self.assertEqual([novel.id for novel in recommendations], [real.id])
 
     def test_library_seeds_are_most_recently_read_and_capped(self) -> None:
-        from lncrawler_api.views import users_views
+        from lncrawler_api.services import library as library_service
 
         recent = make_novel("recent", "recent")
         mid = make_novel("mid", "mid")
@@ -411,8 +411,8 @@ class RecommendationScoringTests(TestCase):
         )
 
         self.client.force_login(self.user)
-        with mock.patch.object(users_views, "RECOMMENDATION_MAX_SEEDS", 2):
-            response = self.client.get(reverse("list_bookmarked_novels"))
+        with mock.patch.object(library_service, "RECOMMENDATION_MAX_SEEDS", 2):
+            response = self.client.get(reverse("api:list_bookmarked_novels"))
         self.assertEqual(response.status_code, 200, payload(response))
         ids = [item["id"] for item in payload(response)["recommendations"]]
         self.assertEqual(ids[:2], [str(recent_neighbour.id), str(mid_neighbour.id)])
@@ -431,7 +431,7 @@ class RecommendationScoringTests(TestCase):
 
         self.client.force_login(self.user)
         response = self.client.get(
-            reverse("list_bookmarked_novels"), {"languages": "en"}
+            reverse("api:list_bookmarked_novels"), {"languages": "en"}
         )
         self.assertEqual(response.status_code, 200, payload(response))
         ids = [item["id"] for item in payload(response)["recommendations"]]

@@ -1,10 +1,18 @@
 """Reading history: where each user is in each novel."""
 
+from uuid import UUID
+
 from django.db import transaction
+from django.db.models import Prefetch, QuerySet
+from rest_framework.exceptions import NotFound
 
 from auth_app.models import CustomUser
+from lncrawler_api.errors import ConflictError
 from lncrawler_api.models import Chapter, Novel, NovelFromSource
 from lncrawler_api.models.users_models import ReadingHistory
+from lncrawler_api.utils import resolve_novel_slug
+from lncrawler_api.utils.novel_resolution import get_chapter_or_404, get_source_or_404
+from lncrawler_api.utils.query_helpers import exclude_adult, novel_queryset
 
 
 def set_reading_position(
@@ -57,3 +65,45 @@ def set_reading_position(
         reading_history.position = position
         reading_history.save()
     return reading_history
+
+
+def history_queryset(user: CustomUser) -> QuerySet[ReadingHistory]:
+    """The viewer's reading entries, newest first, card-prefetched."""
+    return (
+        exclude_adult(ReadingHistory.objects.filter(user=user), user, "novel__")
+        .order_by("-last_read_at", "pk")
+        .prefetch_related(
+            Prefetch(
+                "novel",
+                queryset=novel_queryset(Novel.objects.all(), user),
+                to_attr="history_card_novel",
+            )
+        )
+    )
+
+
+def delete_history(user: CustomUser, history_id: UUID) -> None:
+    """Delete one of ``user``'s reading history entries, or 404."""
+    try:
+        ReadingHistory.objects.get(id=history_id, user=user).delete()
+    except ReadingHistory.DoesNotExist:
+        raise NotFound("Reading history entry not found") from None
+
+
+def save_reading_position(
+    user: CustomUser,
+    novel_slug: str,
+    source_slug: str,
+    chapter_number: int,
+    progress: float,
+) -> ReadingHistory:
+    """Point ``user``'s history at ``chapter_number`` (aliases followed).
+
+    A chapter without content is a 409; unknown novel/source/chapter a 404.
+    """
+    novel = resolve_novel_slug(novel_slug)
+    source = get_source_or_404(novel, source_slug)
+    chapter = get_chapter_or_404(source, chapter_number)
+    if not chapter.has_content:
+        raise ConflictError("This chapter has no content to read.")
+    return set_reading_position(user, novel, source, chapter, progress)

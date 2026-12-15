@@ -374,7 +374,7 @@ class LibraryReworkTests(TestCase):
     def _bookmark(self, novel: Novel) -> str:
         self.client.force_login(self.owner)
         response = self.client.post(
-            reverse("add_novel_bookmark", kwargs={"novel_slug": novel.slug})
+            reverse("api:add_novel_bookmark", kwargs={"novel_slug": novel.slug})
         )
         return str(payload(response)["id"])
 
@@ -383,7 +383,7 @@ class LibraryReworkTests(TestCase):
         second_id = self._bookmark(self.second)
 
         response = self.client.post(
-            reverse("reorder_library"),
+            reverse("api:reorder_library"),
             data=json.dumps(
                 [
                     {"id": second_id, "position": 0},
@@ -395,7 +395,7 @@ class LibraryReworkTests(TestCase):
         self.assertEqual(response.status_code, 204)
         self.assertEqual(response.content, b"")
 
-        listed = self.client.get(reverse("list_bookmarked_novels"))
+        listed = self.client.get(reverse("api:list_bookmarked_novels"))
         titles = [
             item["suggested_source"]["title"] for item in payload(listed)["results"]
         ]
@@ -413,7 +413,7 @@ class LibraryReworkTests(TestCase):
 
         bookmark_id = self._bookmark(self.first)
         assigned = self.client.patch(
-            reverse("update_library_item", kwargs={"bookmark_id": bookmark_id}),
+            reverse("api:update_library_item", kwargs={"bookmark_id": bookmark_id}),
             data=json.dumps({"folder": folder_id, "note": "great read"}),
             content_type="application/json",
         )
@@ -423,7 +423,7 @@ class LibraryReworkTests(TestCase):
         self.assertEqual(payload(assigned)["note"], "great read")
 
         filtered = self.client.get(
-            reverse("list_bookmarked_novels"), {"folder": folder_id}
+            reverse("api:list_bookmarked_novels"), {"folder": folder_id}
         )
         self.assertEqual(
             [
@@ -438,7 +438,7 @@ class LibraryReworkTests(TestCase):
     def test_bookmark_create_then_idempotent_create(self) -> None:
         self.client.force_login(self.owner)
         created = self.client.post(
-            reverse("add_novel_bookmark", kwargs={"novel_slug": self.first.slug})
+            reverse("api:add_novel_bookmark", kwargs={"novel_slug": self.first.slug})
         )
         self.assertEqual(created.status_code, 201, payload(created))
         body = payload(created)
@@ -447,7 +447,7 @@ class LibraryReworkTests(TestCase):
         self.assertIsNone(body["note"])
 
         again = self.client.post(
-            reverse("add_novel_bookmark", kwargs={"novel_slug": self.first.slug})
+            reverse("api:add_novel_bookmark", kwargs={"novel_slug": self.first.slug})
         )
         self.assertEqual(again.status_code, 200, payload(again))
         self.assertEqual(payload(again)["id"], body["id"])
@@ -455,7 +455,7 @@ class LibraryReworkTests(TestCase):
     def test_remove_bookmark_is_an_empty_204(self) -> None:
         self._bookmark(self.first)
         removed = self.client.delete(
-            reverse("remove_novel_bookmark", kwargs={"novel_slug": self.first.slug})
+            reverse("api:remove_novel_bookmark", kwargs={"novel_slug": self.first.slug})
         )
         self.assertEqual(removed.status_code, 204)
         self.assertEqual(removed.content, b"")
@@ -617,7 +617,7 @@ class LibraryFixtures(TestCase):
         return chapters
 
     def _library_by_title(self) -> dict[str, Any]:
-        response = self.client.get(reverse("list_bookmarked_novels"))
+        response = self.client.get(reverse("api:list_bookmarked_novels"))
         self.assertEqual(response.status_code, 200, payload(response))
         return {
             item["suggested_source"]["title"]: item["reading_history"]
@@ -722,7 +722,7 @@ class LibraryPayloadContractTests(LibraryFixtures, TestCase):
 
         # Progress is on the private list only; the public mirror has none, even for its owner.
         for url, with_history in (
-            (reverse("list_bookmarked_novels"), True),
+            (reverse("api:list_bookmarked_novels"), True),
             (self._public_library_url(), False),
         ):
             with self.subTest(url=url):
@@ -759,7 +759,7 @@ class LibraryProgressVisibilityTests(LibraryFixtures, TestCase):
         self._bookmarked_novel(current=2)
         self.client.force_login(self.owner)
 
-        private = payload(self.client.get(reverse("list_bookmarked_novels")))[
+        private = payload(self.client.get(reverse("api:list_bookmarked_novels")))[
             "results"
         ][0]
         self.assertEqual(private["reading_history"]["current_chapter"]["chapter_id"], 2)
@@ -813,7 +813,7 @@ class UsersInputValidationTests(TestCase):
         self.novel = make_novel(title="Alpha", slug="alpha-input", novel_path="a-i")
         self.client.force_login(self.owner)
         response = self.client.post(
-            reverse("add_novel_bookmark", kwargs={"novel_slug": self.novel.slug})
+            reverse("api:add_novel_bookmark", kwargs={"novel_slug": self.novel.slug})
         )
         self.bookmark_id = str(payload(response)["id"])
 
@@ -827,7 +827,9 @@ class UsersInputValidationTests(TestCase):
             {"languages": "xx"},
         ):
             with self.subTest(params=params):
-                response = self.client.get(reverse("list_bookmarked_novels"), params)
+                response = self.client.get(
+                    reverse("api:list_bookmarked_novels"), params
+                )
                 self.assertEqual(response.status_code, 400, payload(response))
 
     def test_folder_blank_and_duplicate_names_are_400(self) -> None:
@@ -861,14 +863,18 @@ class UsersInputValidationTests(TestCase):
 
     def test_update_library_item_invalid_folder_is_400(self) -> None:
         bad = self.client.patch(
-            reverse("update_library_item", kwargs={"bookmark_id": self.bookmark_id}),
+            reverse(
+                "api:update_library_item", kwargs={"bookmark_id": self.bookmark_id}
+            ),
             data=json.dumps({"folder": "not-a-uuid"}),
             content_type="application/json",
         )
         self.assertEqual(bad.status_code, 400, payload(bad))
 
         unknown = self.client.patch(
-            reverse("update_library_item", kwargs={"bookmark_id": self.bookmark_id}),
+            reverse(
+                "api:update_library_item", kwargs={"bookmark_id": self.bookmark_id}
+            ),
             data=json.dumps({"folder": str(uuid.uuid4())}),
             content_type="application/json",
         )
@@ -883,7 +889,7 @@ class UsersInputValidationTests(TestCase):
         ):
             with self.subTest(body=body):
                 response = self.client.post(
-                    reverse("reorder_library"),
+                    reverse("api:reorder_library"),
                     data=json.dumps(body),
                     content_type="application/json",
                 )
@@ -935,7 +941,7 @@ class MigratedEnvelopeTests(TestCase):
 
     def test_library_envelope_own_and_public(self) -> None:
         self._assert_envelope(
-            reverse("list_bookmarked_novels"),
+            reverse("api:list_bookmarked_novels"),
             extra_keys=frozenset({"folders", "sort", "recommendations"}),
         )
         self._assert_envelope(
@@ -943,7 +949,7 @@ class MigratedEnvelopeTests(TestCase):
             extra_keys=frozenset({"folders", "sort"}),
         )
         # A paginated sort keeps the same keys, and bad paging is strict.
-        url = reverse("list_bookmarked_novels")
+        url = reverse("api:list_bookmarked_novels")
         self.assertEqual(self.client.get(url, {"sort": "title"}).status_code, 200)
         self.assertEqual(
             self.client.get(url, {"sort": "title", "page_size": "101"}).status_code,

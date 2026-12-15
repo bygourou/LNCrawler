@@ -22,8 +22,8 @@ from lncrawler_api.schemas.library_folders import (
     LibraryFolder,
     LibraryFolderInputRequest,
 )
+from lncrawler_api.services.library import folder_count_annotation
 from lncrawler_api.utils.query_helpers import adult_allowed
-from lncrawler_api.views.users_views import _folder_count_annotation
 
 router = Router()
 
@@ -64,7 +64,7 @@ def list_library_folders(request: HttpRequest) -> list[dict[str, Any]]:
     """List or create the authenticated user's library folders."""
     user = _user(request)
     folders = LibraryFolderModel.objects.filter(user=user).annotate(
-        count=_folder_count_annotation(adult_allowed(user))
+        count=folder_count_annotation(adult_allowed(user))
     )
     return [_folder_dict(folder) for folder in folders]
 
@@ -104,7 +104,7 @@ def rename_library_folder(
     folder.save(update_fields=["name"])
     folder = (
         LibraryFolderModel.objects.filter(pk=folder.pk)
-        .annotate(count=_folder_count_annotation(adult_allowed(user)))
+        .annotate(count=folder_count_annotation(adult_allowed(user)))
         .get()
     )
     return _folder_dict(folder)
