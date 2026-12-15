@@ -873,17 +873,17 @@ paths:
       operationId: get_novel_detail
       description: Get details for a specific novel using its slug
       parameters:
+      - in: path
+        name: novel_slug
+        schema:
+          type: string
+        required: true
       - in: query
         name: languages
         schema:
           type: array
           items:
             type: string
-      - in: path
-        name: novel_slug
-        schema:
-          type: string
-        required: true
       tags:
       - novels
       security:
@@ -1344,13 +1344,8 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RateNovelInputRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/RateNovelInputRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/RateNovelInputRequest'
+              allOf:
+              - $ref: '#/components/schemas/RateNovelInputRequest'
         required: true
       security:
       - tokenAuth: []
@@ -1433,8 +1428,8 @@ paths:
         name: limit
         schema:
           type: integer
-          maximum: 50
           minimum: 1
+          maximum: 50
           default: 10
       - in: query
         name: query
@@ -1444,11 +1439,11 @@ paths:
       - in: query
         name: type
         schema:
+          type: string
           enum:
           - tag
           - genre
           - author
-          type: string
           minLength: 1
         description: |-
           * `tag` - tag
@@ -1508,11 +1503,11 @@ paths:
       - in: query
         name: adult
         schema:
+          type: string
           enum:
           - hide
           - show
           - only
-          type: string
           minLength: 1
         description: |-
           * `hide` - hide
@@ -1553,8 +1548,8 @@ paths:
         schema:
           type: number
           format: double
-          maximum: 5
           minimum: 0
+          maximum: 5
       - in: query
         name: page
         schema:
@@ -1573,6 +1568,7 @@ paths:
       - in: query
         name: sort_by
         schema:
+          type: string
           enum:
           - title
           - rating
@@ -1580,9 +1576,8 @@ paths:
           - popularity
           - trending
           - last_updated
-          type: string
-          default: popularity
           minLength: 1
+          default: popularity
         description: |-
           * `title` - title
           * `rating` - rating
@@ -1593,10 +1588,10 @@ paths:
       - in: query
         name: sort_order
         schema:
+          type: string
           enum:
           - asc
           - desc
-          type: string
           minLength: 1
         description: |-
           * `asc` - asc
@@ -1604,6 +1599,7 @@ paths:
       - in: query
         name: status
         schema:
+          type: string
           enum:
           - Ongoing
           - Completed
@@ -1611,7 +1607,6 @@ paths:
           - On Hiatus
           - Cancelled
           - ''
-          type: string
           default: ''
         description: |-
           * `Ongoing` - Ongoing
@@ -4017,39 +4012,39 @@ components:
       properties:
         top_novels:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/NovelCard'
-          readOnly: true
         trending_novels:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/NovelCard'
-          readOnly: true
         top_rated_novels:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/NovelCard'
-          readOnly: true
         recently_added:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/NovelCard'
-          readOnly: true
         recently_updated:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/NovelSourceCard'
-          readOnly: true
         recent_reviews:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/ReviewCard'
-          readOnly: true
         recommended_novels:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/NovelCard'
-          readOnly: true
       required:
       - recent_reviews
       - recently_added
@@ -5324,8 +5319,8 @@ components:
       properties:
         rating:
           type: integer
-          maximum: 5
           minimum: 1
+          maximum: 5
       required:
       - rating
     RatingEnum:
@@ -6109,8 +6104,8 @@ components:
         rating:
           allOf:
           - $ref: '#/components/schemas/RatingEnum'
-          minimum: -2147483648
           maximum: 2147483647
+          minimum: -2147483648
         created_at:
           type: string
           format: date-time
