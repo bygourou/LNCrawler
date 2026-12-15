@@ -1,22 +1,14 @@
 from collections.abc import Iterable
 from typing import Any, ClassVar, cast
-from uuid import UUID
 
 from django.contrib.auth import get_user_model
 from django.db.models import (
-    Count,
-    F,
-    IntegerField,
-    OuterRef,
     Prefetch,
-    Q,
     QuerySet,
-    Subquery,
     Sum,
 )
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
-from rest_framework.utils.serializer_helpers import ReturnDict
 
 from auth_app.models import PRIVACY_CHOICES, PRIVACY_SECTIONS, CustomUser
 from lncrawler_api.languages import (
@@ -25,17 +17,13 @@ from lncrawler_api.languages import (
     parse_languages,
 )
 from lncrawler_api.models.chapter_models import Chapter
-from lncrawler_api.models.novels_models import Novel, Tag
 from lncrawler_api.models.sources_models import NovelFromSource
 from lncrawler_api.models.users_models import (
-    Friendship,
     LibraryFolder,
     NovelBookmark,
     ProfilePinnedNovel,
     ReadingHistory,
 )
-from lncrawler_api.privacy import are_friends, can_view
-from lncrawler_api.serializers.fields import LanguagesField
 from lncrawler_api.serializers.mixins import ProfileFieldsMixin
 from lncrawler_api.serializers.novels_serializers import NovelSerializer
 from lncrawler_api.utils.media_utils import absolute_media_url
@@ -117,32 +105,6 @@ class PrivacySettingsSerializer(serializers.Serializer[Any]):
         return super().to_internal_value(data)
 
 
-class TopGenreSerializer(serializers.Serializer[Any]):
-    """One entry of a public profile's top genres."""
-
-    name = serializers.CharField()
-    count = serializers.IntegerField()
-
-
-class CurrentlyReadingSerializer(serializers.Serializer[Any]):
-    """What a public profile's owner is currently reading."""
-
-    novel = NovelSerializer(read_only=True)
-    last_read_at = serializers.DateTimeField()
-    current_chapter = serializers.IntegerField(allow_null=True)
-    position = serializers.FloatField()
-    source_slug = serializers.CharField(allow_null=True)
-
-
-class RecentReadSerializer(serializers.Serializer[Any]):
-    """One entry of a public profile's recent reads."""
-
-    novel = NovelSerializer(read_only=True)
-    last_read_at = serializers.DateTimeField()
-    current_chapter = serializers.IntegerField(allow_null=True)
-    position = serializers.FloatField()
-
-
 class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]):
     """
     Serializes a user through one of three profiles.
@@ -167,14 +129,6 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]
     chapters_read_count = serializers.SerializerMethodField()
     chapters_not_read_yet_count = serializers.SerializerMethodField()
     pinned_novels = serializers.SerializerMethodField()
-    friendship_status = serializers.SerializerMethodField()
-    friendship_id = serializers.SerializerMethodField()
-    friend_count = serializers.SerializerMethodField()
-    visibility = serializers.SerializerMethodField()
-    stats = serializers.SerializerMethodField()
-    currently_reading = serializers.SerializerMethodField()
-    top_genres = serializers.SerializerMethodField()
-    recent_reads = serializers.SerializerMethodField()
 
     default_profile = "me"
     field_profiles: ClassVar[dict[str, list[str]]] = {
@@ -199,24 +153,6 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]
             "pinned_novels",
         ],
         "compact": ["id", "username", "profile_pic"],
-        "public": [
-            "id",
-            "username",
-            "profile_pic",
-            "banner",
-            "bio",
-            "date_joined",
-            "social_links",
-            "friendship_status",
-            "friendship_id",
-            "friend_count",
-            "visibility",
-            "pinned_novels",
-            "stats",
-            "currently_reading",
-            "top_genres",
-            "recent_reads",
-        ],
     }
 
     class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
@@ -345,163 +281,6 @@ class UserSerializer(ProfileFieldsMixin, serializers.ModelSerializer[CustomUser]
     def _viewer(self) -> Any:
         return getattr(self.context.get("request"), "user", None)
 
-    def get_friendship_status(self, obj: CustomUser) -> str:
-        viewer = self._viewer()
-        if (
-            viewer is not None
-            and getattr(viewer, "is_authenticated", False)
-            and viewer.id == obj.id
-        ):
-            return "self"
-        if are_friends(viewer, obj):
-            return "friends"
-        if viewer is None or not getattr(viewer, "is_authenticated", False):
-            return "none"
-        if Friendship.objects.filter(
-            requester=viewer, addressee=obj, status=Friendship.PENDING
-        ).exists():
-            return "request_sent"
-        if Friendship.objects.filter(
-            requester=obj, addressee=viewer, status=Friendship.PENDING
-        ).exists():
-            return "request_received"
-        return "none"
-
-    def get_friendship_id(self, obj: CustomUser) -> str | None:
-        """The pending incoming friendship's id, so the addressee can accept
-        or decline it directly without hunting through the requests list."""
-        viewer = self._viewer()
-        if (
-            viewer is None
-            or not getattr(viewer, "is_authenticated", False)
-            or viewer.id == obj.id
-        ):
-            return None
-        friendship = Friendship.objects.filter(
-            requester=obj, addressee=viewer, status=Friendship.PENDING
-        ).first()
-        return str(friendship.pk) if friendship is not None else None
-
-    def get_friend_count(self, obj: CustomUser) -> int | None:
-        if not can_view(self._viewer(), obj, "friends"):
-            return None
-        return (
-            Friendship.objects.filter(status=Friendship.ACCEPTED)
-            .filter(Q(requester=obj) | Q(addressee=obj))
-            .count()
-        )
-
-    def get_visibility(self, obj: CustomUser) -> dict[str, str]:
-        viewer = self._viewer()
-        return {
-            section: "public" if can_view(viewer, obj, section) else "private"
-            for section in PRIVACY_SECTIONS
-        }
-
-    def get_stats(self, obj: CustomUser) -> dict[str, int] | None:
-        if not can_view(self._viewer(), obj, "stats"):
-            return None
-        bookmarked = NovelBookmark.objects.filter(user=obj).values("novel")
-        chapters_read = (
-            (
-                ReadingHistory.objects.filter(
-                    user=obj, novel__in=bookmarked, current_chapter__isnull=False
-                )
-                .annotate(last_chapter_id=F("current_chapter__chapter_id"))
-                .annotate(
-                    read_count=Subquery(
-                        Chapter.objects.filter(
-                            novel_from_source=OuterRef("source_id"),
-                            has_content=True,
-                            chapter_id__lte=OuterRef("last_chapter_id"),
-                        )
-                        .order_by()
-                        .values("novel_from_source")
-                        .annotate(c=Count("*"))
-                        .values("c")[:1],
-                        output_field=IntegerField(),
-                    )
-                )
-                .aggregate(total=Sum("read_count"))["total"]
-            )
-            or 0
-        )
-        total_chapters = _available_chapters_of(bookmarked)
-        return {
-            "chapters_read_count": chapters_read,
-            "chapters_not_read_yet_count": max(0, total_chapters - chapters_read),
-            "novels_count": NovelBookmark.objects.filter(user=obj).count(),
-        }
-
-    def _recent_history(self, obj: CustomUser) -> list[ReadingHistory]:
-        cache_attr = f"_recent_history_cache_{obj.pk}"
-        cache = getattr(self, cache_attr, None)
-        if cache is None:
-            history_qs = ReadingHistory.objects.filter(user=obj)
-            history_qs = exclude_adult(history_qs, self._viewer(), "novel__")
-            cache = list(
-                history_qs.select_related("source", "current_chapter")
-                .prefetch_related(
-                    Prefetch(
-                        "novel",
-                        queryset=novel_queryset(user=self._viewer()),
-                    )
-                )
-                .order_by("-last_read_at")[:RECENT_READS_LIMIT]
-            )
-            setattr(self, cache_attr, cache)
-        return cast(list[ReadingHistory], cache)
-
-    @extend_schema_field(CurrentlyReadingSerializer)
-    def get_currently_reading(self, obj: CustomUser) -> dict[str, Any] | None:
-        if not can_view(self._viewer(), obj, "reading_history"):
-            return None
-        histories = self._recent_history(obj)
-        history = histories[0] if histories else None
-        if not history:
-            return None
-        return {
-            "novel": self._recent_novel(history.novel),
-            "last_read_at": history.last_read_at,
-            "current_chapter": history.current_chapter.chapter_id
-            if history.current_chapter
-            else None,
-            "position": history.position,
-            "source_slug": history.source.source_slug if history.source else None,
-        }
-
-    @extend_schema_field(TopGenreSerializer(many=True))
-    def get_top_genres(self, obj: CustomUser) -> list[dict[str, Any]] | None:
-        if not can_view(self._viewer(), obj, "stats"):
-            return None
-        rows = (
-            Tag.objects.filter(novels__novel__bookmarked_by_users__user=obj)
-            .values("name")
-            .annotate(count=Count("novels__novel", distinct=True))
-            .order_by("-count", "name")[:5]
-        )
-        return [{"name": row["name"], "count": row["count"]} for row in rows]
-
-    @extend_schema_field(RecentReadSerializer(many=True))
-    def get_recent_reads(self, obj: CustomUser) -> list[dict[str, Any]] | None:
-        if not can_view(self._viewer(), obj, "reading_history"):
-            return None
-        histories = self._recent_history(obj)
-        return [
-            {
-                "novel": self._recent_novel(history.novel),
-                "last_read_at": history.last_read_at,
-                "current_chapter": history.current_chapter.chapter_id
-                if history.current_chapter
-                else None,
-                "position": history.position,
-            }
-            for history in histories
-        ]
-
-    def _recent_novel(self, novel: Novel) -> ReturnDict[str, Any]:
-        return NovelSerializer(novel, context=self.context).data
-
     def to_representation(self, instance: CustomUser) -> dict[str, Any]:
         representation = super().to_representation(instance)
         for field in ("profile_pic", "banner"):
@@ -524,17 +303,6 @@ class LibraryFolderSerializer(serializers.ModelSerializer[LibraryFolder]):
 
     def get_count(self, obj: LibraryFolder) -> int:
         return int(getattr(obj, "count", 0) or 0)
-
-
-class LibraryExtrasSerializer(serializers.Serializer[Any]):
-    """The library payload's extra keys, next to the paginated ``results``:
-    the folders, the effective sort, and (only on the owner's own list)
-    recommendations. The view passes the folders queryset and the
-    recommendation novels themselves; they serialize here."""
-
-    folders = LibraryFolderSerializer(many=True, read_only=True)
-    sort = serializers.CharField(read_only=True)
-    recommendations = NovelSerializer(many=True, required=False, read_only=True)
 
 
 class ReadingHistoryListItemSerializer(NovelSerializer):
@@ -566,29 +334,3 @@ class ReadingHistoryListItemSerializer(NovelSerializer):
         return data
 
 
-# --- Library input serializers ---
-
-LIBRARY_SORTS: list[str] = ["custom", "title", "date_added", "rating"]
-
-
-class LibraryQuerySerializer(serializers.Serializer[Any]):
-    """Query string of the library lists (own and public mirror), ``page`` and
-    ``page_size`` aside (the paginator validates them). ``folder`` is ``all``,
-    ``unfiled`` or a folder id; it validates to ``str | UUID``."""
-
-    search = serializers.CharField(required=False, default="", allow_blank=True)
-    folder = serializers.CharField(required=False, default="all")
-    sort = serializers.ChoiceField(
-        choices=LIBRARY_SORTS, required=False, default="custom"
-    )
-    languages = LanguagesField()
-
-    def validate_folder(self, value: str) -> str | UUID:
-        if value in ("all", "unfiled"):
-            return value
-        try:
-            return UUID(value)
-        except ValueError:
-            raise serializers.ValidationError(
-                "folder must be 'all', 'unfiled' or a folder id."
-            ) from None

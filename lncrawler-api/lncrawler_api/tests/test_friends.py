@@ -47,7 +47,7 @@ class FriendsInputValidationTests(TestCase):
 
     def test_public_profile_carries_the_incoming_friendship_id(self) -> None:
         # No pending incoming request: no id to act on.
-        profile_url = reverse("user_public_profile", kwargs={"username": "bobf"})
+        profile_url = reverse("api:user_public_profile", kwargs={"username": "bobf"})
         body = payload(self.client.get(profile_url))
         self.assertIsNone(body["friendship_id"])
 
@@ -290,7 +290,7 @@ class FriendsEnvelopeTests(TestCase):
         self.alice.privacy_settings = {"friends": "public"}
         self.alice.save()
         response = self.client.get(
-            reverse("user_friends", kwargs={"username": "alicee"})
+            reverse("api:user_friends", kwargs={"username": "alicee"})
         )
         self.assertEqual(response.status_code, 200, payload(response))
         self.assertEqual(set(payload(response)), self.ENVELOPE_KEYS)

@@ -497,7 +497,9 @@ class PublicProfileReadingTests(TestCase):
         )
 
     def _profile(self) -> Any:
-        url = reverse("user_public_profile", kwargs={"username": self.owner.username})
+        url = reverse(
+            "api:user_public_profile", kwargs={"username": self.owner.username}
+        )
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200, payload(response))
         return payload(response)

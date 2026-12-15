@@ -193,26 +193,12 @@ class SerializerProfileTests(TestCase):
         used to, through a named profile."""
         from lncrawler_api.serializers import (
             ChapterSerializer,
-            CommentSerializer,
             ReadingHistorySerializer,
             ReadingListSerializer,
             ReviewSerializer,
             UserSerializer,
         )
 
-        base_comment = [
-            "id",
-            "author_name",
-            "message",
-            "contains_spoiler",
-            "created_at",
-            "upvotes",
-            "downvotes",
-            "vote_score",
-            "user",
-            "replies",
-            "user_vote",
-        ]
         cases = {
             ChapterSerializer: {
                 "card": [
@@ -313,27 +299,6 @@ class SerializerProfileTests(TestCase):
                     "updated_at",
                 ],
             },
-            CommentSerializer: {
-                "novel": base_comment + ["type", "edited"],
-                "chapter": base_comment
-                + [
-                    "type",
-                    "chapter_display_title",
-                    "chapter_id",
-                    "source_name",
-                    "source_slug",
-                    "edited",
-                ],
-                "profile": base_comment
-                + [
-                    "target_type",
-                    "target_title",
-                    "target_slug",
-                    "target_novel_slug",
-                    "target_source_slug",
-                    "target_chapter_number",
-                ],
-            },
             ReviewSerializer: {
                 "card": [
                     "id",
@@ -382,24 +347,6 @@ class SerializerProfileTests(TestCase):
                     "pinned_novels",
                 ],
                 "compact": ["id", "username", "profile_pic"],
-                "public": [
-                    "id",
-                    "username",
-                    "profile_pic",
-                    "banner",
-                    "bio",
-                    "date_joined",
-                    "social_links",
-                    "friendship_status",
-                    "friendship_id",
-                    "friend_count",
-                    "visibility",
-                    "pinned_novels",
-                    "stats",
-                    "currently_reading",
-                    "top_genres",
-                    "recent_reads",
-                ],
             },
         }
 

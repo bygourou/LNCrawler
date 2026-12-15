@@ -72,14 +72,4 @@ class AutoSchema(_SpectacularAutoSchema):
 
             history_profile = "library" if profile == "library" else "detail"
             return mapper(ReadingHistorySerializer(profile=history_profile), "response")
-        if method_name == "get_replies":
-            if type(parent).__name__ == "ProfileCommentSerializer":
-                return mapper(type(parent)(many=True), "response")
-            from lncrawler_api.serializers.comments_serializers import (
-                CommentSerializer,
-            )
-
-            return mapper(
-                CommentSerializer(many=True, profile=str(profile)), "response"
-            )
         return fallback(method)
