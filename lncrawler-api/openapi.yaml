@@ -343,12 +343,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/EditCommentInputRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/EditCommentInputRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/EditCommentInputRequest'
         required: true
       security:
       - tokenAuth: []
@@ -376,12 +370,6 @@ paths:
       requestBody:
         content:
           application/json:
-            schema:
-              $ref: '#/components/schemas/VoteOnCommentInputRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/VoteOnCommentInputRequest'
-          multipart/form-data:
             schema:
               $ref: '#/components/schemas/VoteOnCommentInputRequest'
         required: true
@@ -988,14 +976,19 @@ paths:
       description: Get comments for a specific chapter across all sources of the novel
       parameters:
       - in: path
-        name: chapter_number
-        schema:
-          type: integer
-        required: true
-      - in: path
         name: novel_slug
         schema:
           type: string
+        required: true
+      - in: path
+        name: source_slug
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: chapter_number
+        schema:
+          type: integer
         required: true
       - in: query
         name: page
@@ -1007,11 +1000,6 @@ paths:
         schema:
           type: integer
         description: Items per page (endpoint max).
-      - in: path
-        name: source_slug
-        schema:
-          type: string
-        required: true
       tags:
       - novels
       security:
@@ -1035,11 +1023,6 @@ paths:
         must belong to the same novel.
       parameters:
       - in: path
-        name: chapter_number
-        schema:
-          type: integer
-        required: true
-      - in: path
         name: novel_slug
         schema:
           type: string
@@ -1049,17 +1032,16 @@ paths:
         schema:
           type: string
         required: true
+      - in: path
+        name: chapter_number
+        schema:
+          type: integer
+        required: true
       tags:
       - novels
       requestBody:
         content:
           application/json:
-            schema:
-              $ref: '#/components/schemas/AddCommentInputRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/AddCommentInputRequest'
-          multipart/form-data:
             schema:
               $ref: '#/components/schemas/AddCommentInputRequest'
         required: true
@@ -1338,12 +1320,6 @@ paths:
       requestBody:
         content:
           application/json:
-            schema:
-              $ref: '#/components/schemas/AddCommentInputRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/AddCommentInputRequest'
-          multipart/form-data:
             schema:
               $ref: '#/components/schemas/AddCommentInputRequest'
         required: true
@@ -3531,10 +3507,10 @@ components:
       - $ref: '#/components/schemas/CommentNovel'
       - $ref: '#/components/schemas/CommentChapter'
       discriminator:
-        propertyName: type
         mapping:
-          novel: '#/components/schemas/CommentNovel'
           chapter: '#/components/schemas/CommentChapter'
+          novel: '#/components/schemas/CommentNovel'
+        propertyName: type
     CommentChapter:
       type: object
       description: |-
@@ -3575,9 +3551,9 @@ components:
           nullable: true
         replies:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/CommentChapter'
-          readOnly: true
         user_vote:
           type: string
           nullable: true
@@ -3662,9 +3638,9 @@ components:
           nullable: true
         replies:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/CommentNovel'
-          readOnly: true
         user_vote:
           type: string
           nullable: true
@@ -3729,9 +3705,9 @@ components:
           nullable: true
         replies:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/CommentThread'
-          readOnly: true
         user_vote:
           type: string
           nullable: true
@@ -3829,8 +3805,8 @@ components:
           readOnly: true
         user_vote:
           type: string
-          readOnly: true
           nullable: true
+          readOnly: true
       required:
       - downvotes
       - id
