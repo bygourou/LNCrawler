@@ -332,5 +332,3 @@ class ReadingHistoryListItemSerializer(NovelSerializer):
         data["kind"] = "read"
         data["at"] = self.fields["at"].to_representation(history.last_read_at)
         return data
-
-
