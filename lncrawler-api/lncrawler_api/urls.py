@@ -3,11 +3,7 @@ from django.urls import include, path, re_path
 from django.views.decorators.cache import cache_page
 from rest_framework.routers import DefaultRouter
 
-from lncrawler_api.views import (
-    profile_views,
-    seo_views,
-    sources_views,
-)
+from lncrawler_api.views import seo_views, sources_views
 from lncrawler_api.views.csrf import get_csrf_token
 from lncrawler_api.views.sitemap import (
     ChapterListSitemap,
@@ -105,42 +101,8 @@ urlpatterns = [
     # mounted first in api_project/urls.py).
     # NovelUpdates reading-list import lives in routers/imports.py
     # (Django Ninja, mounted first in api_project/urls.py).
-    # Public profiles
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "users/profile/pinned/<uuid:novel_id>/",
-        profile_views.pinned_novel,
-        name="pinned_novel",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "users/profile/<str:username>/",
-        profile_views.user_public_profile,
-        name="user_public_profile",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "users/profile/<str:username>/library/",
-        profile_views.user_library,
-        name="user_library",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "users/profile/<str:username>/reviews/",
-        profile_views.user_reviews,
-        name="profile_user_reviews",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "users/profile/<str:username>/comments/",
-        profile_views.user_comments,
-        name="profile_user_comments",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "users/profile/<str:username>/reading-lists/",
-        profile_views.user_reading_lists,
-        name="profile_user_reading_lists",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "users/profile/<str:username>/friends/",
-        profile_views.user_friends,
-        name="user_friends",
-    ),
+    # Public profiles live in lncrawler_api/routers/profiles.py
+    # (Django Ninja, mounted first in api_project/urls.py).
     # Friends live in lncrawler_api/routers/friends.py (Django Ninja,
     # mounted first in api_project/urls.py).
 ]

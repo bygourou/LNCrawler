@@ -1,8 +1,9 @@
 """Review and review-reaction transitions.
 
 Shared by the reviews router (``/novels/<slug>/reviews/`` and
-``/reviews/...``); the public-profile and home domains keep rendering
-reviews through the DRF ``ReviewSerializer`` until their own ports.
+``/reviews/...``) and the public-profile reviews tab; the home domain
+keeps rendering reviews through the DRF ``ReviewSerializer`` until its
+own port.
 Error bodies and status codes are the DRF originals': the duplicate
 guard and the missing-IP guard are DRF validation errors and the
 ownership guard is DRF ``PermissionDenied``, all rendered by the

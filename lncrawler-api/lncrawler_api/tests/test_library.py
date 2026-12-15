@@ -466,20 +466,20 @@ class LibraryReworkTests(TestCase):
     def test_pin_returns_the_pin_resource(self) -> None:
         self.client.force_login(self.owner)
         created = self.client.post(
-            reverse("pinned_novel", kwargs={"novel_id": self.first.id})
+            reverse("api:pinned_novel", kwargs={"novel_id": self.first.id})
         )
         self.assertEqual(created.status_code, 201, payload(created))
         body = payload(created)
         self.assertEqual(str(body["novel"]), str(self.first.id))
 
         again = self.client.post(
-            reverse("pinned_novel", kwargs={"novel_id": self.first.id})
+            reverse("api:pinned_novel", kwargs={"novel_id": self.first.id})
         )
         self.assertEqual(again.status_code, 200, payload(again))
         self.assertEqual(payload(again)["id"], body["id"])
 
         removed = self.client.delete(
-            reverse("pinned_novel", kwargs={"novel_id": self.first.id})
+            reverse("api:pinned_novel", kwargs={"novel_id": self.first.id})
         )
         self.assertEqual(removed.status_code, 204)
         self.assertEqual(removed.content, b"")
@@ -496,7 +496,7 @@ class LibraryReworkTests(TestCase):
 
         self.client.force_login(self.viewer)
         response = self.client.get(
-            reverse("user_library", kwargs={"username": self.owner.username})
+            reverse("api:user_library", kwargs={"username": self.owner.username})
         )
         self.assertEqual(response.status_code, 200, payload(response))
         self.assertEqual(payload(response)["results"][0]["user_rating"], 4)
@@ -516,7 +516,7 @@ class LibraryReworkTests(TestCase):
 
         self.client.force_login(self.viewer)
         response = self.client.get(
-            reverse("user_library", kwargs={"username": self.owner.username})
+            reverse("api:user_library", kwargs={"username": self.owner.username})
         )
         self.assertEqual(response.status_code, 200, payload(response))
         self.assertIsNone(payload(response)["results"][0]["user_rating"])
@@ -625,7 +625,7 @@ class LibraryFixtures(TestCase):
         }
 
     def _public_library_url(self) -> str:
-        return reverse("user_library", kwargs={"username": self.owner.username})
+        return reverse("api:user_library", kwargs={"username": self.owner.username})
 
 
 class LibraryReadingHistoryTests(LibraryFixtures, TestCase):
@@ -945,7 +945,7 @@ class MigratedEnvelopeTests(TestCase):
             extra_keys=frozenset({"folders", "sort", "recommendations"}),
         )
         self._assert_envelope(
-            reverse("user_library", kwargs={"username": "envowner"}),
+            reverse("api:user_library", kwargs={"username": "envowner"}),
             extra_keys=frozenset({"folders", "sort"}),
         )
         # A paginated sort keeps the same keys, and bad paging is strict.
@@ -969,12 +969,14 @@ class MigratedEnvelopeTests(TestCase):
             novel=self.novel, user=self.owner, title="T", content="C", rating=4
         )
         self._assert_envelope(
-            reverse("profile_user_reviews", kwargs={"username": "envowner"})
+            reverse("api:profile_user_reviews", kwargs={"username": "envowner"})
         )
         self._assert_envelope(
-            reverse("profile_user_reading_lists", kwargs={"username": "envowner"})
+            reverse("api:profile_user_reading_lists", kwargs={"username": "envowner"})
         )
-        reviews_url = reverse("profile_user_reviews", kwargs={"username": "envowner"})
+        reviews_url = reverse(
+            "api:profile_user_reviews", kwargs={"username": "envowner"}
+        )
         self.assertEqual(
             self.client.get(reviews_url, {"page_size": 51}).status_code, 400
         )

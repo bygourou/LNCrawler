@@ -849,7 +849,7 @@ class ProfileCommentsTests(TestCase):
         return root, replies
 
     def get_profile_comments(self) -> Any:
-        url = reverse("profile_user_comments", kwargs={"username": "commenter"})
+        url = reverse("api:profile_user_comments", kwargs={"username": "commenter"})
         return self.client.get(url, {"page_size": 100})
 
     def test_profile_comments_keep_nesting_votes_and_targets(self) -> None:
@@ -917,7 +917,7 @@ class ProfileCommentsTests(TestCase):
             )
             for index in range(25)
         ]
-        url = reverse("profile_user_comments", kwargs={"username": "commenter"})
+        url = reverse("api:profile_user_comments", kwargs={"username": "commenter"})
 
         # No params: the default page size is 20.
         first = self.client.get(url)

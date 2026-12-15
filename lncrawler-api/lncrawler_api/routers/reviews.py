@@ -6,8 +6,8 @@ descriptions, response shapes and error bodies are pinned to the DRF
 originals; see ``api_project.ninja_api`` for the shared auth/error glue
 and ``lncrawler_api.pagination`` for the shared envelope. The
 transitions themselves live in ``lncrawler_api.services.reviews``; the
-DRF ``ReviewSerializer`` stays for the home/public-profile domains that
-still render reviews through it.
+DRF ``ReviewSerializer`` stays for the home domain that still renders
+reviews through it (the public-profile tab reuses this router's mapper).
 
 Auth: listing and reacting are optional-auth operations (DRF's
 ``AllowAny`` with the requesting user read opportunistically: the

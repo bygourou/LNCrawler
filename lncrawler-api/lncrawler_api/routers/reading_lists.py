@@ -8,8 +8,9 @@ auth/error glue and ``lncrawler_api.pagination`` for the shared
 envelope. The transitions themselves -- role-based visibility, the
 position arithmetic, the reorder permutation -- live in
 ``lncrawler_api.services.reading_lists``; the DRF
-``ReadingListSerializer`` stays for the still-DRF profile and novel
-detail domains, and the novel payloads nested in items still come
+``ReadingListSerializer`` stays for the still-DRF novel detail domain
+(the public-profile tab reuses this router's card mapper), and the
+novel payloads nested in items still come
 from its ``NovelSerializer`` (card/preview), carried by the
 pass-through ``NovelCard`` stub in ``schemas.reading_lists``.
 

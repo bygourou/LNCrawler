@@ -1,12 +1,11 @@
-"""Library domain logic shared by the Ninja router and the DRF profile tab.
+"""Library domain logic shared by the Ninja library and profile routers.
 
 Everything the old ``views/users_views.py`` library endpoints did --
 the bookmark list query (filters, ordering, extras), bookmark
 add/remove, item updates, the custom reorder, reader-settings saves --
-lives here framework-free; ``routers/library.py`` shapes payloads and
-the still-DRF public profile library tab keeps calling
-``_library_response`` in ``users_views``, which is now a thin adapter
-over :func:`library_page_data`. Validation replays the DRF input
+lives here framework-free; ``routers/library.py`` and the public
+profile library tab in ``routers/profiles.py`` shape payloads over
+:func:`library_page_data`. Validation replays the DRF input
 serializers' exact texts (the request-shape half lives in
 ``schemas.library`` where pydantic can carry it).
 """
