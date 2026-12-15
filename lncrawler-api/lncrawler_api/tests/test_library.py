@@ -41,11 +41,11 @@ class PaginationRobustnessTests(TestCase):
 
     def test_bad_page_param_on_reading_lists_is_400(self) -> None:
         for params in ({"page": "abc"}, {"page_size": "abc"}, {"page_size": 101}):
-            response = self.client.get(reverse("list_all_reading_lists"), params)
+            response = self.client.get(reverse("api:list_all_reading_lists"), params)
             self.assertEqual(response.status_code, 400, params)
 
     def test_reading_lists_envelope_and_past_last_page_404(self) -> None:
-        response = self.client.get(reverse("list_all_reading_lists"))
+        response = self.client.get(reverse("api:list_all_reading_lists"))
         self.assertEqual(response.status_code, 200)
         body = payload(response)
         self.assertEqual(
@@ -54,7 +54,7 @@ class PaginationRobustnessTests(TestCase):
         self.assertEqual(body["count"], 0)
         self.assertEqual(body["results"], [])
         self.assertEqual(body["total_pages"], 1)
-        past = self.client.get(reverse("list_all_reading_lists"), {"page": 2})
+        past = self.client.get(reverse("api:list_all_reading_lists"), {"page": 2})
         self.assertEqual(past.status_code, 404)
 
 
@@ -121,10 +121,10 @@ class ReadingListVisibilityTests(TestCase):
         )
 
     def detail_url(self, reading_list: ReadingList) -> str:
-        return reverse("reading_list_detail", kwargs={"list_id": reading_list.id})
+        return reverse("api:reading_list_detail", kwargs={"list_id": reading_list.id})
 
     def test_browse_only_shows_public_lists(self) -> None:
-        response = self.client.get(reverse("list_all_reading_lists"))
+        response = self.client.get(reverse("api:list_all_reading_lists"))
         self.assertEqual(response.status_code, 200)
         titles = [item["title"] for item in payload(response)["results"]]
         self.assertIn("Public", titles)
@@ -147,26 +147,28 @@ class ReadingListVisibilityTests(TestCase):
     def test_reader_cannot_add_item(self) -> None:
         self.client.force_login(self.reader)
         response = self.client.post(
-            reverse("add_novel_to_list", kwargs={"list_id": self.private.id}),
-            {"novel_id": str(self.novel.id)},
+            reverse("api:add_novel_to_list", kwargs={"list_id": self.private.id}),
+            data=json.dumps({"novel_id": str(self.novel.id)}),
+            content_type="application/json",
         )
         self.assertEqual(response.status_code, 403)
 
     def test_editor_can_add_item_but_not_delete_or_toggle(self) -> None:
         self.client.force_login(self.editor)
         add = self.client.post(
-            reverse("add_novel_to_list", kwargs={"list_id": self.private.id}),
-            {"novel_id": str(self.novel.id)},
+            reverse("api:add_novel_to_list", kwargs={"list_id": self.private.id}),
+            data=json.dumps({"novel_id": str(self.novel.id)}),
+            content_type="application/json",
         )
         self.assertEqual(add.status_code, 201, payload(add))
 
         delete = self.client.delete(
-            reverse("delete_reading_list", kwargs={"list_id": self.private.id})
+            reverse("api:delete_reading_list", kwargs={"list_id": self.private.id})
         )
         self.assertEqual(delete.status_code, 403)
 
         toggle = self.client.put(
-            reverse("update_reading_list", kwargs={"list_id": self.private.id}),
+            reverse("api:update_reading_list", kwargs={"list_id": self.private.id}),
             data=json.dumps({"is_public": True}),
             content_type="application/json",
         )
@@ -175,7 +177,7 @@ class ReadingListVisibilityTests(TestCase):
     def test_owner_can_toggle_visibility(self) -> None:
         self.client.force_login(self.owner)
         response = self.client.put(
-            reverse("update_reading_list", kwargs={"list_id": self.private.id}),
+            reverse("api:update_reading_list", kwargs={"list_id": self.private.id}),
             data=json.dumps({"is_public": True}),
             content_type="application/json",
         )
@@ -191,7 +193,7 @@ class ReadingListVisibilityTests(TestCase):
 
     def test_user_lists_include_owned_and_shared(self) -> None:
         self.client.force_login(self.editor)
-        response = self.client.get(reverse("get_user_reading_lists"))
+        response = self.client.get(reverse("api:get_user_reading_lists"))
         self.assertEqual(response.status_code, 200)
         ids = {item["id"] for item in payload(response)["results"]}
         self.assertIn(str(self.private.id), ids)
@@ -247,28 +249,38 @@ class ReadingListInputValidationTests(TestCase):
 
     def test_user_lists_invalid_query_param_is_400(self) -> None:
         response = self.client.get(
-            reverse("get_user_reading_lists"), {"page_size": "abc"}
+            reverse("api:get_user_reading_lists"), {"page_size": "abc"}
         )
         self.assertEqual(response.status_code, 400)
 
     def test_update_invalid_is_public_is_400(self) -> None:
         response = self._put_json(
-            "update_reading_list",
+            "api:update_reading_list",
             {"list_id": self.reading_list.id},
             {"is_public": "not-a-bool"},
         )
         self.assertEqual(response.status_code, 400)
 
     def test_add_novel_invalid_novel_id_is_400(self) -> None:
-        url = reverse("add_novel_to_list", kwargs={"list_id": self.reading_list.id})
+        url = reverse("api:add_novel_to_list", kwargs={"list_id": self.reading_list.id})
         self.assertEqual(
-            self.client.post(url, {"novel_id": "not-a-uuid"}).status_code, 400
+            self.client.post(
+                url,
+                data=json.dumps({"novel_id": "not-a-uuid"}),
+                content_type="application/json",
+            ).status_code,
+            400,
         )
-        self.assertEqual(self.client.post(url, {}).status_code, 400)
+        self.assertEqual(
+            self.client.post(
+                url, data=json.dumps({}), content_type="application/json"
+            ).status_code,
+            400,
+        )
 
     def test_update_item_negative_position_is_400(self) -> None:
         response = self._put_json(
-            "update_list_item",
+            "api:update_list_item",
             {"list_id": self.reading_list.id, "item_id": self.item.id},
             {"position": -1},
         )
@@ -276,7 +288,7 @@ class ReadingListInputValidationTests(TestCase):
 
     def test_update_item_ignores_novel_id(self) -> None:
         response = self._put_json(
-            "update_list_item",
+            "api:update_list_item",
             {"list_id": self.reading_list.id, "item_id": self.item.id},
             {"novel_id": str(self.second.id), "note": "kept"},
         )
@@ -286,7 +298,9 @@ class ReadingListInputValidationTests(TestCase):
         self.assertEqual(self.item.note, "kept")
 
     def test_reorder_invalid_bodies_are_400(self) -> None:
-        url = reverse("reorder_list_items", kwargs={"list_id": self.reading_list.id})
+        url = reverse(
+            "api:reorder_list_items", kwargs={"list_id": self.reading_list.id}
+        )
         items = list(self.reading_list.items.all())
         bodies: list[Any] = [
             {"id": str(items[0].id), "position": 0},
@@ -307,7 +321,9 @@ class ReadingListInputValidationTests(TestCase):
             self.assertEqual(response.status_code, 400, body)
 
     def test_collaborator_invalid_bodies_are_400(self) -> None:
-        url = reverse("manage_collaborators", kwargs={"list_id": self.reading_list.id})
+        url = reverse(
+            "api:manage_collaborators", kwargs={"list_id": self.reading_list.id}
+        )
         for body in (
             {},
             {"username": self.other.username, "role": "bogus"},
@@ -325,7 +341,7 @@ class ReadingListInputValidationTests(TestCase):
             role=ReadingListCollaborator.EDITOR,
         )
         url = reverse(
-            "collaborator_detail",
+            "api:collaborator_detail",
             kwargs={
                 "list_id": self.reading_list.id,
                 "collaborator_id": collaborator.id,

@@ -14,6 +14,7 @@ from lncrawler_api.routers import (
     friends,
     imports,
     library_folders,
+    reading_lists,
     report_error,
     reviews,
 )
@@ -25,6 +26,7 @@ ninja_api.add_router("", downloader.router)
 ninja_api.add_router("", friends.router)
 ninja_api.add_router("", imports.router)
 ninja_api.add_router("", library_folders.router)
+ninja_api.add_router("", reading_lists.router)
 ninja_api.add_router("", report_error.router)
 ninja_api.add_router("", reviews.router)
 
@@ -36,6 +38,7 @@ __all__ = [
     "friends",
     "imports",
     "library_folders",
+    "reading_lists",
     "report_error",
     "reviews",
 ]

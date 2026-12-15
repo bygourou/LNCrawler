@@ -1,6 +1,5 @@
 from typing import Any, ClassVar, cast
 
-from django.contrib.auth.models import AbstractBaseUser, AbstractUser, AnonymousUser
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.utils.serializer_helpers import ReturnDict
@@ -13,21 +12,15 @@ from lncrawler_api.models.users_models import (
 from lncrawler_api.serializers.mixins import ProfileFieldsMixin
 from lncrawler_api.serializers.novels_serializers import NovelSerializer
 from lncrawler_api.serializers.users_serializers import UserSerializer
+from lncrawler_api.services.reading_lists import get_reading_list_role
 
-
-def get_reading_list_role(
-    reading_list: ReadingList,
-    user: AbstractUser | AnonymousUser | AbstractBaseUser | None,
-) -> str | None:
-    """Return owner/editor/reader for a user on a list, or None."""
-    if not user or not user.is_authenticated:
-        return None
-    if reading_list.user_id == user.pk:
-        return "owner"
-    for collaborator in reading_list.collaborators.all():  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
-        if collaborator.user_id == user.pk:
-            return collaborator.role
-    return None
+__all__ = [
+    "ReadingListCollaboratorSerializer",
+    "ReadingListItemSerializer",
+    "ReadingListPreviewItemSerializer",
+    "ReadingListSerializer",
+    "get_reading_list_role",
+]
 
 
 class ReadingListItemSerializer(serializers.ModelSerializer[ReadingListItem]):
@@ -157,43 +150,3 @@ class ReadingListSerializer(
                 self._visible_items(obj), many=True, context=self.context
             ).data,
         )
-
-
-class ListAllReadingListsQuerySerializer(serializers.Serializer[Any]):
-    search = serializers.CharField(
-        required=False, default="", allow_blank=True, trim_whitespace=False
-    )
-
-
-class AddNovelToListInputSerializer(serializers.Serializer[Any]):
-    novel_id = serializers.UUIDField()
-    note = serializers.CharField(required=False, allow_blank=True, allow_null=True)
-
-
-class UpdateListItemInputSerializer(serializers.Serializer[Any]):
-    note = serializers.CharField(required=False, allow_blank=True, allow_null=True)
-    position = serializers.IntegerField(required=False, min_value=0)
-
-
-class ReorderListItemsInputSerializer(serializers.Serializer[Any]):
-    id = serializers.UUIDField()
-    position = serializers.IntegerField(min_value=0)
-
-
-class AddCollaboratorInputSerializer(serializers.Serializer[Any]):
-    user_id = serializers.IntegerField(required=False)
-    username = serializers.CharField(required=False, trim_whitespace=False)
-    role = serializers.ChoiceField(
-        choices=ReadingListCollaborator.ROLE_CHOICES,
-        required=False,
-        default=ReadingListCollaborator.EDITOR,
-    )
-
-    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
-        if not attrs.get("user_id") and not attrs.get("username"):
-            raise serializers.ValidationError("Provide a user_id or username.")
-        return attrs
-
-
-class UpdateCollaboratorInputSerializer(serializers.Serializer[Any]):
-    role = serializers.ChoiceField(choices=ReadingListCollaborator.ROLE_CHOICES)
