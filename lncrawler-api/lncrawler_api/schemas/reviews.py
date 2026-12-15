@@ -22,6 +22,7 @@ from pydantic import BeforeValidator, GetJsonSchemaHandler
 from pydantic.json_schema import JsonSchemaValue
 
 from lncrawler_api.pagination import page_schema
+from lncrawler_api.schemas._drf_compat import DRF_INT_MAX
 from lncrawler_api.schemas.core import UserCompact, _force_required, _wrap_ref_in_allof
 
 __all__ = [
@@ -181,7 +182,7 @@ class ReviewDetail(Schema):
     title: str = Field(..., max_length=200)
     content: str
     rating: RatingEnum = Field(
-        ..., json_schema_extra={"minimum": -2147483648, "maximum": 2147483647}
+        ..., json_schema_extra={"minimum": -2147483648, "maximum": DRF_INT_MAX}
     )
     created_at: datetime = Field(..., json_schema_extra={"readOnly": True})
     updated_at: datetime = Field(..., json_schema_extra={"readOnly": True})

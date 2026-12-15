@@ -45,6 +45,7 @@ from lncrawler_api.models.users_models import (
     ReaderSettingsSlot,
     ReadingHistory,
 )
+from lncrawler_api.schemas._drf_compat import DRF_INT_MAX
 from lncrawler_api.utils import resolve_novel_slug
 from lncrawler_api.utils.query_helpers import (
     adult_allowed,
@@ -695,9 +696,9 @@ def validate_reader_settings_body(body: dict[str, Any]) -> tuple[Any, int, int |
             errors["schema_version"] = [
                 "Ensure this value is greater than or equal to 1."
             ]
-        elif parsed_schema_version > 2147483647:
+        elif parsed_schema_version > DRF_INT_MAX:
             errors["schema_version"] = [
-                "Ensure this value is less than or equal to 2147483647."
+                f"Ensure this value is less than or equal to {DRF_INT_MAX}."
             ]
 
     if "base_revision" not in body:

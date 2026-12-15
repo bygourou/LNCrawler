@@ -37,6 +37,7 @@ from pydantic.json_schema import JsonSchemaValue
 from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from lncrawler_api.pagination import page_schema
+from lncrawler_api.schemas._drf_compat import DRF_INT_MAX, _without_maximum
 from lncrawler_api.schemas.auth import _NovelCardStub, _spectacular_def
 from lncrawler_api.schemas.core import (
     UserCompact,
@@ -214,30 +215,6 @@ def _parse_drf_int(value: Any) -> int | None:
         return None
 
 
-def _without_maximum(schema: dict[str, Any], fields: list[str]) -> dict[str, Any]:
-    """Drop a runtime-only ``maximum`` from the published properties.
-
-    Spectacular published only ``minimum`` for the plain DRF input
-    serializers (the int4 cap arrived via the model field / database),
-    so the ``le`` bound stays validation-only and the component shape
-    stays exactly spectacular's.
-    """
-    properties = schema.get("properties")
-    if isinstance(properties, dict):
-        for name in fields:
-            prop = properties.get(name)
-            if not isinstance(prop, dict):
-                continue
-            prop.pop("maximum", None)
-            for key in ("anyOf", "allOf"):
-                branches = prop.get(key)
-                if isinstance(branches, list):
-                    for branch in branches:
-                        if isinstance(branch, dict):
-                            branch.pop("maximum", None)
-    return schema
-
-
 def drf_reorder_body(value: Any) -> Any:
     """Replay DRF's ``ListSerializer(many=True)`` validation of the reorder body.
 
@@ -285,9 +262,9 @@ def drf_reorder_body(value: Any) -> Any:
                 item_errors["position"] = [
                     "Ensure this value is greater than or equal to 0."
                 ]
-            elif parsed_position > 2147483647:
+            elif parsed_position > DRF_INT_MAX:
                 item_errors["position"] = [
-                    "Ensure this value is less than or equal to 2147483647."
+                    f"Ensure this value is less than or equal to {DRF_INT_MAX}."
                 ]
         if item_errors:
             errors[index] = item_errors
@@ -349,7 +326,7 @@ class UpdateListItemInputRequest(Schema):
         default_factory=lambda: None
     )
     position: Annotated[int | None, BeforeValidator(_drf_int)] = Field(
-        default_factory=lambda: None, ge=0, le=2147483647
+        default_factory=lambda: None, ge=0, le=DRF_INT_MAX
     )
 
     @classmethod
@@ -363,7 +340,7 @@ class UpdateListItemInputRequest(Schema):
 
 class ReorderListItemsInputRequest(Schema):
     id: Annotated[UUID, BeforeValidator(_drf_uuid)]
-    position: Annotated[int, BeforeValidator(_drf_int)] = Field(ge=0, le=2147483647)
+    position: Annotated[int, BeforeValidator(_drf_int)] = Field(ge=0, le=DRF_INT_MAX)
 
     @classmethod
     def __get_pydantic_json_schema__(
@@ -374,7 +351,7 @@ class ReorderListItemsInputRequest(Schema):
 
 class AddCollaboratorInputRequest(Schema):
     user_id: Annotated[int | None, BeforeValidator(_drf_int)] = Field(
-        default_factory=lambda: None, le=2147483647
+        default_factory=lambda: None, le=DRF_INT_MAX
     )
     username: Annotated[str | None, BeforeValidator(_drf_username)] = Field(
         default_factory=lambda: None, min_length=1
@@ -554,7 +531,7 @@ class ReadingListItem(Schema):
     novel: NovelCard = Field(..., json_schema_extra={"readOnly": True})
     # Not in spectacular's required set: both model fields carry defaults.
     note: str | None = Field(default_factory=lambda: None)
-    position: int = Field(default_factory=lambda: 0, ge=0, le=2147483647)
+    position: int = Field(default_factory=lambda: 0, ge=0, le=DRF_INT_MAX)
     added_at: datetime = Field(..., json_schema_extra={"readOnly": True})
 
     @classmethod

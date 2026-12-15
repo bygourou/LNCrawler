@@ -31,6 +31,8 @@ from ninja import Field, Schema
 from pydantic import BaseModel, BeforeValidator, ConfigDict, GetJsonSchemaHandler
 from pydantic.json_schema import JsonSchemaValue
 
+from lncrawler_api.schemas._drf_compat import DRF_INT_MAX
+
 __all__ = [
     "AuthToken",
     "AuthTokenUser",
@@ -559,7 +561,7 @@ _SPECTACULAR_NOVEL_CARD_DEFS: dict[str, Any] = {
             "id": {"type": "integer", "readOnly": True},
             "chapter_id": {
                 "type": "integer",
-                "maximum": 2147483647,
+                "maximum": DRF_INT_MAX,
                 "minimum": -2147483648,
             },
             "number": {
@@ -624,7 +626,7 @@ _SPECTACULAR_NOVEL_CARD_DEFS: dict[str, Any] = {
             },
             "is_adult": {"type": "boolean", "readOnly": True},
             "is_bookmarked": {"type": "boolean", "nullable": True, "readOnly": True},
-            "comment_count": {"type": "integer", "maximum": 2147483647, "minimum": 0},
+            "comment_count": {"type": "integer", "maximum": DRF_INT_MAX, "minimum": 0},
             "reading_history": {
                 "allOf": [{"$ref": "#/$defs/ReadingHistoryDetail"}],
                 "readOnly": True,
@@ -679,10 +681,10 @@ _SPECTACULAR_NOVEL_CARD_DEFS: dict[str, Any] = {
             "cover_min_url": {"type": "string", "nullable": True, "readOnly": True},
             "authors": {"type": "array", "items": {"type": "string"}, "readOnly": True},
             "tags": {"type": "array", "items": {"type": "string"}, "readOnly": True},
-            "chapters_count": {"type": "integer", "maximum": 2147483647, "minimum": 0},
+            "chapters_count": {"type": "integer", "maximum": DRF_INT_MAX, "minimum": 0},
             "available_chapters_count": {
                 "type": "integer",
-                "maximum": 2147483647,
+                "maximum": DRF_INT_MAX,
                 "minimum": 0,
             },
             "last_chapter_update": {

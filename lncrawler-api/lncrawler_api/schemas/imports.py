@@ -37,6 +37,7 @@ from ninja import Field, Schema
 from pydantic import BeforeValidator, GetJsonSchemaHandler, ValidationError
 from pydantic.json_schema import JsonSchemaValue
 
+from lncrawler_api.schemas._drf_compat import DRF_INT_MAX
 from lncrawler_api.schemas.auth import NovelCard
 from lncrawler_api.schemas.core import _force_required
 
@@ -171,10 +172,10 @@ class ApplyNovelUpdatesImportEntryRequest(Schema):
         default="", max_length=255
     )
     volume: Annotated[int, BeforeValidator(_drf_int)] = Field(
-        default=0, ge=0, le=2147483647
+        default=0, ge=0, le=DRF_INT_MAX
     )
     chapter: Annotated[int, BeforeValidator(_drf_int)] = Field(
-        default=0, ge=0, le=2147483647
+        default=0, ge=0, le=DRF_INT_MAX
     )
 
 
