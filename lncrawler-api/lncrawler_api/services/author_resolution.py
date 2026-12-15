@@ -1,9 +1,7 @@
 """Resolve who a piece of user-authored content is attributed to.
 
 Framework-free core of the former ``utils.authoring.resolve_author``,
-shared by the DRF comments serializer
-(:class:`lncrawler_api.serializers.fields.AuthorResolutionSerializer`)
-and the Ninja chat router. The semantics:
+shared by the Ninja comments and chat routers. The semantics:
 
 - authenticated requests are attributed to the logged-in user (a blank
   name falls back to their username);

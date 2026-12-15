@@ -1,6 +1,5 @@
 from typing import Any, ClassVar, cast
 
-from django.http import HttpRequest
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.utils.serializer_helpers import ReturnDict
@@ -8,44 +7,8 @@ from rest_framework.utils.serializer_helpers import ReturnDict
 from lncrawler_api.models.chapter_models import Chapter
 from lncrawler_api.models.comments_models import Comment, CommentVote
 from lncrawler_api.models.novels_models import Novel
-from lncrawler_api.serializers.fields import AuthorResolutionSerializer
 from lncrawler_api.serializers.mixins import ProfileFieldsMixin
 from lncrawler_api.serializers.users_serializers import UserSerializer
-from lncrawler_api.utils.authoring import MAX_MESSAGE_LENGTH
-
-
-def chapter_comment_context(request: HttpRequest, chapter: Chapter) -> dict[str, Any]:
-    """Serializer context for the chapter comment profile, derived from a chapter."""
-    source = chapter.novel_from_source
-    return {
-        "request": request,
-        "chapter_display_title": chapter.display_title,
-        "chapter_id": chapter.chapter_id,
-        "source_name": source.external_source.source_name,
-        "source_slug": source.source_slug,
-    }
-
-
-class AddCommentInputSerializer(AuthorResolutionSerializer):
-    message = serializers.CharField(trim_whitespace=True, max_length=MAX_MESSAGE_LENGTH)
-    contains_spoiler = serializers.BooleanField(required=False, default=False)
-    author_name = serializers.CharField(
-        required=False,
-        allow_blank=True,
-        allow_null=True,
-        trim_whitespace=True,
-    )
-    parent_id = serializers.UUIDField(required=False, allow_null=True)
-
-
-class EditCommentInputSerializer(serializers.Serializer[Any]):
-    message = serializers.CharField(trim_whitespace=True, max_length=MAX_MESSAGE_LENGTH)
-    # No default: an absent flag keeps the comment's current value.
-    contains_spoiler = serializers.BooleanField(required=False)
-
-
-class VoteOnCommentInputSerializer(serializers.Serializer[Any]):
-    vote_type = serializers.ChoiceField(choices=CommentVote.VOTE_CHOICES)
 
 
 class CommentSerializer(ProfileFieldsMixin, serializers.ModelSerializer[Comment]):
