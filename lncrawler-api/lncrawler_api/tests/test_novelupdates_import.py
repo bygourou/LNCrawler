@@ -1,12 +1,15 @@
 """Tests for the NovelUpdates import service."""
 
 import json
-from typing import Any
+import uuid
+from typing import Any, cast
 
-from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
+from rest_framework.authtoken.models import Token
 
+from auth_app.models import CustomUser
 from lncrawler_api.models import (
     Chapter,
     ExternalSource,
@@ -33,7 +36,7 @@ class NovelUpdatesImportTests(TestCase):
     def setUp(self) -> None:
         from lncrawler_api.models import Volume
 
-        self.user = get_user_model().objects.create_user(
+        self.user = CustomUser.objects.create_user(
             username="importer", email="importer@example.com", password="pw12345!"
         )
         self.novel = make_novel(
@@ -104,7 +107,7 @@ class NovelUpdatesImportTests(TestCase):
 
         self.client.force_login(self.user)
         response = self.client.post(
-            reverse("parse_novelupdates_import"),
+            reverse("api:parse_novelupdates_import"),
             data={
                 "file": SimpleUploadedFile(
                     "nu.xml",
@@ -139,7 +142,7 @@ class NovelUpdatesImportTests(TestCase):
 
         with patch.object(NovelSerializer, "to_representation", counting):
             response = self.client.post(
-                reverse("parse_novelupdates_import"),
+                reverse("api:parse_novelupdates_import"),
                 data={
                     "file": SimpleUploadedFile(
                         "nu.xml",
@@ -161,7 +164,7 @@ class NovelUpdatesImportTests(TestCase):
     ) -> Any:  # test-client response (django-stubs gap, cf. helpers.payload)
         self.client.force_login(self.user)
         return self.client.post(
-            reverse("apply_novelupdates_import"),
+            reverse("api:apply_novelupdates_import"),
             data=json.dumps({"entries": entries}),
             content_type="application/json",
         )
@@ -205,14 +208,14 @@ class NovelUpdatesImportTests(TestCase):
 
     def test_apply_requires_authentication(self) -> None:
         response = self.client.post(
-            reverse("apply_novelupdates_import"),
+            reverse("api:apply_novelupdates_import"),
             data=json.dumps({"entries": []}),
             content_type="application/json",
         )
         self.assertIn(response.status_code, (401, 403))
 
     def test_parse_requires_authentication(self) -> None:
-        response = self.client.post(reverse("parse_novelupdates_import"))
+        response = self.client.post(reverse("api:parse_novelupdates_import"))
         self.assertIn(response.status_code, (401, 403))
 
     def test_apply_rejects_non_dict_entries(self) -> None:
@@ -239,14 +242,21 @@ class NovelUpdatesImportTests(TestCase):
     def test_apply_skips_an_unknown_novel(self) -> None:
         import uuid
 
-        response = self._apply([{"novel_id": str(uuid.uuid4()), "chapter": 1}])
+        from lncrawler_api.models import LibraryFolder
+
+        response = self._apply(
+            [{"novel_id": str(uuid.uuid4()), "chapter": 1, "folder": "Ghost"}]
+        )
         self.assertEqual(response.status_code, 200, payload(response))
         self.assertEqual(payload(response)["bookmarked"], 0)
         self.assertEqual(payload(response)["skipped"], 1)
+        # A skipped novel creates neither bookmark nor folder.
+        self.assertEqual(payload(response)["folders_created"], 0)
+        self.assertFalse(LibraryFolder.objects.exists())
 
     def test_parse_rejects_a_missing_file(self) -> None:
         self.client.force_login(self.user)
-        response = self.client.post(reverse("parse_novelupdates_import"), data={})
+        response = self.client.post(reverse("api:parse_novelupdates_import"), data={})
         self.assertEqual(response.status_code, 400)
 
     def test_apply_does_not_regress_progress(self) -> None:
@@ -301,7 +311,7 @@ class NovelUpdatesImportTests(TestCase):
             b"<chp/></series></list></nu_readinglist>"
         )
         response = self.client.post(
-            reverse("parse_novelupdates_import"),
+            reverse("api:parse_novelupdates_import"),
             data={
                 "file": SimpleUploadedFile(
                     "nu.xml", sample, content_type="application/xml"
@@ -313,3 +323,525 @@ class NovelUpdatesImportTests(TestCase):
         self.assertEqual(entry["status"], "ambiguous")
         self.assertIsNone(entry["novel"])
         self.assertEqual(len(entry["candidates"]), 2)
+
+    # -- Characterization of the two endpoints (pinned on DRF, kept on
+    # Ninja). Literal paths keep these valid across the port.
+
+    PARSE_URL = "/imports/novelupdates/parse/"
+    APPLY_URL = "/imports/novelupdates/apply/"
+
+    def _file(self, content: bytes, name: str = "nu.xml") -> SimpleUploadedFile:
+        return SimpleUploadedFile(name, content, content_type="text/xml")
+
+    def _invalid(
+        self, detail: str, errors: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {"detail": detail, "code": "invalid"}
+        if errors is not None:
+            body["errors"] = errors
+        return body
+
+    def test_anonymous_is_401_with_token_scheme(self) -> None:
+        expected = {
+            "detail": "Authentication credentials were not provided.",
+            "code": "not_authenticated",
+        }
+        for url, kwargs in (
+            (self.PARSE_URL, {"data": {"file": self._file(self.SAMPLE.encode())}}),
+            (self.PARSE_URL, {}),
+            (
+                self.APPLY_URL,
+                {
+                    "data": json.dumps({"entries": []}),
+                    "content_type": "application/json",
+                },
+            ),
+        ):
+            with self.subTest(url=url):
+                response = self.client.post(url, **cast(Any, kwargs))
+                self.assertEqual(response.status_code, 401)
+                self.assertEqual(payload(response), expected)
+                self.assertEqual(response.headers["WWW-Authenticate"], "Token")
+
+    def test_token_auth_and_bad_token(self) -> None:
+        key = Token.objects.create(user=self.user).key
+        ok = self.client.post(
+            self.APPLY_URL,
+            data=json.dumps({"entries": []}),
+            content_type="application/json",
+            HTTP_AUTHORIZATION=f"Token {key}",
+        )
+        self.assertEqual(ok.status_code, 200, payload(ok))
+        bad = self.client.post(
+            self.APPLY_URL,
+            data=json.dumps({"entries": []}),
+            content_type="application/json",
+            HTTP_AUTHORIZATION="Token bogus",
+        )
+        self.assertEqual(bad.status_code, 401)
+        self.assertEqual(
+            payload(bad), {"detail": "Invalid token.", "code": "authentication_failed"}
+        )
+        self.assertEqual(bad.headers["WWW-Authenticate"], "Token")
+
+    def test_parse_missing_file(self) -> None:
+        self.client.force_login(self.user)
+        expected = self._invalid(
+            "No file was submitted.", {"file": ["No file was submitted."]}
+        )
+        for label, kwargs in (
+            ("multipart empty", {"data": {}}),
+            ("no body", {}),
+            (
+                "json empty object",
+                {"data": json.dumps({}), "content_type": "application/json"},
+            ),
+        ):
+            with self.subTest(label=label):
+                response = self.client.post(self.PARSE_URL, **cast(Any, kwargs))
+                self.assertEqual(response.status_code, 400, payload(response))
+                self.assertEqual(payload(response), expected)
+
+    def test_parse_file_must_be_a_file(self) -> None:
+        self.client.force_login(self.user)
+        message = (
+            "The submitted data was not a file. Check the encoding type on the form."
+        )
+        expected = self._invalid(message, {"file": [message]})
+        cases = (
+            ("multipart text", {"data": {"file": "hello"}}),
+            (
+                "json string",
+                {
+                    "data": json.dumps({"file": "hello"}),
+                    "content_type": "application/json",
+                },
+            ),
+            (
+                "json int",
+                {"data": json.dumps({"file": 123}), "content_type": "application/json"},
+            ),
+            (
+                "json empty string",
+                {"data": json.dumps({"file": ""}), "content_type": "application/json"},
+            ),
+        )
+        for label, kwargs in cases:
+            with self.subTest(label=label):
+                response = self.client.post(self.PARSE_URL, **cast(Any, kwargs))
+                self.assertEqual(response.status_code, 400, payload(response))
+                self.assertEqual(payload(response), expected)
+        null_file = self.client.post(
+            self.PARSE_URL,
+            data=json.dumps({"file": None}),
+            content_type="application/json",
+        )
+        self.assertEqual(null_file.status_code, 400)
+        self.assertEqual(
+            payload(null_file),
+            self._invalid(
+                "This field may not be null.", {"file": ["This field may not be null."]}
+            ),
+        )
+
+    def test_parse_empty_and_too_large_files(self) -> None:
+        self.client.force_login(self.user)
+        empty = self.client.post(self.PARSE_URL, {"file": self._file(b"")})
+        self.assertEqual(empty.status_code, 400)
+        self.assertEqual(
+            payload(empty),
+            self._invalid(
+                "The submitted file is empty.",
+                {"file": ["The submitted file is empty."]},
+            ),
+        )
+        big = self.client.post(
+            self.PARSE_URL, {"file": self._file(b"x" * (5 * 1024 * 1024 + 1))}
+        )
+        self.assertEqual(big.status_code, 400)
+        self.assertEqual(
+            payload(big),
+            self._invalid(
+                "The uploaded file is too large (max 5 MB).",
+                {"file": ["The uploaded file is too large (max 5 MB)."]},
+            ),
+        )
+
+    def test_parse_accepts_a_file_over_the_memory_upload_limit(self) -> None:
+        # 3 MB of XML comment: over Django's DATA_UPLOAD_MAX_MEMORY_SIZE
+        # (2.5 MB) but under the 5 MB import cap. The upload must stream
+        # through the upload handlers, not be read whole as request.body.
+        self.client.force_login(self.user)
+        content = (
+            b"<nu_readinglist><!--" + b"x" * 3_000_000 + b"--><list>Reading"
+            b"<series><title>Untracked Thing</title><chp/></series></list>"
+            b"</nu_readinglist>"
+        )
+        response = self.client.post(self.PARSE_URL, {"file": self._file(content)})
+        self.assertEqual(response.status_code, 200, payload(response))
+        self.assertEqual(payload(response)["count"], 1)
+
+    def test_parse_rejects_garbage_and_foreign_content(self) -> None:
+        self.client.force_login(self.user)
+        cases = (
+            (b"\xff\xfe not xml <<<", "This is not a valid XML file."),
+            (b"hello world", "This is not a valid XML file."),
+            (
+                b"<foo><bar/></foo>",
+                "This does not look like a NovelUpdates reading-list export.",
+            ),
+            (
+                b"<nu_readinglist><list>Reading</list></nu_readinglist>",
+                "No series were found in this export.",
+            ),
+        )
+        for content, detail in cases:
+            with self.subTest(detail=detail):
+                response = self.client.post(
+                    self.PARSE_URL, {"file": self._file(content)}
+                )
+                self.assertEqual(response.status_code, 400, payload(response))
+                self.assertEqual(
+                    payload(response), {"detail": detail, "code": "invalid_import"}
+                )
+
+    def test_parse_non_object_and_malformed_bodies(self) -> None:
+        self.client.force_login(self.user)
+        cases = (
+            ("[]", "Invalid data. Expected a dictionary, but got list."),
+            ('"x"', "Invalid data. Expected a dictionary, but got str."),
+            ("123", "Invalid data. Expected a dictionary, but got int."),
+            ("true", "Invalid data. Expected a dictionary, but got bool."),
+            ("null", "No data provided"),
+        )
+        for raw, detail in cases:
+            with self.subTest(raw=raw):
+                response = self.client.post(
+                    self.PARSE_URL, data=raw, content_type="application/json"
+                )
+                self.assertEqual(response.status_code, 400, payload(response))
+                self.assertEqual(payload(response), self._invalid(detail))
+        malformed = self.client.post(
+            self.PARSE_URL, data="{oops", content_type="application/json"
+        )
+        self.assertEqual(malformed.status_code, 400)
+        self.assertEqual(payload(malformed)["code"], "parse_error")
+        self.assertTrue(payload(malformed)["detail"].startswith("JSON parse error - "))
+
+    def test_parse_with_token_header(self) -> None:
+        key = Token.objects.create(user=self.user).key
+        response = self.client.post(
+            self.PARSE_URL,
+            {"file": self._file(self.SAMPLE.encode())},
+            HTTP_AUTHORIZATION=f"Token {key}",
+        )
+        self.assertEqual(response.status_code, 200, payload(response))
+        self.assertEqual(payload(response)["count"], 5)
+
+    def _apply_raw(self, raw: str) -> Any:
+        self.client.force_login(self.user)
+        return self.client.post(
+            self.APPLY_URL, data=raw, content_type="application/json"
+        )
+
+    def test_apply_requires_entries(self) -> None:
+        expected = self._invalid(
+            "This field is required.", {"entries": ["This field is required."]}
+        )
+        for raw in ("{}", json.dumps({"foo": 1})):
+            with self.subTest(raw=raw):
+                response = self._apply_raw(raw)
+                self.assertEqual(response.status_code, 400, payload(response))
+                self.assertEqual(payload(response), expected)
+        # Characterization (accepted, pinned; same as reviews): a
+        # zero-byte body never reaches the view (Ninja reports the
+        # missing payload), so it collapses to the generic invalid
+        # body instead of the entries-required error. Still a 400.
+        empty = self._apply_raw("")
+        self.assertEqual(empty.status_code, 400)
+        self.assertEqual(payload(empty), self._invalid("Invalid input."))
+
+    def test_apply_non_object_bodies(self) -> None:
+        cases = (
+            ("[]", "Invalid data. Expected a dictionary, but got list."),
+            ('"x"', "Invalid data. Expected a dictionary, but got str."),
+            ("123", "Invalid data. Expected a dictionary, but got int."),
+            ("true", "Invalid data. Expected a dictionary, but got bool."),
+            ("null", "No data provided"),
+        )
+        for raw, detail in cases:
+            with self.subTest(raw=raw):
+                response = self._apply_raw(raw)
+                self.assertEqual(response.status_code, 400, payload(response))
+                self.assertEqual(payload(response), self._invalid(detail))
+        malformed = self._apply_raw("{not json")
+        self.assertEqual(malformed.status_code, 400)
+        self.assertEqual(payload(malformed)["code"], "parse_error")
+        self.assertTrue(payload(malformed)["detail"].startswith("JSON parse error - "))
+
+    def test_media_type_differences(self) -> None:
+        self.client.force_login(self.user)
+        # Parse replicates DRF's 415 for an unclaimed media type.
+        plain = self.client.post(
+            self.PARSE_URL, data=b"hello", content_type="text/plain"
+        )
+        self.assertEqual(plain.status_code, 415)
+        self.assertEqual(
+            payload(plain),
+            {
+                "detail": 'Unsupported media type "text/plain" in request.',
+                "code": "unsupported_media_type",
+            },
+        )
+        # Characterization (accepted, pinned; same as friends/chat/
+        # downloader): apply is JSON-only now, so text/plain carrying
+        # JSON parses anyway (DRF 415'd) and a form body is a JSON
+        # parse error (DRF read it as form data). The frontend sends
+        # JSON, so neither is reachable from the UI.
+        accepted = self.client.post(
+            self.APPLY_URL,
+            data=json.dumps({"entries": []}),
+            content_type="text/plain",
+        )
+        self.assertEqual(accepted.status_code, 200, payload(accepted))
+        form = self.client.post(self.APPLY_URL, data={"entries": "[]"})
+        self.assertEqual(form.status_code, 400)
+        self.assertEqual(payload(form)["code"], "parse_error")
+
+    def test_apply_entries_must_be_a_list(self) -> None:
+        cases = (
+            (None, "This field may not be null."),
+            (
+                {"novel_id": str(uuid.uuid4())},
+                'Expected a list of items but got type "dict".',
+            ),
+            ("abc", 'Expected a list of items but got type "str".'),
+            (5, 'Expected a list of items but got type "int".'),
+            (True, 'Expected a list of items but got type "bool".'),
+        )
+        for entries, message in cases:
+            with self.subTest(entries=entries):
+                response = self._apply_raw(json.dumps({"entries": entries}))
+                self.assertEqual(response.status_code, 400, payload(response))
+                self.assertEqual(
+                    payload(response), self._invalid(message, {"entries": [message]})
+                )
+
+    def test_apply_entry_must_be_an_object(self) -> None:
+        cases: tuple[tuple[Any, str, str], ...] = (
+            (
+                1,
+                "Invalid data. Expected a dictionary, but got int.",
+                "entries.0.non_field_errors",
+            ),
+            (
+                "x",
+                "Invalid data. Expected a dictionary, but got str.",
+                "entries.0.non_field_errors",
+            ),
+            (
+                [],
+                "Invalid data. Expected a dictionary, but got list.",
+                "entries.0.non_field_errors",
+            ),
+            (None, "This field may not be null.", "entries.0"),
+        )
+        for entry, message, key in cases:
+            with self.subTest(entry=entry):
+                response = self._apply_raw(json.dumps({"entries": [entry]}))
+                self.assertEqual(response.status_code, 400, payload(response))
+                self.assertEqual(
+                    payload(response), self._invalid(message, {key: [message]})
+                )
+        self.assertFalse(NovelBookmark.objects.exists())
+
+    def test_apply_entry_field_errors_carry_their_index(self) -> None:
+        novel_id = str(self.novel.id)
+        cases = (
+            ([{"chapter": 1}], "entries.0.novel_id", "This field is required."),
+            ([{"novel_id": None}], "entries.0.novel_id", "This field may not be null."),
+            (
+                [{"novel_id": "not-a-uuid"}],
+                "entries.0.novel_id",
+                "Must be a valid UUID.",
+            ),
+            ([{"novel_id": 1.5}], "entries.0.novel_id", "Must be a valid UUID."),
+            (
+                [{"novel_id": novel_id, "folder": None}],
+                "entries.0.folder",
+                "This field may not be null.",
+            ),
+            (
+                [{"novel_id": novel_id, "folder": True}],
+                "entries.0.folder",
+                "Not a valid string.",
+            ),
+            (
+                [{"novel_id": novel_id, "folder": []}],
+                "entries.0.folder",
+                "Not a valid string.",
+            ),
+            (
+                [{"novel_id": novel_id, "folder": "x" * 256}],
+                "entries.0.folder",
+                "Ensure this field has no more than 255 characters.",
+            ),
+            (
+                [{"novel_id": novel_id, "chapter": None}],
+                "entries.0.chapter",
+                "This field may not be null.",
+            ),
+            (
+                [{"novel_id": novel_id, "chapter": -1}],
+                "entries.0.chapter",
+                "Ensure this value is greater than or equal to 0.",
+            ),
+            (
+                [{"novel_id": novel_id, "chapter": 2**31}],
+                "entries.0.chapter",
+                "Ensure this value is less than or equal to 2147483647.",
+            ),
+            (
+                [{"novel_id": novel_id, "chapter": "abc"}],
+                "entries.0.chapter",
+                "A valid integer is required.",
+            ),
+            (
+                [{"novel_id": novel_id, "chapter": 1.5}],
+                "entries.0.chapter",
+                "A valid integer is required.",
+            ),
+            (
+                [{"novel_id": novel_id, "chapter": True}],
+                "entries.0.chapter",
+                "A valid integer is required.",
+            ),
+            (
+                [{"novel_id": novel_id, "chapter": ""}],
+                "entries.0.chapter",
+                "A valid integer is required.",
+            ),
+            (
+                [{"novel_id": novel_id, "volume": -1}],
+                "entries.0.volume",
+                "Ensure this value is greater than or equal to 0.",
+            ),
+        )
+        for entries, key, message in cases:
+            with self.subTest(key=key, entries=entries):
+                response = self._apply_raw(json.dumps({"entries": entries}))
+                self.assertEqual(response.status_code, 400, payload(response))
+                self.assertEqual(
+                    payload(response), self._invalid(message, {key: [message]})
+                )
+        self.assertFalse(NovelBookmark.objects.exists())
+
+    def test_apply_second_entry_errors_are_indexed(self) -> None:
+        response = self._apply_raw(
+            json.dumps(
+                {
+                    "entries": [
+                        {"novel_id": str(self.novel.id), "chapter": 1},
+                        {"novel_id": "bad", "chapter": -1},
+                    ]
+                }
+            )
+        )
+        self.assertEqual(response.status_code, 400, payload(response))
+        self.assertEqual(
+            payload(response)["errors"],
+            {
+                "entries.1.novel_id": ["Must be a valid UUID."],
+                "entries.1.chapter": [
+                    "Ensure this value is greater than or equal to 0."
+                ],
+            },
+        )
+        self.assertFalse(NovelBookmark.objects.exists())
+
+    def test_apply_accepts_drf_coercions_and_extra_keys(self) -> None:
+        # DRF coerced these instead of rejecting: numeric folder, string/
+        # floaty integers, int novel_id, unknown keys ignored.
+        response = self._apply_raw(
+            json.dumps(
+                {
+                    "entries": [
+                        {
+                            "novel_id": str(self.novel.id),
+                            "folder": 123,
+                            "chapter": "823",
+                            "volume": 2.0,
+                            "unknown": "ignored",
+                        }
+                    ],
+                    "also_unknown": 1,
+                }
+            )
+        )
+        self.assertEqual(response.status_code, 200, payload(response))
+        self.assertEqual(payload(response)["bookmarked"], 1)
+        int_id = self._apply_raw(json.dumps({"entries": [{"novel_id": 123}]}))
+        self.assertEqual(int_id.status_code, 200, payload(int_id))
+        self.assertEqual(payload(int_id)["skipped"], 1)
+
+    def test_frontend_replay_parse_then_apply(self) -> None:
+        """Replay NovelUpdatesImportPage.tsx exactly: multipart {file}, then
+        apply entries built from parse output with folder trimmed-or-omitted
+        (``folder.trim() || undefined``) and volume/chapter omitted when 0."""
+        self.client.force_login(self.user)
+        parsed = self.client.post(
+            self.PARSE_URL, {"file": self._file(self.SAMPLE.encode())}
+        )
+        self.assertEqual(parsed.status_code, 200, payload(parsed))
+        entries = payload(parsed)["entries"]
+        frontend_entries = []
+        for entry in entries:
+            novel = entry["novel"]
+            if novel is None:
+                continue
+            item: dict[str, Any] = {"novel_id": novel["id"]}
+            folder = entry["folder"].strip()
+            if folder:
+                item["folder"] = folder
+            if entry["volume"] > 0:
+                item["volume"] = entry["volume"]
+            if entry["chapter"] > 0:
+                item["chapter"] = entry["chapter"]
+            frontend_entries.append(item)
+        # D-Genesis appears twice (Reading v0c0 -> no volume/chapter keys,
+        # Completed -> no progress either); both rows are sent.
+        self.assertEqual(len(frontend_entries), 2)
+        self.assertEqual(
+            frontend_entries[0], {"novel_id": str(self.novel.id), "folder": "Reading"}
+        )
+        applied = self.client.post(
+            self.APPLY_URL,
+            data=json.dumps({"entries": frontend_entries}),
+            content_type="application/json",
+        )
+        self.assertEqual(applied.status_code, 200, payload(applied))
+        self.assertEqual(payload(applied)["bookmarked"], 1)
+        self.assertEqual(payload(applied)["already_bookmarked"], 1)
+
+    def test_frontend_replay_blank_folder_is_omitted(self) -> None:
+        """A list named only ``(Manual)`` parses to folder ""; the
+        frontend's ``trim() || undefined`` omits the key entirely."""
+        self.client.force_login(self.user)
+        sample = (
+            b"<nu_readinglist><list>(Manual)<series><title>D-Genesis</title>"
+            b"<chp>c1</chp></series></list></nu_readinglist>"
+        )
+        parsed = self.client.post(self.PARSE_URL, {"file": self._file(sample)})
+        self.assertEqual(parsed.status_code, 200, payload(parsed))
+        entry = payload(parsed)["entries"][0]
+        self.assertEqual(entry["folder"], "")
+        applied = self.client.post(
+            self.APPLY_URL,
+            data=json.dumps(
+                {"entries": [{"novel_id": entry["novel"]["id"], "chapter": 1}]}
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(applied.status_code, 200, payload(applied))
+        self.assertEqual(payload(applied)["bookmarked"], 1)
+        self.assertEqual(payload(applied)["folders_created"], 0)

@@ -4,7 +4,6 @@ from django.views.decorators.cache import cache_page
 from rest_framework.routers import DefaultRouter
 
 from lncrawler_api.views import (
-    import_views,
     novels_views,
     profile_views,
     reading_lists_views,
@@ -252,17 +251,8 @@ urlpatterns = [
         name="get_user_reading_lists",
     ),
     path("users/search/", users_views.search_users, name="search_users"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-    # NovelUpdates reading-list import (read-only, user-initiated)
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "imports/novelupdates/parse/",
-        import_views.parse_novelupdates_import,
-        name="parse_novelupdates_import",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "imports/novelupdates/apply/",
-        import_views.apply_novelupdates_import,
-        name="apply_novelupdates_import",
-    ),
+    # NovelUpdates reading-list import lives in routers/imports.py
+    # (Django Ninja, mounted first in api_project/urls.py).
     # Public profiles
     path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "users/profile/pinned/<uuid:novel_id>/",

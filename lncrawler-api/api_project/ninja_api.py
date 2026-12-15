@@ -340,6 +340,83 @@ class _HtmlAwareParser(Parser):
         return super().parse_body(request)
 
 
+def _multipart_schema_operations(api: NinjaAPI) -> dict[str, Any]:
+    """Map operation id -> Schema class for ``__ninja_multipart_schema__`` views.
+
+    A native ``File`` parameter (which streams, unlike a body Schema
+    whose validation reads ``request.body`` into memory) publishes an
+    inline request schema; a view opting in by carrying the marker
+    attribute gets its named Schema published as the multipart body
+    instead, exactly as spectacular published it. Opt-in per view
+    function, like ``__ninja_html_body__`` on schemas above.
+    """
+    marked: dict[str, Any] = {}
+    routers: Any = getattr(api, "_routers", None) or []
+    for _prefix, registered in routers:
+        path_operations: Any = getattr(registered, "path_operations", None) or {}
+        for path_view in path_operations.values():
+            for operation in getattr(path_view, "operations", []) or []:
+                view_func = getattr(operation, "view_func", None)
+                schema_cls = getattr(view_func, "__ninja_multipart_schema__", None)
+                if schema_cls is None:
+                    continue
+                operation_id = getattr(operation, "operation_id", None) or (
+                    api.get_openapi_operation_id(operation)
+                )
+                marked[str(operation_id)] = schema_cls
+    return marked
+
+
+class _MultipartSchemaNinjaAPI(NinjaAPI):
+    """``NinjaAPI`` honouring the ``__ninja_multipart_schema__`` view opt-in."""
+
+    def get_openapi_schema(
+        self,
+        *,
+        path_prefix: str | None = None,
+        path_params: dict[str, Any] | None = None,
+    ) -> Any:
+        schema = super().get_openapi_schema(
+            path_prefix=path_prefix, path_params=path_params
+        )
+        marked = _multipart_schema_operations(self)
+        if not marked:
+            return schema
+        components: dict[str, Any] = schema.setdefault("components", {}).setdefault(
+            "schemas", {}
+        )
+        operations: dict[str, Any] = {}
+        for path_item in (schema.get("paths") or {}).values():
+            if isinstance(path_item, dict):
+                for operation in path_item.values():
+                    if isinstance(operation, dict) and isinstance(
+                        operation.get("operationId"), str
+                    ):
+                        operations[operation["operationId"]] = operation
+        for operation_id, schema_cls in marked.items():
+            definition = schema_cls.model_json_schema(
+                mode="validation",
+                ref_template="#/components/schemas/{model}",
+            )
+            for def_name, def_schema in (definition.pop("$defs", {}) or {}).items():
+                components.setdefault(def_name, def_schema)
+            components[schema_cls.__name__] = definition
+            operation = operations.get(operation_id)
+            if operation is None:
+                continue
+            operation["requestBody"] = {
+                "content": {
+                    "multipart/form-data": {
+                        "schema": {
+                            "$ref": f"#/components/schemas/{schema_cls.__name__}"
+                        }
+                    }
+                },
+                "required": True,
+            }
+        return schema
+
+
 def _error_response(
     body: dict[str, Any],
     status: int,
@@ -407,7 +484,7 @@ def _drf_field_message(error: dict[str, Any], field: str) -> str:
     return str(error.get("msg", "Invalid input."))
 
 
-ninja_api = NinjaAPI(
+ninja_api = _MultipartSchemaNinjaAPI(
     title="LNCrawler API",
     version="1.0.0",
     # The committed schema is built by the merge step (spectacular + Ninja);
@@ -684,6 +761,22 @@ def _http_error_handler(request: HttpRequest, exc: HttpError) -> JsonResponse:
             400,
         )
     return _error_response({"detail": exc.message, "code": "error"}, exc.status_code)
+
+
+@ninja_api.exception_handler(MultiPartParserError)
+def _multipart_parse_error_handler(
+    request: HttpRequest, exc: MultiPartParserError
+) -> JsonResponse:
+    """Malformed multipart reaching a ``File`` parameter's FILES read.
+
+    Same rendering as the wrapped-cause branch above: DRF's parser
+    turned Django's ``MultiPartParserError`` into
+    ``ParseError("Multipart form parse error - ...")``.
+    """
+    return _error_response(
+        {"detail": f"Multipart form parse error - {exc}", "code": "parse_error"},
+        400,
+    )
 
 
 @ninja_api.exception_handler(Exception)
