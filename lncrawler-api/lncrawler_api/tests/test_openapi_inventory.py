@@ -9,11 +9,17 @@ Update a list only together with the committed schema regeneration, and
 only when the change is intended.
 """
 
+import importlib
+import pkgutil
 from pathlib import Path
 from typing import Any
 
 import yaml
 from django.test import SimpleTestCase
+from ninja import Router
+
+import lncrawler_api.routers  # importing registers the Ninja routers on ninja_api
+from api_project.ninja_api import ninja_api
 
 OPENAPI_YAML = Path(__file__).resolve().parents[2] / "openapi.yaml"
 
@@ -280,3 +286,34 @@ class OpenApiInventoryTests(SimpleTestCase):
 
     def test_component_names_match_the_frozen_inventory(self) -> None:
         self.assertEqual(self.component_names, EXPECTED_COMPONENT_NAMES)
+
+
+class RouterDiscoveryTests(SimpleTestCase):
+    """Auto-discovery in ``routers/__init__.py`` mounts every public module."""
+
+    def test_every_public_router_module_is_registered_once_in_sorted_order(
+        self,
+    ) -> None:
+        names = sorted(
+            info.name
+            for info in pkgutil.iter_modules(lncrawler_api.routers.__path__)
+            if not info.name.startswith("_")
+        )
+        discovered: list[Router] = []
+        for name in names:
+            module = importlib.import_module(f"lncrawler_api.routers.{name}")
+            router = getattr(module, "router", None)
+            if not isinstance(router, Router):
+                self.fail(f"lncrawler_api.routers.{name} has no ninja.Router")
+            discovered.append(router)
+        registered = [router for _prefix, router in ninja_api._routers]
+        # Exactly once each, in sorted module order (the order that
+        # determines OpenAPI/URL order), every one with prefix "".
+        self.assertEqual([r for r in registered if r in discovered], discovered)
+        self.assertTrue(
+            all(
+                prefix == ""
+                for prefix, router in ninja_api._routers
+                if router in discovered
+            )
+        )
