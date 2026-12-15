@@ -9,7 +9,6 @@ from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 
 from lncrawler_api.models import ExternalSource, Job, NovelFromSource
-from lncrawler_api.serializers.downloader_serializers import SearchStatusSerializer
 from lncrawler_api.services import DownloaderService
 from lncrawler_api.services.downloader_helpers import _format_search_results
 from lncrawler_api.services.downloader_service import (
@@ -67,19 +66,17 @@ class SearchSnapshotTests(TestCase):
         self.assertEqual(data, {"status": "success", "results": [], "partial": True})
 
     def test_status_counts_source_entries(self) -> None:
-        status = SearchStatusSerializer(
-            DownloaderService.get_search_status(self.job.id)
-        ).data
-        self.assertEqual(status["result_count"], 2)
+        response = self.client.get(reverse("api:get_search_status", args=[self.job.id]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(payload(response)["result_count"], 2)
 
     def test_status_count_is_zero_without_results(self) -> None:
         self.job.search_results = {"status": "success", "direct_novel": True}
         self.job.save(update_fields=["search_results"])
 
-        status = SearchStatusSerializer(
-            DownloaderService.get_search_status(self.job.id)
-        ).data
-        self.assertEqual(status["result_count"], 0)
+        response = self.client.get(reverse("api:get_search_status", args=[self.job.id]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(payload(response)["result_count"], 0)
 
 
 FLAG_RESULTS: dict[str, Any] = {

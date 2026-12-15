@@ -51,15 +51,13 @@ class UserCompact(Schema):
     )
 
 
-def _force_required(schema: dict[str, Any], fields: list[str]) -> dict[str, Any]:
-    """Publish ``fields`` as required/non-nullable while staying omittable at runtime.
+def _strip_null(schema: dict[str, Any], fields: list[str]) -> dict[str, Any]:
+    """Publish ``fields`` as non-nullable without making them required.
 
-    The stored crawler snapshots (``selected_novel``, ``search_results``
-    groups) are partial dicts: DRF omitted absent keys but spectacular
-    still marked the read-only fields required. Pydantic fields here are
-    therefore ``| None`` with defaults (absent -> omitted via the
-    operation's ``exclude_unset``), and this hook restores the frozen
-    component shape -- the same trick ``ChatMessage`` uses for ``user``.
+    The optional snapshot keys (``info``, ``folder``, ``novel_url``) are
+    ``| None`` at runtime because DRF emitted ``null`` for a stored
+    ``None`` value; spectacular typed them plain ``string``/``boolean``
+    and not required, so the published shape keeps exactly that.
     """
     properties = schema.get("properties")
     if isinstance(properties, dict):
@@ -89,6 +87,21 @@ def _force_required(schema: dict[str, Any], fields: list[str]) -> dict[str, Any]
                     properties[name] = {"allOf": [{"$ref": ref}], **prop}
                 elif typed is not None:
                     properties[name] = {**typed, **prop}
+    return schema
+
+
+def _force_required(schema: dict[str, Any], fields: list[str]) -> dict[str, Any]:
+    """Publish ``fields`` as required/non-nullable while staying omittable at runtime.
+
+    The stored crawler snapshots (``selected_novel``, ``search_results``
+    groups) are partial dicts: DRF omitted absent keys but spectacular
+    still marked the read-only fields required. Pydantic fields here are
+    therefore ``| None`` with defaults (absent -> omitted via the
+    operation's ``exclude_unset``), and this hook restores the frozen
+    component shape -- the same trick ``ChatMessage`` uses for ``user``.
+    """
+    schema = _strip_null(schema, fields)
+    if isinstance(schema.get("properties"), dict):
         required = schema.setdefault("required", [])
         for name in fields:
             if name not in required:
@@ -147,15 +160,18 @@ class SearchSource(Schema):
     url: Annotated[str | None, Field(json_schema_extra={"readOnly": True})] = Field(
         default_factory=lambda: None
     )
-    info: str = Field(default_factory=str)
-    cover: str = Field(default_factory=str)
-    added: bool = Field(default_factory=bool)
+    info: str | None = Field(default_factory=lambda: None)
+    cover: str | None = Field(default_factory=lambda: None)
+    added: bool | None = Field(default_factory=lambda: None)
 
     @classmethod
     def __get_pydantic_json_schema__(
         cls, core_schema: Any, handler: GetJsonSchemaHandler
     ) -> JsonSchemaValue:
-        return _force_required(handler(core_schema), ["index", "url"])
+        return _strip_null(
+            _force_required(handler(core_schema), ["index", "url"]),
+            ["info", "cover", "added"],
+        )
 
 
 class SearchResultGroup(Schema):
@@ -167,8 +183,8 @@ class SearchResultGroup(Schema):
     title: Annotated[str | None, Field(json_schema_extra={"readOnly": True})] = Field(
         default_factory=lambda: None
     )
-    sources: list[SearchSource] = Field(
-        default_factory=list, json_schema_extra={"readOnly": True}
+    sources: list[SearchSource] | None = Field(
+        default_factory=lambda: None, json_schema_extra={"readOnly": True}
     )
 
     @classmethod
@@ -187,15 +203,34 @@ class JobSearchResults(Schema):
     Every field is therefore optional.
     """
 
-    status: str = Field(default_factory=str)
-    results: list[SearchResultGroup] = Field(default_factory=list)
-    partial: bool = Field(default_factory=bool)
-    direct_novel: bool = Field(default_factory=bool)
-    novel_url: str = Field(default_factory=str)
-    source_key: str = Field(default_factory=str)
-    sweep_date: str = Field(default_factory=str)
-    scorecard_path: str = Field(default_factory=str)
-    verdict: str = Field(default_factory=str)
+    status: str | None = Field(default_factory=lambda: None)
+    results: list[SearchResultGroup] | None = Field(default_factory=lambda: None)
+    partial: bool | None = Field(default_factory=lambda: None)
+    direct_novel: bool | None = Field(default_factory=lambda: None)
+    novel_url: str | None = Field(default_factory=lambda: None)
+    source_key: str | None = Field(default_factory=lambda: None)
+    sweep_date: str | None = Field(default_factory=lambda: None)
+    scorecard_path: str | None = Field(default_factory=lambda: None)
+    verdict: str | None = Field(default_factory=lambda: None)
+
+    @classmethod
+    def __get_pydantic_json_schema__(
+        cls, core_schema: Any, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        return _strip_null(
+            handler(core_schema),
+            [
+                "status",
+                "results",
+                "partial",
+                "direct_novel",
+                "novel_url",
+                "source_key",
+                "sweep_date",
+                "scorecard_path",
+                "verdict",
+            ],
+        )
 
 
 class SelectedNovel(Schema):
@@ -217,14 +252,17 @@ class SelectedNovel(Schema):
     url: Annotated[str | None, Field(json_schema_extra={"readOnly": True})] = Field(
         default_factory=lambda: None
     )
-    folder: str = Field(default_factory=str)
+    folder: str | None = Field(default_factory=lambda: None)
 
     @classmethod
     def __get_pydantic_json_schema__(
         cls, core_schema: Any, handler: GetJsonSchemaHandler
     ) -> JsonSchemaValue:
-        return _force_required(
-            handler(core_schema), ["title", "volumes", "chapters", "url"]
+        return _strip_null(
+            _force_required(
+                handler(core_schema), ["title", "volumes", "chapters", "url"]
+            ),
+            ["folder"],
         )
 
 

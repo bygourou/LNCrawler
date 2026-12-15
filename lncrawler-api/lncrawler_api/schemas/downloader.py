@@ -12,6 +12,7 @@ validation handler turns a ``ValueError`` raised here into the field
 message verbatim (see ``api_project.ninja_api``).
 """
 
+import re
 from typing import Annotated, Any
 
 from ninja import Field, Schema
@@ -46,7 +47,17 @@ def _drf_string(value: Any) -> Any:
     if isinstance(value, bool):
         return value  # pydantic rejects it: DRF's "Not a valid string."
     if isinstance(value, (int, float)):
-        return str(value)
+        value = str(value)
+    if isinstance(value, str):
+        # DRF CharField appends ProhibitNullCharactersValidator then
+        # ProhibitSurrogateCharactersValidator (in that order).
+        if "\x00" in value:
+            raise ValueError("Null characters are not allowed.")
+        for char in value:
+            if 0xD800 <= ord(char) <= 0xDFFF:
+                raise ValueError(
+                    f"Surrogate characters are not allowed: U+{ord(char):X}."
+                )
     return value
 
 
@@ -72,26 +83,20 @@ def _drf_novel_url(value: Any) -> Any:
     return value
 
 
+_DRF_DECIMAL_RE = re.compile(r"\.0*\s*$")
+
+
 def _drf_int(value: Any) -> Any:
-    """DRF ``IntegerField``: numeric strings, integral floats, ``int()`` quirks."""
+    """DRF ``IntegerField``: ``int()`` on the string with trailing ".0" stripped."""
     if value is None:
         raise ValueError("This field may not be null.")
     if isinstance(value, bool) or not isinstance(value, (int, float, str)):
         # A sentinel string: pydantic's int error maps to DRF's text.
         return "invalid integer"
-    if isinstance(value, str):
-        try:
-            return int(value)
-        except ValueError:
-            pass
-        try:
-            as_float = float(value)
-        except ValueError:
-            return value
-        return int(as_float) if as_float.is_integer() else value
-    if isinstance(value, float):
-        return int(value) if value.is_integer() else "invalid integer"
-    return value
+    try:
+        return int(_DRF_DECIMAL_RE.sub("", str(value)))
+    except ValueError, TypeError, OverflowError:
+        return "invalid integer"
 
 
 class StartSearchInputRequest(Schema):

@@ -180,6 +180,51 @@ class JobShapeTests(TestCase):
         # Partial stored dict: only the present keys come back.
         self.assertEqual(body["selected_novel"], {"title": "Solo", "chapters": 3})
 
+    def test_get_job_snapshot_none_and_scalar_values(self) -> None:
+        # Hand-built row: DRF emitted null for a stored None (info /
+        # folder / novel_url) and str() for scalar CharField values.
+        job = Job.objects.create(
+            status=Job.STATUS_SEARCH_COMPLETED,
+            job_type=Job.JOB_TYPE_SEARCH,
+            query="solo leveling",
+            search_results={
+                "status": 123,
+                "novel_url": None,
+                "results": [
+                    {
+                        "index": 0,
+                        "title": 456,
+                        "sources": [
+                            {
+                                "index": 0,
+                                "url": "http://a.invalid/x",
+                                "info": None,
+                                "cover": 789,
+                            }
+                        ],
+                    }
+                ],
+            },
+            selected_novel={
+                "title": "Solo",
+                "volumes": 2,
+                "chapters": 3,
+                "url": "http://a.invalid/x",
+                "folder": None,
+            },
+        )
+        response = self.client.get(f"/downloader/jobs/{job.id}/")
+        self.assertEqual(response.status_code, 200, payload(response))
+        body = payload(response)
+        self.assertEqual(body["search_results"]["status"], "123")
+        self.assertIsNone(body["search_results"]["novel_url"])
+        group = body["search_results"]["results"][0]
+        self.assertEqual(group["title"], "456")
+        source = group["sources"][0]
+        self.assertIsNone(source["info"])
+        self.assertEqual(source["cover"], "789")
+        self.assertIsNone(body["selected_novel"]["folder"])
+
     def test_search_status_shape_and_failed_is_200(self) -> None:
         job = Job.objects.create(
             status=Job.STATUS_FAILED,
@@ -485,6 +530,14 @@ class StartSearchTests(TestCase):
             ({"query": True}, invalid("query", "Not a valid string.")),
             ({"query": ["abc"]}, invalid("query", "Not a valid string.")),
             ({"query": {"x": 1}}, invalid("query", "Not a valid string.")),
+            (
+                {"query": "ab\x00cd"},
+                invalid("query", "Null characters are not allowed."),
+            ),
+            (
+                {"query": "ab\ud800cd"},
+                invalid("query", "Surrogate characters are not allowed: U+D800."),
+            ),
         ]
         for data, expected in cases:
             with self.subTest(data=data):
@@ -584,6 +637,21 @@ class StartDirectDownloadTests(TestCase):
             payload(response), invalid("novel_url", "This field is required.")
         )
 
+    def test_non_object_body(self) -> None:
+        # Characterization (accepted difference, same as start-search):
+        # a required-field operation reports the missing inner field
+        # instead of DRF's "Invalid data. Expected a dictionary, ...",
+        # and starts no job.
+        expected = invalid("novel_url", "This field is required.")
+        for raw in ("[]", '"x"', "123", "null", "true"):
+            with self.subTest(raw=raw):
+                response = self.client.post(
+                    DIRECT_START, data=raw, content_type="application/json"
+                )
+                self.assertEqual(response.status_code, 400, payload(response))
+                self.assertEqual(payload(response), expected)
+        self.assertFalse(Job.objects.exists())
+
 
 class StartDownloadTests(TestCase):
     def setUp(self) -> None:
@@ -643,6 +711,10 @@ class StartDownloadTests(TestCase):
         cases = [
             (
                 {"novel_index": "abc"},
+                invalid("novel_index", "A valid integer is required."),
+            ),
+            (
+                {"novel_index": "1e0"},
                 invalid("novel_index", "A valid integer is required."),
             ),
             (
@@ -727,17 +799,48 @@ class StartDownloadTests(TestCase):
         self.assertEqual(payload(response)["code"], "parse_error")
 
     def test_non_object_body(self) -> None:
-        # Ported characterization (accepted difference): this operation's
-        # body is optional (empty means defaults), and Ninja's flattened
-        # optional-body model cannot tell a non-object body from an
-        # empty one, so it falls back to the defaults. DRF rejected it
-        # with "Invalid data. Expected a dictionary, but got list."
-        response = self.client.post(
-            self.url, data="[1]", content_type="application/json"
-        )
-        self.assertEqual(response.status_code, 201, payload(response))
+        # DRF's Serializer invalid error, with type(data).__name__ per
+        # form; validation runs before the job lookup/service call, so
+        # no job is started or changed. Empty bodies keep the defaults
+        # (see test_defaults_from_empty_object_and_empty_body).
+        cases = [
+            ("[]", "list"),
+            ('"x"', "str"),
+            ("123", "int"),
+            ("null", "NoneType"),
+            ("true", "bool"),
+        ]
+        for raw, datatype in cases:
+            with self.subTest(raw=raw):
+                response = self.client.post(
+                    self.url, data=raw, content_type="application/json"
+                )
+                self.assertEqual(response.status_code, 400, payload(response))
+                self.assertEqual(
+                    payload(response),
+                    {
+                        "detail": (
+                            f"Invalid data. Expected a dictionary, but got {datatype}."
+                        ),
+                        "code": "invalid",
+                    },
+                )
+        self.assertEqual(Job.objects.count(), 1)
         self.job.refresh_from_db()
-        self.assertEqual(self.job.target_url, "http://a.invalid/0")
+        self.assertEqual(self.job.status, Job.STATUS_SEARCH_COMPLETED)
+        self.assertIsNone(self.job.target_url)
+        # Validation precedes the job lookup: an unknown id still gets
+        # the 400, not the service's 404.
+        response = self.client.post(
+            f"/downloader/download/start/{uuid.uuid4()}/",
+            data="[]",
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400, payload(response))
+        self.assertEqual(
+            payload(response)["detail"],
+            "Invalid data. Expected a dictionary, but got list.",
+        )
 
     def test_search_not_completed_states(self) -> None:
         created = Job.objects.create(status=Job.STATUS_CREATED, query="solo")
@@ -896,6 +999,21 @@ class ListJobsTests(TestCase):
             "/downloader/jobs/?job_type=search&job_type=download"
         )
         self.assertEqual(self._types(response), [("download", "downloading")])
+
+    def test_job_type_and_active_errors_report_both_keys(self) -> None:
+        response = self.client.get("/downloader/jobs/?job_type=banana&active=banana")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            payload(response),
+            {
+                "detail": '"banana" is not a valid choice.',
+                "code": "invalid",
+                "errors": {
+                    "job_type": ['"banana" is not a valid choice.'],
+                    "active": ["Must be a valid boolean."],
+                },
+            },
+        )
 
     def test_active_filter_values(self) -> None:
         active = [("download", "downloading"), ("search", "created")]

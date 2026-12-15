@@ -14,6 +14,7 @@ ownership beyond the job lookup -- any caller who knows a job id can
 read or cancel it.
 """
 
+import json
 from typing import Annotated, Any, cast
 from uuid import UUID
 
@@ -103,26 +104,64 @@ def _current_user(request: HttpRequest) -> CustomUser | None:
     return cast("CustomUser | None", request_user(request))
 
 
+# DRF's snapshot serializers emitted a stored None as null (their
+# to_representation skips the field's own conversion for None) and
+# coerced scalars through the field type: CharField str(),
+# IntegerField int(), BooleanField's vocabularies (then bool()).
+# (True/1 and False/0/0.0 hash alike, so one entry covers them.)
+_SNAPSHOT_TRUE_VALUES: set[Any] = {"t", "y", "yes", "true", "on", "1", 1}
+_SNAPSHOT_FALSE_VALUES: set[Any] = {"f", "n", "no", "false", "off", "0", 0}
+
+
+def _snapshot_char(value: Any) -> Any:
+    return None if value is None else str(value)
+
+
+def _snapshot_int(value: Any) -> Any:
+    return None if value is None else int(value)
+
+
+def _snapshot_bool(value: Any) -> Any:
+    if value is None:
+        return None
+    lowered = value.lower() if isinstance(value, str) else value
+    try:
+        if lowered in _SNAPSHOT_TRUE_VALUES:
+            return True
+        if lowered in _SNAPSHOT_FALSE_VALUES:
+            return False
+    except TypeError:
+        pass
+    return bool(value)
+
+
 def _search_source(data: Any) -> SearchSource:
     if not isinstance(data, dict):
         return SearchSource()
-    return SearchSource(
-        **{
-            key: data[key]
-            for key in ("index", "url", "info", "cover", "added")
-            if key in data
-        }
-    )
+    kwargs: dict[str, Any] = {}
+    if "index" in data:
+        kwargs["index"] = _snapshot_int(data["index"])
+    for key in ("url", "info", "cover"):
+        if key in data:
+            kwargs[key] = _snapshot_char(data[key])
+    if "added" in data:
+        kwargs["added"] = _snapshot_bool(data["added"])
+    return SearchSource(**kwargs)
 
 
 def _search_group(data: Any) -> SearchResultGroup:
     if not isinstance(data, dict):
         return SearchResultGroup()
-    kwargs: dict[str, Any] = {
-        key: data[key] for key in ("index", "title") if key in data
-    }
-    if isinstance(data.get("sources"), list):
-        kwargs["sources"] = [_search_source(s) for s in data["sources"]]
+    kwargs: dict[str, Any] = {}
+    if "index" in data:
+        kwargs["index"] = _snapshot_int(data["index"])
+    if "title" in data:
+        kwargs["title"] = _snapshot_char(data["title"])
+    if "sources" in data:
+        if data["sources"] is None:
+            kwargs["sources"] = None
+        elif isinstance(data["sources"], list):
+            kwargs["sources"] = [_search_source(s) for s in data["sources"]]
     return SearchResultGroup(**kwargs)
 
 
@@ -131,22 +170,25 @@ def _job_search_results(data: Any) -> JobSearchResults | None:
         return None
     if not isinstance(data, dict):
         return JobSearchResults()
-    kwargs: dict[str, Any] = {
-        key: data[key]
-        for key in (
-            "status",
-            "partial",
-            "direct_novel",
-            "novel_url",
-            "source_key",
-            "sweep_date",
-            "scorecard_path",
-            "verdict",
-        )
-        if key in data
-    }
-    if isinstance(data.get("results"), list):
-        kwargs["results"] = [_search_group(g) for g in data["results"]]
+    kwargs: dict[str, Any] = {}
+    for key in (
+        "status",
+        "novel_url",
+        "source_key",
+        "sweep_date",
+        "scorecard_path",
+        "verdict",
+    ):
+        if key in data:
+            kwargs[key] = _snapshot_char(data[key])
+    for key in ("partial", "direct_novel"):
+        if key in data:
+            kwargs[key] = _snapshot_bool(data[key])
+    if "results" in data:
+        if data["results"] is None:
+            kwargs["results"] = None
+        elif isinstance(data["results"], list):
+            kwargs["results"] = [_search_group(g) for g in data["results"]]
     return JobSearchResults(**kwargs)
 
 
@@ -155,13 +197,35 @@ def _selected_novel(data: Any) -> SelectedNovel | None:
         return None
     if not isinstance(data, dict):
         return SelectedNovel()
-    return SelectedNovel(
-        **{
-            key: data[key]
-            for key in ("title", "volumes", "chapters", "url", "folder")
-            if key in data
-        }
-    )
+    kwargs: dict[str, Any] = {}
+    for key in ("title", "url", "folder"):
+        if key in data:
+            kwargs[key] = _snapshot_char(data[key])
+    for key in ("volumes", "chapters"):
+        if key in data:
+            kwargs[key] = _snapshot_int(data[key])
+    return SelectedNovel(**kwargs)
+
+
+def _reject_non_object_body(request: HttpRequest) -> None:
+    """DRF's Serializer ``invalid`` error for a non-object JSON body.
+
+    start_download's body is optional, so Ninja silently falls back to
+    the defaults for ``[]``/``"x"``/``123``/``null``/``true``; DRF
+    rejected them before any lookup. A blank body keeps the defaults.
+    Malformed JSON never reaches here (Ninja parses it up front).
+    """
+    raw = request.body or b""
+    if not raw.strip():
+        return
+    try:
+        parsed = json.loads(raw)
+    except ValueError:
+        return
+    if isinstance(parsed, dict):
+        return
+    message = f"Invalid data. Expected a dictionary, but got {type(parsed).__name__}."
+    raise DrfValidationError({"non_field_errors": [message]}, code="invalid")
 
 
 def _job(job: JobModel) -> Job:
@@ -283,6 +347,7 @@ def start_download(
     ],
 ) -> tuple[int, Job]:
     """Start downloading a novel"""
+    _reject_non_object_body(request)
     # Always use JSON format and download all chapters
     job = DownloaderService.start_download(
         job_id,
@@ -375,9 +440,11 @@ def cancel_job(request: HttpRequest, job_id: UUID) -> tuple[int, None]:
 )
 def list_jobs(request: HttpRequest) -> Page[Job]:
     """List jobs. Pass ?active=1 to only get queued/running jobs, ?job_type=download to only get downloads."""
+    # DRF validated both fields in one pass: report every bad key at once.
+    errors: dict[str, list[str]] = {}
     job_type = request.GET.get("job_type")
     if job_type and job_type not in _JOB_TYPE_VALUES:
-        raise DrfValidationError({"job_type": [f'"{job_type}" is not a valid choice.']})
+        errors["job_type"] = [f'"{job_type}" is not a valid choice.']
     active_raw = request.GET.get("active")
     if active_raw is None:
         active = False
@@ -386,7 +453,10 @@ def list_jobs(request: HttpRequest) -> Page[Job]:
     elif active_raw.lower() in _FALSE_VALUES:
         active = False
     else:
-        raise DrfValidationError({"active": ["Must be a valid boolean."]})
+        active = False
+        errors["active"] = ["Must be a valid boolean."]
+    if errors:
+        raise DrfValidationError(errors)
 
     # EPUB builds are polled per book by the frontend, not listed here.
     jobs = JobModel.objects.exclude(job_type=JobModel.JOB_TYPE_EPUB)
