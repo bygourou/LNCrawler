@@ -17,7 +17,7 @@ class DownloaderErrorContractTests(TestCase):
 
     def test_job_not_found_is_404_with_code(self) -> None:
         job_id = uuid.uuid4()
-        response = self.client.get(reverse("get_search_status", args=[job_id]))
+        response = self.client.get(reverse("api:get_search_status", args=[job_id]))
         self.assertEqual(response.status_code, 404)
         self.assertEqual(
             payload(response),
@@ -44,7 +44,7 @@ class DownloaderErrorContractTests(TestCase):
 
     def test_invalid_job_state_is_409_with_current_status(self) -> None:
         job = Job.objects.create(status=Job.STATUS_CREATED, query="some query")
-        response = self.client.get(reverse("get_download_results", args=[job.id]))
+        response = self.client.get(reverse("api:get_download_results", args=[job.id]))
         self.assertEqual(response.status_code, 409)
         body = payload(response)
         self.assertEqual(body["code"], "invalid_job_state")
@@ -53,7 +53,7 @@ class DownloaderErrorContractTests(TestCase):
 
     def test_short_query_is_400(self) -> None:
         response = self.client.post(
-            reverse("start_search"), {"query": "ab"}, format="json"
+            reverse("api:start_search"), {"query": "ab"}, format="json"
         )
         self.assertEqual(response.status_code, 400)
         body = payload(response)
@@ -64,7 +64,7 @@ class DownloaderErrorContractTests(TestCase):
 
     def test_invalid_download_index_is_400(self) -> None:
         response = self.client.post(
-            reverse("start_download", args=[uuid.uuid4()]),
+            reverse("api:start_download", args=[uuid.uuid4()]),
             {"novel_index": "abc"},
             format="json",
         )
@@ -72,23 +72,23 @@ class DownloaderErrorContractTests(TestCase):
         self.assertIn("novel_index", payload(response)["errors"])
 
     def test_invalid_job_type_query_is_400(self) -> None:
-        response = self.client.get(reverse("list_jobs"), {"job_type": "banana"})
+        response = self.client.get(reverse("api:list_jobs"), {"job_type": "banana"})
         self.assertEqual(response.status_code, 400)
         self.assertIn("job_type", payload(response)["errors"])
 
     def test_invalid_active_query_is_400(self) -> None:
-        response = self.client.get(reverse("list_jobs"), {"active": "banana"})
+        response = self.client.get(reverse("api:list_jobs"), {"active": "banana"})
         self.assertEqual(response.status_code, 400)
         self.assertIn("active", payload(response)["errors"])
 
     def test_valid_job_type_query_is_accepted(self) -> None:
-        response = self.client.get(reverse("list_jobs"), {"job_type": "download"})
+        response = self.client.get(reverse("api:list_jobs"), {"job_type": "download"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(payload(response)["results"], [])
 
     def test_invalid_json_is_400(self) -> None:
         response = self.client.post(
-            reverse("start_search"),
+            reverse("api:start_search"),
             data="{not json",
             content_type="application/json",
         )
@@ -97,7 +97,7 @@ class DownloaderErrorContractTests(TestCase):
 
     def test_bad_direct_download_url_is_400(self) -> None:
         response = self.client.post(
-            reverse("start_direct_download"),
+            reverse("api:start_direct_download"),
             {"novel_url": "not a url"},
             format="json",
         )
@@ -111,7 +111,7 @@ class DownloaderErrorContractTests(TestCase):
 
     def test_start_search_returns_the_job(self) -> None:
         response = self.client.post(
-            reverse("start_search"), {"query": "some query"}, format="json"
+            reverse("api:start_search"), {"query": "some query"}, format="json"
         )
         self.assertEqual(response.status_code, 201, payload(response))
         body = payload(response)

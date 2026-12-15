@@ -9,7 +9,6 @@ from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 
 from lncrawler_api.models import ExternalSource, Job, NovelFromSource
-from lncrawler_api.serializers.downloader_serializers import SearchStatusSerializer
 from lncrawler_api.services import DownloaderService
 from lncrawler_api.services.downloader_helpers import _format_search_results
 from lncrawler_api.services.downloader_service import (
@@ -67,19 +66,17 @@ class SearchSnapshotTests(TestCase):
         self.assertEqual(data, {"status": "success", "results": [], "partial": True})
 
     def test_status_counts_source_entries(self) -> None:
-        status = SearchStatusSerializer(
-            DownloaderService.get_search_status(self.job.id)
-        ).data
-        self.assertEqual(status["result_count"], 2)
+        response = self.client.get(reverse("api:get_search_status", args=[self.job.id]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(payload(response)["result_count"], 2)
 
     def test_status_count_is_zero_without_results(self) -> None:
         self.job.search_results = {"status": "success", "direct_novel": True}
         self.job.save(update_fields=["search_results"])
 
-        status = SearchStatusSerializer(
-            DownloaderService.get_search_status(self.job.id)
-        ).data
-        self.assertEqual(status["result_count"], 0)
+        response = self.client.get(reverse("api:get_search_status", args=[self.job.id]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(payload(response)["result_count"], 0)
 
 
 FLAG_RESULTS: dict[str, Any] = {
@@ -323,7 +320,7 @@ class DownloaderViewShapeTests(TestCase):
 
     def test_list_jobs_returns_the_paginated_envelope(self) -> None:
         job = Job.objects.create(status=Job.STATUS_CREATED, query="some query")
-        response = self.client.get(reverse("list_jobs"))
+        response = self.client.get(reverse("api:list_jobs"))
         self.assertEqual(response.status_code, 200)
         body = payload(response)
         self.assertEqual(
@@ -334,13 +331,13 @@ class DownloaderViewShapeTests(TestCase):
 
     def test_list_jobs_bad_page_size_is_400_and_past_last_page_404(self) -> None:
         Job.objects.create(status=Job.STATUS_CREATED, query="some query")
-        url = reverse("list_jobs")
+        url = reverse("api:list_jobs")
         self.assertEqual(self.client.get(url, {"page_size": 101}).status_code, 400)
         self.assertEqual(self.client.get(url, {"page": 2}).status_code, 404)
 
     def test_job_details_returns_the_job(self) -> None:
         job = Job.objects.create(status=Job.STATUS_CREATED, query="some query")
-        response = self.client.get(reverse("job_details", args=[job.id]))
+        response = self.client.get(reverse("api:job_details", args=[job.id]))
         self.assertEqual(response.status_code, 200)
         body = payload(response)
         self.assertEqual(body["id"], str(job.id))
@@ -349,7 +346,7 @@ class DownloaderViewShapeTests(TestCase):
 
     def test_cancel_job_is_204_with_no_body(self) -> None:
         job = Job.objects.create(status=Job.STATUS_CREATED, query="some query")
-        response = self.client.post(reverse("cancel_job", args=[job.id]))
+        response = self.client.post(reverse("api:cancel_job", args=[job.id]))
         self.assertEqual(response.status_code, 204)
         self.assertEqual(response.content, b"")
         job.refresh_from_db()
@@ -362,14 +359,18 @@ class DownloaderViewShapeTests(TestCase):
             query="solo leveling",
             search_results=PARTIAL_RESULTS,
         )
-        status_response = self.client.get(reverse("get_search_status", args=[job.id]))
+        status_response = self.client.get(
+            reverse("api:get_search_status", args=[job.id])
+        )
         self.assertEqual(status_response.status_code, 200)
         status_body = payload(status_response)
         self.assertEqual(status_body["status"], Job.STATUS_SEARCHING)
         self.assertEqual(status_body["result_count"], 2)
         self.assertFalse(status_body["search_completed"])
 
-        results_response = self.client.get(reverse("get_search_results", args=[job.id]))
+        results_response = self.client.get(
+            reverse("api:get_search_results", args=[job.id])
+        )
         self.assertEqual(results_response.status_code, 200)
         results_body = payload(results_response)
         self.assertNotIn("status", results_body)
@@ -389,7 +390,9 @@ class DownloaderViewShapeTests(TestCase):
             output_files=[],
             output_slug="solo/site",
         )
-        status_response = self.client.get(reverse("get_download_status", args=[job.id]))
+        status_response = self.client.get(
+            reverse("api:get_download_status", args=[job.id])
+        )
         self.assertEqual(status_response.status_code, 200)
         status_body = payload(status_response)
         self.assertNotIn("status", status_body)
@@ -397,7 +400,7 @@ class DownloaderViewShapeTests(TestCase):
         self.assertTrue(status_body["download_completed"])
 
         results_response = self.client.get(
-            reverse("get_download_results", args=[job.id])
+            reverse("api:get_download_results", args=[job.id])
         )
         self.assertEqual(results_response.status_code, 200)
         results_body = payload(results_response)

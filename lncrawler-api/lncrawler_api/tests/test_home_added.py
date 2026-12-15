@@ -41,7 +41,7 @@ class DownloadAttributionTests(TestCase):
 
 
 class DownloadViewAuthTests(TestCase):
-    """The plain Django downloader views must resolve the token user, since
+    """The Ninja downloader views must resolve the token user, since
     login is token-only and no session is established."""
 
     def setUp(self) -> None:
@@ -59,14 +59,14 @@ class DownloadViewAuthTests(TestCase):
         )
 
     def test_start_search_attributes_token_user(self) -> None:
-        response = self._post("start_search", {"query": "some query"})
+        response = self._post("api:start_search", {"query": "some query"})
         self.assertEqual(response.status_code, 201, response.content)
         job = Job.objects.get(id=response.json()["id"])
         self.assertEqual(job.user, self.user)
 
     def test_start_direct_download_attributes_token_user(self) -> None:
         response = self._post(
-            "start_direct_download", {"novel_url": "http://example.invalid/novel"}
+            "api:start_direct_download", {"novel_url": "http://example.invalid/novel"}
         )
         self.assertEqual(response.status_code, 201, response.content)
         job = Job.objects.get(id=response.json()["id"])
@@ -85,7 +85,7 @@ class DownloadViewAuthTests(TestCase):
     def test_start_download_fills_missing_user(self) -> None:
         job = self._search_completed_job()
         response = self.client.post(
-            reverse("start_download", args=[job.id]),
+            reverse("api:start_download", args=[job.id]),
             data=json.dumps({"novel_index": 0, "source_index": 0}),
             content_type="application/json",
             headers={"authorization": f"Token {self.token.key}"},
@@ -101,7 +101,7 @@ class DownloadViewAuthTests(TestCase):
         )
         job = self._search_completed_job(user=other)
         response = self.client.post(
-            reverse("start_download", args=[job.id]),
+            reverse("api:start_download", args=[job.id]),
             data=json.dumps({"novel_index": 0, "source_index": 0}),
             content_type="application/json",
             headers={"authorization": f"Token {self.token.key}"},
@@ -112,7 +112,7 @@ class DownloadViewAuthTests(TestCase):
 
     def test_anonymous_request_stays_unattributed(self) -> None:
         response = self.client.post(
-            reverse("start_search"),
+            reverse("api:start_search"),
             data=json.dumps({"query": "some query"}),
             content_type="application/json",
         )
@@ -122,7 +122,7 @@ class DownloadViewAuthTests(TestCase):
 
     def test_invalid_token_is_rejected(self) -> None:
         response = self.client.post(
-            reverse("start_search"),
+            reverse("api:start_search"),
             data=json.dumps({"query": "some query"}),
             content_type="application/json",
             headers={"authorization": "Token not-a-real-token"},
