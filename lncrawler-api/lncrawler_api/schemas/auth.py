@@ -142,6 +142,11 @@ def _show_r18_choice(value: Any) -> Any:
     """DRF ``ChoiceField`` for ``show_r18``, with its exact message."""
     if value is None:
         raise ValueError("This field may not be null.")
+    if isinstance(value, str) and value == "":
+        # Let "" through (the ``str`` union arm): JSON "" is rechecked
+        # as an invalid choice in the service, while an HTML blank is
+        # skipped there exactly as DRF's HTML ``get_value`` skipped it.
+        return value
     text = str(value)
     if text in ("yes", "no", "blur"):
         return ShowR18Enum(text)
@@ -268,7 +273,22 @@ def _inject(
             if name in props:
                 props[name] = copy.deepcopy(prop)
         if "show_r18" in props:
-            props["show_r18"] = _unwrap_single_allof(props["show_r18"])
+            prop = _unwrap_single_allof(props["show_r18"])
+            if isinstance(prop, dict) and "anyOf" in prop:
+                # The runtime annotation also admits the blank string
+                # (HTML empty-skip handling); the published property
+                # stays spectacular's bare enum ``$ref``.
+                ref = next(
+                    (
+                        branch
+                        for branch in prop["anyOf"]
+                        if isinstance(branch, dict) and "$ref" in branch
+                    ),
+                    None,
+                )
+                if ref is not None:
+                    prop = ref
+            props["show_r18"] = prop
     if definitions:
         schema.setdefault("$defs", {}).update(copy.deepcopy(definitions))
     return schema
@@ -457,9 +477,11 @@ class UserMeRequest(Schema):
     preferred_languages: Any = Field(default_factory=lambda: None)
     language_filter_enabled: Any = Field(default_factory=lambda: None)
     discoverable: Any = Field(default_factory=lambda: None)
-    show_r18: Annotated[ShowR18Enum, BeforeValidator(_show_r18_choice)] = Field(
-        # Absent stays absent (``model_fields_set``); the annotation is
-        # the bare enum so the published property is a plain ``$ref``.
+    show_r18: Annotated[ShowR18Enum | str, BeforeValidator(_show_r18_choice)] = Field(
+        # Absent stays absent (``model_fields_set``). The ``str`` arm
+        # only ever carries "" through to the service (see
+        # ``_show_r18_choice``); the published property is restored to
+        # a plain ``$ref`` by ``_inject``.
         default_factory=lambda: cast(ShowR18Enum, None)
     )
 
@@ -501,9 +523,11 @@ class PatchedUserMeRequest(Schema):
     preferred_languages: Any = Field(default_factory=lambda: None)
     language_filter_enabled: Any = Field(default_factory=lambda: None)
     discoverable: Any = Field(default_factory=lambda: None)
-    show_r18: Annotated[ShowR18Enum, BeforeValidator(_show_r18_choice)] = Field(
-        # Absent stays absent (``model_fields_set``); the annotation is
-        # the bare enum so the published property is a plain ``$ref``.
+    show_r18: Annotated[ShowR18Enum | str, BeforeValidator(_show_r18_choice)] = Field(
+        # Absent stays absent (``model_fields_set``). The ``str`` arm
+        # only ever carries "" through to the service (see
+        # ``_show_r18_choice``); the published property is restored to
+        # a plain ``$ref`` by ``_inject``.
         default_factory=lambda: cast(ShowR18Enum, None)
     )
 
