@@ -1120,6 +1120,166 @@ class ProfileUpdateJsonTests(AuthClientMixin, TestCase):
             {"preferred_ui_language": ["This field may not be null."]},
         )
 
+    def test_preferred_ui_language_blank_clears_to_follow_browser(self) -> None:
+        # DRF's ``validate_preferred_ui_language`` returned "" for blank
+        # input ("automatic" in the settings page); null stayed an
+        # error because the model field has no ``allow_null``.
+        self.user.preferred_ui_language = "fr"
+        self.user.save()
+        response = self.patch_json(
+            "user_profile", {"preferred_ui_language": ""}, **self.hdr
+        )
+        self.assertEqual(response.status_code, 200, body(response))
+        self.assertEqual(body(response)["preferred_ui_language"], "")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.preferred_ui_language, "")
+        # Whitespace-only trims to blank in a CharField, so it clears too.
+        self.user.preferred_ui_language = "fr"
+        self.user.save()
+        response = self.patch_json(
+            "user_profile", {"preferred_ui_language": "   "}, **self.hdr
+        )
+        self.assertEqual(response.status_code, 200, body(response))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.preferred_ui_language, "")
+        # The exact body the settings page smoke test sent.
+        self.user.language_filter_enabled = False
+        self.user.save()
+        response = self.patch_json(
+            "user_profile",
+            {
+                "preferred_ui_language": "",
+                "preferred_languages": ["en"],
+                "language_filter_enabled": True,
+            },
+            **self.hdr,
+        )
+        self.assertEqual(response.status_code, 200, body(response))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.preferred_ui_language, "")
+        self.assertEqual(self.user.preferred_languages, ["en"])
+        self.assertTrue(self.user.language_filter_enabled)
+
+    def test_frontend_json_payload_shapes(self) -> None:
+        # Every JSON shape the frontend writes to /auth/profile/:
+        # SettingsPage (blank bio/social values), LanguageContext
+        # (blank UI language, empty list), PrivacySettings and
+        # AdultContentSettings (single-field patches).
+        self.preset()
+        response = self.patch_json(
+            "user_profile",
+            {
+                "username": "contractuser",
+                "email": "contractuser@example.com",
+                "bio": "",
+                "social_links": {"mal": "", "anilist": "someone", "website": ""},
+            },
+            **self.hdr,
+        )
+        self.assertEqual(response.status_code, 200, body(response))
+        self.assertEqual(body(response)["bio"], "")
+        self.assertEqual(body(response)["social_links"], {"anilist": "someone"})
+        response = self.patch_json(
+            "user_profile", {"preferred_languages": []}, **self.hdr
+        )
+        self.assertEqual(response.status_code, 200, body(response))
+        self.assertEqual(body(response)["preferred_languages"], [])
+        response = self.patch_json(
+            "user_profile", {"language_filter_enabled": False}, **self.hdr
+        )
+        self.assertEqual(response.status_code, 200, body(response))
+        self.assertFalse(body(response)["language_filter_enabled"])
+        response = self.patch_json(
+            "user_profile",
+            {"privacy_settings": {"library": "public", "friends": "friends"}},
+            **self.hdr,
+        )
+        self.assertEqual(response.status_code, 200, body(response))
+        self.assertEqual(
+            body(response)["privacy_settings"],
+            {"library": "public", "friends": "friends"},
+        )
+        response = self.patch_json("user_profile", {"discoverable": True}, **self.hdr)
+        self.assertEqual(response.status_code, 200, body(response))
+        self.assertTrue(body(response)["discoverable"])
+        response = self.patch_json("user_profile", {"show_r18": "blur"}, **self.hdr)
+        self.assertEqual(response.status_code, 200, body(response))
+        self.assertEqual(body(response)["show_r18"], "blur")
+        # Null images clear in JSON (the generated type allows null).
+        response = self.patch_json(
+            "user_profile", {"profile_pic": None, "banner": None}, **self.hdr
+        )
+        self.assertEqual(response.status_code, 200, body(response))
+        self.assertIsNone(body(response)["profile_pic"])
+        self.assertIsNone(body(response)["banner"])
+
+    def test_email_invalid_type_message(self) -> None:
+        # DRF's EmailField overrides the CharField invalid message.
+        values: list[Any] = [True, [], {}]
+        for value in values:
+            response = self.patch_json("user_profile", {"email": value}, **self.hdr)
+            self.assertEqual(response.status_code, 400, value)
+            self.assertEqual(
+                body(response)["errors"],
+                {"email": ["Enter a valid email address."]},
+            )
+
+    def test_char_prohibit_validators(self) -> None:
+        # DRF CharFields reject NUL and lone surrogates; accepting them
+        # used to reach Postgres and fail with a 500.
+        self.preset()
+        response = self.patch_json("user_profile", {"bio": "bad\x00bio"}, **self.hdr)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            body(response)["errors"], {"bio": ["Null characters are not allowed."]}
+        )
+        response = self.patch_json("user_profile", {"bio": "bad\ud800bio"}, **self.hdr)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            body(response)["errors"],
+            {"bio": ["Surrogate characters are not allowed: U+D800."]},
+        )
+        response = self.patch_json(
+            "user_profile", {"username": "bad\x00name"}, **self.hdr
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            body(response)["errors"]["username"],
+            [
+                (
+                    "Enter a valid username. This value may contain only letters, "
+                    "numbers, and @/./+/-/_ characters."
+                ),
+                "Null characters are not allowed.",
+            ],
+        )
+        response = self.patch_json(
+            "user_profile", {"social_links": {"mal": "x\x00y"}}, **self.hdr
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            body(response)["errors"],
+            {"social_links.mal": ["Null characters are not allowed."]},
+        )
+        response = self.patch_json(
+            "user_profile", {"preferred_ui_language": "e\x00n"}, **self.hdr
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            body(response)["errors"],
+            {"preferred_ui_language": ["Null characters are not allowed."]},
+        )
+        response = self.patch_json(
+            "user_profile", {"preferred_languages": ["e\x00n"]}, **self.hdr
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            body(response)["errors"],
+            {"preferred_languages.0": ["Null characters are not allowed."]},
+        )
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.bio, "preset bio")
+
     def test_bio_and_booleans(self) -> None:
         response = self.patch_json("user_profile", {"bio": 42}, **self.hdr)
         self.assertEqual(response.status_code, 200, body(response))
@@ -1285,6 +1445,72 @@ class ProfileMultipartTests(AuthClientMixin, TestCase):
         )
         self.assertEqual(response.status_code, 200, body(response))
         self.assertIsNone(body(response)["profile_pic"])
+
+    def test_html_blank_choice_and_boolean_fields_are_skipped(self) -> None:
+        # DRF's HTML ``get_value`` turns a blank choice/boolean field
+        # into the empty sentinel: the field is skipped (retained),
+        # unlike an absent boolean on a full HTML update, which
+        # reads as False (see the PUT test below).
+        self.user.privacy_settings = {"library": "public"}
+        self.user.language_filter_enabled = False
+        self.user.discoverable = False
+        self.user.show_r18 = "yes"
+        self.user.save()
+        response = self.multipart(
+            "PATCH",
+            "user_profile",
+            {
+                "privacy_settings.library": "",
+                "language_filter_enabled": "",
+                "discoverable": "",
+                "show_r18": "",
+            },
+            **self.hdr,
+        )
+        self.assertEqual(response.status_code, 200, body(response))
+        self.assertEqual(body(response)["privacy_settings"], {})
+        self.assertFalse(body(response)["language_filter_enabled"])
+        self.assertFalse(body(response)["discoverable"])
+        self.assertEqual(body(response)["show_r18"], "yes")
+        # A present-but-blank boolean stays retained on a full HTML
+        # update too, while the absent one still reads as False.
+        self.user.language_filter_enabled = True
+        self.user.discoverable = True
+        self.user.save()
+        response = self.multipart(
+            "PUT",
+            "user_profile",
+            {
+                "username": "contractuser",
+                "email": "contractuser@example.com",
+                "language_filter_enabled": "",
+            },
+            **self.hdr,
+        )
+        self.assertEqual(response.status_code, 200, body(response))
+        self.assertTrue(body(response)["language_filter_enabled"])
+        self.assertFalse(body(response)["discoverable"])
+
+    def test_html_preferred_ui_language_blank_with_picture(self) -> None:
+        # The multipart shape auth.service sends when a file is
+        # attached: blank text fields travel as empty strings.
+        self.user.preferred_ui_language = "fr"
+        self.user.save()
+        response = self.multipart(
+            "PATCH",
+            "user_profile",
+            {"preferred_ui_language": "", "profile_pic": self.pic("ui.png")},
+            **self.hdr,
+        )
+        self.assertEqual(response.status_code, 200, body(response))
+        self.assertEqual(body(response)["preferred_ui_language"], "")
+        self.assertTrue(
+            body(response)["profile_pic"].startswith(
+                "http://testserver/media/profile_pics/ui"
+            )
+        )
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.preferred_ui_language, "")
 
     def test_preferred_languages_repeated_and_bracket_keys(self) -> None:
         response = self.multipart(

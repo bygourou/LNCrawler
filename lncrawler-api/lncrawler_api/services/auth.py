@@ -88,19 +88,51 @@ _django_image_field.error_messages = {
 
 
 def _char(
-    value: Any, *, allow_blank: bool = False, allow_null: bool = False
+    value: Any,
+    *,
+    allow_blank: bool = False,
+    allow_null: bool = False,
+    invalid_message: str = "Not a valid string.",
 ) -> tuple[Any, list[str]]:
-    """DRF ``CharField`` empty checks + coercion (validators excluded)."""
+    """DRF ``CharField`` empty checks, coercion and prohibit validators.
+
+    Every DRF ``CharField`` carries ``ProhibitNullCharactersValidator``
+    and ``ProhibitSurrogateCharactersValidator`` after its other
+    validators; callers merge those messages after their own field
+    validators (max-length, format, ...) the way DRF collected them.
+    ``EmailField`` overrides the invalid-type message, hence
+    ``invalid_message``.
+    """
     if value is None:
         if allow_null:
             return None, []
         return None, ["This field may not be null."]
     if isinstance(value, bool) or not isinstance(value, (str, int, float)):
-        return None, ["Not a valid string."]
+        return None, [invalid_message]
     text = str(value).strip()
     if text == "" and not allow_blank:
         return None, ["This field may not be blank."]
-    return text, []
+    return text, _prohibit_errors(text)
+
+
+def _prohibit_errors(text: str) -> list[str]:
+    """DRF's null-character and surrogate-character validators, in order."""
+    errors: list[str] = []
+    if "\x00" in text:
+        errors.append("Null characters are not allowed.")
+    for char in text:
+        if 0xD800 <= ord(char) <= 0xDFFF:
+            errors.append(f"Surrogate characters are not allowed: U+{ord(char):X}.")
+            break
+    return errors
+
+
+def _unique_lookup_safe(value: str) -> bool:
+    # Postgres text cannot store (or be queried with) NUL bytes or lone
+    # surrogates, so such a value cannot belong to an existing row:
+    # uniqueness passes without querying (DRF's validator query would
+    # itself blow up on the database driver).
+    return not _prohibit_errors(value)
 
 
 def _max_length(value: str, max_length: int) -> list[str]:
@@ -116,7 +148,11 @@ def _username_errors(
     if not _USERNAME_RE.match(value):
         errors.append(_USERNAME_MESSAGE)
     errors.extend(_max_length(value, 150))
-    if unique and User.objects.filter(username=value).exclude(pk=exclude_pk).exists():
+    if (
+        unique
+        and _unique_lookup_safe(value)
+        and User.objects.filter(username=value).exclude(pk=exclude_pk).exists()
+    ):
         errors.append("A user with that username already exists.")
     return errors
 
@@ -135,7 +171,11 @@ def _email_errors(
         validate_email(value)
     except DjangoValidationError:
         errors.append("Enter a valid email address.")
-    if unique and User.objects.filter(email=value).exclude(pk=exclude_pk).exists():
+    if (
+        unique
+        and _unique_lookup_safe(value)
+        and User.objects.filter(email=value).exclude(pk=exclude_pk).exists()
+    ):
         errors.append("user with this email already exists.")
     return errors
 
@@ -211,10 +251,12 @@ def _social_links(value: Any, *, html: bool) -> tuple[Any, Any]:
     nested_errors: dict[str, list[str]] = {}
     for key, item in value.items():
         text, errors = _char(item, allow_blank=True, allow_null=True)
+        if text is not None and len(text) > 100:
+            # DRF's CharField validators run max-length before the
+            # prohibit-null/surrogate ones ``_char`` collected.
+            errors = ["Ensure this field has no more than 100 characters."] + errors
         if errors:
             nested_errors[key] = errors
-        elif text is not None and len(text) > 100:
-            nested_errors[key] = ["Ensure this field has no more than 100 characters."]
         else:
             cleaned[key] = text
     if nested_errors:
@@ -233,6 +275,10 @@ def _privacy_settings(value: Any, *, html: bool) -> tuple[Any, Any]:
     for key in value:
         if key not in PRIVACY_SECTIONS:
             return None, [f"Unknown privacy section '{key}'."]
+    if html:
+        # DRF's HTML ``get_value`` turns a blank choice field into the
+        # empty sentinel, so the subfield is skipped, not invalid.
+        value = {key: item for key, item in value.items() if item != ""}
     cleaned: dict[str, Any] = {}
     nested_errors: dict[str, list[str]] = {}
     for key, item in value.items():
@@ -286,8 +332,8 @@ def register_user(payload: RegisterRequest, *, html: bool) -> tuple[CustomUser, 
     cleaned: dict[str, Any] = {}
 
     username, errs = _char(payload.username)
-    if not errs:
-        errs = _username_errors(username)
+    if username is not None:
+        errs = _username_errors(username) + errs
     if errs:
         errors["username"] = errs
     else:
@@ -300,9 +346,9 @@ def register_user(payload: RegisterRequest, *, html: bool) -> tuple[CustomUser, 
         else:
             cleaned[field] = text
 
-    email, errs = _char(payload.email)
-    if not errs:
-        errs = _email_errors(email)
+    email, errs = _char(payload.email, invalid_message="Enter a valid email address.")
+    if email is not None:
+        errs = _email_errors(email) + errs
     if errs:
         errors["email"] = errs
     else:
@@ -445,9 +491,9 @@ def send_password_reset_email(user: CustomUser, reset_token: str) -> bool:
 
 def forgot_password(payload: ForgotPasswordRequest) -> None:
     """Email a reset link if the address is registered (always 204)."""
-    email, errs = _char(payload.email)
-    if not errs:
-        errs = _email_errors(email, max_length=None, unique=False)
+    email, errs = _char(payload.email, invalid_message="Enter a valid email address.")
+    if email is not None:
+        errs = _email_errors(email, max_length=None, unique=False) + errs
     if errs:
         raise DrfValidationError({"email": errs})
     user = User.objects.filter(email=email).first()
@@ -536,14 +582,16 @@ def update_profile(
 
     if "username" in present:
         text, errs = _char(payload.username)
-        if not errs:
-            errs = _username_errors(text, exclude_pk=user.pk)
+        if text is not None:
+            errs = _username_errors(text, exclude_pk=user.pk) + errs
         apply("username", text, errs)
 
     if "email" in present:
-        text, errs = _char(payload.email)
-        if not errs:
-            errs = _email_errors(text, exclude_pk=user.pk)
+        text, errs = _char(
+            payload.email, invalid_message="Enter a valid email address."
+        )
+        if text is not None:
+            errs = _email_errors(text, exclude_pk=user.pk) + errs
         apply("email", text, errs)
 
     for field in ("profile_pic", "banner"):
@@ -573,9 +621,14 @@ def update_profile(
 
     if "preferred_ui_language" in present:
         text, errs = _char(payload.preferred_ui_language, allow_blank=True)
-        if not errs and len(text) > 10:
-            errs = _max_length(text, 10)
-        if not errs:
+        if text is not None:
+            # Max-length ran before the prohibit validators in DRF.
+            errs = _max_length(text, 10) + errs
+        if not errs and text != "":
+            # Blank means "follow the browser" (DRF's
+            # ``validate_preferred_ui_language`` returns "" for it);
+            # only non-blank codes are normalized and checked. Null
+            # never reaches here: the field has no ``allow_null``.
             code = normalize_language(text)
             if not is_supported_language(code):
                 errs = ["Unsupported language code."]
@@ -589,7 +642,14 @@ def update_profile(
 
     for field in ("language_filter_enabled", "discoverable"):
         if field in present:
-            value, errs = _bool(getattr(payload, field))
+            raw_bool = getattr(payload, field)
+            if html and raw_bool == "":
+                # DRF's HTML ``get_value``: a blank boolean is the
+                # empty sentinel, so the field is skipped (retained)
+                # -- unlike an absent boolean on a full HTML update,
+                # which reads as False below.
+                continue
+            value, errs = _bool(raw_bool)
             apply(field, value, errs)
         elif html and not partial:
             # HTML checkboxes cannot represent "absent" on a full
@@ -599,7 +659,11 @@ def update_profile(
     if "show_r18" in present:
         # The schema validator already applied DRF's ChoiceField and
         # handed back the enum member; anything else is rechecked here.
-        if isinstance(payload.show_r18, ShowR18Enum):
+        if html and payload.show_r18 == "":
+            # HTML blank choice: DRF's ``get_value`` skips the field
+            # (retained), while JSON "" is an invalid choice below.
+            pass
+        elif isinstance(payload.show_r18, ShowR18Enum):
             apply("show_r18", payload.show_r18.value, [])
         else:
             value, errs = _choice(payload.show_r18, ("yes", "no", "blur"))
