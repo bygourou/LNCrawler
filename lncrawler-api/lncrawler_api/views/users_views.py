@@ -1,30 +1,23 @@
-"""User-facing views still on DRF: the shared library response and user search.
+"""User-facing views still on DRF: the shared library response.
 
 The library, reading-history and reader-settings resources moved to
 Django Ninja (``routers/library.py``); their logic lives in
-``services.library`` / ``services.reading_history``. The public
-profile library tab (``views/profile_views.py``, still DRF) shares
-:func:`_library_response` below, which is now a thin adapter over
-``library_page_data`` so both callers build the identical payload.
+``services.library`` / ``services.reading_history``. User search moved
+to ``routers/users.py``. The public profile library tab
+(``views/profile_views.py``, still DRF) shares :func:`_library_response`
+below, which is now a thin adapter over ``library_page_data`` so both
+callers build the identical payload.
 """
 
-from typing import Any, cast
+from typing import Any
 
-from django.contrib.auth import get_user_model
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from api_project.schema import extend_schema
 from auth_app.models import CustomUser
 from lncrawler_api.pagination import paginate
 from lncrawler_api.serializers.novels_serializers import NovelSerializer
-from lncrawler_api.serializers.users_serializers import (
-    LibraryExtrasSerializer,
-    SearchUsersQuerySerializer,
-    UserSerializer,
-)
+from lncrawler_api.serializers.users_serializers import LibraryExtrasSerializer
 from lncrawler_api.services.library import library_page_data, parse_library_query
 from lncrawler_api.utils.crawler_path import ensure_crawler_on_path
 
@@ -74,33 +67,3 @@ def _library_response(
         ),
         unpaginated=data.sort == "custom",
     )
-
-
-@extend_schema(
-    parameters=[SearchUsersQuerySerializer],
-    responses={200: UserSerializer(many=True, profile="compact")},
-)
-@api_view(["GET"])
-@permission_classes([IsAuthenticated])
-def search_users(request: Request) -> Response:
-    """
-    Search users by username (case-insensitive), for adding list collaborators.
-    """
-    query_serializer = SearchUsersQuerySerializer(data=request.query_params)
-    query_serializer.is_valid(raise_exception=True)
-    query: str = query_serializer.validated_data["q"]
-    if len(query) < 2:
-        empty = UserSerializer(
-            [], many=True, context={"request": request}, profile="compact"
-        )
-        return Response(empty.data)
-    users = (
-        get_user_model()
-        .objects.filter(username__icontains=query, discoverable=True)
-        .exclude(pk=cast(CustomUser, request.user).pk)
-        .order_by("username")[:20]
-    )
-    serializer = UserSerializer(
-        users, many=True, context={"request": request}, profile="compact"
-    )
-    return Response(serializer.data)

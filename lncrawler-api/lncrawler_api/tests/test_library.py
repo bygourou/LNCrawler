@@ -896,14 +896,14 @@ class UsersInputValidationTests(TestCase):
                 self.assertEqual(response.status_code, 400, payload(response))
 
     def test_search_users_short_query_is_400_and_missing_is_empty(self) -> None:
-        short = self.client.get(reverse("search_users"), {"q": "a"})
+        short = self.client.get(reverse("api:search_users"), {"q": "a"})
         self.assertEqual(short.status_code, 400, payload(short))
 
-        missing = self.client.get(reverse("search_users"))
+        missing = self.client.get(reverse("api:search_users"))
         self.assertEqual(missing.status_code, 200, payload(missing))
         self.assertEqual(payload(missing), [])
 
-        found = self.client.get(reverse("search_users"), {"q": "sear"})
+        found = self.client.get(reverse("api:search_users"), {"q": "sear"})
         self.assertEqual(found.status_code, 200, payload(found))
         self.assertEqual([u["username"] for u in payload(found)], ["searchable"])
 
