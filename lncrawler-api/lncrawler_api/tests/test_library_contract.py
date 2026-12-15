@@ -11,16 +11,31 @@ Literal paths are used so the file survives the framework switch.
 
 import json
 import uuid
-from typing import Any
+from typing import Any, cast
 
-from django.test import TestCase
+from django.test import RequestFactory, TestCase
 from rest_framework.authtoken.models import Token
 
 from auth_app.models import CustomUser
-from lncrawler_api.models import Chapter, NovelAlias, NovelBookmark, NovelFromSource
-from lncrawler_api.models.users_models import LibraryFolder
+from lncrawler_api.models import (
+    Chapter,
+    Novel,
+    NovelAlias,
+    NovelBookmark,
+    NovelFromSource,
+)
+from lncrawler_api.models.users_models import LibraryFolder, ReadingHistory
+from lncrawler_api.serializers.novels_serializers import NovelSerializer
+from lncrawler_api.serializers.reading_history_serializers import (
+    ReadingHistorySerializer,
+)
+from lncrawler_api.serializers.users_serializers import (
+    ReadingHistoryListItemSerializer,
+)
+from lncrawler_api.services.reading_history import history_queryset
 from lncrawler_api.tests.helpers import make_novel, payload
 from lncrawler_api.tests.test_reading_position import make_novel_with_sources
+from lncrawler_api.utils.query_helpers import novel_queryset
 
 LIBRARY_URL = "/users/bookmarks/novels/"
 ITEMS_URL = "/users/library/items/{bookmark_id}/"
@@ -151,6 +166,20 @@ class LibraryQueryContractTests(LibraryContractBase):
         self.assertEqual(
             payload(spaces_folder)["errors"],
             {"folder": ["This field may not be blank."]},
+        )
+
+    def test_null_characters_in_folder_and_languages_exact(self) -> None:
+        folder = self.client.get(LIBRARY_URL + "?folder=%00")
+        self.assertEqual(folder.status_code, 400, payload(folder))
+        self.assertEqual(
+            payload(folder)["errors"],
+            {"folder": ["Null characters are not allowed."]},
+        )
+        languages = self.client.get(LIBRARY_URL + "?languages=en,%00fr")
+        self.assertEqual(languages.status_code, 400, payload(languages))
+        self.assertEqual(
+            payload(languages)["errors"],
+            {"languages": ["Null characters are not allowed."]},
         )
 
     def test_unsupported_language_exact_body(self) -> None:
@@ -410,6 +439,14 @@ class ReorderContractTests(LibraryContractBase):
                 {"0.position": ["Ensure this value is greater than or equal to 0."]},
             ),
             (
+                [{"id": bookmark_id, "position": 2147483648}],
+                {
+                    "0.position": [
+                        "Ensure this value is less than or equal to 2147483647."
+                    ]
+                },
+            ),
+            (
                 [{"id": bookmark_id, "position": "x"}],
                 {"0.position": ["A valid integer is required."]},
             ),
@@ -461,6 +498,10 @@ class ReorderContractTests(LibraryContractBase):
             "post", REORDER_URL, [{"id": bookmark_id, "position": "0"}]
         )
         self.assertEqual(response.status_code, 204, payload(response))
+        at_cap = self._json(
+            "post", REORDER_URL, [{"id": bookmark_id, "position": 2147483647}]
+        )
+        self.assertEqual(at_cap.status_code, 204, payload(at_cap))
 
 
 class ReaderSettingsContractTests(LibraryContractBase):
@@ -513,6 +554,14 @@ class ReaderSettingsContractTests(LibraryContractBase):
                 },
             ),
             (
+                {"data": {}, "schema_version": 2147483648, "base_revision": None},
+                {
+                    "schema_version": [
+                        "Ensure this value is less than or equal to 2147483647."
+                    ]
+                },
+            ),
+            (
                 {"data": {}, "schema_version": "x", "base_revision": None},
                 {"schema_version": ["A valid integer is required."]},
             ),
@@ -551,6 +600,63 @@ class ReaderSettingsContractTests(LibraryContractBase):
                 "base_revision": ["This field is required."],
             },
         )
+
+    def test_invalid_data_content_exact_bodies(self) -> None:
+        cases = [
+            (
+                {"theme": "da\x00rk"},
+                "Null characters are not allowed.",
+            ),
+            (
+                {"bad\x00key": 1},
+                "Null characters are not allowed.",
+            ),
+            (
+                {"nested": [{"deep": "a\x00b"}]},
+                "Null characters are not allowed.",
+            ),
+            (
+                {"theme": "bad\ud800x"},
+                "Surrogate characters are not allowed: U+D800.",
+            ),
+            (
+                {"bad\udfffkey": 1},
+                "Surrogate characters are not allowed: U+DFFF.",
+            ),
+            (
+                {"volume": float("nan")},
+                "Invalid JSON number.",
+            ),
+            (
+                {"levels": [1, float("inf")]},
+                "Invalid JSON number.",
+            ),
+            (
+                {"levels": {"deep": float("-inf")}},
+                "Invalid JSON number.",
+            ),
+        ]
+        for data, message in cases:
+            with self.subTest(data=data):
+                response = self._put_slot(
+                    {"data": data, "schema_version": 1, "base_revision": None}
+                )
+                self.assertEqual(response.status_code, 400, payload(response))
+                self.assertEqual(
+                    payload(response),
+                    {
+                        "detail": message,
+                        "code": "invalid",
+                        "errors": {"data": [message]},
+                    },
+                )
+
+    def test_schema_version_at_cap_is_accepted(self) -> None:
+        response = self._put_slot(
+            {"data": {}, "schema_version": 2147483647, "base_revision": None}
+        )
+        self.assertEqual(response.status_code, 200, payload(response))
+        self.assertEqual(payload(response)["schema_version"], 2147483647)
 
     def test_too_large_settings_exact(self) -> None:
         response = self._put_slot(
@@ -760,3 +866,107 @@ class ReadingPositionContractTests(TestCase):
         )
         response = self._post({"progress": 0.5}, url=url)
         self.assertEqual(response.status_code, 404)
+
+
+class LibraryKeyOrderTests(LibraryContractBase):
+    """JSON key order stays byte-identical to DRF's, nested objects included."""
+
+    def _assert_same_key_order(self, actual: Any, expected: Any) -> None:
+        if isinstance(expected, dict):
+            self.assertIsInstance(actual, dict)
+            self.assertEqual(list(actual), list(expected))
+            for key, expected_value in expected.items():
+                self._assert_same_key_order(actual[key], expected_value)
+        elif isinstance(expected, list):
+            self.assertIsInstance(actual, list)
+            self.assertEqual(len(actual), len(expected))
+            for actual_item, expected_item in zip(actual, expected, strict=True):
+                self._assert_same_key_order(actual_item, expected_item)
+
+    def _drf_json(self, data: Any) -> Any:
+        return json.loads(json.dumps(data, default=str))
+
+    def test_nested_key_order_matches_drf(self) -> None:
+        source = NovelFromSource.objects.get(novel=self.novel)
+        source.source_slug = "source-a"
+        source.save(update_fields=["source_slug"])
+        Chapter.objects.create(
+            novel_from_source=source,
+            chapter_id=1,
+            url="http://source/1",
+            title="Chapter 1",
+            has_content=True,
+        )
+        chapter_two = Chapter.objects.create(
+            novel_from_source=source,
+            chapter_id=2,
+            url="http://source/2",
+            title="Chapter 2",
+            has_content=True,
+        )
+        source.latest_available_chapter = chapter_two
+        source.save(update_fields=["latest_available_chapter"])
+        self._bookmark()
+        position_response = self.client.post(
+            POSITION_URL.format(novel=self.novel.slug, source="source-a", chapter=1),
+            data=json.dumps({"progress": 0.5}),
+            content_type="application/json",
+        )
+        self.assertEqual(position_response.status_code, 200, payload(position_response))
+
+        request = RequestFactory().get("/")
+        request.user = self.owner
+        context = {"request": request}
+
+        # Position detail, against the DRF detail serializer for the same row.
+        history = (
+            ReadingHistory.objects.select_related(
+                "novel",
+                "source__external_source",
+                "source__latest_available_chapter",
+                "current_chapter",
+            )
+            .filter(user=self.owner, novel=self.novel)
+            .first()
+        )
+        self.assertIsNotNone(history)
+        assert history is not None
+        expected_position = self._drf_json(
+            ReadingHistorySerializer(history, profile="detail", context=context).data
+        )
+        self._assert_same_key_order(payload(position_response), expected_position)
+
+        # Library card, against the DRF library profile for the same novel
+        # (fetched and attached exactly as the router fetches it).
+        bookmark = NovelBookmark.objects.get(user=self.owner, novel=self.novel)
+        card_novel = novel_queryset(
+            Novel.objects.filter(pk=self.novel.pk), self.owner, profile="library"
+        ).first()
+        self.assertIsNotNone(card_novel)
+        assert card_novel is not None
+        cast(Any, card_novel).library_bookmark = bookmark
+        cast(Any, card_novel).user_bookmarks = [True]
+        expected_card = self._drf_json(
+            NovelSerializer(
+                card_novel,
+                profile="library",
+                context={**context, "show_notes": True, "show_ratings": True},
+            ).data
+        )
+        library_response = self.client.get(LIBRARY_URL)
+        self.assertEqual(library_response.status_code, 200, payload(library_response))
+        self._assert_same_key_order(
+            payload(library_response)["results"][0], expected_card
+        )
+
+        # History item, against the DRF list serializer for the same row.
+        expected_item = self._drf_json(
+            ReadingHistoryListItemSerializer(
+                history_queryset(self.owner).first(), context=context
+            ).data
+        )
+        history_response = self.client.get(HISTORY_URL)
+        self.assertEqual(history_response.status_code, 200, payload(history_response))
+        self._assert_same_key_order(
+            payload(history_response)["results"][0], expected_item
+        )

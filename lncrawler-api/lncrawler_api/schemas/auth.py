@@ -890,29 +890,67 @@ class ChapterCard(_NovelCardStub):
 
 
 class NovelSourceCard(_NovelCardStub):
-    latest_available_chapter: ChapterCard | None = None
+    # Every card-profile field in DRF order: pydantic emits declared
+    # fields first, so declaring only the nested ones put
+    # ``latest_available_chapter`` ahead of ``title`` in the JSON.
+    id: Any
+    title: Any
+    source_slug: Any
+    novel_slug: Any
+    novel_id: Any
+    cover_min_url: Any
+    authors: Any
+    tags: Any
+    chapters_count: Any
+    available_chapters_count: Any
+    last_chapter_update: Any
+    latest_available_chapter: ChapterCard | None
+    is_adult: Any
+    edition: Any
 
     __get_pydantic_json_schema__ = _spectacular_def("NovelSourceCard")
 
 
 class ReadingResume(_NovelCardStub):
-    chapter: ChapterCard | None = None
+    chapter: ChapterCard | None
+    progress: Any
 
     __get_pydantic_json_schema__ = _spectacular_def("ReadingResume")
 
 
 class ReadingHistoryDetail(_NovelCardStub):
-    current_chapter: ChapterCard | None = None
-    resume: ReadingResume | None = None
-    source_latest_chapter: ChapterCard | None = None
+    # Every detail-profile field, in DRF order (see NovelSourceCard).
+    id: Any
+    novel_slug: Any
+    source_slug: Any
+    source_name: Any
+    current_chapter: ChapterCard | None
+    position: Any
+    last_read_at: Any
+    resume: ReadingResume | None
+    unread_chapters: Any
+    source_latest_chapter: ChapterCard | None
 
     __get_pydantic_json_schema__ = _spectacular_def("ReadingHistoryDetail")
 
 
 class NovelCard(_NovelCardStub):
-    suggested_source: NovelSourceCard | None = None
-    reading_source: NovelSourceCard | None = None
-    reading_history: ReadingHistoryDetail | None = None
+    # Every card-profile field, in DRF order (see NovelSourceCard).
+    id: Any
+    slug: Any
+    avg_rating: Any
+    rating_count: Any
+    total_views: Any
+    weekly_views: Any
+    suggested_source: NovelSourceCard | None
+    languages: Any
+    is_adult: Any
+    is_bookmarked: Any
+    comment_count: Any
+    reading_history: ReadingHistoryDetail | None
+    reading_source: NovelSourceCard | None
+    is_dmca: Any
+    created_at: Any
 
     __get_pydantic_json_schema__ = _spectacular_def("NovelCard")
 

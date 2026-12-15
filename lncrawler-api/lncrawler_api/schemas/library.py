@@ -356,15 +356,30 @@ def _library_def(name: str) -> Any:
 
 
 class NovelSourceLibrary(_NovelCardStub):
-    latest_available_chapter: ChapterCard | None = None
+    # Every library-profile field in DRF order: pydantic emits declared
+    # fields first, so declaring only the nested ones put
+    # ``latest_available_chapter`` ahead of ``title`` in the JSON.
+    title: Any
+    source_slug: Any
+    novel_slug: Any
+    novel_id: Any
+    cover_min_url: Any
+    available_chapters_count: Any
+    latest_available_chapter: ChapterCard | None
+    is_adult: Any
 
     __get_pydantic_json_schema__ = _library_def("NovelSourceLibrary")
 
 
 class ReadingHistoryLibrary(_NovelCardStub):
-    current_chapter: ChapterCard | None = None
-    resume: ReadingResume | None = None
-    source_latest_chapter: ChapterCard | None = None
+    # Every library-profile field, in DRF order (see NovelSourceLibrary).
+    source_slug: Any
+    source_name: Any
+    current_chapter: ChapterCard | None
+    position: Any
+    unread_chapters: Any
+    source_latest_chapter: ChapterCard | None
+    resume: ReadingResume | None
 
     __get_pydantic_json_schema__ = _library_def("ReadingHistoryLibrary")
 
@@ -538,6 +553,30 @@ def _parse_drf_int(value: Any) -> int | None:
         return None
 
 
+def _without_maximum(schema: dict[str, Any], fields: list[str]) -> dict[str, Any]:
+    """Drop a runtime-only ``maximum`` from the published properties.
+
+    Spectacular published only ``minimum`` for the plain DRF input
+    serializers (the int4 cap arrived via the model field / database),
+    so the ``le`` bound stays validation-only and the component shape
+    stays exactly spectacular's.
+    """
+    properties = schema.get("properties")
+    if isinstance(properties, dict):
+        for name in fields:
+            prop = properties.get(name)
+            if not isinstance(prop, dict):
+                continue
+            prop.pop("maximum", None)
+            for key in ("anyOf", "allOf"):
+                branches = prop.get(key)
+                if isinstance(branches, list):
+                    for branch in branches:
+                        if isinstance(branch, dict):
+                            branch.pop("maximum", None)
+    return schema
+
+
 def drf_reorder_body(value: Any) -> Any:
     """Replay DRF's ``ListSerializer(many=True)`` validation of the reorder body.
 
@@ -585,6 +624,10 @@ def drf_reorder_body(value: Any) -> Any:
                 item_errors["position"] = [
                     "Ensure this value is greater than or equal to 0."
                 ]
+            elif parsed_position > 2147483647:
+                item_errors["position"] = [
+                    "Ensure this value is less than or equal to 2147483647."
+                ]
         if item_errors:
             errors[index] = item_errors
         else:
@@ -598,7 +641,13 @@ class ReorderLibraryItemInputRequest(Schema):
     """One entry of the library reorder body: a bookmark id and its position."""
 
     id: Annotated[UUID, BeforeValidator(_drf_uuid)]
-    position: Annotated[int, BeforeValidator(_drf_int)] = Field(ge=0)
+    position: Annotated[int, BeforeValidator(_drf_int)] = Field(ge=0, le=2147483647)
+
+    @classmethod
+    def __get_pydantic_json_schema__(
+        cls, core_schema: Any, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        return _without_maximum(handler(core_schema), ["position"])
 
 
 _LIBRARY_ITEM_INPUT_DEF: dict[str, Any] = {

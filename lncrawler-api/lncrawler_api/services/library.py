@@ -12,6 +12,7 @@ serializers' exact texts (the request-shape half lives in
 """
 
 import json
+import math
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, cast, overload
@@ -123,13 +124,21 @@ def parse_library_query(params: Mapping[str, Any]) -> LibraryQuery:
         trimmed_folder = raw_folder.strip()
         if not trimmed_folder:
             errors["folder"] = ["This field may not be blank."]
-        elif trimmed_folder in ("all", "unfiled"):
-            folder = trimmed_folder
         else:
             try:
-                folder = UUID(trimmed_folder)
-            except ValueError:
-                errors["folder"] = ["folder must be 'all', 'unfiled' or a folder id."]
+                _check_char_validators(trimmed_folder)
+            except ValueError as exc:
+                errors["folder"] = [str(exc)]
+            else:
+                if trimmed_folder in ("all", "unfiled"):
+                    folder = trimmed_folder
+                else:
+                    try:
+                        folder = UUID(trimmed_folder)
+                    except ValueError:
+                        errors["folder"] = [
+                            "folder must be 'all', 'unfiled' or a folder id."
+                        ]
 
     raw_sort = _last("sort")
     sort = "custom"
@@ -151,6 +160,11 @@ def parse_library_query(params: Mapping[str, Any]) -> LibraryQuery:
             code = normalize_language(part)
             if not code:
                 continue
+            try:
+                _check_char_validators(code)
+            except ValueError as exc:
+                errors.setdefault("languages", []).append(str(exc))
+                break
             if code not in SUPPORTED_LANGUAGES_SET:
                 errors.setdefault("languages", []).append(
                     f"Unsupported language: {code}."
@@ -616,6 +630,35 @@ def _drf_int_value(value: Any) -> int | None:
         return None
 
 
+def _reader_data_error(data: Any) -> str | None:
+    """The first reason ``data`` cannot be stored in Postgres, or None.
+
+    Walks nested keys/values in document order: strings go through the
+    DRF CharField validators (NUL, then surrogates), and non-finite
+    floats are rejected -- DRF's JSONField would pass them through
+    (``json.dumps`` allows NaN/Infinity) straight into a DataError, so
+    their text is our own: "Invalid JSON number.".
+    """
+    stack: list[Any] = [data]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, str):
+            try:
+                _check_char_validators(item)
+            except ValueError as exc:
+                return str(exc)
+        elif isinstance(item, float):
+            if not math.isfinite(item):
+                return "Invalid JSON number."
+        elif isinstance(item, dict):
+            for key, value in reversed(list(item.items())):
+                stack.append(value)
+                stack.append(key)
+        elif isinstance(item, (list, tuple)):
+            stack.extend(reversed(item))
+    return None
+
+
 def validate_reader_settings_body(body: dict[str, Any]) -> tuple[Any, int, int | None]:
     """Replay ``ReaderSettingsWriteSerializer`` on a dict body.
 
@@ -632,6 +675,8 @@ def validate_reader_settings_body(body: dict[str, Any]) -> tuple[Any, int, int |
         errors["data"] = ["This field may not be null."]
     elif not isinstance(body["data"], dict):
         errors["data"] = ["Expected an object."]
+    elif (data_error := _reader_data_error(body["data"])) is not None:
+        errors["data"] = [data_error]
     elif len(json.dumps(body["data"]).encode("utf-8")) > READER_SETTINGS_MAX_BYTES:
         errors["data"] = ["Settings are too large."]
     else:
@@ -649,6 +694,10 @@ def validate_reader_settings_body(body: dict[str, Any]) -> tuple[Any, int, int |
         elif parsed_schema_version < 1:
             errors["schema_version"] = [
                 "Ensure this value is greater than or equal to 1."
+            ]
+        elif parsed_schema_version > 2147483647:
+            errors["schema_version"] = [
+                "Ensure this value is less than or equal to 2147483647."
             ]
 
     if "base_revision" not in body:
