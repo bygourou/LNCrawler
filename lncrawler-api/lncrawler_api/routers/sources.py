@@ -42,13 +42,13 @@ from lncrawler_api.errors import UnavailableForLegalReasons
 from lncrawler_api.models import Novel, WeeklySourceView
 from lncrawler_api.models.source_helpers import resolve_output_path
 from lncrawler_api.pagination import Page, page_of, page_size_of, paginate_items
+from lncrawler_api.schemas.novels import NovelDetail
 from lncrawler_api.schemas.reading_lists import ChapterCard, ReadingHistoryDetail
 from lncrawler_api.schemas.sources import (
     ChapterCardSourceChaptersExtrasPage,
     ChapterContent,
     GalleryImage,
     GalleryImageSourceGalleryExtrasPage,
-    NovelDetail,
     SourceDetail,
     SourceVoteSummary,
     VolumeSummary,

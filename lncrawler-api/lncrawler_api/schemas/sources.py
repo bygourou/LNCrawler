@@ -8,11 +8,12 @@ Plain ``Schema`` classes reproducing the drf-spectacular components
 nullability, ``readOnly``), so the generated frontend client is unchanged.
 The chapter-card and reading-history shapes are the shared pass-through
 stubs from ``schemas.reading_lists`` (still built by the DRF serializers
-the novels/library domains keep using); the nested ``NovelDetail`` is a
-pass-through stub here for the same reason -- the novels domain owns that
-component and its typed schema replaces this stub at merge time. Bomb-proof
-key order: stub fields are declared in the DRF serializers' profile order
-and nested dicts pass through untouched, so the JSON stays byte-identical.
+the novels/library domains keep using), and the nested ``NovelDetail``
+(with ``NovelSourceSummary``/``SimilarNovelCard``) is imported from
+``schemas.novels``, which owns those components -- each is defined once.
+Bomb-proof key order: stub fields are declared in the DRF serializers'
+profile order and nested dicts pass through untouched, so the JSON stays
+byte-identical.
 
 ``VoteOnSourceInputRequest`` is guarded by ``drf_vote_body_shape``
 replaying DRF's non-object-body rejection (the DRF view validated the
@@ -20,10 +21,9 @@ body before the novel/source lookup, which Ninja's own body parsing
 still does).
 """
 
-import copy
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated, Any, cast
+from typing import Annotated, Any
 
 from ninja import Field, Schema
 from pydantic import BeforeValidator, GetJsonSchemaHandler
@@ -31,19 +31,10 @@ from pydantic.json_schema import JsonSchemaValue
 from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from lncrawler_api.pagination import page_schema
-from lncrawler_api.schemas.auth import (
-    _NovelCardStub,
-    _registered_refs,
-    _rewrite_refs,
-)
 from lncrawler_api.schemas.comments import VoteTypeEnum, _drf_vote_choice
 from lncrawler_api.schemas.core import _wrap_ref_in_allof
-from lncrawler_api.schemas.reading_lists import (
-    ChapterCard,
-    NovelSourceCard,
-    ReadingHistoryDetail,
-    ReadingListCard,
-)
+from lncrawler_api.schemas.novels import NovelDetail
+from lncrawler_api.schemas.reading_lists import ChapterCard, ReadingHistoryDetail
 
 __all__ = [
     "ChapterCardSourceChaptersExtrasPage",
@@ -51,7 +42,6 @@ __all__ = [
     "ChapterTopComment",
     "GalleryImage",
     "GalleryImageSourceGalleryExtrasPage",
-    "NovelDetail",
     "NovelStatusEnum",
     "SourceChaptersExtras",
     "SourceDetail",
@@ -118,314 +108,6 @@ class VolumeSummary(Schema):
     start_chapter: int | None = Field(..., json_schema_extra={"readOnly": True})
     final_chapter: int | None = Field(..., json_schema_extra={"readOnly": True})
     chapter_count: int = Field(..., json_schema_extra={"readOnly": True})
-
-
-# The exact spectacular definitions of ``NovelDetail`` and the nested
-# shapes it references (``NovelSourceSummary``, ``SimilarNovelCard``): the
-# payloads are still built by the DRF serializers, carried through the
-# Any-typed stubs below (fields declared in the DRF profile order, nested
-# stubs likewise, so key order stays byte-identical). ``ChapterCard``,
-# ``NovelSourceCard``, ``ReadingHistoryDetail`` and the typed
-# ``ReadingListCard`` are the shared stubs/schemas from
-# ``schemas.reading_lists``.
-_NOVEL_DETAIL_DEF: dict[str, Any] = {
-    "type": "object",
-    "description": "Serializes a novel through one of three profiles.\n"
-    "\n"
-    "``card`` is the lightweight card (default), ``detail`` adds the "
-    "nested\n"
-    "sources / viewer rating / similar novels / reading lists, and "
-    "``library``\n"
-    "is the bookmark row a library item shows: the bookmark's folder, note "
-    "and\n"
-    "rating plus the progress the viewer may see. Only the fields a "
-    "profile\n"
-    "emits are built, so detail-only work never runs for card rows.",
-    "properties": {
-        "id": {"type": "string", "format": "uuid", "readOnly": True},
-        "slug": {"type": "string", "maxLength": 255, "pattern": "^[-a-zA-Z0-9_]+$"},
-        "sources": {
-            "type": "array",
-            "items": {"$ref": "#/$defs/NovelSourceSummary"},
-            "readOnly": True,
-        },
-        "avg_rating": {
-            "type": "number",
-            "format": "double",
-            "nullable": True,
-            "readOnly": True,
-        },
-        "rating_count": {"type": "integer", "readOnly": True},
-        "user_rating": {"type": "integer", "nullable": True, "readOnly": True},
-        "total_views": {"type": "integer", "readOnly": True},
-        "weekly_views": {"type": "integer", "readOnly": True},
-        "suggested_source": {
-            "allOf": [{"$ref": "#/$defs/NovelSourceSummary"}],
-            "readOnly": True,
-            "nullable": True,
-        },
-        "is_adult": {"type": "boolean", "readOnly": True},
-        "is_bookmarked": {"type": "boolean", "nullable": True, "readOnly": True},
-        "comment_count": {"type": "integer", "maximum": 2147483647, "minimum": 0},
-        "reading_history": {
-            "allOf": [{"$ref": "#/$defs/ReadingHistoryDetail"}],
-            "readOnly": True,
-            "nullable": True,
-        },
-        "reading_source": {
-            "allOf": [{"$ref": "#/$defs/NovelSourceSummary"}],
-            "readOnly": True,
-            "nullable": True,
-        },
-        "similar_novels": {
-            "type": "array",
-            "items": {"$ref": "#/$defs/SimilarNovelCard"},
-            "readOnly": True,
-        },
-        "reading_lists": {
-            "type": "array",
-            "items": {"$ref": "#/$defs/ReadingListCard"},
-            "readOnly": True,
-        },
-        "is_dmca": {"type": "boolean"},
-    },
-    "required": [
-        "avg_rating",
-        "id",
-        "is_adult",
-        "is_bookmarked",
-        "rating_count",
-        "reading_history",
-        "reading_lists",
-        "reading_source",
-        "similar_novels",
-        "slug",
-        "sources",
-        "suggested_source",
-        "total_views",
-        "user_rating",
-        "weekly_views",
-    ],
-}
-
-_NOVEL_SOURCE_SUMMARY_DEF: dict[str, Any] = {
-    "type": "object",
-    "description": "Serializes a novel source through one of four profiles.\n"
-    "\n"
-    "``card`` is the trimmed payload novel cards read (default), which "
-    "lets\n"
-    "``sources_queryset('card')`` skip the matching prefetches and\n"
-    "annotations; ``library`` is the few columns a library item shows (and "
-    "the\n"
-    "source page's preview of it); ``summary`` is the lighter per-source "
-    "payload\n"
-    "the source page's \"other sources\" list and the novel detail's "
-    "nested sources\n"
-    "read; ``detail`` is everything the current source's page needs.",
-    "properties": {
-        "id": {"type": "integer", "readOnly": True},
-        "title": {"type": "string", "maxLength": 500},
-        "source_slug": {"type": "string", "readOnly": True},
-        "novel_slug": {"type": "string", "readOnly": True},
-        "source_name": {"type": "string", "readOnly": True},
-        "edition": {"type": "string", "nullable": True, "readOnly": True},
-        "cover_min_url": {"type": "string", "nullable": True, "readOnly": True},
-        "language": {"type": "string", "maxLength": 100},
-        "chapters_count": {"type": "integer", "maximum": 2147483647, "minimum": 0},
-        "available_chapters_count": {
-            "type": "integer",
-            "maximum": 2147483647,
-            "minimum": 0,
-        },
-        "latest_available_chapter": {
-            "allOf": [{"$ref": "#/$defs/ChapterCard"}],
-            "readOnly": True,
-            "nullable": True,
-        },
-        "last_chapter_update": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": True,
-        },
-        "vote_score": {"type": "integer", "readOnly": True},
-        "user_vote": {"type": "string", "nullable": True, "readOnly": True},
-        "is_disabled": {"type": "boolean", "readOnly": True},
-    },
-    "required": [
-        "cover_min_url",
-        "edition",
-        "id",
-        "is_disabled",
-        "latest_available_chapter",
-        "novel_slug",
-        "source_name",
-        "source_slug",
-        "title",
-        "user_vote",
-        "vote_score",
-    ],
-}
-
-_SIMILAR_NOVEL_CARD_DEF: dict[str, Any] = {
-    "type": "object",
-    "description": "A novel card carrying its similarity to the novel it was picked for.\n"
-    "\n"
-    "The score is not on the novel: the caller passes it in the context "
-    "as\n"
-    "``similarity``.",
-    "properties": {
-        "id": {"type": "string", "format": "uuid", "readOnly": True},
-        "slug": {"type": "string", "maxLength": 255, "pattern": "^[-a-zA-Z0-9_]+$"},
-        "avg_rating": {
-            "type": "number",
-            "format": "double",
-            "nullable": True,
-            "readOnly": True,
-        },
-        "rating_count": {"type": "integer", "readOnly": True},
-        "total_views": {"type": "integer", "readOnly": True},
-        "weekly_views": {"type": "integer", "readOnly": True},
-        "suggested_source": {
-            "allOf": [{"$ref": "#/$defs/NovelSourceCard"}],
-            "readOnly": True,
-            "nullable": True,
-        },
-        "languages": {
-            "type": "array",
-            "items": {"type": "string"},
-            "description": "Returns a list of languages for the sources of the novel.",
-            "readOnly": True,
-        },
-        "is_adult": {"type": "boolean", "readOnly": True},
-        "is_bookmarked": {"type": "boolean", "nullable": True, "readOnly": True},
-        "comment_count": {"type": "integer", "maximum": 2147483647, "minimum": 0},
-        "reading_history": {
-            "allOf": [{"$ref": "#/$defs/ReadingHistoryDetail"}],
-            "readOnly": True,
-            "nullable": True,
-        },
-        "reading_source": {
-            "allOf": [{"$ref": "#/$defs/NovelSourceCard"}],
-            "readOnly": True,
-            "nullable": True,
-        },
-        "is_dmca": {"type": "boolean"},
-        "created_at": {"type": "string", "format": "date-time", "readOnly": True},
-        "similarity": {"type": "number", "format": "double", "readOnly": True},
-    },
-    "required": [
-        "avg_rating",
-        "created_at",
-        "id",
-        "is_adult",
-        "is_bookmarked",
-        "languages",
-        "rating_count",
-        "reading_history",
-        "reading_source",
-        "similarity",
-        "slug",
-        "suggested_source",
-        "total_views",
-        "weekly_views",
-    ],
-}
-
-
-def _self_spectacular_def(definition: dict[str, Any]) -> Any:
-    """Hook factory publishing a verbatim spectacular definition.
-
-    Mirrors ``schemas.auth._spectacular_def``: traverse the generated
-    schema first so the nested stub definitions register, then rewrite
-    the published definition's ``#/$defs/`` refs to the registered
-    strings -- the merge step dedupes them against spectacular's
-    identical components (and against the novels domain's typed schemas
-    once that port lands).
-    """
-
-    def hook(
-        cls: Any, core_schema: Any, handler: GetJsonSchemaHandler
-    ) -> JsonSchemaValue:
-        generated = handler(core_schema["schema"])
-        refs = _registered_refs(cls, generated)
-        return cast(
-            "dict[str, Any]",
-            _rewrite_refs(copy.deepcopy(definition), refs),
-        )
-
-    return classmethod(hook)
-
-
-class NovelSourceSummary(_NovelCardStub):
-    id: Any
-    title: Any
-    source_slug: Any
-    novel_slug: Any
-    source_name: Any
-    edition: Any
-    cover_min_url: Any
-    language: Any
-    chapters_count: Any
-    available_chapters_count: Any
-    latest_available_chapter: ChapterCard | None
-    last_chapter_update: Any
-    vote_score: Any
-    user_vote: Any
-    is_disabled: Any
-
-    __get_pydantic_json_schema__ = _self_spectacular_def(_NOVEL_SOURCE_SUMMARY_DEF)
-
-
-class SimilarNovelCard(_NovelCardStub):
-    id: Any
-    slug: Any
-    avg_rating: Any
-    rating_count: Any
-    total_views: Any
-    weekly_views: Any
-    suggested_source: NovelSourceCard | None
-    languages: Any
-    is_adult: Any
-    is_bookmarked: Any
-    comment_count: Any
-    reading_history: ReadingHistoryDetail | None
-    reading_source: NovelSourceCard | None
-    is_dmca: Any
-    created_at: Any
-    similarity: Any
-
-    __get_pydantic_json_schema__ = _self_spectacular_def(_SIMILAR_NOVEL_CARD_DEF)
-
-
-class NovelDetail(_NovelCardStub):
-    """Serializes a novel through one of three profiles.
-
-    ``card`` is the lightweight card (default), ``detail`` adds the nested
-    sources / viewer rating / similar novels / reading lists, and ``library``
-    is the bookmark row a library item shows: the bookmark's folder, note and
-    rating plus the progress the viewer may see. Only the fields a profile
-    emits are built, so detail-only work never runs for card rows.
-    """
-
-    id: Any
-    slug: Any
-    sources: list[NovelSourceSummary]
-    avg_rating: Any
-    rating_count: Any
-    user_rating: Any
-    total_views: Any
-    weekly_views: Any
-    suggested_source: NovelSourceSummary | None
-    is_adult: Any
-    is_bookmarked: Any
-    comment_count: Any
-    reading_history: ReadingHistoryDetail | None
-    reading_source: NovelSourceSummary | None
-    similar_novels: list[SimilarNovelCard]
-    reading_lists: list[ReadingListCard]
-    is_dmca: Any
-
-    __get_pydantic_json_schema__ = _self_spectacular_def(_NOVEL_DETAIL_DEF)
 
 
 class SourceDetail(Schema):

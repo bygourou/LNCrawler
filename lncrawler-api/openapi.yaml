@@ -902,12 +902,6 @@ paths:
       operationId: get_source_detail
       description: Get details for a specific novel source
       parameters:
-      - in: query
-        name: languages
-        schema:
-          type: array
-          items:
-            type: string
       - in: path
         name: novel_slug
         schema:
@@ -918,6 +912,12 @@ paths:
         schema:
           type: string
         required: true
+      - in: query
+        name: languages
+        schema:
+          type: array
+          items:
+            type: string
       tags:
       - novels
       security:
@@ -937,11 +937,6 @@ paths:
       description: Get content for a specific chapter by its number
       parameters:
       - in: path
-        name: chapter_number
-        schema:
-          type: integer
-        required: true
-      - in: path
         name: novel_slug
         schema:
           type: string
@@ -950,6 +945,11 @@ paths:
         name: source_slug
         schema:
           type: string
+        required: true
+      - in: path
+        name: chapter_number
+        schema:
+          type: integer
         required: true
       tags:
       - novels
@@ -1055,18 +1055,23 @@ paths:
       operationId: novels_chapters_retrieve
       description: Get all chapters for a specific novel source using slugs with pagination
       parameters:
-      - in: query
-        name: around
-        schema:
-          type: integer
-          maximum: 9223372036854775807
-          minimum: 1
-          format: int64
       - in: path
         name: novel_slug
         schema:
           type: string
         required: true
+      - in: path
+        name: source_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: around
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 9223372036854775807
       - in: query
         name: page
         schema:
@@ -1082,11 +1087,6 @@ paths:
         schema:
           type: string
           default: ''
-      - in: path
-        name: source_slug
-        schema:
-          type: string
-        required: true
       tags:
       - novels
       security:
@@ -1194,6 +1194,11 @@ paths:
         schema:
           type: string
         required: true
+      - in: path
+        name: source_slug
+        schema:
+          type: string
+        required: true
       - in: query
         name: page
         schema:
@@ -1204,11 +1209,6 @@ paths:
         schema:
           type: integer
         description: Items per page (endpoint max).
-      - in: path
-        name: source_slug
-        schema:
-          type: string
-        required: true
       tags:
       - novels
       security:
@@ -1242,12 +1242,6 @@ paths:
       requestBody:
         content:
           application/json:
-            schema:
-              $ref: '#/components/schemas/VoteOnSourceInputRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/VoteOnSourceInputRequest'
-          multipart/form-data:
             schema:
               $ref: '#/components/schemas/VoteOnSourceInputRequest'
         required: true
@@ -3192,15 +3186,15 @@ components:
           readOnly: true
         chapter_id:
           type: integer
-          maximum: 2147483647
           minimum: -2147483648
+          maximum: 2147483647
         number:
+          readOnly: true
+          description: 'The number readers see: the parsed/site number, else the position.'
           oneOf:
           - type: integer
-          - type: number
-            format: double
-          description: 'The number readers see: the parsed/site number, else the position.'
-          readOnly: true
+          - format: double
+            type: number
         title:
           type: string
           maxLength: 500
@@ -3245,17 +3239,17 @@ components:
           nullable: true
           readOnly: true
         next_chapter_number:
-          oneOf:
-          - type: integer
-          - type: number
-            format: double
           nullable: true
+          readOnly: true
           description: |-
             The number readers see for the next available chapter (``display_number``), else None.
 
             The reader's end-of-chapter block labels the link with the number the chapter list
             shows, not the chapter's position, which differ on a v3 source.
-          readOnly: true
+          oneOf:
+          - type: integer
+          - format: double
+            type: number
         prev_chapter_id:
           type: integer
           nullable: true
@@ -3317,8 +3311,8 @@ components:
           readOnly: true
         message:
           type: string
-          readOnly: true
           nullable: true
+          readOnly: true
         contains_spoiler:
           type: boolean
           readOnly: true
@@ -4482,9 +4476,9 @@ components:
           pattern: ^[-a-zA-Z0-9_]+$
         sources:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/NovelSourceSummary'
-          readOnly: true
         avg_rating:
           type: number
           format: double
@@ -4517,8 +4511,8 @@ components:
           readOnly: true
         comment_count:
           type: integer
-          maximum: 2147483647
           minimum: 0
+          maximum: 2147483647
         reading_history:
           allOf:
           - $ref: '#/components/schemas/ReadingHistoryDetail'
@@ -4531,14 +4525,14 @@ components:
           nullable: true
         similar_novels:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/SimilarNovelCard'
-          readOnly: true
         reading_lists:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/ReadingListCard'
-          readOnly: true
         is_dmca:
           type: boolean
       required:
@@ -4899,12 +4893,12 @@ components:
           maxLength: 100
         chapters_count:
           type: integer
-          maximum: 2147483647
           minimum: 0
+          maximum: 2147483647
         available_chapters_count:
           type: integer
-          maximum: 2147483647
           minimum: 0
+          maximum: 2147483647
         latest_available_chapter:
           allOf:
           - $ref: '#/components/schemas/ChapterCard'
@@ -4937,12 +4931,6 @@ components:
       - user_vote
       - vote_score
     NovelStatusEnum:
-      enum:
-      - Ongoing
-      - Completed
-      - Unknown
-      - On Hiatus
-      - Cancelled
       type: string
       description: |-
         * `Ongoing` - Ongoing
@@ -4950,6 +4938,12 @@ components:
         * `Unknown` - Unknown
         * `On Hiatus` - On Hiatus
         * `Cancelled` - Cancelled
+      enum:
+      - Ongoing
+      - Completed
+      - Unknown
+      - On Hiatus
+      - Cancelled
     NuImportApplyOutput:
       type: object
       description: Counters for an applied NU import.
@@ -6449,10 +6443,10 @@ components:
           nullable: true
         languages:
           type: array
+          readOnly: true
+          description: Returns a list of languages for the sources of the novel.
           items:
             type: string
-          description: Returns a list of languages for the sources of the novel.
-          readOnly: true
         is_adult:
           type: boolean
           readOnly: true
@@ -6462,8 +6456,8 @@ components:
           readOnly: true
         comment_count:
           type: integer
-          maximum: 2147483647
           minimum: 0
+          maximum: 2147483647
         reading_history:
           allOf:
           - $ref: '#/components/schemas/ReadingHistoryDetail'
@@ -6593,19 +6587,19 @@ components:
           readOnly: true
         authors:
           type: array
+          readOnly: true
           items:
             type: string
-          readOnly: true
         tags:
           type: array
+          readOnly: true
           items:
             type: string
-          readOnly: true
         genres:
           type: array
+          readOnly: true
           items:
             type: string
-          readOnly: true
         work_type:
           $ref: '#/components/schemas/WorkTypeEnum'
         translation_type:
@@ -6623,30 +6617,30 @@ components:
           readOnly: true
         chapters_count:
           type: integer
-          maximum: 2147483647
           minimum: 0
+          maximum: 2147483647
         available_chapters_count:
           type: integer
-          maximum: 2147483647
           minimum: 0
+          maximum: 2147483647
         volumes:
           type: array
+          nullable: true
+          readOnly: true
           items:
             $ref: '#/components/schemas/VolumeSummary'
-          readOnly: true
-          nullable: true
         last_chapter_update:
           type: string
           format: date-time
           nullable: true
         upvotes:
           type: integer
-          maximum: 2147483647
           minimum: -2147483648
+          maximum: 2147483647
         downvotes:
           type: integer
-          maximum: 2147483647
           minimum: -2147483648
+          maximum: 2147483647
         vote_score:
           type: integer
           readOnly: true
@@ -6689,28 +6683,28 @@ components:
         novelupdates_url:
           nullable: true
           oneOf:
-          - type: string
-            format: uri
+          - format: uri
             maxLength: 500
-          - type: string
-            maxLength: 0
+            type: string
+          - maxLength: 0
+            type: string
         status:
           $ref: '#/components/schemas/NovelStatusEnum'
         editors:
           type: array
+          readOnly: true
           items:
             type: string
-          readOnly: true
         translators:
           type: array
+          readOnly: true
           items:
             type: string
-          readOnly: true
         alternative_titles:
           type: array
+          readOnly: true
           items:
             type: string
-          readOnly: true
         original_publisher:
           type: string
           nullable: true
@@ -6724,9 +6718,9 @@ components:
           readOnly: true
         adult_tags:
           type: array
+          readOnly: true
           items:
             type: string
-          readOnly: true
         novel:
           allOf:
           - $ref: '#/components/schemas/NovelDetail'
@@ -6820,12 +6814,6 @@ components:
       - count
       - name
     TranslationTypeEnum:
-      enum:
-      - original
-      - fan_tl
-      - official_tl
-      - mtl
-      - unknown
       type: string
       description: |-
         * `original` - Original
@@ -6833,6 +6821,12 @@ components:
         * `official_tl` - Official translation
         * `mtl` - Machine translation
         * `unknown` - Unknown
+      enum:
+      - original
+      - fan_tl
+      - official_tl
+      - mtl
+      - unknown
     UpdateCollaboratorInputRequest:
       type: object
       properties:
@@ -7180,12 +7174,12 @@ components:
           readOnly: true
         start_chapter:
           type: integer
-          readOnly: true
           nullable: true
+          readOnly: true
         final_chapter:
           type: integer
-          readOnly: true
           nullable: true
+          readOnly: true
         chapter_count:
           type: integer
           readOnly: true
@@ -7210,20 +7204,14 @@ components:
       required:
       - vote_type
     VoteTypeEnum:
-      enum:
-      - up
-      - down
       type: string
       description: |-
         * `up` - Upvote
         * `down` - Downvote
-    WorkTypeEnum:
       enum:
-      - web_novel
-      - light_novel
-      - published_novel
-      - fanfic
-      - unknown
+      - up
+      - down
+    WorkTypeEnum:
       type: string
       description: |-
         * `web_novel` - Web novel
@@ -7231,6 +7219,12 @@ components:
         * `published_novel` - Published novel
         * `fanfic` - Fanfic
         * `unknown` - Unknown
+      enum:
+      - web_novel
+      - light_novel
+      - published_novel
+      - fanfic
+      - unknown
   securitySchemes:
     cookieAuth:
       type: apiKey
