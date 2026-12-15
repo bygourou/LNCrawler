@@ -8,26 +8,59 @@ and the IP-keyed source vote.
 
 import json
 import os
+import threading
 from decimal import Decimal
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 from unittest.mock import MagicMock, patch
 
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError
+from django.core.cache import cache
+from django.db import IntegrityError, connection
+from django.shortcuts import get_object_or_404
+from django.test import RequestFactory, TransactionTestCase
 from rest_framework.authtoken.models import Token
 
+from auth_app.models import CustomUser
 from lncrawler_api.models import (
+    AlternativeTitle,
+    Author,
     Chapter,
+    Editor,
     ExternalSource,
+    Novel,
     NovelAlias,
+    NovelFromSource,
     NovelRating,
+    NovelSimilarity,
     SourceVote,
+    Tag,
+    Translator,
+    Volume,
 )
 from lncrawler_api.models.comments_models import Comment
-from lncrawler_api.models.users_models import NovelBookmark, ReadingHistory
+from lncrawler_api.models.users_models import (
+    NovelBookmark,
+    ReadingHistory,
+    ReadingList,
+    ReadingListItem,
+)
+from lncrawler_api.serializers.chapter_serializers import ChapterSerializer
+from lncrawler_api.serializers.sources_serializers import SourceDetailSerializer
 from lncrawler_api.services.chapter_stats import refresh_chapter_stats
-from lncrawler_api.tests.helpers import MergeTestCase, make_novel, payload
+from lncrawler_api.services.sources import cast_source_vote
+from lncrawler_api.tests.helpers import (
+    MergeTestCase,
+    assert_same_json,
+    bare_novel,
+    drf_json,
+    make_novel,
+    payload,
+    set_adult,
+)
+from lncrawler_api.tests.helpers import make_source as helper_make_source
+from lncrawler_api.utils.novel_resolution import get_source_or_404
+from lncrawler_api.utils.query_helpers import novel_queryset, sources_queryset
 
 SOURCE_DETAIL_KEYS = [
     "id",
@@ -268,6 +301,183 @@ class SourceEndpointsTests(MergeTestCase):
         self.assertEqual(data["novel"]["user_rating"], 4)
         self.assertTrue(data["novel"]["is_bookmarked"])
         self.assertIsNotNone(data["reading_history"])
+
+    def _drf_request(self, user: CustomUser) -> Any:
+        request = RequestFactory().get(f"{self.base}/", REMOTE_ADDR="127.0.0.1")
+        request.user = user
+        return request
+
+    def _drf_source_detail(self, user: CustomUser, languages: list[str]) -> Any:
+        """The DRF payload for the source detail, rendered with DRF's JSONRenderer.
+
+        Mirrors the serializer call the Ninja router makes (same querysets,
+        same viewer request, same languages context), so the only difference
+        left to compare is Ninja's own rendering of the payload.
+        """
+        source = get_object_or_404(
+            sources_queryset("detail", ip="127.0.0.1", user=user).filter(
+                novel=self.novel
+            ),
+            source_slug="site",
+        )
+        novel_detail = novel_queryset(
+            Novel.objects.filter(pk=self.novel.pk),
+            user,
+            profile="detail",
+            ip="127.0.0.1",
+        ).get()
+        serializer = SourceDetailSerializer(
+            source,
+            context={
+                "request": self._drf_request(user),
+                "languages": languages,
+                "novel": novel_detail,
+            },
+        )
+        return drf_json(serializer.data)
+
+    def _drf_chapter_content(self) -> Any:
+        source = get_source_or_404(self.novel, "site")
+        source.novel = self.novel
+        chapter = Chapter.objects.get(novel_from_source=source, chapter_id=1)
+        chapter.novel_from_source = source
+        serializer = ChapterSerializer(chapter, profile="content")
+        return drf_json(serializer.data)
+
+    def _rich_viewer_fixture(self) -> tuple[CustomUser, Novel, Novel, Novel]:
+        """Viewer-rated/bookmarked/history state plus nested payload material.
+
+        Returns the viewer and the (en, adult, fr) similar novels, so the
+        caller can pin the language/show_r18 effects on ``similar_novels``
+        and the reading list (which also carries the adult novel).
+        """
+        user = get_user_model().objects.create_user(  # ty: ignore[missing-attribute] -- AUTH_USER_MODEL manager has create_user; ty resolves the user model as AbstractBaseUser
+            username="rich-reader", password="pw12345!", show_r18="no"
+        )
+        NovelRating.objects.create(novel=self.novel, user=user, rating=4)
+        NovelBookmark.objects.create(user=user, novel=self.novel)
+        chapter1 = Chapter.objects.get(novel_from_source=self.source, chapter_id=1)
+        # Finished position: resume opens the next available chapter (3).
+        ReadingHistory.objects.create(
+            user=user,
+            novel=self.novel,
+            source=self.source,
+            current_chapter=chapter1,
+            position=0.99,
+        )
+        self.post_vote({"vote_type": "up"})
+        helper_make_source(
+            self.novel,
+            external=ExternalSource.objects.create(source_name="fr-site"),
+            title="Livre",
+            source_url="http://fr/book",
+            language="fr",
+            source_slug="frsite",
+        )
+        self.source.authors.add(Author.objects.create(name="Rich Author"))
+        self.source.editors.add(Editor.objects.create(name="Rich Editor"))
+        self.source.translators.add(Translator.objects.create(name="Rich Translator"))
+        self.source.alternative_titles.add(
+            AlternativeTitle.objects.create(name="Rich Alt")
+        )
+        self.source.tags.add(
+            Tag.objects.create(name="RichGenre", is_genre=True),
+            Tag.objects.create(name="RichTag"),
+            Tag.objects.create(name="RichAdultTag", is_adult=True),
+        )
+        Volume.objects.create(
+            novel_from_source=self.source,
+            volume_id=1,
+            title="Volume One",
+            start_chapter=1,
+            final_chapter=3,
+            chapter_count=3,
+        )
+        similar_en = make_novel(title="Similar EN", slug="similar-en")
+        similar_adult = make_novel(title="Similar Adult", slug="similar-adult")
+        set_adult(NovelFromSource.objects.get(novel=similar_adult))
+        similar_fr = make_novel(title="Similar FR", slug="similar-fr", language="fr")
+        NovelSimilarity.objects.create(
+            from_novel=self.novel, to_novel=similar_en, similarity=0.8
+        )
+        NovelSimilarity.objects.create(
+            from_novel=self.novel, to_novel=similar_adult, similarity=0.95
+        )
+        NovelSimilarity.objects.create(
+            from_novel=self.novel, to_novel=similar_fr, similarity=0.9
+        )
+        reading_list = ReadingList.objects.create(
+            title="Rich Shelf", description="Rich picks", user=user, is_public=True
+        )
+        ReadingListItem.objects.create(
+            reading_list=reading_list, novel=self.novel, position=0, note="start"
+        )
+        ReadingListItem.objects.create(
+            reading_list=reading_list, novel=similar_adult, position=1
+        )
+        ReadingListItem.objects.create(
+            reading_list=reading_list, novel=similar_en, position=2
+        )
+        Comment.objects.create(
+            chapter=chapter1, author_name="Ana", message="Rich chapter", upvotes=7
+        )
+        return user, similar_en, similar_adult, similar_fr
+
+    def test_detail_and_chapter_match_drf_payload_recursively(self) -> None:
+        user, similar_en, similar_adult, similar_fr = self._rich_viewer_fixture()
+        self.client.force_login(user)
+        scenarios: list[tuple[list[str], str]] = [
+            ([], "no"),
+            ([], "yes"),
+            (["fr"], "no"),
+            (["en", "fr"], "blur"),
+        ]
+        for languages, show_r18 in scenarios:
+            with self.subTest(languages=languages, show_r18=show_r18):
+                # The similar-novels top-up is cached per (languages, adult);
+                # another test's entry must not leak into this comparison.
+                cache.clear()
+                cast(Any, user).show_r18 = show_r18
+                user.save(update_fields=["show_r18"])
+                query = "".join(f"&languages={language}" for language in languages)
+                response = self.client.get(
+                    f"{self.base}/?{query[1:]}" if query else f"{self.base}/"
+                )
+                self.assertEqual(response.status_code, 200, payload(response))
+                ninja_payload = payload(response)
+                novel_payload = ninja_payload["novel"]
+                # The nested/viewer bits are really there, not vacuous.
+                self.assertTrue(novel_payload["sources"])
+                # setUp's make_novel auto-source (blank slug) plus the site
+                # source plus the French one from the fixture.
+                source_slugs = [s["source_slug"] for s in novel_payload["sources"]]
+                self.assertIn("site", source_slugs)
+                self.assertIn("frsite", source_slugs)
+                self.assertEqual(novel_payload["user_rating"], 4)
+                self.assertTrue(novel_payload["is_bookmarked"])
+                self.assertEqual(
+                    ninja_payload["reading_history"]["resume"]["chapter"]["chapter_id"],
+                    3,
+                )
+                self.assertTrue(novel_payload["reading_lists"])
+                similar_slugs = [
+                    item["slug"] for item in novel_payload["similar_novels"]
+                ]
+                items_ids = novel_payload["reading_lists"][0]["items_ids"]
+                if show_r18 == "no":
+                    self.assertNotIn(similar_adult.slug, similar_slugs)
+                    self.assertNotIn(str(similar_adult.pk), items_ids)
+                else:
+                    self.assertIn(similar_adult.slug, similar_slugs)
+                    self.assertIn(str(similar_adult.pk), items_ids)
+                if languages == ["fr"]:
+                    self.assertIn(similar_fr.slug, similar_slugs)
+                    self.assertNotIn(similar_en.slug, similar_slugs)
+                drf_payload = self._drf_source_detail(user, languages)
+                assert_same_json(self, ninja_payload, drf_payload)
+        response = self.client.get(f"{self.base}/chapter/1/")
+        self.assertEqual(response.status_code, 200, payload(response))
+        assert_same_json(self, payload(response), self._drf_chapter_content())
 
     # -- chapter content ----------------------------------------------------
 
@@ -550,10 +760,10 @@ class SourceEndpointsTests(MergeTestCase):
         vote = SourceVote.objects.get(source=self.source)
         manager = MagicMock()
         manager.update_or_create.side_effect = IntegrityError("duplicate")
-        manager.get.return_value = vote
+        manager.select_for_update.return_value.get.return_value = vote
         with patch(
             "lncrawler_api.services.sources.SourceVote",
-            SimpleNamespace(objects=manager),
+            SimpleNamespace(objects=manager, DoesNotExist=SourceVote.DoesNotExist),
         ):
             response = self.post_vote({"vote_type": "down"})
         self.assertEqual(response.status_code, 200)
@@ -624,3 +834,72 @@ class SourceEndpointsTests(MergeTestCase):
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 404)
+
+
+class SourceVoteConcurrencyTests(TransactionTestCase):
+    """Real-Postgres race for two first votes from one IP.
+
+    ``TransactionTestCase`` (not ``TestCase``): each thread uses its own
+    connection, so the fixture must be committed for the other
+    connection to see it -- a ``TestCase`` transaction would hide it.
+    The mock-based race test above pins the retry shape; this one pins
+    the invariant under real concurrency: exactly one vote row, and
+    counters matching that row (never double-counted, never an
+    IntegrityError surfacing).
+    """
+
+    def setUp(self) -> None:
+        self.novel = bare_novel("book", "book")
+        self.source = helper_make_source(
+            self.novel,
+            external=ExternalSource.objects.create(source_name="site"),
+            title="Book",
+            source_url="http://site/book",
+            source_slug="site",
+        )
+
+    def test_concurrent_first_votes_same_ip_count_once(self) -> None:
+        for _round in range(3):
+            SourceVote.objects.filter(source=self.source).delete()
+            NovelFromSource.objects.filter(pk=self.source.pk).update(
+                upvotes=0, downvotes=0
+            )
+            barrier = threading.Barrier(2)
+            errors: list[Exception] = []
+
+            def cast(
+                vote_type: str,
+                _barrier: threading.Barrier = barrier,
+                _errors: list[Exception] = errors,
+            ) -> None:
+                try:
+                    source = NovelFromSource.objects.get(pk=self.source.pk)
+                    _barrier.wait(timeout=5)
+                    cast_source_vote(source, "198.51.100.7", vote_type)
+                except Exception as exc:  # noqa: BLE001 -- surfaced by the assertions below, not swallowed
+                    _errors.append(exc)
+                finally:
+                    connection.close()
+
+            threads = [
+                threading.Thread(target=cast, args=(vote_type,))
+                for vote_type in ("up", "down")
+            ]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(timeout=10)
+            self.assertFalse(
+                any(thread.is_alive() for thread in threads), "vote thread hung"
+            )
+            self.assertFalse(errors, f"concurrent votes failed: {errors!r}")
+            votes = list(
+                SourceVote.objects.filter(source=self.source, ip_address="198.51.100.7")
+            )
+            self.assertEqual(len(votes), 1, votes)
+            self.source.refresh_from_db()
+            expected = (1, 0, 1) if votes[0].vote_type == "up" else (0, 1, -1)
+            self.assertEqual(
+                (self.source.upvotes, self.source.downvotes, self.source.vote_score),
+                expected,
+            )

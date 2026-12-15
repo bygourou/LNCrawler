@@ -92,19 +92,34 @@ def cast_source_vote(
 
     Two concurrent first votes from one IP race the unique
     (source, ip_address) constraint: the loser re-reads the winning row
-    and switches it instead of surfacing an IntegrityError. The vote's
-    ``save()`` keeps the stored counters in step either way, and the
-    atomic blocks keep a lost race from poisoning the transaction.
+    under ``select_for_update()`` and switches it instead of surfacing an
+    IntegrityError. Holding the row lock across the re-read and the
+    switch serializes rival switches, so ``save()`` adjusts the counters
+    from the vote type it actually replaced -- never twice. If the
+    winning row vanishes before the retry (DoesNotExist), the whole cast
+    retries (bounded) instead of surfacing a 500. The atomic blocks keep
+    a lost race from poisoning the transaction.
     """
-    try:
-        with transaction.atomic():
-            SourceVote.objects.update_or_create(
-                source=source, ip_address=client_ip, defaults={"vote_type": vote_type}
-            )
-    except IntegrityError:
-        with transaction.atomic():
-            vote = SourceVote.objects.get(source=source, ip_address=client_ip)
-            vote.vote_type = vote_type
-            vote.save()
+    for attempt in range(3):
+        try:
+            try:
+                with transaction.atomic():
+                    SourceVote.objects.update_or_create(
+                        source=source,
+                        ip_address=client_ip,
+                        defaults={"vote_type": vote_type},
+                    )
+            except IntegrityError:
+                with transaction.atomic():
+                    vote = SourceVote.objects.select_for_update().get(
+                        source=source, ip_address=client_ip
+                    )
+                    vote.vote_type = vote_type
+                    vote.save()
+        except IntegrityError, SourceVote.DoesNotExist:
+            if attempt == 2:
+                raise
+            continue
+        break
     source.refresh_from_db()
     return source.upvotes, source.downvotes, source.vote_score
