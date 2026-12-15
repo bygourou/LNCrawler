@@ -429,12 +429,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/StartDirectDownloadInputRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/StartDirectDownloadInputRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/StartDirectDownloadInputRequest'
         required: true
       security:
       - tokenAuth: []
@@ -464,13 +458,9 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/StartDownloadInputRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/StartDownloadInputRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/StartDownloadInputRequest'
+              allOf:
+              - $ref: '#/components/schemas/StartDownloadInputRequest'
+        required: false
       security:
       - tokenAuth: []
       - cookieAuth: []
@@ -520,12 +510,12 @@ paths:
       - in: query
         name: job_type
         schema:
+          type: string
           enum:
           - search
           - download
           - epub
           - verify
-          type: string
           minLength: 1
         description: |-
           * `search` - Search
@@ -632,12 +622,6 @@ paths:
       requestBody:
         content:
           application/json:
-            schema:
-              $ref: '#/components/schemas/StartSearchInputRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/StartSearchInputRequest'
-          multipart/form-data:
             schema:
               $ref: '#/components/schemas/StartSearchInputRequest'
         required: true
@@ -3904,10 +3888,10 @@ components:
           nullable: true
         output_files:
           type: array
+          nullable: true
           items:
             type: string
             readOnly: true
-          nullable: true
         selected_novel:
           allOf:
           - $ref: '#/components/schemas/SelectedNovel'
@@ -6442,9 +6426,9 @@ components:
       properties:
         results:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/SearchResultGroup'
-          readOnly: true
         is_partial:
           type: boolean
       required:
@@ -6505,8 +6489,8 @@ components:
           readOnly: true
         error:
           type: string
-          readOnly: true
           nullable: true
+          readOnly: true
       required:
       - error
       - has_results
