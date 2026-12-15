@@ -9,6 +9,7 @@ from api_project.ninja_api import ninja_api
 from lncrawler_api.routers import (
     auth,
     chat,
+    comments,
     downloader,
     friends,
     library_folders,
@@ -18,6 +19,7 @@ from lncrawler_api.routers import (
 
 ninja_api.add_router("", auth.router)
 ninja_api.add_router("", chat.router)
+ninja_api.add_router("", comments.router)
 ninja_api.add_router("", downloader.router)
 ninja_api.add_router("", friends.router)
 ninja_api.add_router("", library_folders.router)
@@ -27,6 +29,7 @@ ninja_api.add_router("", reviews.router)
 __all__ = [
     "auth",
     "chat",
+    "comments",
     "downloader",
     "friends",
     "library_folders",

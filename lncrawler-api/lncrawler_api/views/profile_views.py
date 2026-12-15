@@ -32,9 +32,9 @@ from lncrawler_api.serializers.users_serializers import (
     LibraryQuerySerializer,
     UserSerializer,
 )
+from lncrawler_api.services.comments import load_replies, viewer_votes
 from lncrawler_api.utils.query_helpers import adult_allowed, exclude_adult
 from lncrawler_api.utils.responses import forbidden as _forbidden
-from lncrawler_api.views.comments_views import _load_replies, viewer_votes
 
 User = get_user_model()
 
@@ -169,13 +169,13 @@ class _ProfileCommentRoots(Sequence[Comment]):
         return page[0]
 
     def _roots_for(self, roots: list[Comment]) -> list[Comment]:
-        children, reply_ids = _load_replies(
+        children, reply_ids = load_replies(
             [comment.id for comment in roots],
             select_related=COMMENT_SELECT_RELATED,
             prefetches=_comment_title_prefetches(self._viewer),
         )
         user_votes = viewer_votes(
-            self._request, [comment.id for comment in roots] + reply_ids
+            self._viewer, [comment.id for comment in roots] + reply_ids
         )
 
         def attach(comment: Comment) -> None:

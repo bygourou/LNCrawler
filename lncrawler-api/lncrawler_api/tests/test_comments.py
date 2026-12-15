@@ -2,15 +2,18 @@
 posted on a chapter, the comment summary of the chapter content payload, the
 profile comments tab, and the write endpoints (add, vote, edit)."""
 
+import json
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.db import connection
-from django.test import TestCase, TransactionTestCase
+from django.test import Client, TestCase, TransactionTestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from auth_app.models import CustomUser
 from lncrawler_api.models import (
     Chapter,
     ExternalSource,
@@ -71,7 +74,7 @@ class CommentThreadTests(TestCase):
 
     def get_chapter_comments(self, **params: Any) -> Any:
         url = reverse(
-            "chapter_comments",
+            "api:chapter_comments",
             kwargs={
                 "novel_slug": "comments",
                 "source_slug": "site",
@@ -186,7 +189,7 @@ class CommentThreadTests(TestCase):
     def test_reply_to_chapter_comment_is_created_with_chapter_labels(self) -> None:
         root = self.chapter_comment("Root")
         url = reverse(
-            "add_chapter_comment",
+            "api:add_chapter_comment",
             kwargs={
                 "novel_slug": "comments",
                 "source_slug": "site",
@@ -210,7 +213,7 @@ class CommentThreadTests(TestCase):
         other_chapter = self.add_chapter(self.source, 2)
         root = self.chapter_comment("On chapter two", chapter=other_chapter)
         url = reverse(
-            "add_chapter_comment",
+            "api:add_chapter_comment",
             kwargs={
                 "novel_slug": "comments",
                 "source_slug": "site",
@@ -264,7 +267,7 @@ class CommentThreadTests(TestCase):
             novel=self.novel, author_name="reader", message="On the novel"
         )
         self.chapter_comment("On a chapter")
-        url = reverse("novel_comments", kwargs={"novel_slug": "comments"})
+        url = reverse("api:novel_comments", kwargs={"novel_slug": "comments"})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         results = payload(response)["results"]
@@ -290,7 +293,7 @@ class CommentWriteTests(TestCase):
         self.other = get_user_model().objects.create_user(
             username="other", email="other@example.com", password="x"
         )
-        self.add_url = reverse("add_novel_comment", kwargs={"novel_slug": "writes"})
+        self.add_url = reverse("api:add_novel_comment", kwargs={"novel_slug": "writes"})
 
     def make_comment(
         self, message: str = "Hello", novel: Novel | None = None, **kwargs: Any
@@ -376,7 +379,7 @@ class CommentWriteTests(TestCase):
         response = self.client.post(
             self.add_url,
             {"message": "Hello", "author_name": "Guest", "contains_spoiler": "false"},
-            format="multipart",
+            format="json",
         )
         self.assertEqual(response.status_code, 201, payload(response))
         self.assertFalse(payload(response)["contains_spoiler"])
@@ -385,10 +388,10 @@ class CommentWriteTests(TestCase):
         )
 
     def vote_url(self, comment: Comment) -> str:
-        return reverse("vote_comment", kwargs={"comment_id": comment.id})
+        return reverse("api:vote_comment", kwargs={"comment_id": comment.id})
 
     def listed_user_vote(self, comment: Comment) -> Any:
-        url = reverse("novel_comments", kwargs={"novel_slug": "writes"})
+        url = reverse("api:novel_comments", kwargs={"novel_slug": "writes"})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200, payload(response))
         item = next(
@@ -663,7 +666,7 @@ class CommentWriteTests(TestCase):
         self,
     ) -> None:
         comment = self.make_comment()
-        list_url = reverse("novel_comments", kwargs={"novel_slug": "writes"})
+        list_url = reverse("api:novel_comments", kwargs={"novel_slug": "writes"})
 
         def listed_user_vote() -> Any:
             response = self.client.get(list_url)
@@ -688,7 +691,7 @@ class CommentWriteTests(TestCase):
         self.assertIsNone(listed_user_vote())
 
     def edit_url(self, comment: Comment) -> str:
-        return reverse("edit_comment", kwargs={"comment_id": comment.id})
+        return reverse("api:edit_comment", kwargs={"comment_id": comment.id})
 
     def owned_comment(self) -> Comment:
         return Comment.objects.create(
@@ -776,7 +779,7 @@ class CommentVoteConcurrencyTests(TransactionTestCase):
             )
             for index in range(8)
         ]
-        url = reverse("vote_comment", kwargs={"comment_id": comment.id})
+        url = reverse("api:vote_comment", kwargs={"comment_id": comment.id})
 
         def vote(user: Any) -> Any:
             client = APIClient()
@@ -946,3 +949,1094 @@ class ProfileCommentsTests(TestCase):
         sized = self.client.get(url, {"page_size": 10})
         self.assertEqual(payload(sized)["total_pages"], 3)
         self.assertEqual(len(payload(sized)["results"]), 10)
+
+
+# --- Characterization: exact DRF bodies, pinned before the Ninja port ------
+# Every assertion below was green against DRF first; the Ninja port must
+# keep status + parsed body identical (accepted differences are updated
+# here with a note when they become unavoidable).
+
+
+def _invalid(field: str, message: str) -> dict[str, Any]:
+    return {
+        "detail": message,
+        "code": "invalid",
+        "errors": {field: [message]},
+    }
+
+
+_BASE_COMMENT_KEYS = [
+    "id",
+    "author_name",
+    "message",
+    "contains_spoiler",
+    "created_at",
+    "upvotes",
+    "downvotes",
+    "vote_score",
+    "user",
+    "replies",
+    "user_vote",
+]
+NOVEL_COMMENT_KEYS = [*_BASE_COMMENT_KEYS, "type", "edited"]
+CHAPTER_COMMENT_KEYS = [
+    *_BASE_COMMENT_KEYS,
+    "type",
+    "chapter_display_title",
+    "chapter_id",
+    "source_name",
+    "source_slug",
+    "edited",
+]
+VOTE_SUMMARY_KEYS = ["upvotes", "downvotes", "vote_score", "id", "user_vote"]
+ENVELOPE_KEYS = ["count", "next", "previous", "total_pages", "results"]
+
+
+class CommentsListCharacterizationTests(TestCase):
+    def setUp(self) -> None:
+        self.user = CustomUser.objects.create_user(username="lister", password="pw")
+        self.novel = make_novel("Listchar", "listchar")
+        self.source = make_source(self.novel)
+        self.source.source_slug = "site"
+        self.source.save(update_fields=["source_slug"])
+        self.chapter = Chapter.objects.create(
+            novel_from_source=self.source,
+            chapter_id=1,
+            url="http://listchar/1",
+            title="Chapter 1",
+            has_content=True,
+        )
+        self.novel_url = reverse(
+            "api:novel_comments", kwargs={"novel_slug": "listchar"}
+        )
+        self.chapter_url = reverse(
+            "api:chapter_comments",
+            kwargs={
+                "novel_slug": "listchar",
+                "source_slug": "site",
+                "chapter_number": 1,
+            },
+        )
+
+    def test_empty_envelope_exact(self) -> None:
+        response = self.client.get(self.novel_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.json()), ENVELOPE_KEYS)
+        self.assertEqual(
+            response.json(),
+            {
+                "count": 0,
+                "next": None,
+                "previous": None,
+                "total_pages": 1,
+                "results": [],
+            },
+        )
+
+    def test_populated_thread_key_order_and_shape(self) -> None:
+        root = Comment.objects.create(
+            novel=self.novel, user=self.user, author_name="lister", message="root"
+        )
+        reply = Comment.objects.create(
+            novel=self.novel, parent=root, author_name="guest", message="reply"
+        )
+        Comment.objects.create(
+            novel=self.novel, parent=reply, author_name="guest", message="nested"
+        )
+        CommentVote.objects.create(comment=root, user=self.user, vote_type="up")
+        CommentVote.objects.create(comment=reply, user=self.user, vote_type="down")
+        root.refresh_from_db()
+
+        self.client.force_login(self.user)
+        response = self.client.get(self.novel_url)
+        self.assertEqual(response.status_code, 200, response.content)
+        body = response.json()
+        (item,) = body["results"]
+        self.assertEqual(list(item), CHAPTER_COMMENT_KEYS)
+        self.assertEqual(item["type"], "novel")
+        self.assertEqual(item["user_vote"], "up")
+        self.assertEqual(
+            item["user"],
+            {"id": self.user.id, "username": "lister", "profile_pic": None},
+        )
+        (reply_item,) = item["replies"]
+        self.assertEqual(list(reply_item), CHAPTER_COMMENT_KEYS)
+        self.assertEqual(reply_item["user_vote"], "down")
+        self.assertIsNone(reply_item["user"])
+        (nested,) = reply_item["replies"]
+        self.assertEqual(list(nested), CHAPTER_COMMENT_KEYS)
+        self.assertEqual(nested["replies"], [])
+        self.assertIsNone(nested["user_vote"])
+
+        # Anonymous viewers get no user_vote at all.
+        self.client.logout()
+        anon = self.client.get(self.novel_url).json()["results"][0]
+        self.assertIsNone(anon["user_vote"])
+        self.assertIsNone(anon["replies"][0]["user_vote"])
+
+    def test_chapter_thread_key_order_and_labels(self) -> None:
+        Comment.objects.create(
+            chapter=self.chapter, author_name="guest", message="on chapter"
+        )
+        item = self.client.get(self.chapter_url).json()["results"][0]
+        self.assertEqual(list(item), CHAPTER_COMMENT_KEYS)
+        self.assertEqual(item["type"], "chapter")
+        self.assertEqual(item["chapter_display_title"], "Chapter 1")
+        self.assertEqual(item["chapter_id"], 1)
+        self.assertEqual(item["source_slug"], "site")
+        self.assertEqual(item["source_name"], self.source.external_source.source_name)
+
+    def test_bad_pagination_params_exact_bodies(self) -> None:
+        positive = "Must be a positive integer."
+        cases = [
+            ("page=abc", _invalid("page", positive)),
+            ("page=0", _invalid("page", positive)),
+            ("page=-1", _invalid("page", positive)),
+            ("page=1.5", _invalid("page", positive)),
+            ("page=1_0", _invalid("page", positive)),
+            ("page=", _invalid("page", positive)),
+            ("page=1,2", _invalid("page", positive)),
+            ("page_size=abc", _invalid("page_size", positive)),
+            ("page_size=0", _invalid("page_size", positive)),
+            ("page_size=", _invalid("page_size", positive)),
+            ("page_size=101", _invalid("page_size", "Must be at most 100.")),
+        ]
+        for query, expected in cases:
+            with self.subTest(query=query):
+                response = self.client.get(f"{self.novel_url}?{query}")
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(response.json(), expected)
+
+    def test_repeated_page_param_last_wins_and_past_end_404(self) -> None:
+        Comment.objects.create(novel=self.novel, author_name="guest", message="one")
+        self.assertEqual(
+            self.client.get(f"{self.novel_url}?page=9&page=1").status_code, 200
+        )
+        response = self.client.get(f"{self.novel_url}?page=1&page=9")
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(
+            response.json(), {"detail": "Invalid page.", "code": "not_found"}
+        )
+        ok = self.client.get(f"{self.novel_url}?page_size=100")
+        self.assertEqual(ok.status_code, 200)
+
+    def test_unknown_targets_exact_404_bodies(self) -> None:
+        ghost_novel = reverse("api:novel_comments", kwargs={"novel_slug": "ghost"})
+        response = self.client.get(ghost_novel)
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(
+            response.json(),
+            {"detail": "No novel found matching 'ghost'.", "code": "not_found"},
+        )
+        ghost_source = reverse(
+            "api:chapter_comments",
+            kwargs={
+                "novel_slug": "listchar",
+                "source_slug": "ghost",
+                "chapter_number": 1,
+            },
+        )
+        response = self.client.get(ghost_source)
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(
+            response.json(),
+            {
+                "detail": "No NovelFromSource matches the given query.",
+                "code": "not_found",
+            },
+        )
+        ghost_chapter = reverse(
+            "api:chapter_comments",
+            kwargs={
+                "novel_slug": "listchar",
+                "source_slug": "site",
+                "chapter_number": 99,
+            },
+        )
+        response = self.client.get(ghost_chapter)
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(
+            response.json(),
+            {"detail": "No Chapter matches the given query.", "code": "not_found"},
+        )
+
+    def test_malformed_path_params_are_plain_404(self) -> None:
+        for url in (
+            "/novels/ghost.slug/comments/",
+            "/novels/listchar/site/chapter/abc/comments/",
+            "/novels/listchar/site/chapter/-1/comments/",
+        ):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 404)
+                self.assertEqual(
+                    response.json(), {"detail": "Not found.", "code": "not_found"}
+                )
+
+    def test_invalid_and_valid_token(self) -> None:
+        from rest_framework.authtoken.models import Token
+
+        Comment.objects.create(novel=self.novel, author_name="guest", message="one")
+        bad = self.client.get(self.novel_url, HTTP_AUTHORIZATION="Token deadbeef")
+        self.assertEqual(bad.status_code, 401)
+        self.assertEqual(
+            bad.json(),
+            {"detail": "Invalid token.", "code": "authentication_failed"},
+        )
+        self.assertEqual(bad.headers["WWW-Authenticate"], "Token")
+
+        token = Token.objects.create(user=self.user)
+        ok = self.client.get(self.novel_url, HTTP_AUTHORIZATION=f"Token {token.key}")
+        self.assertEqual(ok.status_code, 200)
+
+
+class CommentAddCharacterizationTests(TestCase):
+    def setUp(self) -> None:
+        self.user = CustomUser.objects.create_user(username="adder", password="pw")
+        self.novel = make_novel("Addchar", "addchar")
+        self.source = make_source(self.novel)
+        self.source.source_slug = "site"
+        self.source.save(update_fields=["source_slug"])
+        self.chapter = Chapter.objects.create(
+            novel_from_source=self.source,
+            chapter_id=1,
+            url="http://addchar/1",
+            title="Chapter 1",
+            has_content=True,
+        )
+        self.chapter2 = Chapter.objects.create(
+            novel_from_source=self.source,
+            chapter_id=2,
+            url="http://addchar/2",
+            title="Chapter 2",
+            has_content=True,
+        )
+        self.novel_add_url = reverse(
+            "api:add_novel_comment", kwargs={"novel_slug": "addchar"}
+        )
+        self.chapter_add_url = reverse(
+            "api:add_chapter_comment",
+            kwargs={
+                "novel_slug": "addchar",
+                "source_slug": "site",
+                "chapter_number": 1,
+            },
+        )
+
+    def _post(self, url: str, payload: Any, token_key: str | None = None) -> Any:
+        if token_key is not None:
+            return self.client.post(
+                url,
+                data=json.dumps(payload),
+                content_type="application/json",
+                HTTP_AUTHORIZATION=f"Token {token_key}",
+            )
+        return self.client.post(
+            url, data=json.dumps(payload), content_type="application/json"
+        )
+
+    def _post_raw(self, url: str, raw: Any) -> Any:
+        return self.client.post(url, data=raw, content_type="application/json")
+
+    def test_success_novel_exact_shape_and_key_order(self) -> None:
+        response = self._post(
+            self.novel_add_url, {"message": " hi ", "author_name": " guest "}
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        body = response.json()
+        self.assertEqual(list(body), NOVEL_COMMENT_KEYS)
+        self.assertEqual(body["message"], "hi")
+        self.assertEqual(body["author_name"], "guest")
+        self.assertEqual(body["type"], "novel")
+        self.assertIsNone(body["user"])
+        self.assertEqual(body["replies"], [])
+        self.assertIsNone(body["user_vote"])
+        self.assertFalse(body["edited"])
+        self.assertEqual(
+            (body["upvotes"], body["downvotes"], body["vote_score"]), (0, 0, 0)
+        )
+
+    def test_success_chapter_exact_shape_and_key_order(self) -> None:
+        response = self._post(
+            self.chapter_add_url, {"message": "hi", "author_name": "guest"}
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        body = response.json()
+        self.assertEqual(list(body), CHAPTER_COMMENT_KEYS)
+        self.assertEqual(body["type"], "chapter")
+        self.assertEqual(body["chapter_display_title"], "Chapter 1")
+        self.assertEqual(body["chapter_id"], 1)
+        self.assertEqual(body["source_slug"], "site")
+        self.assertEqual(body["source_name"], self.source.external_source.source_name)
+
+    def test_token_authenticated_autofill_and_no_spoofing(self) -> None:
+        from rest_framework.authtoken.models import Token
+
+        token = Token.objects.create(user=self.user)
+        for data in (
+            {"message": "hi"},
+            {"message": "hi", "author_name": None},
+            {"message": "hi", "author_name": "   "},
+            {"message": "hi", "author_name": "someoneelse"},
+        ):
+            with self.subTest(data=data):
+                response = self._post(self.novel_add_url, data, token_key=token.key)
+                self.assertEqual(response.status_code, 201, response.content)
+                body = response.json()
+                self.assertEqual(body["author_name"], "adder")
+                self.assertEqual(
+                    body["user"],
+                    {"id": self.user.id, "username": "adder", "profile_pic": None},
+                )
+        comments = Comment.objects.filter(message="hi", novel=self.novel)
+        self.assertEqual(comments.count(), 4)
+        for comment in comments:
+            self.assertEqual(comment.author_name, "adder")
+            self.assertEqual(comment.user, self.user)
+
+    def test_author_resolution_exact_bodies(self) -> None:
+        required = _invalid(
+            "author_name", "Author name is required for anonymous messages"
+        )
+        for data in (
+            {"message": "hi"},
+            {"message": "hi", "author_name": None},
+            {"message": "hi", "author_name": ""},
+            {"message": "hi", "author_name": "   "},
+        ):
+            with self.subTest(data=data):
+                response = self._post(self.novel_add_url, data)
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.json(), required)
+        impersonation = _invalid(
+            "author_name",
+            "This name belongs to a registered user. "
+            "Please log in or pick another name.",
+        )
+        for name in ("adder", "ADDER", " adder "):
+            with self.subTest(name=name):
+                response = self._post(
+                    self.novel_add_url, {"message": "hi", "author_name": name}
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.json(), impersonation)
+        too_long = _invalid("author_name", "Author name must be at most 100 characters")
+        response = self._post(
+            self.novel_add_url, {"message": "hi", "author_name": "x" * 101}
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), too_long)
+        self.client.force_login(self.user)
+        response = self._post(
+            self.novel_add_url, {"message": "hi", "author_name": "x" * 101}
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), too_long)
+        self.assertFalse(Comment.objects.exists())
+
+    def test_message_field_exact_bodies_and_coercions(self) -> None:
+        cases = [
+            ({"author_name": "a"}, _invalid("message", "This field is required.")),
+            (
+                {"author_name": "a", "message": "   "},
+                _invalid("message", "This field may not be blank."),
+            ),
+            (
+                {"author_name": "a", "message": None},
+                _invalid("message", "This field may not be null."),
+            ),
+            (
+                {"author_name": "a", "message": True},
+                _invalid("message", "Not a valid string."),
+            ),
+            (
+                {"author_name": "a", "message": ["x"]},
+                _invalid("message", "Not a valid string."),
+            ),
+            (
+                {"author_name": "a", "message": {"x": 1}},
+                _invalid("message", "Not a valid string."),
+            ),
+            (
+                {"author_name": "a", "message": "x" * (MAX_MESSAGE_LENGTH + 1)},
+                _invalid(
+                    "message",
+                    f"Ensure this field has no more than {MAX_MESSAGE_LENGTH} characters.",
+                ),
+            ),
+        ]
+        for data, expected in cases:
+            with self.subTest(data=str(data)[:60]):
+                response = self._post(self.novel_add_url, data)
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(response.json(), expected)
+        self.assertFalse(Comment.objects.exists())
+        numeric = self._post(self.novel_add_url, {"message": 123, "author_name": 456})
+        self.assertEqual(numeric.status_code, 201, numeric.content)
+        self.assertEqual(numeric.json()["message"], "123")
+        self.assertEqual(numeric.json()["author_name"], "456")
+
+    def test_contains_spoiler_coercions_and_invalid(self) -> None:
+        valid_cases: list[tuple[Any, bool]] = [
+            (True, True),
+            (False, False),
+            (1, True),
+            (0, False),
+            ("true", True),
+            ("false", False),
+            ("True", True),
+            ("1", True),
+            ("0", False),
+            ("yes", True),
+            ("no", False),
+        ]
+        for value, expected in valid_cases:
+            with self.subTest(value=value):
+                response = self._post(
+                    self.novel_add_url,
+                    {
+                        "message": "hi",
+                        "author_name": "a",
+                        "contains_spoiler": value,
+                    },
+                )
+                self.assertEqual(response.status_code, 201, response.content)
+                self.assertIs(response.json()["contains_spoiler"], expected)
+        invalid = _invalid("contains_spoiler", "Must be a valid boolean.")
+        for value in ("not-a-bool", 2, [], {}):
+            with self.subTest(value=value):
+                response = self._post(
+                    self.novel_add_url,
+                    {
+                        "message": "hi",
+                        "author_name": "a",
+                        "contains_spoiler": value,
+                    },
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.json(), invalid)
+        null_response = self._post(
+            self.novel_add_url,
+            {"message": "hi", "author_name": "a", "contains_spoiler": None},
+        )
+        self.assertEqual(null_response.status_code, 400)
+        self.assertEqual(
+            null_response.json(),
+            _invalid("contains_spoiler", "This field may not be null."),
+        )
+
+    def test_parent_id_variants(self) -> None:
+        root = Comment.objects.create(
+            novel=self.novel, author_name="guest", message="root"
+        )
+        ok = self._post(
+            self.novel_add_url,
+            {"message": "r", "author_name": "a", "parent_id": root.id.int},
+        )
+        self.assertEqual(ok.status_code, 201, ok.content)
+        self.assertEqual(Comment.objects.get(id=ok.json()["id"]).parent_id, root.id)
+        for data in (
+            {"message": "r", "author_name": "a", "parent_id": None},
+            {"message": "r", "author_name": "a"},
+        ):
+            response = self._post(self.novel_add_url, data)
+            self.assertEqual(response.status_code, 201)
+            self.assertIsNone(Comment.objects.get(id=response.json()["id"]).parent_id)
+        invalid = _invalid("parent_id", "Must be a valid UUID.")
+        for parent_id in ("not-a-uuid", ["x"], 1.5):
+            with self.subTest(parent_id=parent_id):
+                response = self._post(
+                    self.novel_add_url,
+                    {"message": "r", "author_name": "a", "parent_id": parent_id},
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.json(), invalid)
+        unknown = self._post(
+            self.novel_add_url,
+            {
+                "message": "r",
+                "author_name": "a",
+                "parent_id": str(uuid.uuid4()),
+            },
+        )
+        self.assertEqual(unknown.status_code, 404)
+        self.assertEqual(
+            unknown.json(),
+            {"detail": "No Comment matches the given query.", "code": "not_found"},
+        )
+        # A deleted parent is unknown too.
+        doomed = Comment.objects.create(
+            novel=self.novel, author_name="guest", message="doomed"
+        )
+        doomed_id = doomed.id
+        doomed.delete()
+        deleted = self._post(
+            self.novel_add_url,
+            {"message": "r", "author_name": "a", "parent_id": str(doomed_id)},
+        )
+        self.assertEqual(deleted.status_code, 404)
+        self.assertEqual(deleted.json(), unknown.json())
+
+    def test_reply_inherits_parent_target_across_routes(self) -> None:
+        chapter_root = Comment.objects.create(
+            chapter=self.chapter, author_name="guest", message="chapter root"
+        )
+        # On the novel route a reply to a chapter comment becomes a chapter
+        # comment, with the chapter labels.
+        response = self._post(
+            self.novel_add_url,
+            {
+                "message": "r",
+                "author_name": "a",
+                "parent_id": str(chapter_root.id),
+            },
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        body = response.json()
+        self.assertEqual(list(body), CHAPTER_COMMENT_KEYS)
+        self.assertEqual(body["type"], "chapter")
+        self.assertEqual(body["chapter_id"], 1)
+        created = Comment.objects.get(id=body["id"])
+        self.assertEqual(created.chapter_id, self.chapter.id)
+        self.assertIsNone(created.novel_id)
+        self.assertEqual(created.parent_id, chapter_root.id)
+
+        # On the chapter route the parent must belong to that chapter number:
+        # a novel comment and a chapter-2 comment are both 404.
+        novel_root = Comment.objects.create(
+            novel=self.novel, author_name="guest", message="novel root"
+        )
+        chapter2_root = Comment.objects.create(
+            chapter=self.chapter2, author_name="guest", message="chapter2 root"
+        )
+        for parent in (novel_root, chapter2_root):
+            with self.subTest(parent=parent.id):
+                response = self._post(
+                    self.chapter_add_url,
+                    {
+                        "message": "r",
+                        "author_name": "a",
+                        "parent_id": str(parent.id),
+                    },
+                )
+                self.assertEqual(response.status_code, 404)
+                self.assertEqual(
+                    response.json(),
+                    {
+                        "detail": "No comment matches the given query.",
+                        "code": "not_found",
+                    },
+                )
+
+    def test_reply_on_chapter_route_ignores_the_source_slug(self) -> None:
+        root = Comment.objects.create(
+            chapter=self.chapter, author_name="guest", message="root"
+        )
+        url = reverse(
+            "api:add_chapter_comment",
+            kwargs={
+                "novel_slug": "addchar",
+                "source_slug": "ghost",
+                "chapter_number": 1,
+            },
+        )
+        response = self._post(
+            url,
+            {"message": "r", "author_name": "a", "parent_id": str(root.id)},
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json()["source_slug"], "site")
+
+    def test_unknown_targets_and_validation_precedence(self) -> None:
+        ghost_add = reverse("api:add_novel_comment", kwargs={"novel_slug": "ghost"})
+        # Field/author validation runs before the novel lookup.
+        response = self._post(ghost_add, {"message": "hi"})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json(),
+            _invalid("author_name", "Author name is required for anonymous messages"),
+        )
+        self.assertEqual(self._post(ghost_add, {"author_name": "a"}).status_code, 400)
+        # A valid body reaches the novel lookup (before any parent lookup).
+        response = self._post(
+            ghost_add,
+            {
+                "message": "hi",
+                "author_name": "a",
+                "parent_id": str(uuid.uuid4()),
+            },
+        )
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(
+            response.json(),
+            {"detail": "No novel found matching 'ghost'.", "code": "not_found"},
+        )
+        # Without a parent, the source and chapter of the route are checked.
+        ghost_source = reverse(
+            "api:add_chapter_comment",
+            kwargs={
+                "novel_slug": "addchar",
+                "source_slug": "ghost",
+                "chapter_number": 1,
+            },
+        )
+        response = self._post(ghost_source, {"message": "hi", "author_name": "a"})
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(
+            response.json(),
+            {
+                "detail": "No NovelFromSource matches the given query.",
+                "code": "not_found",
+            },
+        )
+        ghost_chapter = reverse(
+            "api:add_chapter_comment",
+            kwargs={
+                "novel_slug": "addchar",
+                "source_slug": "site",
+                "chapter_number": 99,
+            },
+        )
+        response = self._post(ghost_chapter, {"message": "hi", "author_name": "a"})
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(
+            response.json(),
+            {"detail": "No Chapter matches the given query.", "code": "not_found"},
+        )
+
+    def test_unknown_fields_are_ignored(self) -> None:
+        response = self._post(
+            self.novel_add_url,
+            {"message": "hi", "author_name": "a", "surprise": 1, "user": 999},
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertIsNone(response.json()["user"])
+
+    def test_malformed_empty_and_nonobject_bodies(self) -> None:
+        malformed = self._post_raw(self.novel_add_url, "{not json")
+        self.assertEqual(malformed.status_code, 400)
+        self.assertEqual(malformed.json()["code"], "parse_error")
+        self.assertTrue(malformed.json()["detail"].startswith("JSON parse error -"))
+        empty = self._post_raw(self.novel_add_url, b"")
+        self.assertEqual(empty.status_code, 400, empty.content)
+        self.assertEqual(empty.json(), _invalid("message", "This field is required."))
+        # Ported characterization (accepted difference, same as chat and
+        # the downloader's required-field operations): DRF detailed
+        # "Invalid data. Expected a dictionary, but got list." (and
+        # "No data provided" for null); Ninja reports the missing
+        # required field instead and cannot reconstruct the received
+        # type from its errors. The body is still rejected, not accepted.
+        for raw in ("[1, 2]", '"hi"', "123", "null", "true"):
+            with self.subTest(raw=raw):
+                response = self._post_raw(self.novel_add_url, raw)
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(
+                    response.json(),
+                    _invalid("message", "This field is required."),
+                )
+        self.assertFalse(Comment.objects.exists())
+
+    def test_form_body_rejected_and_text_plain_json_accepted(self) -> None:
+        # Ported characterization (accepted difference, same as chat and
+        # downloader): DRF's parsers accepted form/multipart bodies;
+        # Ninja parses the body as JSON regardless of content type and
+        # has no form parser, so a form body is now a 400 parse error
+        # and text/plain JSON is accepted. The frontend sends JSON.
+        form_response = self.client.post(
+            self.novel_add_url, data={"message": "hi", "author_name": "a"}
+        )
+        self.assertEqual(form_response.status_code, 400, form_response.content)
+        self.assertEqual(form_response.json()["code"], "parse_error")
+        text_response = self.client.post(
+            self.novel_add_url,
+            data=json.dumps({"message": "hi", "author_name": "a"}),
+            content_type="text/plain",
+        )
+        self.assertEqual(text_response.status_code, 201, text_response.content)
+
+    def test_invalid_token_and_session_csrf(self) -> None:
+        bad = self._post(
+            self.novel_add_url,
+            {"message": "hi", "author_name": "a"},
+            token_key="deadbeef",
+        )
+        self.assertEqual(bad.status_code, 401)
+        self.assertEqual(
+            bad.json(),
+            {"detail": "Invalid token.", "code": "authentication_failed"},
+        )
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.user)
+        response = csrf_client.post(
+            self.novel_add_url,
+            data=json.dumps({"message": "hi"}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()["code"], "permission_denied")
+        self.assertTrue(response.json()["detail"].startswith("CSRF Failed:"))
+        anon_csrf = Client(enforce_csrf_checks=True)
+        ok = anon_csrf.post(
+            self.novel_add_url,
+            data=json.dumps({"message": "hi", "author_name": "a"}),
+            content_type="application/json",
+        )
+        self.assertEqual(ok.status_code, 201)
+
+
+class CommentVoteCharacterizationTests(TestCase):
+    def setUp(self) -> None:
+        self.user = CustomUser.objects.create_user(username="voterchar", password="pw")
+        self.novel = make_novel("Votechar", "votechar")
+        self.comment = Comment.objects.create(
+            novel=self.novel, author_name="guest", message="hello"
+        )
+        self.vote_url = reverse(
+            "api:vote_comment", kwargs={"comment_id": self.comment.id}
+        )
+
+    def _post(self, payload: Any, url: str | None = None) -> Any:
+        return self.client.post(
+            url or self.vote_url,
+            data=json.dumps(payload),
+            content_type="application/json",
+        )
+
+    def _post_raw(self, raw: Any, url: str | None = None) -> Any:
+        return self.client.post(
+            url or self.vote_url, data=raw, content_type="application/json"
+        )
+
+    def test_success_shape_key_order_and_toggle_off(self) -> None:
+        up = self._post({"vote_type": "up"})
+        self.assertEqual(up.status_code, 200, up.content)
+        body = up.json()
+        self.assertEqual(list(body), VOTE_SUMMARY_KEYS)
+        self.assertEqual(
+            body,
+            {
+                "upvotes": 1,
+                "downvotes": 0,
+                "vote_score": 1,
+                "id": str(self.comment.id),
+                "user_vote": "up",
+            },
+        )
+        again = self._post({"vote_type": "up"})
+        self.assertEqual(again.status_code, 200)
+        self.assertEqual(list(again.json()), VOTE_SUMMARY_KEYS)
+        self.assertEqual(
+            (again.json()["upvotes"], again.json()["user_vote"]), (0, None)
+        )
+
+    def test_vote_type_field_exact_bodies(self) -> None:
+        cases = [
+            ({}, _invalid("vote_type", "This field is required.")),
+            (
+                {"vote_type": None},
+                _invalid("vote_type", "This field may not be null."),
+            ),
+            (
+                {"vote_type": "sideways"},
+                _invalid("vote_type", '"sideways" is not a valid choice.'),
+            ),
+            (
+                {"vote_type": 123},
+                _invalid("vote_type", '"123" is not a valid choice.'),
+            ),
+            (
+                {"vote_type": "UP"},
+                _invalid("vote_type", '"UP" is not a valid choice.'),
+            ),
+        ]
+        for data, expected in cases:
+            with self.subTest(data=data):
+                response = self._post(data)
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(response.json(), expected)
+        self.assertFalse(CommentVote.objects.exists())
+
+    def test_unknown_and_malformed_ids(self) -> None:
+        unknown = self._post(
+            {"vote_type": "up"},
+            url=reverse("api:vote_comment", kwargs={"comment_id": uuid.uuid4()}),
+        )
+        self.assertEqual(unknown.status_code, 404)
+        self.assertEqual(
+            unknown.json(),
+            {"detail": "No Comment matches the given query.", "code": "not_found"},
+        )
+        malformed = self.client.post(
+            "/comments/not-a-uuid/vote/",
+            data=json.dumps({"vote_type": "up"}),
+            content_type="application/json",
+        )
+        self.assertEqual(malformed.status_code, 404)
+        self.assertEqual(
+            malformed.json(), {"detail": "Not found.", "code": "not_found"}
+        )
+
+    def test_malformed_empty_and_nonobject_bodies(self) -> None:
+        malformed = self._post_raw("{not json")
+        self.assertEqual(malformed.status_code, 400)
+        self.assertEqual(malformed.json()["code"], "parse_error")
+        self.assertTrue(malformed.json()["detail"].startswith("JSON parse error -"))
+        empty = self._post_raw(b"")
+        self.assertEqual(empty.status_code, 400, empty.content)
+        self.assertEqual(empty.json(), _invalid("vote_type", "This field is required."))
+        # Ported characterization (accepted difference, as in
+        # CommentAddCharacterizationTests): a non-object body reports
+        # the missing required field, not DRF's "Invalid data..." text.
+        for raw in ("[1]", '"x"', "123", "null", "true"):
+            with self.subTest(raw=raw):
+                response = self._post_raw(raw)
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(
+                    response.json(),
+                    _invalid("vote_type", "This field is required."),
+                )
+        self.assertFalse(CommentVote.objects.exists())
+
+    def test_anonymous_vote_without_ip_is_400(self) -> None:
+        response = self.client.post(
+            self.vote_url,
+            data=json.dumps({"vote_type": "up"}),
+            content_type="application/json",
+            REMOTE_ADDR="",
+        )
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(
+            response.json(),
+            {"detail": "Could not identify the voter.", "code": "invalid"},
+        )
+        self.assertFalse(CommentVote.objects.exists())
+
+    def test_invalid_token_is_401(self) -> None:
+        response = self.client.post(
+            self.vote_url,
+            data=json.dumps({"vote_type": "up"}),
+            content_type="application/json",
+            HTTP_AUTHORIZATION="Token deadbeef",
+        )
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            response.json(),
+            {"detail": "Invalid token.", "code": "authentication_failed"},
+        )
+
+
+class CommentEditCharacterizationTests(TestCase):
+    def setUp(self) -> None:
+        self.owner = CustomUser.objects.create_user(
+            username="editchar", email="editchar@example.com", password="pw"
+        )
+        self.other = CustomUser.objects.create_user(
+            username="editother", email="editother@example.com", password="pw"
+        )
+        self.novel = make_novel("Editchar", "editchar")
+        self.source = make_source(self.novel)
+        self.source.source_slug = "site"
+        self.source.save(update_fields=["source_slug"])
+        self.chapter = Chapter.objects.create(
+            novel_from_source=self.source,
+            chapter_id=1,
+            url="http://editchar/1",
+            title="Chapter 1",
+            has_content=True,
+        )
+        self.comment = Comment.objects.create(
+            novel=self.novel,
+            user=self.owner,
+            author_name="editchar",
+            message="original",
+            contains_spoiler=True,
+        )
+
+    def _put(self, comment_id: Any, payload: Any, token_key: str | None = None) -> Any:
+        url = reverse("api:edit_comment", kwargs={"comment_id": comment_id})
+        if token_key is not None:
+            return self.client.put(
+                url,
+                data=json.dumps(payload),
+                content_type="application/json",
+                HTTP_AUTHORIZATION=f"Token {token_key}",
+            )
+        return self.client.put(
+            url, data=json.dumps(payload), content_type="application/json"
+        )
+
+    def test_owner_success_exact_shape_spoiler_kept_and_vote_hidden(self) -> None:
+        CommentVote.objects.create(
+            comment=self.comment, user=self.owner, vote_type="up"
+        )
+        self.comment.refresh_from_db()
+        self.client.force_login(self.owner)
+        response = self._put(self.comment.id, {"message": " changed "})
+        self.assertEqual(response.status_code, 200, response.content)
+        body = response.json()
+        self.assertEqual(list(body), NOVEL_COMMENT_KEYS)
+        self.assertEqual(body["message"], "changed")
+        self.assertTrue(body["edited"])
+        # Absent flag keeps the current value.
+        self.assertTrue(body["contains_spoiler"])
+        # The edit response never reports the viewer's vote.
+        self.assertIsNone(body["user_vote"])
+        self.assertEqual(body["upvotes"], 1)
+
+    def test_chapter_comment_edit_returns_chapter_shape(self) -> None:
+        chapter_comment = Comment.objects.create(
+            chapter=self.chapter,
+            user=self.owner,
+            author_name="editchar",
+            message="original",
+        )
+        self.client.force_login(self.owner)
+        response = self._put(chapter_comment.id, {"message": "changed"})
+        self.assertEqual(response.status_code, 200, response.content)
+        body = response.json()
+        self.assertEqual(list(body), CHAPTER_COMMENT_KEYS)
+        self.assertEqual(body["type"], "chapter")
+        self.assertEqual(body["source_slug"], "site")
+        self.assertEqual(body["chapter_display_title"], "Chapter 1")
+
+    def test_auth_and_ownership_exact_bodies(self) -> None:
+        anonymous = self._put(self.comment.id, {"message": "changed"})
+        self.assertEqual(anonymous.status_code, 401)
+        self.assertEqual(
+            anonymous.json(),
+            {
+                "detail": "Authentication credentials were not provided.",
+                "code": "not_authenticated",
+            },
+        )
+        self.assertEqual(anonymous.headers["WWW-Authenticate"], "Token")
+        bad_token = self._put(
+            self.comment.id, {"message": "changed"}, token_key="deadbeef"
+        )
+        self.assertEqual(bad_token.status_code, 401)
+        self.assertEqual(bad_token.json()["code"], "authentication_failed")
+        forbidden_body = {
+            "detail": "You can only edit your own comments",
+            "code": "permission_denied",
+        }
+        self.client.force_login(self.other)
+        response = self._put(self.comment.id, {"message": "changed"})
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json(), forbidden_body)
+        # A guest-authored comment has no owner: nobody may edit it.
+        guest = Comment.objects.create(
+            novel=self.novel, author_name="guest", message="guest original"
+        )
+        self.client.force_login(self.owner)
+        response = self._put(guest.id, {"message": "changed"})
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json(), forbidden_body)
+
+    def test_field_validation_exact_bodies_and_coercions(self) -> None:
+        self.client.force_login(self.owner)
+        cases = [
+            ({}, _invalid("message", "This field is required.")),
+            (
+                {"message": "   "},
+                _invalid("message", "This field may not be blank."),
+            ),
+            (
+                {"message": None},
+                _invalid("message", "This field may not be null."),
+            ),
+            (
+                {"message": True},
+                _invalid("message", "Not a valid string."),
+            ),
+            (
+                {"message": "x" * (MAX_MESSAGE_LENGTH + 1)},
+                _invalid(
+                    "message",
+                    f"Ensure this field has no more than {MAX_MESSAGE_LENGTH} characters.",
+                ),
+            ),
+            (
+                {"message": "ok", "contains_spoiler": None},
+                _invalid("contains_spoiler", "This field may not be null."),
+            ),
+            (
+                {"message": "ok", "contains_spoiler": "banana"},
+                _invalid("contains_spoiler", "Must be a valid boolean."),
+            ),
+        ]
+        for data, expected in cases:
+            with self.subTest(data=str(data)[:50]):
+                response = self._put(self.comment.id, data)
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(response.json(), expected)
+                self.comment.refresh_from_db()
+                self.assertEqual(self.comment.message, "original")
+                self.assertFalse(self.comment.edited)
+        numeric = self._put(self.comment.id, {"message": 123})
+        self.assertEqual(numeric.status_code, 200)
+        self.assertEqual(numeric.json()["message"], "123")
+
+    def test_unknown_and_malformed_ids_are_404(self) -> None:
+        self.client.force_login(self.owner)
+        unknown = self._put(uuid.uuid4(), {"message": "changed"})
+        self.assertEqual(unknown.status_code, 404)
+        self.assertEqual(
+            unknown.json(),
+            {"detail": "No Comment matches the given query.", "code": "not_found"},
+        )
+        malformed = self.client.put(
+            "/comments/not-a-uuid/edit/",
+            data=json.dumps({"message": "changed"}),
+            content_type="application/json",
+        )
+        self.assertEqual(malformed.status_code, 404)
+        self.assertEqual(
+            malformed.json(), {"detail": "Not found.", "code": "not_found"}
+        )
+
+    def test_validation_precedes_existence_and_ownership(self) -> None:
+        # Ported characterization (accepted difference, same as chat):
+        # DRF loaded the comment and checked ownership before the input
+        # serializer ran (403/404 below); Ninja validates the payload
+        # before the view runs, so an invalid body is a 400 that leaks
+        # nothing.
+        expected = _invalid("message", "This field is required.")
+        self.client.force_login(self.other)
+        response = self._put(self.comment.id, {})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), expected)
+        self.client.force_login(self.owner)
+        response = self._put(uuid.uuid4(), {})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), expected)
+
+    def test_nonobject_and_malformed_bodies(self) -> None:
+        self.client.force_login(self.owner)
+        url = reverse("api:edit_comment", kwargs={"comment_id": self.comment.id})
+        malformed = self.client.put(
+            url, data="{not json", content_type="application/json"
+        )
+        self.assertEqual(malformed.status_code, 400)
+        self.assertEqual(malformed.json()["code"], "parse_error")
+        nonobject = self.client.put(url, data="[1, 2]", content_type="application/json")
+        self.assertEqual(nonobject.status_code, 400, nonobject.content)
+        # Ported characterization (accepted difference, as in the add
+        # tests): Ninja reports the missing required field instead of
+        # DRF's "Invalid data. Expected a dictionary, but got list.".
+        self.assertEqual(
+            nonobject.json(), _invalid("message", "This field is required.")
+        )
+        self.comment.refresh_from_db()
+        self.assertEqual(self.comment.message, "original")
+
+    def test_valid_token_can_edit_own_comment(self) -> None:
+        from rest_framework.authtoken.models import Token
+
+        token = Token.objects.create(user=self.owner)
+        response = self._put(
+            self.comment.id,
+            {"message": "changed by token"},
+            token_key=token.key,
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["message"], "changed by token")

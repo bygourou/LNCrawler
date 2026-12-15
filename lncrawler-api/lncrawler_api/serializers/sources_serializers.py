@@ -406,14 +406,6 @@ class SourceVoteSummarySerializer(VoteSummarySerializer):
     user_vote = serializers.CharField(read_only=True)
 
 
-class CommentVoteSummarySerializer(VoteSummarySerializer):
-    """A comment vote's summary: the counts, the comment's id, and the
-    voter's resulting vote (null when voting the same type again removed it)."""
-
-    id = serializers.UUIDField(read_only=True)
-    user_vote = serializers.CharField(read_only=True, allow_null=True)
-
-
 class SourceChaptersExtrasSerializer(serializers.Serializer[Any]):
     """The source a chapter page belongs to, next to the paginated chapters.
 

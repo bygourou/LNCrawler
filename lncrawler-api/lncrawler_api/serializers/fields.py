@@ -6,10 +6,6 @@ from typing import Any
 from rest_framework import serializers
 
 from lncrawler_api.languages import SUPPORTED_LANGUAGES_SET, normalize_language
-from lncrawler_api.services.author_resolution import (
-    AuthorResolutionError,
-    resolve_author,
-)
 
 
 class RepeatedCharField(serializers.ListField):
@@ -60,28 +56,3 @@ class LanguagesField(RepeatedCharField):
                 if code not in result:
                     result.append(code)
         return result
-
-
-class AuthorResolutionSerializer(serializers.Serializer[Any]):
-    """Resolves ``author_name`` against the requesting user from the context.
-
-    The semantics of the former ``utils.authoring.resolve_author``:
-    authenticated requests are attributed to the logged-in user (a blank
-    name falls back to their username); anonymous requests must supply a
-    non-empty name within the length limit and may not use a registered
-    username (anti-impersonation). The resolved name lands in
-    ``validated_data["author_name"]`` and the attributed user (or
-    ``None``) in ``validated_data["user"]``.
-    """
-
-    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
-        attrs = super().validate(attrs)
-        request = self.context.get("request")
-        user = getattr(request, "user", None)
-        try:
-            resolved = resolve_author(user, attrs.get("author_name"))
-        except AuthorResolutionError as exc:
-            raise serializers.ValidationError({"author_name": exc.message}) from None
-        attrs["author_name"] = resolved.author_name
-        attrs["user"] = resolved.user
-        return attrs

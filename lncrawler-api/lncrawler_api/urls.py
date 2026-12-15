@@ -4,7 +4,6 @@ from django.views.decorators.cache import cache_page
 from rest_framework.routers import DefaultRouter
 
 from lncrawler_api.views import (
-    comments_views,
     import_views,
     novels_views,
     profile_views,
@@ -38,41 +37,8 @@ urlpatterns = [
     # API base routes
     path("", include(router.urls)),
     # Chat lives in lncrawler_api/routers/chat.py (Django Ninja, mounted
-    # first in api_project/urls.py).
-    # Novel comments
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "novels/<slug:novel_slug>/comments/",
-        comments_views.novel_comments,
-        name="novel_comments",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "novels/<slug:novel_slug>/comments/add/",
-        comments_views.add_comment,
-        name="add_novel_comment",
-    ),
-    # Chapter comments
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "novels/<slug:novel_slug>/<slug:source_slug>/chapter/<int:chapter_number>/comments/",
-        comments_views.chapter_comments,
-        name="chapter_comments",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "novels/<slug:novel_slug>/<slug:source_slug>/chapter/<int:chapter_number>/comments/add/",
-        comments_views.add_comment,
-        name="add_chapter_comment",
-    ),
-    # Comment voting
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "comments/<uuid:comment_id>/vote/",
-        comments_views.vote_comment,
-        name="vote_comment",
-    ),
-    # Comment editing
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "comments/<uuid:comment_id>/edit/",
-        comments_views.edit_comment,
-        name="edit_comment",
-    ),
+    # first in api_project/urls.py). Comments (threaded lists, add, vote,
+    # edit) live in lncrawler_api/routers/comments.py the same way.
     # Novel-related endpoints with new URL structure
     path("novels/", novels_views.list_novels, name="list_novels"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
     path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)

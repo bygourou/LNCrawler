@@ -665,7 +665,7 @@ QUERYGUARD = {
         # Level-by-level thread walk: each level's parent ids are known
         # only from the level above, so there is one batched query per
         # depth level (never per root), stopping at the first empty level.
-        'repeated-statement SELECT "lncrawler_api_comment"."id", "lncrawler_api_comment"."novel_id"* file=lncrawler_api/views/comments_views.py function=_load_replies',
+        'repeated-statement SELECT "lncrawler_api_comment"."id", "lncrawler_api_comment"."novel_id"* file=lncrawler_api/services/comments.py function=load_replies',
     ],
 }
 
