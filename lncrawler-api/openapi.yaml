@@ -807,12 +807,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ApplyNovelUpdatesImportInputRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/ApplyNovelUpdatesImportInputRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/ApplyNovelUpdatesImportInputRequest'
         required: true
       security:
       - tokenAuth: []
@@ -3071,17 +3065,17 @@ components:
           format: uuid
         folder:
           type: string
-          default: ''
           maxLength: 255
+          default: ''
         volume:
           type: integer
-          maximum: 2147483647
           minimum: 0
+          maximum: 2147483647
           default: 0
         chapter:
           type: integer
-          maximum: 2147483647
           minimum: 0
+          maximum: 2147483647
           default: 0
       required:
       - novel_id
@@ -5093,9 +5087,9 @@ components:
           nullable: true
         candidates:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/NovelCard'
-          readOnly: true
       required:
       - candidates
       - chapter
@@ -5114,9 +5108,9 @@ components:
           readOnly: true
         entries:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/NuImportEntryOutput'
-          readOnly: true
       required:
       - count
       - entries
