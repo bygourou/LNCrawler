@@ -2429,6 +2429,11 @@ paths:
     get:
       operationId: users_profile_comments_retrieve
       parameters:
+      - in: path
+        name: username
+        schema:
+          type: string
+        required: true
       - in: query
         name: page
         schema:
@@ -2439,11 +2444,6 @@ paths:
         schema:
           type: integer
         description: Items per page (endpoint max).
-      - in: path
-        name: username
-        schema:
-          type: string
-        required: true
       tags:
       - users
       security:
@@ -2461,6 +2461,11 @@ paths:
     get:
       operationId: users_profile_friends_retrieve
       parameters:
+      - in: path
+        name: username
+        schema:
+          type: string
+        required: true
       - in: query
         name: page
         schema:
@@ -2471,11 +2476,6 @@ paths:
         schema:
           type: integer
         description: Items per page (endpoint max).
-      - in: path
-        name: username
-        schema:
-          type: string
-        required: true
       tags:
       - users
       security:
@@ -2493,6 +2493,11 @@ paths:
     get:
       operationId: users_profile_library_retrieve
       parameters:
+      - in: path
+        name: username
+        schema:
+          type: string
+        required: true
       - in: query
         name: folder
         schema:
@@ -2523,24 +2528,19 @@ paths:
       - in: query
         name: sort
         schema:
+          type: string
           enum:
           - custom
           - title
           - date_added
           - rating
-          type: string
-          default: custom
           minLength: 1
+          default: custom
         description: |-
           * `custom` - custom
           * `title` - title
           * `date_added` - date_added
           * `rating` - rating
-      - in: path
-        name: username
-        schema:
-          type: string
-        required: true
       tags:
       - users
       security:
@@ -2558,6 +2558,11 @@ paths:
     get:
       operationId: users_profile_reading_lists_retrieve
       parameters:
+      - in: path
+        name: username
+        schema:
+          type: string
+        required: true
       - in: query
         name: page
         schema:
@@ -2568,11 +2573,6 @@ paths:
         schema:
           type: integer
         description: Items per page (endpoint max).
-      - in: path
-        name: username
-        schema:
-          type: string
-        required: true
       tags:
       - users
       security:
@@ -2590,6 +2590,11 @@ paths:
     get:
       operationId: users_profile_reviews_retrieve
       parameters:
+      - in: path
+        name: username
+        schema:
+          type: string
+        required: true
       - in: query
         name: page
         schema:
@@ -2600,11 +2605,6 @@ paths:
         schema:
           type: integer
         description: Items per page (endpoint max).
-      - in: path
-        name: username
-        schema:
-          type: string
-        required: true
       tags:
       - users
       security:
@@ -3074,15 +3074,15 @@ components:
           readOnly: true
         chapter_id:
           type: integer
-          maximum: 2147483647
           minimum: -2147483648
+          maximum: 2147483647
         number:
+          readOnly: true
+          description: 'The number readers see: the parsed/site number, else the position.'
           oneOf:
           - type: integer
-          - type: number
-            format: double
-          description: 'The number readers see: the parsed/site number, else the position.'
-          readOnly: true
+          - format: double
+            type: number
         title:
           type: string
           maxLength: 500
@@ -4340,10 +4340,10 @@ components:
           nullable: true
         languages:
           type: array
+          readOnly: true
+          description: Returns a list of languages for the sources of the novel.
           items:
             type: string
-          description: Returns a list of languages for the sources of the novel.
-          readOnly: true
         is_adult:
           type: boolean
           readOnly: true
@@ -4353,8 +4353,8 @@ components:
           readOnly: true
         comment_count:
           type: integer
-          maximum: 2147483647
           minimum: 0
+          maximum: 2147483647
         reading_history:
           allOf:
           - $ref: '#/components/schemas/ReadingHistoryDetail'
@@ -4639,17 +4639,17 @@ components:
       properties:
         folders:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/LibraryFolder'
-          readOnly: true
         sort:
           type: string
           readOnly: true
         recommendations:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/NovelCard'
-          readOnly: true
         count:
           type: integer
         next:
@@ -4735,22 +4735,22 @@ components:
           readOnly: true
         authors:
           type: array
+          readOnly: true
           items:
             type: string
-          readOnly: true
         tags:
           type: array
+          readOnly: true
           items:
             type: string
-          readOnly: true
         chapters_count:
           type: integer
-          maximum: 2147483647
           minimum: 0
+          maximum: 2147483647
         available_chapters_count:
           type: integer
-          maximum: 2147483647
           minimum: 0
+          maximum: 2147483647
         last_chapter_update:
           type: string
           format: date-time
@@ -4809,8 +4809,8 @@ components:
           readOnly: true
         available_chapters_count:
           type: integer
-          maximum: 2147483647
           minimum: 0
+          maximum: 2147483647
         latest_available_chapter:
           allOf:
           - $ref: '#/components/schemas/ChapterCard'
@@ -5204,9 +5204,9 @@ components:
           nullable: true
         replies:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/ProfileCommentProfile'
-          readOnly: true
         user_vote:
           type: string
           nullable: true
@@ -5318,12 +5318,6 @@ components:
       required:
       - rating
     RatingEnum:
-      enum:
-      - 1
-      - 2
-      - 3
-      - 4
-      - 5
       type: integer
       description: |-
         * `1` - 1 Star
@@ -5331,6 +5325,12 @@ components:
         * `3` - 3 Stars
         * `4` - 4 Stars
         * `5` - 5 Stars
+      enum:
+      - 1
+      - 2
+      - 3
+      - 4
+      - 5
     RatingSummary:
       type: object
       description: A novel's rating after the viewer rates it.
@@ -5474,6 +5474,7 @@ components:
         unread_chapters:
           type: integer
           nullable: true
+          readOnly: true
           description: |-
             How many available (has_content) chapters follow the current one.
 
@@ -5482,7 +5483,6 @@ components:
             Prefetched histories carry ``annotated_unread_chapters`` (one query for
             the whole page); the annotation vs a per-row COUNT is detected via
             ``__dict__`` like the other queryset-annotated fields.
-          readOnly: true
         source_latest_chapter:
           allOf:
           - $ref: '#/components/schemas/ChapterCard'
@@ -5525,6 +5525,7 @@ components:
         unread_chapters:
           type: integer
           nullable: true
+          readOnly: true
           description: |-
             How many available (has_content) chapters follow the current one.
 
@@ -5533,7 +5534,6 @@ components:
             Prefetched histories carry ``annotated_unread_chapters`` (one query for
             the whole page); the annotation vs a per-row COUNT is detected via
             ``__dict__`` like the other queryset-annotated fields.
-          readOnly: true
         source_latest_chapter:
           allOf:
           - $ref: '#/components/schemas/ChapterCard'
@@ -5708,9 +5708,9 @@ components:
           readOnly: true
         collaborators:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/ReadingListCollaborator'
-          readOnly: true
         items_count:
           type: integer
           readOnly: true
@@ -5729,9 +5729,9 @@ components:
           nullable: true
         items_ids:
           type: array
+          readOnly: true
           items:
             type: string
-          readOnly: true
       required:
       - collaborators
       - created_at
@@ -5913,8 +5913,8 @@ components:
           readOnly: true
         note:
           type: string
-          readOnly: true
           nullable: true
+          readOnly: true
         position:
           type: integer
           readOnly: true
@@ -5929,13 +5929,13 @@ components:
       - novel
       - position
     ReadingListRoleEnum:
-      enum:
-      - editor
-      - reader
       type: string
       description: |-
         * `editor` - Editor
         * `reader` - Reader
+      enum:
+      - editor
+      - reader
     ReadingResume:
       type: object
       description: 'What Continue opens: the chapter card and how far through it (0..1).'
@@ -6163,8 +6163,8 @@ components:
         rating:
           allOf:
           - $ref: '#/components/schemas/RatingEnum'
-          minimum: -2147483648
           maximum: 2147483647
+          minimum: -2147483648
         created_at:
           type: string
           format: date-time
@@ -6178,9 +6178,9 @@ components:
           readOnly: true
         reactions:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/Reaction'
-          readOnly: true
         current_user_reaction:
           allOf:
           - $ref: '#/components/schemas/Reaction'
@@ -6232,6 +6232,11 @@ components:
       - results
       - total_pages
     ReviewReactionEnum:
+      type: string
+      description: "* `sparkle` - ✨ Nice\n* `heart` - ❤️ Love it\n* `laugh` - \U0001F602
+        Funny\n* `eyebrow` - \U0001F928 Confusing\n* `lightbulb` - \U0001F4A1 Informative\n*
+        `write` - \U0001F4DD Well written\n* `paint` - \U0001F3A8 Creative\n* `sick`
+        - \U0001F922 Disgusting"
       enum:
       - sparkle
       - heart
@@ -6241,11 +6246,6 @@ components:
       - write
       - paint
       - sick
-      type: string
-      description: "* `sparkle` - ✨ Nice\n* `heart` - ❤️ Love it\n* `laugh` - \U0001F602
-        Funny\n* `eyebrow` - \U0001F928 Confusing\n* `lightbulb` - \U0001F4A1 Informative\n*
-        `write` - \U0001F4DD Well written\n* `paint` - \U0001F3A8 Creative\n* `sick`
-        - \U0001F922 Disgusting"
     SaveReadingPositionInputRequest:
       type: object
       description: 'Body of a reading-position save: ``progress`` from 0 (top) to
@@ -6873,8 +6873,8 @@ components:
           type: string
           description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
             only.
-          pattern: ^[\w.@+-]+$
           maxLength: 150
+          pattern: ^[\w.@+-]+$
         profile_pic:
           type: string
           format: uri
@@ -7084,8 +7084,8 @@ components:
           type: string
           description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
             only.
-          pattern: ^[\w.@+-]+$
           maxLength: 150
+          pattern: ^[\w.@+-]+$
         profile_pic:
           type: string
           format: uri
@@ -7110,44 +7110,44 @@ components:
         friendship_id:
           type: string
           nullable: true
+          readOnly: true
           description: |-
             The pending incoming friendship's id, so the addressee can accept
             or decline it directly without hunting through the requests list.
-          readOnly: true
         friend_count:
           type: integer
           nullable: true
           readOnly: true
         visibility:
           type: object
+          readOnly: true
           additionalProperties:
             type: string
-          readOnly: true
         pinned_novels:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/NovelCard'
-          readOnly: true
         stats:
           type: object
-          additionalProperties:
-            type: integer
           nullable: true
           readOnly: true
+          additionalProperties:
+            type: integer
         currently_reading:
           allOf:
           - $ref: '#/components/schemas/CurrentlyReading'
           readOnly: true
         top_genres:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/TopGenre'
-          readOnly: true
         recent_reads:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/RecentRead'
-          readOnly: true
       required:
       - currently_reading
       - date_joined

@@ -74,6 +74,7 @@ def _epub_pending_response(
 
 @extend_schema(
     operation_id="download_source_epub",
+    tags=["novels"],
     parameters=[SourceEpubQuerySerializer],
     responses={
         (200, "application/epub+zip"): OpenApiTypes.BINARY,
@@ -108,6 +109,7 @@ def download_source_epub(
 
 @extend_schema(
     operation_id="prepare_source_epub",
+    tags=["novels"],
     request=None,
     parameters=[SourceEpubQuerySerializer],
     responses={200: EpubPrepareSerializer, 202: EpubPrepareSerializer},
