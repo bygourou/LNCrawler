@@ -92,7 +92,7 @@ class CommentThreadTests(TestCase):
 
     def get_chapter_content(self) -> Any:
         url = reverse(
-            "chapter_content_by_number",
+            "api:chapter_content_by_number",
             kwargs={
                 "novel_slug": "comments",
                 "source_slug": "site",

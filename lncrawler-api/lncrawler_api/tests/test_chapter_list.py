@@ -1,6 +1,7 @@
 """The source chapter list: the page holding a given chapter (``around``), the count and pages, and the
 ``has_volumes`` flag."""
 
+import json
 from collections.abc import Iterable
 from typing import Any
 
@@ -40,7 +41,7 @@ class ChapterListTests(TestCase):
 
     def get_chapters(self, **params: Any) -> Any:
         url = reverse(
-            "novel_chapters_by_source",
+            "api:novel_chapters_by_source",
             kwargs={"novel_slug": "rising", "source_slug": "site"},
         )
         return self.client.get(url, params)
@@ -156,18 +157,26 @@ class ChapterListTests(TestCase):
 
     def test_vote_rejects_an_unknown_vote_type(self) -> None:
         url = reverse(
-            "vote_source",
+            "api:vote_source",
             kwargs={"novel_slug": "rising", "source_slug": "site"},
         )
-        response = self.client.post(url, {"vote_type": "sideways"}, format="json")
+        response = self.client.post(
+            url,
+            json.dumps({"vote_type": "sideways"}).encode(),
+            content_type="application/json",
+        )
         self.assertEqual(response.status_code, 400)
 
     def test_vote_returns_the_vote_summary(self) -> None:
         url = reverse(
-            "vote_source",
+            "api:vote_source",
             kwargs={"novel_slug": "rising", "source_slug": "site"},
         )
-        response = self.client.post(url, {"vote_type": "up"}, format="json")
+        response = self.client.post(
+            url,
+            json.dumps({"vote_type": "up"}).encode(),
+            content_type="application/json",
+        )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             payload(response),
@@ -176,7 +185,7 @@ class ChapterListTests(TestCase):
 
     def test_source_detail_rejects_an_unsupported_language(self) -> None:
         url = reverse(
-            "source_detail",
+            "api:source_detail",
             kwargs={"novel_slug": "rising", "source_slug": "site"},
         )
         response = self.client.get(url, {"languages": "xx"})

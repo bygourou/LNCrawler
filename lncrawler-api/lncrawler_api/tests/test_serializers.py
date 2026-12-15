@@ -703,7 +703,7 @@ class SerializerProfileTests(TestCase):
         self._make_novel(1)
         response = self.client.get(
             reverse(
-                "source_detail",
+                "api:source_detail",
                 kwargs={"novel_slug": "novel-1", "source_slug": "site-1"},
             )
         )
@@ -717,7 +717,7 @@ class SerializerProfileTests(TestCase):
         self._make_novel(1)
         response = self.client.get(
             reverse(
-                "source_detail",
+                "api:source_detail",
                 kwargs={"novel_slug": "novel-1", "source_slug": "site-1"},
             )
         )
