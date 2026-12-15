@@ -2175,14 +2175,14 @@ paths:
       - in: query
         name: sort
         schema:
+          type: string
           enum:
           - custom
           - title
           - date_added
           - rating
-          type: string
-          default: custom
           minLength: 1
+          default: custom
         description: |-
           * `custom` - custom
           * `title` - title
@@ -2349,13 +2349,9 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdateLibraryItemInputRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/UpdateLibraryItemInputRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/UpdateLibraryItemInputRequest'
+              allOf:
+              - $ref: '#/components/schemas/UpdateLibraryItemInputRequest'
+        required: false
       security:
       - tokenAuth: []
       - cookieAuth: []
@@ -2382,13 +2378,9 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedUpdateLibraryItemInputRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/PatchedUpdateLibraryItemInputRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/PatchedUpdateLibraryItemInputRequest'
+              allOf:
+              - $ref: '#/components/schemas/PatchedUpdateLibraryItemInputRequest'
+        required: false
       security:
       - tokenAuth: []
       - cookieAuth: []
@@ -2409,19 +2401,9 @@ paths:
         content:
           application/json:
             schema:
-              type: array
               items:
                 $ref: '#/components/schemas/ReorderLibraryItemInputRequest'
-          application/x-www-form-urlencoded:
-            schema:
               type: array
-              items:
-                $ref: '#/components/schemas/ReorderLibraryItemInputRequest'
-          multipart/form-data:
-            schema:
-              type: array
-              items:
-                $ref: '#/components/schemas/ReorderLibraryItemInputRequest'
         required: true
       security:
       - tokenAuth: []
@@ -2758,13 +2740,8 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ReaderSettingsWriteRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/ReaderSettingsWriteRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/ReaderSettingsWriteRequest'
+              allOf:
+              - $ref: '#/components/schemas/ReaderSettingsWriteRequest'
         required: true
       security:
       - tokenAuth: []
@@ -2833,11 +2810,6 @@ paths:
         A chapter without content is 409.
       parameters:
       - in: path
-        name: chapter_number
-        schema:
-          type: integer
-        required: true
-      - in: path
         name: novel_slug
         schema:
           type: string
@@ -2847,19 +2819,19 @@ paths:
         schema:
           type: string
         required: true
+      - in: path
+        name: chapter_number
+        schema:
+          type: integer
+        required: true
       tags:
       - users
       requestBody:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SaveReadingPositionInputRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/SaveReadingPositionInputRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/SaveReadingPositionInputRequest'
+              allOf:
+              - $ref: '#/components/schemas/SaveReadingPositionInputRequest'
         required: true
       security:
       - tokenAuth: []
@@ -4319,12 +4291,12 @@ components:
         folder:
           type: string
           format: uuid
-          readOnly: true
           nullable: true
+          readOnly: true
         note:
           type: string
-          readOnly: true
           nullable: true
+          readOnly: true
         position:
           type: integer
           readOnly: true
@@ -5465,8 +5437,8 @@ components:
           minimum: 1
         base_revision:
           type: integer
-          minimum: 1
           nullable: true
+          minimum: 1
       required:
       - base_revision
       - data
@@ -5631,10 +5603,10 @@ components:
           nullable: true
         languages:
           type: array
+          readOnly: true
+          description: Returns a list of languages for the sources of the novel.
           items:
             type: string
-          description: Returns a list of languages for the sources of the novel.
-          readOnly: true
         is_adult:
           type: boolean
           readOnly: true
@@ -5644,8 +5616,8 @@ components:
           readOnly: true
         comment_count:
           type: integer
-          maximum: 2147483647
           minimum: 0
+          maximum: 2147483647
         reading_history:
           allOf:
           - $ref: '#/components/schemas/ReadingHistoryDetail'
@@ -6293,8 +6265,8 @@ components:
         progress:
           type: number
           format: double
-          maximum: 1
           minimum: 0
+          maximum: 1
       required:
       - progress
     SearchNovelsFilters:
@@ -6533,13 +6505,13 @@ components:
       - total_views
       - weekly_views
     SlotEnum:
-      enum:
-      - mobile
-      - desktop
       type: string
       description: |-
         * `mobile` - Mobile
         * `desktop` - Desktop
+      enum:
+      - mobile
+      - desktop
     SocialLinks:
       type: object
       description: 'A user''s social links: known handles only, each optional.'
