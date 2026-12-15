@@ -67,6 +67,19 @@ def _between(user: CustomUser, target: AbstractBaseUser) -> Q:
     return Q(requester=user, addressee=target) | Q(requester=target, addressee=user)
 
 
+def _with_users(friendship: Friendship) -> Friendship:
+    """The friendship reloaded with its parties, for the response.
+
+    The locking queries below take no ``select_related`` (with
+    ``select_for_update`` that would lock the user rows too), so the
+    row is re-fetched here, still inside the transaction, in one
+    query instead of two lazy loads.
+    """
+    return Friendship.objects.select_related("requester", "addressee").get(
+        pk=friendship.pk
+    )
+
+
 def _resolve_existing(existing: Friendship, user: CustomUser) -> Friendship:
     """The outcome when a friendship already exists for a send.
 
@@ -92,12 +105,11 @@ def send_friend_request(user: CustomUser, username: str) -> tuple[Friendship, in
         with transaction.atomic():
             existing = (
                 Friendship.objects.filter(_between(user, target))
-                .select_related("requester", "addressee")
-                .select_for_update()
+                .select_for_update(of=("self",))
                 .first()
             )
             if existing:
-                return _resolve_existing(existing, user), 200
+                return _with_users(_resolve_existing(existing, user)), 200
 
             pending_count = Friendship.objects.filter(
                 requester=user, status=Friendship.PENDING
@@ -128,9 +140,7 @@ def respond_friend_request(
     """Accept or decline an incoming request; ``None`` when declined (deleted)."""
     with transaction.atomic():
         friendship = get_object_or_404(
-            Friendship.objects.select_related(
-                "requester", "addressee"
-            ).select_for_update(),
+            Friendship.objects.select_for_update(of=("self",)),
             id=friendship_id,
             addressee=user,
         )
@@ -139,7 +149,7 @@ def respond_friend_request(
         if action == "accept":
             friendship.status = Friendship.ACCEPTED
             friendship.save(update_fields=["status", "updated_at"])
-            return friendship
+            return _with_users(friendship)
         friendship.delete()
         return None
 

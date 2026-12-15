@@ -6,8 +6,9 @@ from typing import Any, ClassVar
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError
+from django.db import IntegrityError, connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from lncrawler_api.models.users_models import Friendship
@@ -135,6 +136,112 @@ class FriendsInputValidationTests(TestCase):
             )
         self.assertEqual(response.status_code, 409, payload(response))
         self.assertFalse(Friendship.objects.exists())
+
+    def _post_send_after_losing_the_create_race(self) -> Any:
+        """Send while the create loses the race to a row landing mid-check.
+
+        The winner row already exists but is hidden from the first
+        (existence) lookup only, simulating it being committed by the
+        other direction between that lookup and the create; the
+        pending count and the post-race lookup see the real table.
+        """
+        real_filter = Friendship.objects.filter
+        hidden = True
+
+        def filter_hiding_winner(*args: Any, **kwargs: Any) -> Any:
+            nonlocal hidden
+            if hidden:
+                hidden = False
+                return Friendship.objects.none()
+            return real_filter(*args, **kwargs)
+
+        with (
+            patch.object(
+                Friendship.objects, "filter", side_effect=filter_hiding_winner
+            ),
+            patch.object(
+                Friendship.objects, "create", side_effect=IntegrityError("race")
+            ),
+        ):
+            return self.client.post(
+                reverse("api:send_friend_request", kwargs={"username": "bobf"})
+            )
+
+    def test_send_request_integrity_error_with_reverse_pending_winner(self) -> None:
+        winner = Friendship.objects.create(requester=self.bob, addressee=self.alice)
+        response = self._post_send_after_losing_the_create_race()
+        self.assertEqual(response.status_code, 200, payload(response))
+        body = payload(response)
+        self.assertEqual(body["id"], str(winner.id))
+        self.assertEqual(body["status"], Friendship.ACCEPTED)
+        self.assertEqual(body["requester"]["username"], "bobf")
+        self.assertEqual(body["addressee"]["username"], "alicef")
+        winner.refresh_from_db()
+        self.assertEqual(winner.status, Friendship.ACCEPTED)
+
+    def test_send_request_integrity_error_with_own_pending_winner(self) -> None:
+        winner = Friendship.objects.create(requester=self.alice, addressee=self.bob)
+        response = self._post_send_after_losing_the_create_race()
+        self.assertEqual(response.status_code, 200, payload(response))
+        body = payload(response)
+        self.assertEqual(body["id"], str(winner.id))
+        self.assertEqual(body["status"], Friendship.PENDING)
+
+    def test_send_request_integrity_error_with_accepted_winner(self) -> None:
+        Friendship.objects.create(
+            requester=self.alice,
+            addressee=self.bob,
+            status=Friendship.ACCEPTED,
+        )
+        response = self._post_send_after_losing_the_create_race()
+        self.assertEqual(response.status_code, 400, payload(response))
+        self.assertEqual(
+            payload(response), {"detail": "Already friends.", "code": "invalid"}
+        )
+
+    def test_send_and_respond_lock_only_the_friendship_row(self) -> None:
+        # select_related on a select_for_update query would lock the
+        # joined user rows too: widened contention and a cross-pair
+        # deadlock window (two sends locking the users in opposite
+        # orders). The locking statements must name only the
+        # friendship table in FOR UPDATE OF, with no JOIN at all.
+        def assert_only_friendship_locked(captured: CaptureQueriesContext) -> None:
+            statements = [
+                query["sql"]
+                for query in captured.captured_queries
+                if "FOR UPDATE" in query["sql"]
+            ]
+            self.assertTrue(statements)
+            for sql in statements:
+                self.assertNotIn("JOIN", sql.upper())
+                self.assertIn(f'FOR UPDATE OF "{Friendship._meta.db_table}"', sql)
+
+        # Send against an existing row (the reverse-pending one is
+        # accepted by the send).
+        Friendship.objects.create(requester=self.bob, addressee=self.alice)
+        with CaptureQueriesContext(connection) as captured:
+            sent = self.client.post(
+                reverse("api:send_friend_request", kwargs={"username": "bobf"})
+            )
+        self.assertEqual(sent.status_code, 200, payload(sent))
+        assert_only_friendship_locked(captured)
+
+        # Respond to a fresh pending row from a third user.
+        carol = get_user_model().objects.create_user(  # ty: ignore[missing-attribute] -- AUTH_USER_MODEL manager has create_user; ty resolves the user model as AbstractBaseUser
+            username="carolf", email="carolf@example.com", password="pw12345!"
+        )
+        incoming = Friendship.objects.create(requester=carol, addressee=self.alice)
+        with CaptureQueriesContext(connection) as captured:
+            responded = self.client.post(
+                reverse(
+                    "api:respond_friend_request",
+                    kwargs={"friendship_id": incoming.id},
+                ),
+                data=json.dumps({"action": "accept"}),
+                content_type="application/json",
+            )
+        self.assertEqual(responded.status_code, 200, payload(responded))
+        assert_only_friendship_locked(captured)
 
     def test_send_request_accepts_a_reverse_pending_request(self) -> None:
         Friendship.objects.create(requester=self.bob, addressee=self.alice)
@@ -529,7 +636,7 @@ class FriendsCharacterizationTests(TestCase):
         # list."; Ninja reports the missing inner field instead and
         # cannot reconstruct the received type from its errors.
         friendship = Friendship.objects.create(requester=self.bob, addressee=self.alice)
-        for raw in ("[1]", '"accept"'):
+        for raw in ("[1]", '"accept"', "null", "123", "true"):
             with self.subTest(raw=raw):
                 response = self.client.post(
                     self._respond_url(friendship.id),
@@ -621,6 +728,24 @@ class FriendsCharacterizationTests(TestCase):
                 "code": "conflict",
             },
         )
+
+    def test_respond_by_third_party_is_404(self) -> None:
+        # Neither the requester (covered above) nor the addressee: a
+        # third party gets the same 404 as an unknown id, and the
+        # request is left untouched.
+        friendship = Friendship.objects.create(requester=self.bob, addressee=self.alice)
+        self.client.force_login(self.carol)
+        response = self._post_respond(friendship.id, {"action": "accept"})
+        self.assertEqual(response.status_code, 404, payload(response))
+        self.assertEqual(
+            payload(response),
+            {
+                "detail": "No Friendship matches the given query.",
+                "code": "not_found",
+            },
+        )
+        friendship.refresh_from_db()
+        self.assertEqual(friendship.status, Friendship.PENDING)
 
     def test_remove_variants(self) -> None:
         unknown = self.client.delete("/friends/nobodyc/remove/")
