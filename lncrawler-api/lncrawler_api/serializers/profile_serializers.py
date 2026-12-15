@@ -3,19 +3,8 @@ from typing import Any, cast
 from rest_framework import serializers
 
 from lncrawler_api.models.comments_models import Comment
-from lncrawler_api.models.users_models import Friendship, ProfilePinnedNovel
+from lncrawler_api.models.users_models import ProfilePinnedNovel
 from lncrawler_api.serializers.comments_serializers import CommentSerializer
-from lncrawler_api.serializers.users_serializers import UserSerializer
-
-
-class FriendshipSerializer(serializers.ModelSerializer[Friendship]):
-    requester = UserSerializer(read_only=True, profile="compact")
-    addressee = UserSerializer(read_only=True, profile="compact")
-
-    class Meta:  # ty: ignore[incompatible-attribute-override] -- ty mishandles generic ModelSerializer Meta; mypy (the reference checker) accepts it
-        model = Friendship
-        fields = ("id", "requester", "addressee", "status", "created_at")
-        read_only_fields = fields
 
 
 class ProfilePinnedNovelSerializer(serializers.ModelSerializer[ProfilePinnedNovel]):

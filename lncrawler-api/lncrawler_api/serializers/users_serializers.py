@@ -724,20 +724,3 @@ class SearchUsersQuerySerializer(serializers.Serializer[Any]):
         if value and len(value) < 2:
             raise serializers.ValidationError("q must be at least 2 characters.")
         return value
-
-
-# --- Friends input serializers ---
-
-
-class ListFriendRequestsQuerySerializer(serializers.Serializer[Any]):
-    """Query string of the friend-request lists: incoming (default) or outgoing."""
-
-    type = serializers.ChoiceField(
-        choices=["incoming", "outgoing"], required=False, default="incoming"
-    )
-
-
-class RespondFriendRequestInputSerializer(serializers.Serializer[Any]):
-    """Body of a friend-request response: accept or decline it."""
-
-    action = serializers.ChoiceField(choices=["accept", "decline"])
