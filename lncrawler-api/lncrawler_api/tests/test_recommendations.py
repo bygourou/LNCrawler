@@ -85,7 +85,7 @@ class ChapterViewBotSplitTests(TestCase):
             has_content=True,
         )
         self.url = reverse(
-            "chapter_content_by_number",
+            "api:chapter_content_by_number",
             kwargs={
                 "novel_slug": "views",
                 "source_slug": "site",

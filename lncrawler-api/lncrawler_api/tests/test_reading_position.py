@@ -416,7 +416,7 @@ class SourcePageReadingHistoryTests(TestCase):
 
     def _detail(self, source: NovelFromSource) -> Any:
         url = reverse(
-            "source_detail",
+            "api:source_detail",
             kwargs={"novel_slug": self.novel.slug, "source_slug": source.source_slug},
         )
         response = self.client.get(url)

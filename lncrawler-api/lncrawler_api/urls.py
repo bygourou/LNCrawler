@@ -42,32 +42,10 @@ urlpatterns = [
     # api_project/urls.py).
     # Reviews live in lncrawler_api/routers/reviews.py (Django Ninja,
     # mounted first in api_project/urls.py).
-    # Novel detail and source endpoints
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "novels/<slug:novel_slug>/<slug:source_slug>/",
-        sources_views.source_detail,
-        name="source_detail",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "novels/<slug:novel_slug>/<slug:source_slug>/vote/",
-        sources_views.vote_source,
-        name="vote_source",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "novels/<slug:novel_slug>/<slug:source_slug>/chapters/",
-        sources_views.novel_chapters_by_source,
-        name="novel_chapters_by_source",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "novels/<slug:novel_slug>/<slug:source_slug>/chapter/<int:chapter_number>/",
-        sources_views.chapter_content_by_number,
-        name="chapter_content_by_number",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "novels/<slug:novel_slug>/<slug:source_slug>/gallery/",
-        sources_views.source_image_gallery,
-        name="source_image_gallery",
-    ),
+    # Source detail/chapters/chapter/gallery/vote live in
+    # lncrawler_api/routers/sources.py (Django Ninja, mounted first in
+    # api_project/urls.py); the EPUB pair below stays DRF for now.
+    # Novel detail/rate live in lncrawler_api/routers/novels.py (see above).
     path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "novels/<slug:novel_slug>/<slug:source_slug>/download/",
         sources_views.download_source_epub,

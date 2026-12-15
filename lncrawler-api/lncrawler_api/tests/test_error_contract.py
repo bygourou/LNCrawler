@@ -139,7 +139,7 @@ class ChapterErrorContractTests(TestCase):
 
     def _chapter_url(self) -> str:
         return reverse(
-            "chapter_content_by_number",
+            "api:chapter_content_by_number",
             kwargs={
                 "novel_slug": "contract",
                 "source_slug": "site",

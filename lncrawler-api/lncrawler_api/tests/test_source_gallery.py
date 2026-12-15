@@ -41,7 +41,7 @@ class SourceGalleryTests(MergeTestCase):
         self, **params: str | int
     ) -> Any:  # test-client response (django-stubs gap, cf. helpers.payload)
         url = reverse(
-            "source_image_gallery",
+            "api:source_image_gallery",
             kwargs={"novel_slug": "gallery", "source_slug": "site"},
         )
         return self.client.get(url, params)

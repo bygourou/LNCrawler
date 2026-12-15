@@ -6,7 +6,6 @@ from rest_framework.utils.serializer_helpers import ReturnDict
 
 from lncrawler_api.models import NovelFromSource
 from lncrawler_api.models.chapter_models import Chapter
-from lncrawler_api.models.source_votes_models import SourceVote
 from lncrawler_api.serializers.chapter_serializers import ChapterSerializer
 from lncrawler_api.serializers.downloader_serializers import JobSerializer
 from lncrawler_api.serializers.fields import LanguagesField
@@ -366,10 +365,6 @@ class SourceDetailQuerySerializer(serializers.Serializer[Any]):
     languages = LanguagesField()
 
 
-class VoteOnSourceInputSerializer(serializers.Serializer[Any]):
-    vote_type = serializers.ChoiceField(choices=SourceVote.VOTE_CHOICES)
-
-
 class NovelChaptersBySourceQuerySerializer(serializers.Serializer[Any]):
     # No ``page`` field: whether the client sent one decides if ``around``
     # applies, and the paginator validates ``page``/``page_size`` itself.
@@ -379,61 +374,6 @@ class NovelChaptersBySourceQuerySerializer(serializers.Serializer[Any]):
 
 class SourceEpubQuerySerializer(serializers.Serializer[Any]):
     volume = serializers.IntegerField(required=False)
-
-
-class GalleryImageSerializer(serializers.Serializer[Any]):
-    """
-    Serializes image information for the gallery
-    """
-
-    chapter_id = serializers.IntegerField()
-    chapter_display_title = serializers.CharField()
-    image_url = serializers.CharField()
-    image_name = serializers.CharField()
-
-
-class VoteSummarySerializer(serializers.Serializer[Any]):
-    """Vote counts after a vote: the keys both vote endpoints emit."""
-
-    upvotes = serializers.IntegerField(read_only=True)
-    downvotes = serializers.IntegerField(read_only=True)
-    vote_score = serializers.IntegerField(read_only=True)
-
-
-class SourceVoteSummarySerializer(VoteSummarySerializer):
-    """A source vote's summary: the counts plus the vote just cast."""
-
-    user_vote = serializers.CharField(read_only=True)
-
-
-class SourceChaptersExtrasSerializer(serializers.Serializer[Any]):
-    """The source a chapter page belongs to, next to the paginated chapters.
-
-    ``page`` is the page this response serves (the ``around`` page when the
-    client sent none), so clients never parse next/previous links for it.
-    """
-
-    page = serializers.IntegerField()
-    novel_id = serializers.CharField()
-    novel_title = serializers.CharField()
-    novel_slug = serializers.CharField()
-    source_id = serializers.CharField()
-    source_name = serializers.CharField()
-    source_slug = serializers.CharField()
-    is_dmca = serializers.BooleanField()
-    has_volumes = serializers.BooleanField()
-    source_overview_image_url = serializers.CharField(allow_null=True)
-
-
-class SourceGalleryExtrasSerializer(serializers.Serializer[Any]):
-    """The source a gallery page belongs to, next to the paginated images."""
-
-    novel_id = serializers.CharField()
-    novel_title = serializers.CharField()
-    novel_slug = serializers.CharField()
-    source_id = serializers.CharField()
-    source_name = serializers.CharField()
-    source_slug = serializers.CharField()
 
 
 class EpubPrepareSerializer(serializers.Serializer[Any]):
