@@ -147,7 +147,7 @@ class NovelRankingSearchTests(TestCase):
         refresh_novel_rankings()
 
     def _titles(self, **params: Any) -> list[str]:
-        response = self.client.get(reverse("search_novels"), params)
+        response = self.client.get(reverse("api:search_novels"), params)
         self.assertEqual(response.status_code, 200)
         return [n["suggested_source"]["title"] for n in payload(response)["results"]]
 
@@ -203,7 +203,7 @@ class LastUpdatedSortTests(TestCase):
 
     def _titles(self, **params: Any) -> list[str]:
         response = self.client.get(
-            reverse("search_novels"), {"adult": "show", **params}
+            reverse("api:search_novels"), {"adult": "show", **params}
         )
         self.assertEqual(response.status_code, 200)
         return [n["suggested_source"]["title"] for n in payload(response)["results"]]

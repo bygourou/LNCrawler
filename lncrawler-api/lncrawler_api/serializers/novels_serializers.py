@@ -5,9 +5,7 @@ from django.db.models import Prefetch, Q
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from lncrawler_api.languages import SHARED_CONSTANTS
 from lncrawler_api.models import Novel, NovelBookmark, NovelFromSource, ReadingHistory
-from lncrawler_api.serializers.fields import LanguagesField, RepeatedCharField
 from lncrawler_api.serializers.mixins import ProfileFieldsMixin
 from lncrawler_api.serializers.reading_history_serializers import (
     ReadingHistorySerializer,
@@ -22,143 +20,6 @@ from lncrawler_api.utils.query_helpers import (
     rank_sources,
     reading_lists_queryset,
 )
-
-
-class NovelDetailQuerySerializer(serializers.Serializer[Any]):
-    languages = LanguagesField()
-
-
-class RateNovelInputSerializer(serializers.Serializer[Any]):
-    rating = serializers.IntegerField(min_value=1, max_value=5)
-
-
-class SearchNovelsQuerySerializer(serializers.Serializer[Any]):
-    query = serializers.CharField(required=False, default="", allow_blank=True)
-    tag = RepeatedCharField()
-    exclude_tag = RepeatedCharField()
-    author = RepeatedCharField()
-    genre = RepeatedCharField()
-    status = serializers.ChoiceField(
-        choices=[value for value, _label in NovelFromSource.STATUS_CHOICES],
-        required=False,
-        default="",
-        allow_blank=True,
-    )
-    languages = LanguagesField()
-    language = LanguagesField()
-    min_rating = serializers.FloatField(required=False, min_value=0, max_value=5)
-    sort_by = serializers.ChoiceField(
-        choices=SHARED_CONSTANTS["novel_sorts"], required=False, default="popularity"
-    )
-    sort_order = serializers.ChoiceField(choices=["asc", "desc"], required=False)
-    adult = serializers.ChoiceField(choices=["hide", "show", "only"], required=False)
-
-    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
-        languages: list[str] = list(attrs.get("languages") or [])
-        for code in attrs.get("language") or []:
-            if code not in languages:
-                languages.append(code)
-        attrs["languages"] = languages
-        if "sort_order" not in attrs:
-            attrs["sort_order"] = (
-                "desc" if attrs.get("sort_by", "popularity") == "popularity" else "asc"
-            )
-        if "adult" not in attrs:
-            user = getattr(self.context.get("request"), "user", None)
-            attrs["adult"] = "show" if adult_allowed(user) else "hide"
-        return attrs
-
-
-class SearchNovelsFiltersSerializer(serializers.Serializer[Any]):
-    """The filter facets the search page offers, next to the search results."""
-
-    statuses = serializers.ListField(child=serializers.CharField())
-
-
-class SearchNovelsExtrasSerializer(serializers.Serializer[Any]):
-    """Side data of a search page: the adult matches the hide filter dropped."""
-
-    hidden_adult = serializers.IntegerField()
-    filters = SearchNovelsFiltersSerializer()
-
-
-class AutocompleteSuggestionQuerySerializer(serializers.Serializer[Any]):
-    type = serializers.ChoiceField(choices=["tag", "genre", "author"])
-    query = serializers.CharField(required=False, default="", allow_blank=True)
-    limit = serializers.IntegerField(
-        min_value=1, max_value=50, required=False, default=10
-    )
-
-
-class HomePageQuerySerializer(serializers.Serializer[Any]):
-    languages = LanguagesField()
-
-
-class RatingSummarySerializer(serializers.Serializer[Any]):
-    """A novel's rating after the viewer rates it."""
-
-    avg_rating = serializers.FloatField(allow_null=True)
-    rating_count = serializers.IntegerField()
-    user_rating = serializers.IntegerField()
-
-
-class AutocompleteSuggestionSerializer(serializers.Serializer[Any]):
-    """One autocomplete entry; ``alias`` is the matched name when it is an alias."""
-
-    name = serializers.CharField()
-    count = serializers.IntegerField()
-    alias = serializers.CharField(required=False)
-
-
-class HomePageSerializer(serializers.Serializer[Any]):
-    """The home page sections, each serialized with its usual profile."""
-
-    top_novels = serializers.SerializerMethodField()
-    trending_novels = serializers.SerializerMethodField()
-    top_rated_novels = serializers.SerializerMethodField()
-    recently_added = serializers.SerializerMethodField()
-    recently_updated = serializers.SerializerMethodField()
-    recent_reviews = serializers.SerializerMethodField()
-    recommended_novels = serializers.SerializerMethodField()
-
-    def get_top_novels(self, obj: dict[str, Any]) -> Any:
-        return NovelSerializer(obj["top_novels"], many=True, context=self.context).data
-
-    def get_trending_novels(self, obj: dict[str, Any]) -> Any:
-        return NovelSerializer(
-            obj["trending_novels"], many=True, context=self.context
-        ).data
-
-    def get_top_rated_novels(self, obj: dict[str, Any]) -> Any:
-        return NovelSerializer(
-            obj["top_rated_novels"], many=True, context=self.context
-        ).data
-
-    def get_recently_added(self, obj: dict[str, Any]) -> Any:
-        return NovelSerializer(
-            obj["recently_added"], many=True, context=self.context
-        ).data
-
-    def get_recently_updated(self, obj: dict[str, Any]) -> Any:
-        return NovelSourceSerializer(
-            obj["recently_updated"],
-            many=True,
-            context=self.context,
-            profile="card",
-        ).data
-
-    def get_recent_reviews(self, obj: dict[str, Any]) -> Any:
-        # Local import: reviews -> users -> novels is a real import cycle.
-        from lncrawler_api.serializers.reviews_serializers import ReviewSerializer
-
-        return ReviewSerializer(
-            obj["recent_reviews"], many=True, context=self.context, profile="card"
-        ).data
-
-    def get_recommended_novels(self, obj: dict[str, Any]) -> Any:
-        return NovelSerializer(
-            obj["recommended_novels"], many=True, context=self.context
-        ).data
 
 
 class NovelAggregatesMixin(ProfileFieldsMixin):
@@ -606,11 +467,11 @@ class SimilarNovelSerializer(NovelSerializer):
 
 def _attach_lazy_schema_fields() -> None:
     # Schema fields referencing classes defined below this module's own
-    # classes: attached once every class exists. (Reading lists and reviews
-    # cannot be attached here: their modules import this one, directly or
-    # through users_serializers, so importing them at module load can hit a
-    # partially initialized module depending on the entry point. The views
-    # module attaches those two once every serializer module has loaded.)
+    # classes: attached once every class exists. (The reading-lists field
+    # cannot be attached here: that module imports this one, so importing
+    # it at module load can hit a partially initialized module depending
+    # on the entry point. routers/novels.py attaches it once every
+    # serializer module has loaded.)
     from lncrawler_api.serializers.sources_serializers import (
         SourceDetailSerializer,
     )
@@ -618,24 +479,9 @@ def _attach_lazy_schema_fields() -> None:
     NovelSerializer.get_similar_novels = extend_schema_field(  # type: ignore[method-assign]  # the schema field can only reference the class once it exists
         SimilarNovelSerializer(many=True)
     )(NovelSerializer.get_similar_novels)
-    HomePageSerializer.get_top_novels = extend_schema_field(  # type: ignore[method-assign]  # NovelSerializer is defined below HomePageSerializer
-        NovelSerializer(many=True)
-    )(HomePageSerializer.get_top_novels)
-    HomePageSerializer.get_trending_novels = extend_schema_field(  # type: ignore[method-assign]  # NovelSerializer is defined below HomePageSerializer
-        NovelSerializer(many=True)
-    )(HomePageSerializer.get_trending_novels)
-    HomePageSerializer.get_top_rated_novels = extend_schema_field(  # type: ignore[method-assign]  # NovelSerializer is defined below HomePageSerializer
-        NovelSerializer(many=True)
-    )(HomePageSerializer.get_top_rated_novels)
-    HomePageSerializer.get_recently_added = extend_schema_field(  # type: ignore[method-assign]  # NovelSerializer is defined below HomePageSerializer
-        NovelSerializer(many=True)
-    )(HomePageSerializer.get_recently_added)
-    HomePageSerializer.get_recommended_novels = extend_schema_field(  # type: ignore[method-assign]  # NovelSerializer is defined below HomePageSerializer
-        NovelSerializer(many=True)
-    )(HomePageSerializer.get_recommended_novels)
-    HomePageSerializer.get_recently_updated = extend_schema_field(  # type: ignore[method-assign]  # NovelSourceSerializer is defined below HomePageSerializer
-        NovelSourceSerializer(many=True)
-    )(HomePageSerializer.get_recently_updated)
+    # The reading-lists schema field cannot be attached here (that
+    # module imports this one); routers/novels.py attaches it once
+    # every serializer module has loaded.
     SourceDetailSerializer.get_novel = extend_schema_field(  # type: ignore[method-assign]  # sources_serializers imports NovelSerializer lazily
         NovelSerializer(profile="detail")
     )(SourceDetailSerializer.get_novel)

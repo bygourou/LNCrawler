@@ -34,7 +34,7 @@ from lncrawler_api.utils.query_helpers import annotate_reading_history
 class PaginationRobustnessTests(TestCase):
     def test_bad_page_param_on_novel_lists_is_400(self) -> None:
         make_novel(title="Only", slug="only", novel_path="o")
-        for name in ("list_novels", "search_novels"):
+        for name in ("api:list_novels", "api:search_novels"):
             for params in ({"page": "abc"}, {"page_size": "abc"}, {"page_size": 51}):
                 response = self.client.get(reverse(name), params)
                 self.assertEqual(response.status_code, 400, (name, params))
@@ -64,7 +64,7 @@ class RateNovelValidationTests(TestCase):
 
     def _rate(self, data: object) -> Any:
         return self.client.post(
-            reverse("rate_novel", kwargs={"novel_slug": self.novel.slug}),
+            reverse("api:rate_novel", kwargs={"novel_slug": self.novel.slug}),
             data=json.dumps(data),
             content_type="application/json",
         )
@@ -202,7 +202,7 @@ class ReadingListVisibilityTests(TestCase):
         ReadingListItem.objects.create(reading_list=self.private, novel=self.novel)
         ReadingListItem.objects.create(reading_list=self.public, novel=self.novel)
         response = self.client.get(
-            reverse("novel_detail_by_slug", kwargs={"novel_slug": self.novel.slug})
+            reverse("api:novel_detail_by_slug", kwargs={"novel_slug": self.novel.slug})
         )
         self.assertEqual(response.status_code, 200)
         titles = [item["title"] for item in payload(response)["reading_lists"]]
@@ -213,7 +213,7 @@ class ReadingListVisibilityTests(TestCase):
         ReadingListItem.objects.create(reading_list=self.private, novel=self.novel)
         self.client.force_login(self.owner)
         response = self.client.get(
-            reverse("novel_detail_by_slug", kwargs={"novel_slug": self.novel.slug})
+            reverse("api:novel_detail_by_slug", kwargs={"novel_slug": self.novel.slug})
         )
         titles = [item["title"] for item in payload(response)["reading_lists"]]
         self.assertIn("Private", titles)
@@ -487,7 +487,7 @@ class LibraryReworkTests(TestCase):
     def test_public_mirror_shows_owner_rating_not_viewer(self) -> None:
         self._bookmark(self.first)
         self.client.post(
-            reverse("rate_novel", kwargs={"novel_slug": self.first.slug}),
+            reverse("api:rate_novel", kwargs={"novel_slug": self.first.slug}),
             data=json.dumps({"rating": 4}),
             content_type="application/json",
         )
@@ -504,7 +504,7 @@ class LibraryReworkTests(TestCase):
     def test_public_mirror_hides_rating_when_private(self) -> None:
         self._bookmark(self.first)
         self.client.post(
-            reverse("rate_novel", kwargs={"novel_slug": self.first.slug}),
+            reverse("api:rate_novel", kwargs={"novel_slug": self.first.slug}),
             data=json.dumps({"rating": 4}),
             content_type="application/json",
         )

@@ -738,7 +738,7 @@ class AuthorAutocompleteCountTests(TestCase):
 
     def _suggest(self, query: str) -> Any:
         response = self.client.get(
-            reverse("autocomplete_suggestion"), {"type": "author", "query": query}
+            reverse("api:autocomplete_suggestion"), {"type": "author", "query": query}
         )
         self.assertEqual(response.status_code, 200)
         return payload(response)
@@ -856,12 +856,13 @@ class BlockedAuthorTests(TestCase):
         self.assertEqual(_author_ids(["Other"]), {self.other.pk})
         for query in ["blocked", "old blocked"]:
             response = self.client.get(
-                reverse("autocomplete_suggestion"), {"type": "author", "query": query}
+                reverse("api:autocomplete_suggestion"),
+                {"type": "author", "query": query},
             )
             self.assertEqual(response.status_code, 200)
             self.assertEqual(payload(response), [])
         response = self.client.get(
-            reverse("autocomplete_suggestion"), {"type": "author", "query": "other"}
+            reverse("api:autocomplete_suggestion"), {"type": "author", "query": "other"}
         )
         self.assertEqual([entry["name"] for entry in payload(response)], ["Other"])
 

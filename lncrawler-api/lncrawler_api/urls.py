@@ -4,7 +4,6 @@ from django.views.decorators.cache import cache_page
 from rest_framework.routers import DefaultRouter
 
 from lncrawler_api.views import (
-    novels_views,
     profile_views,
     seo_views,
     sources_views,
@@ -36,31 +35,14 @@ urlpatterns = [
     # Chat lives in lncrawler_api/routers/chat.py (Django Ninja, mounted
     # first in api_project/urls.py). Comments (threaded lists, add, vote,
     # edit) live in lncrawler_api/routers/comments.py the same way.
-    # Novel-related endpoints with new URL structure
-    path("novels/", novels_views.list_novels, name="list_novels"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "novels/home/", novels_views.home_page, name="home_page"
-    ),  # Add this new endpoint
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "novels/search/", novels_views.search_novels, name="search_novels"
-    ),  # Add this new endpoint
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "novels/autocomplete/",
-        novels_views.autocomplete_suggestion,
-        name="autocomplete_suggestion",
-    ),  # Add this new endpoint
-    # The library (bookmarks, items, reorder), reader settings and
-    # reading history live in lncrawler_api/routers/library.py
-    # (Django Ninja, mounted first in api_project/urls.py).
+    # The novels catalogue (list/detail/rate/autocomplete/home/search) lives
+    # in lncrawler_api/routers/novels.py, and the library (bookmarks, items,
+    # reorder), reader settings and reading history in
+    # lncrawler_api/routers/library.py (Django Ninja, mounted first in
+    # api_project/urls.py).
     # Reviews live in lncrawler_api/routers/reviews.py (Django Ninja,
     # mounted first in api_project/urls.py).
     # Novel detail and source endpoints
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "novels/<slug:novel_slug>/",
-        novels_views.novel_detail_by_slug,
-        name="novel_detail_by_slug",
-    ),
-    path("novels/<slug:novel_slug>/rate/", novels_views.rate_novel, name="rate_novel"),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
     path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
         "novels/<slug:novel_slug>/<slug:source_slug>/",
         sources_views.source_detail,

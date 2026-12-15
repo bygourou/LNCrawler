@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shutil
 import tempfile
 import uuid
@@ -10,6 +11,7 @@ from typing import Any, cast
 from django.core.cache import cache
 from django.db import connection
 from django.test import TestCase, override_settings
+from rest_framework.renderers import JSONRenderer
 
 from lncrawler_api.models import Chapter, ExternalSource, Novel, NovelFromSource
 from lncrawler_api.models.sources_models import refresh_novel_adult
@@ -189,7 +191,7 @@ class LanguageAwareSourceTestCase(TestCase):
         )
 
     def _novel_slugs(self, response: Any) -> list[str]:
-        return [n["slug"] for n in response.data["top_novels"]]
+        return [n["slug"] for n in payload(response)["top_novels"]]
 
 
 def payload(response: object) -> Any:
@@ -208,3 +210,80 @@ def payload(response: object) -> Any:
     if not getattr(cast(Any, response), "content", b""):
         return None
     return cast(Any, response).json()
+
+
+_ISO_DATETIME_RE = re.compile(
+    r"^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})?$"
+)
+
+
+def _normalize_iso_datetime(value: str) -> str:
+    match = _ISO_DATETIME_RE.match(value)
+    if match is None:
+        return value
+    date, time, fraction, tz = match.groups()
+    milliseconds = ((fraction or "") + "000")[:3]
+    normalized_tz = "+00:00" if tz == "Z" else (tz or "")
+    return f"{date}T{time}.{milliseconds}{normalized_tz}"
+
+
+def normalize_json_datetimes(value: Any) -> Any:
+    """Truncate ISO datetimes in a parsed JSON payload to millisecond precision.
+
+    Ninja emits milliseconds where DRF emits microseconds (both accepted
+    project-wide), so payloads compared across frameworks are normalized
+    the same way on both sides before any value comparison.
+    """
+    if isinstance(value, dict):
+        return {key: normalize_json_datetimes(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [normalize_json_datetimes(item) for item in value]
+    if isinstance(value, str):
+        return _normalize_iso_datetime(value)
+    return value
+
+
+def drf_json(data: Any) -> Any:
+    """Render DRF serializer data with DRF's JSONRenderer and parse it back.
+
+    The parsed counterpart of a Ninja response body for the same
+    serializer output: datetimes, UUIDs and decimals take their DRF
+    JSON spellings and key order is the serializer's.
+    """
+    return json.loads(JSONRenderer().render(data).decode("utf-8"))
+
+
+def assert_same_json(test_case: TestCase, actual: Any, expected: Any) -> None:
+    """Assert two parsed JSON payloads match in values and in key order.
+
+    The comparison recurses into every nested object and list, so a
+    key reordering (or a dropped/added key) at any nesting level fails,
+    with the JSON path of the first difference. ISO datetimes are
+    normalized to millisecond precision on both sides first, the one
+    accepted cross-framework difference.
+    """
+    _assert_same_json(
+        test_case,
+        normalize_json_datetimes(actual),
+        normalize_json_datetimes(expected),
+        "$",
+    )
+
+
+def _assert_same_json(
+    test_case: TestCase, actual: Any, expected: Any, path: str
+) -> None:
+    if isinstance(expected, dict):
+        test_case.assertIsInstance(actual, dict, path)
+        test_case.assertEqual(list(actual), list(expected), path)
+        for key, expected_value in expected.items():
+            _assert_same_json(test_case, actual[key], expected_value, f"{path}.{key}")
+    elif isinstance(expected, list):
+        test_case.assertIsInstance(actual, list, path)
+        test_case.assertEqual(len(actual), len(expected), path)
+        for index, (actual_item, expected_item) in enumerate(
+            zip(actual, expected, strict=True)
+        ):
+            _assert_same_json(test_case, actual_item, expected_item, f"{path}[{index}]")
+    else:
+        test_case.assertEqual(actual, expected, path)

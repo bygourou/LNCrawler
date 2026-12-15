@@ -229,14 +229,14 @@ class HomeRecommendationTests(TestCase):
         NovelSimilarity.objects.create(
             from_novel=seed, to_novel=make_novel("other", "other"), similarity=0.9
         )
-        response = self.client.get(reverse("home_page"))
+        response = self.client.get(reverse("api:home_page"))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(payload(response)["recommended_novels"], [])
 
     def test_user_without_history_gets_no_recommendations(self) -> None:
         user = get_user_model().objects.create_user(username="reader", password="x")
         self.client.force_login(user)
-        response = self.client.get(reverse("home_page"))
+        response = self.client.get(reverse("api:home_page"))
         self.assertEqual(payload(response)["recommended_novels"], [])
 
     def test_recommendations_exclude_every_novel_read(self) -> None:
@@ -256,7 +256,7 @@ class HomeRecommendationTests(TestCase):
         )
 
         self.client.force_login(user)
-        response = self.client.get(reverse("home_page"))
+        response = self.client.get(reverse("api:home_page"))
         self.assertEqual(response.status_code, 200, payload(response))
         ids = [n["id"] for n in payload(response)["recommended_novels"]]
         self.assertIn(str(candidate.id), ids)
@@ -288,7 +288,7 @@ class HomeRecommendationTests(TestCase):
         )
 
         self.client.force_login(user)
-        response = self.client.get(reverse("home_page"))
+        response = self.client.get(reverse("api:home_page"))
         self.assertEqual(response.status_code, 200, payload(response))
         ids = [n["id"] for n in payload(response)["recommended_novels"]]
         self.assertIn(str(candidate.id), ids)
@@ -306,7 +306,7 @@ class HomeRecommendationTests(TestCase):
         )
 
         self.client.force_login(user)
-        response = self.client.get(reverse("home_page"))
+        response = self.client.get(reverse("api:home_page"))
         ids = [n["id"] for n in payload(response)["recommended_novels"]]
         self.assertNotIn(str(removed.id), ids)
 
@@ -322,7 +322,7 @@ class HomeRecommendationTests(TestCase):
         NovelSimilarity.objects.create(from_novel=seed, to_novel=ja, similarity=0.9)
 
         self.client.force_login(user)
-        response = self.client.get(reverse("home_page"), {"languages": "fr"})
+        response = self.client.get(reverse("api:home_page"), {"languages": "fr"})
         ids = [n["id"] for n in payload(response)["recommended_novels"]]
         self.assertIn(str(fr.id), ids)
         self.assertNotIn(str(ja.id), ids)
@@ -451,7 +451,7 @@ class RecommendationScoringTests(TestCase):
         NovelSimilarity.objects.create(from_novel=seed, to_novel=kept, similarity=0.4)
 
         response = self.client.get(
-            reverse("novel_detail_by_slug", kwargs={"novel_slug": seed.slug})
+            reverse("api:novel_detail_by_slug", kwargs={"novel_slug": seed.slug})
         )
         self.assertEqual(response.status_code, 200, payload(response))
         ids = [item["id"] for item in payload(response)["similar_novels"]]
