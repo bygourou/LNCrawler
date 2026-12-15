@@ -10,23 +10,31 @@ the Ninja router is registered and through the legacy names before that.
 import base64
 import json
 import re
-from collections.abc import Iterator
+import threading
+import time
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import timedelta
-from typing import Any
+from typing import Any, cast
 
-from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client, TestCase, override_settings
+from django.test import Client, RequestFactory, TestCase, override_settings
 from django.test.client import encode_multipart
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.authtoken.models import Token
 
-from auth_app.models import PasswordResetToken
-from lncrawler_api.models import Chapter, NovelBookmark, ReadingHistory
+from api_project.ninja_api import _parse_html_body
+from auth_app.models import CustomUser, PasswordResetToken
+from lncrawler_api.models import (
+    Chapter,
+    NovelBookmark,
+    NovelFromSource,
+    ReadingHistory,
+)
 from lncrawler_api.models.users_models import ProfilePinnedNovel
+from lncrawler_api.services.rate_limit import ScopedAnonRateThrottle
 from lncrawler_api.tests.helpers import make_novel, payload
 
 STRONG = "Str0ng!Passw0rd"
@@ -77,15 +85,19 @@ class AuthClientMixin:
         )
 
 
-def make_user(username: str = "contractuser", **kwargs: Any) -> Any:
+def make_user(username: str = "contractuser", **kwargs: Any) -> CustomUser:
     kwargs.setdefault("email", f"{username}@example.com")
     kwargs.setdefault("password", OLD)
-    return get_user_model().objects.create_user(username=username, **kwargs)
+    return CustomUser.objects.create_user(username=username, **kwargs)
 
 
-def token_header(user: Any) -> dict[str, str]:
+def token_key(user: CustomUser) -> str:
     token, _ = Token.objects.get_or_create(user=user)
-    return {"HTTP_AUTHORIZATION": f"Token {token.key}"}
+    return token.key
+
+
+def token_header(user: CustomUser) -> dict[str, str]:
+    return {"HTTP_AUTHORIZATION": f"Token {token_key(user)}"}
 
 
 def me_defaults(
@@ -396,7 +408,7 @@ class RegisterTests(AuthClientMixin, TestCase):
             },
         )
         self.assertEqual(response.status_code, 201, body(response))
-        created = get_user_model().objects.get(username="extrauser")
+        created = CustomUser.objects.get(username="extrauser")
         self.assertFalse(created.is_staff)
 
     def test_profile_pic_string_in_json_rejected_null_ok(self) -> None:
@@ -495,7 +507,9 @@ class LoginTests(AuthClientMixin, TestCase):
         self.assertEqual(data["user"]["username"], "contractuser")
         self.assertIsNone(data["user"]["last_login"])
         # The token works, and no session was established by logging in.
-        profile = self.client.get(url("user_profile"), **token_header(self.user))
+        profile = self.client.get(
+            url("user_profile"), HTTP_AUTHORIZATION=f"Token {token_key(self.user)}"
+        )
         self.assertEqual(profile.status_code, 200)
         self.assertNotIn("sessionid", self.client.cookies)
 
@@ -515,7 +529,9 @@ class LoginTests(AuthClientMixin, TestCase):
             body(response)["user"]["profile_pic"],
             f"{settings.SITE_API_URL}/media/profile_pics/preset.png",
         )
-        profile = self.client.get(url("user_profile"), **token_header(self.user))
+        profile = self.client.get(
+            url("user_profile"), HTTP_AUTHORIZATION=f"Token {token_key(self.user)}"
+        )
         self.assertEqual(
             body(profile)["profile_pic"],
             "http://testserver/media/profile_pics/preset.png",
@@ -613,12 +629,14 @@ class LogoutTests(AuthClientMixin, TestCase):
         self.user = make_user()
 
     def test_token_logout_revokes(self) -> None:
-        hdr = token_header(self.user)
-        response = self.client.post(url("logout"), **hdr)
+        key = token_key(self.user)
+        response = self.client.post(url("logout"), HTTP_AUTHORIZATION=f"Token {key}")
         self.assertEqual(response.status_code, 204)
         self.assertEqual(response.content, b"")
         self.assertFalse(Token.objects.filter(user=self.user).exists())
-        profile = self.client.get(url("user_profile"), **hdr)
+        profile = self.client.get(
+            url("user_profile"), HTTP_AUTHORIZATION=f"Token {key}"
+        )
         self.assertEqual(profile.status_code, 401)
         self.assertEqual(body(profile)["detail"], "Invalid token.")
 
@@ -646,7 +664,7 @@ class LogoutTests(AuthClientMixin, TestCase):
             url("logout"),
             data="{not json",
             content_type="application/json",
-            **token_header(self.user),
+            HTTP_AUTHORIZATION=f"Token {token_key(self.user)}",
         )
         self.assertEqual(response.status_code, 204)
 
@@ -679,7 +697,9 @@ class ProfileGetTests(AuthClientMixin, TestCase):
         )
 
     def test_token_get_shape(self) -> None:
-        response = self.client.get(url("user_profile"), **token_header(self.user))
+        response = self.client.get(
+            url("user_profile"), HTTP_AUTHORIZATION=f"Token {token_key(self.user)}"
+        )
         self.assertEqual(response.status_code, 200, body(response))
         data = body(response)
         self.assertEqual(
@@ -719,8 +739,7 @@ class ProfileGetTests(AuthClientMixin, TestCase):
 
     def test_counts_and_pinned_novels(self) -> None:
         novel = make_novel(title="Counted", slug="counted", novel_path="counted")
-        source = novel.sources.first()
-        assert source is not None
+        source = NovelFromSource.objects.get(novel=novel)
         source.available_chapters_count = 3
         source.save(update_fields=["available_chapters_count"])
         chapters = [
@@ -739,7 +758,9 @@ class ProfileGetTests(AuthClientMixin, TestCase):
         )
         other = make_novel(title="Pinned", slug="pinned-one", novel_path="pinned-one")
         ProfilePinnedNovel.objects.create(user=self.user, novel=other)
-        response = self.client.get(url("user_profile"), **token_header(self.user))
+        response = self.client.get(
+            url("user_profile"), HTTP_AUTHORIZATION=f"Token {token_key(self.user)}"
+        )
         self.assertEqual(response.status_code, 200, body(response))
         data = body(response)
         self.assertEqual(data["chapters_read_count"], 2)
@@ -753,7 +774,9 @@ class ProfileGetTests(AuthClientMixin, TestCase):
         novel = make_novel(title="PinMode", slug="pin-mode", novel_path="pin-mode")
         NovelBookmark.objects.create(user=self.user, novel=novel)
         ProfilePinnedNovel.objects.create(user=self.user, novel=novel)
-        profile = self.client.get(url("user_profile"), **token_header(self.user))
+        profile = self.client.get(
+            url("user_profile"), HTTP_AUTHORIZATION=f"Token {token_key(self.user)}"
+        )
         self.assertIs(body(profile)["pinned_novels"][0]["is_bookmarked"], True)
         cache.clear()
         response = self.post_json(
@@ -1281,6 +1304,55 @@ class ProfileMultipartTests(AuthClientMixin, TestCase):
         self.assertEqual(response.status_code, 200, body(response))
         self.assertEqual(body(response)["preferred_languages"], ["en", "fr"])
 
+    def test_repeated_plain_keys_keep_last_value(self) -> None:
+        # DRF handed serializers a QueryDict, whose .get returns the
+        # last repeated value; only list fields collect every value.
+        response = self.multipart(
+            "PATCH",
+            "user_profile",
+            {
+                "username": ["bad name!", "contractuser"],
+                "bio": ["first", "second"],
+            },
+            **self.hdr,
+        )
+        self.assertEqual(response.status_code, 200, body(response))
+        self.assertEqual(body(response)["username"], "contractuser")
+        self.assertEqual(body(response)["bio"], "second")
+
+    def test_multipart_body_is_streamed_and_large_files_spill_to_disk(self) -> None:
+        # The parser must consume the request stream (like DRF's),
+        # never materializing request.body, and oversized uploads
+        # must land in TemporaryFileUploadHandler's hands.
+        from django.core.files.uploadedfile import TemporaryUploadedFile
+
+        boundary = "----authTestBoundary1234"
+        big = b"x" * (2_621_440 + 1024)
+        encoded = encode_multipart(
+            boundary,
+            {
+                "username": "contractuser",
+                "profile_pic": SimpleUploadedFile(
+                    "big.bin", big, content_type="application/octet-stream"
+                ),
+            },
+        )
+        request = RequestFactory().generic(
+            "PATCH",
+            "/",
+            data=encoded,
+            content_type=f"multipart/form-data; boundary={boundary}",
+        )
+        data = _parse_html_body(request)
+        self.assertFalse(hasattr(request, "_body"))
+        self.assertEqual(data["username"], "contractuser")
+        uploaded = data["profile_pic"]
+        self.assertIsInstance(uploaded, TemporaryUploadedFile)
+        self.assertEqual(uploaded.size, len(big))
+        uploaded.seek(0)
+        self.assertEqual(uploaded.read(), big)
+        uploaded.close()
+
     def test_preferred_languages_json_string_rejected(self) -> None:
         response = self.multipart(
             "PATCH",
@@ -1468,12 +1540,13 @@ class PasswordResetTests(AuthClientMixin, TestCase):
     def _emailed_token(self, index: int = -1) -> str:
         from django.core import mail
 
-        match = re.search(r"token=([\w\-]+)", mail.outbox[index].body)
+        match = re.search(r"token=([\w\-]+)", str(mail.outbox[index].body))
         assert match is not None
         return match.group(1)
 
     def test_forgot_sends_single_outstanding_token(self) -> None:
         from django.core import mail
+        from django.core.mail import EmailMultiAlternatives
 
         response = self._forgot()
         self.assertEqual(response.status_code, 204)
@@ -1483,7 +1556,8 @@ class PasswordResetTests(AuthClientMixin, TestCase):
         first = self._emailed_token()
         stored = PasswordResetToken.objects.get(user=self.user)
         self.assertEqual(PasswordResetToken.hash_token(first), stored.token)
-        html = next(c for c, m in mail.outbox[0].alternatives if m == "text/html")
+        message = cast(EmailMultiAlternatives, mail.outbox[0])
+        html = str(next(c for c, m in message.alternatives if m == "text/html"))
         self.assertIn(first, html)
 
         cache.clear()
@@ -1686,13 +1760,13 @@ class UserExistsTests(TestCase):
         response = self.client.get(
             url("user_exists"),
             {"username": "contractuser"},
-            **token_header(self.user),
+            HTTP_AUTHORIZATION=f"Token {token_key(self.user)}",
         )
         self.assertEqual(response.status_code, 200)
 
 
 @contextmanager
-def _throttle_rate(scope: str, value: str) -> Iterator[None]:
+def _throttle_rate(scope: str, value: str) -> Generator[None]:
     """Temporarily change one ``DEFAULT_THROTTLE_RATES`` entry in place.
 
     DRF's throttle classes snapshot the rates dict at import time, so
@@ -1702,7 +1776,10 @@ def _throttle_rate(scope: str, value: str) -> Iterator[None]:
     """
     from django.conf import settings
 
-    rates = settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]
+    framework: dict[str, Any] = cast(
+        dict[str, Any], getattr(settings, "REST_FRAMEWORK", None) or {}
+    )
+    rates: dict[str, str] = cast(dict[str, str], framework["DEFAULT_THROTTLE_RATES"])
     old = rates[scope]
     rates[scope] = value
     try:
@@ -1814,6 +1891,56 @@ class ThrottleTests(AuthClientMixin, TestCase):
             self.assertEqual(response.status_code, 429)
             self.assertEqual(body(response)["code"], "throttled")
 
+    def test_shared_throttle_instance_keeps_per_thread_state(self) -> None:
+        # One ScopedAnonRateThrottle instance serves every request and
+        # prod runs it on several gthreads: request A parked between
+        # allow_request and wait() must not see request B's history,
+        # however B's check interleaves on its own thread.
+        throttle = ScopedAnonRateThrottle("login")
+        factory = RequestFactory()
+        now = time.time()
+        seeded = {"10.0.0.1": now - 10, "10.0.0.2": now - 50}
+        for ip, stamp in seeded.items():
+            cache.set(f"throttle_login_{ip}", [stamp], 60)
+        results: dict[str, Any] = {}
+        a_checked = threading.Event()
+        b_finished = threading.Event()
+
+        def check(ip: str, label: str, after: Any, done: Any) -> None:
+            try:
+                if after is not None:
+                    after.wait(timeout=5)
+                request = factory.get("/", HTTP_X_FORWARDED_FOR=ip)
+                results[f"{label}_allowed"] = throttle.allow_request(request)
+                results[f"{label}_history"] = list(throttle.history)
+                if done is not None:
+                    done.set()
+                    b_finished.wait(timeout=5)
+                results[f"{label}_wait"] = throttle.wait()
+            except Exception as exc:  # noqa: BLE001 -- any failure is surfaced by the asserts below
+                results[f"{label}_error"] = exc
+
+        thread_a = threading.Thread(
+            target=check, args=("10.0.0.1", "a", None, a_checked)
+        )
+        thread_b = threading.Thread(
+            target=check, args=("10.0.0.2", "b", a_checked, b_finished)
+        )
+        with _throttle_rate("login", "1/min"):
+            thread_a.start()
+            thread_b.start()
+            thread_a.join(timeout=10)
+            thread_b.join(timeout=10)
+        self.assertFalse(thread_a.is_alive())
+        self.assertFalse(thread_b.is_alive())
+        self.assertEqual({k: v for k, v in results.items() if k.endswith("_error")}, {})
+        self.assertIs(results["a_allowed"], False)
+        self.assertIs(results["b_allowed"], False)
+        self.assertEqual(results["a_history"], [seeded["10.0.0.1"]])
+        self.assertEqual(results["b_history"], [seeded["10.0.0.2"]])
+        self.assertAlmostEqual(results["a_wait"], 50, delta=2)
+        self.assertAlmostEqual(results["b_wait"], 10, delta=2)
+
 
 class MethodAndShapeTests(AuthClientMixin, TestCase):
     def setUp(self) -> None:
@@ -1828,13 +1955,30 @@ class MethodAndShapeTests(AuthClientMixin, TestCase):
             {"detail": 'Method "GET" not allowed.', "code": "method_not_allowed"},
         )
         self.assertIn("POST", response.headers.get("Allow", ""))
-        response = self.client.post(url("user_profile"), **token_header(self.user))
+        response = self.client.post(
+            url("user_profile"), HTTP_AUTHORIZATION=f"Token {token_key(self.user)}"
+        )
         self.assertEqual(response.status_code, 405)
         self.assertEqual(body(response)["code"], "method_not_allowed")
         response = self.client.post(
             url("user_exists"), data=json.dumps({}), content_type="application/json"
         )
         self.assertEqual(response.status_code, 405)
+
+    def test_malformed_multipart_is_parse_error(self) -> None:
+        # DRF's MultiPartParser wrapped Django's MultiPartParserError as
+        # ParseError("Multipart form parse error - ...").
+        response = self.client.generic(
+            "POST", url("login"), data=b"garbage", content_type="multipart/form-data"
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            body(response),
+            {
+                "detail": "Multipart form parse error - Invalid boundary in multipart: None",
+                "code": "parse_error",
+            },
+        )
 
     def test_non_object_body_is_invalid(self) -> None:
         # Characterization (accepted, pinned): a non-object body is
