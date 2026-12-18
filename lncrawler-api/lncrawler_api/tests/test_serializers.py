@@ -192,85 +192,12 @@ class SerializerProfileTests(TestCase):
         """Every merged serializer exposes the same fields its split classes
         used to, through a named profile."""
         from lncrawler_api.serializers import (
-            ChapterSerializer,
-            ReadingHistorySerializer,
             ReadingListSerializer,
             ReviewSerializer,
             UserSerializer,
         )
 
         cases = {
-            ChapterSerializer: {
-                "card": [
-                    "id",
-                    "chapter_id",
-                    "number",
-                    "title",
-                    "display_title",
-                    "url",
-                    "volume",
-                    "volume_title",
-                    "has_content",
-                ],
-                "content": [
-                    "id",
-                    "chapter_id",
-                    "number",
-                    "title",
-                    "display_title",
-                    "url",
-                    "novel_title",
-                    "novel_id",
-                    "novel_slug",
-                    "source_id",
-                    "source_name",
-                    "source_slug",
-                    "language",
-                    "body",
-                    "prev_chapter",
-                    "next_chapter",
-                    "next_chapter_number",
-                    "prev_chapter_id",
-                    "next_chapter_id",
-                    "images_path",
-                    "source_overview_image_url",
-                    "comment_count",
-                    "top_comment",
-                ],
-                "unavailable": [
-                    "chapter_id",
-                    "number",
-                    "title",
-                    "display_title",
-                    "novel_title",
-                    "prev_chapter",
-                    "next_chapter",
-                ],
-            },
-            ReadingHistorySerializer: {
-                "card": ["id", "current_chapter", "position", "last_read_at"],
-                "library": [
-                    "source_slug",
-                    "source_name",
-                    "current_chapter",
-                    "position",
-                    "unread_chapters",
-                    "source_latest_chapter",
-                    "resume",
-                ],
-                "detail": [
-                    "id",
-                    "novel_slug",
-                    "source_slug",
-                    "source_name",
-                    "current_chapter",
-                    "position",
-                    "last_read_at",
-                    "resume",
-                    "unread_chapters",
-                    "source_latest_chapter",
-                ],
-            },
             ReadingListSerializer: {
                 "card": [
                     "id",
@@ -358,6 +285,92 @@ class SerializerProfileTests(TestCase):
                     f"{serializer_class.__name__}:{profile}",
                 )
 
+    def test_chapter_and_history_payload_profiles(self) -> None:
+        """The chapter and reading-history payloads send the field sets their DRF serializers sent."""
+        from lncrawler_api.payloads.chapters import ChapterPayload
+        from lncrawler_api.payloads.reading_history import ReadingHistoryPayload
+
+        cases: dict[Any, dict[str, list[str]]] = {
+            ChapterPayload: {
+                "card": [
+                    "id",
+                    "chapter_id",
+                    "number",
+                    "title",
+                    "display_title",
+                    "url",
+                    "volume",
+                    "volume_title",
+                    "has_content",
+                ],
+                "content": [
+                    "id",
+                    "chapter_id",
+                    "number",
+                    "title",
+                    "display_title",
+                    "url",
+                    "novel_title",
+                    "novel_id",
+                    "novel_slug",
+                    "source_id",
+                    "source_name",
+                    "source_slug",
+                    "language",
+                    "body",
+                    "prev_chapter",
+                    "next_chapter",
+                    "next_chapter_number",
+                    "prev_chapter_id",
+                    "next_chapter_id",
+                    "images_path",
+                    "source_overview_image_url",
+                    "comment_count",
+                    "top_comment",
+                ],
+                "unavailable": [
+                    "chapter_id",
+                    "number",
+                    "title",
+                    "display_title",
+                    "novel_title",
+                    "prev_chapter",
+                    "next_chapter",
+                ],
+            },
+            ReadingHistoryPayload: {
+                "card": ["id", "current_chapter", "position", "last_read_at"],
+                "library": [
+                    "source_slug",
+                    "source_name",
+                    "current_chapter",
+                    "position",
+                    "unread_chapters",
+                    "source_latest_chapter",
+                    "resume",
+                ],
+                "detail": [
+                    "id",
+                    "novel_slug",
+                    "source_slug",
+                    "source_name",
+                    "current_chapter",
+                    "position",
+                    "last_read_at",
+                    "resume",
+                    "unread_chapters",
+                    "source_latest_chapter",
+                ],
+            },
+        }
+        for payload_class, profiles in cases.items():
+            for profile, expected in profiles.items():
+                self.assertEqual(
+                    payload_class.profiles[profile],
+                    expected,
+                    f"{payload_class.__name__}:{profile}",
+                )
+
     def test_unknown_profile_is_rejected(self) -> None:
         from lncrawler_api.serializers import NovelSerializer
 
@@ -368,7 +381,7 @@ class SerializerProfileTests(TestCase):
         """With chapters [6 available, 7 unavailable, 8 available], the content
         payload reports the *immediate* neighbour (7) separately from the next
         *available* chapter (8), so the reader can detect the gap."""
-        from lncrawler_api.serializers import ChapterSerializer
+        from lncrawler_api.payloads.chapters import ChapterPayload
 
         novel = self._make_novel(1)
         source = novel.sources.first()
@@ -382,15 +395,15 @@ class SerializerProfileTests(TestCase):
                 has_content=has_content,
             )
 
-        chapter_6 = ChapterSerializer(
-            source.chapters.get(chapter_id=6), profile="content"
-        ).data
+        chapter_6 = ChapterPayload(profile="content").build(
+            source.chapters.get(chapter_id=6)
+        )
         self.assertEqual(chapter_6["next_chapter"], 8)
         self.assertEqual(chapter_6["next_chapter_id"], 7)
 
-        unavailable = ChapterSerializer(
-            source.chapters.get(chapter_id=7), profile="unavailable"
-        ).data
+        unavailable = ChapterPayload(profile="unavailable").build(
+            source.chapters.get(chapter_id=7)
+        )
         self.assertEqual(unavailable["prev_chapter"], 6)
         self.assertEqual(unavailable["next_chapter"], 8)
 
@@ -399,7 +412,7 @@ class SerializerProfileTests(TestCase):
         a v3 row's stored number, a v2 row's position, and None at the end of a source."""
         from decimal import Decimal
 
-        from lncrawler_api.serializers import ChapterSerializer
+        from lncrawler_api.payloads.chapters import ChapterPayload
 
         def add_chapters(
             index: int, chapters: Iterable[tuple[int, Any, bool]]
@@ -419,7 +432,7 @@ class SerializerProfileTests(TestCase):
             return source
 
         def next_number(chapter: Chapter) -> Any:
-            return ChapterSerializer(chapter, profile="content").data[
+            return ChapterPayload(profile="content").build(chapter)[
                 "next_chapter_number"
             ]
 
@@ -440,7 +453,7 @@ class SerializerProfileTests(TestCase):
         and a v2 row's position when the row has none."""
         from decimal import Decimal
 
-        from lncrawler_api.serializers import ChapterSerializer
+        from lncrawler_api.payloads.chapters import ChapterPayload
 
         novel = self._make_novel(1)
         source = novel.sources.first()
@@ -462,10 +475,10 @@ class SerializerProfileTests(TestCase):
         )
 
         self.assertEqual(
-            ChapterSerializer(numbered, profile="unavailable").data["number"], 3.5
+            ChapterPayload(profile="unavailable").build(numbered)["number"], 3.5
         )
         self.assertEqual(
-            ChapterSerializer(positional, profile="unavailable").data["number"], 7
+            ChapterPayload(profile="unavailable").build(positional)["number"], 7
         )
 
     def test_library_user_rating_reads_the_attached_bookmark(self) -> None:
@@ -545,7 +558,7 @@ class SerializerProfileTests(TestCase):
         from django.contrib.auth import get_user_model
         from django.test.utils import CaptureQueriesContext
 
-        from lncrawler_api.serializers import ReadingHistorySerializer
+        from lncrawler_api.payloads.reading_history import ReadingHistoryPayload
         from lncrawler_api.utils.query_helpers import novel_queryset
 
         user = get_user_model().objects.create_user(username="reader", password="x")
@@ -577,7 +590,7 @@ class SerializerProfileTests(TestCase):
         history = cast(Any, prefetched).user_histories[0]
 
         with CaptureQueriesContext(connection) as captured:
-            value = ReadingHistorySerializer().get_unread_chapters(history)
+            value = ReadingHistoryPayload().get_unread_chapters(history)
         self.assertEqual(value, 2)
         self.assertEqual(len(captured), 0)
 
@@ -744,7 +757,7 @@ class SerializerProfileTests(TestCase):
     def test_unread_chapters_counts_only_content_after_current(self) -> None:
         from django.contrib.auth import get_user_model
 
-        from lncrawler_api.serializers import ReadingHistorySerializer
+        from lncrawler_api.payloads.reading_history import ReadingHistoryPayload
 
         novel = self._make_novel(1)
         source = novel.sources.first()
@@ -766,14 +779,14 @@ class SerializerProfileTests(TestCase):
             current_chapter=chapters[1],
         )
 
-        data = ReadingHistorySerializer(history, profile="detail").data
+        data = ReadingHistoryPayload(profile="detail").build(history)
         # Only chapter 3 has content after chapter 1 (2 and 4 are gaps).
         self.assertEqual(data["unread_chapters"], 1)
 
     def test_unread_chapters_is_none_without_current_chapter(self) -> None:
         from django.contrib.auth import get_user_model
 
-        from lncrawler_api.serializers import ReadingHistorySerializer
+        from lncrawler_api.payloads.reading_history import ReadingHistoryPayload
 
         novel = self._make_novel(1)
         user = get_user_model().objects.create_user(username="reader2", password="x")
@@ -783,7 +796,7 @@ class SerializerProfileTests(TestCase):
             source=cast(NovelFromSource, novel.sources.first()),
         )
 
-        data = ReadingHistorySerializer(history, profile="detail").data
+        data = ReadingHistoryPayload(profile="detail").build(history)
         self.assertIsNone(data["unread_chapters"])
 
 

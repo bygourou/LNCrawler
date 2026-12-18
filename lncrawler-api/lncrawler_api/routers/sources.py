@@ -42,6 +42,7 @@ from lncrawler_api.errors import UnavailableForLegalReasons
 from lncrawler_api.models import Novel, NovelFromSource, WeeklySourceView
 from lncrawler_api.models.source_helpers import resolve_output_path
 from lncrawler_api.pagination import Page, page_of, page_size_of, paginate_items
+from lncrawler_api.payloads.chapters import ChapterPayload
 from lncrawler_api.routers.downloader import _job
 from lncrawler_api.schemas.novels import NovelDetail
 from lncrawler_api.schemas.reading_lists import ChapterCard, ReadingHistoryDetail
@@ -57,7 +58,6 @@ from lncrawler_api.schemas.sources import (
     VoteOnSourceInputRequest,
     drf_vote_body_shape,
 )
-from lncrawler_api.serializers import ChapterSerializer
 from lncrawler_api.serializers.sources_serializers import (
     NovelChaptersBySourceQuerySerializer,
     SourceDetailQuerySerializer,
@@ -158,8 +158,8 @@ def _current_user(request: HttpRequest) -> CustomUser | None:
 
 
 def _chapter_card(chapter: Any) -> ChapterCard:
-    """One chapter row through the still-DRF card serializer."""
-    return ChapterCard(**ChapterSerializer(chapter).data)
+    """One chapter row as the card payload."""
+    return ChapterCard(**ChapterPayload().build(chapter))
 
 
 def _source_detail(payload: Mapping[str, Any]) -> SourceDetail:
@@ -392,7 +392,7 @@ def chapter_content_by_number(
     novel = resolve_novel_slug(novel_slug)
     source = get_source_or_404(novel, source_slug)
     chapter = get_chapter_or_404(source, chapter_number)
-    # Attach the already-loaded parents so the serializer does not re-query them
+    # Attach the already-loaded parents so the payload does not re-query them
     source.novel = novel
     chapter.novel_from_source = source
 
@@ -404,14 +404,13 @@ def chapter_content_by_number(
     if not chapter.has_content:
         # Return the neighbouring *available* chapters so the reader can show a
         # "chapter unavailable" interstitial with working next/prev navigation.
-        serializer = ChapterSerializer(chapter, profile="unavailable")
-        raise ChapterUnavailable("Chapter unavailable.", context=dict(serializer.data))
+        payload = ChapterPayload(profile="unavailable").build(chapter)
+        raise ChapterUnavailable("Chapter unavailable.", context=payload)
 
     # Increment views for the source (also updates its all-time projection)
     WeeklySourceView.increment_for_source(source, is_bot=is_bot_request(request))
 
-    serializer = ChapterSerializer(chapter, profile="content")
-    return ChapterContent(**serializer.data)
+    return ChapterContent(**ChapterPayload(profile="content").build(chapter))
 
 
 @router.get(

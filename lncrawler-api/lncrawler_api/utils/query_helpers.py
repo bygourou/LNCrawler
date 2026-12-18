@@ -146,7 +146,7 @@ def _chapters_after_current() -> QuerySet[Chapter]:
 def unread_chapters_subquery() -> Subquery:
     """Content chapters after a history row's current chapter, as a
     correlated subquery so listing histories costs one query, not one COUNT
-    per row (see ``ReadingHistorySerializer.get_unread_chapters``)."""
+    per row (see ``ReadingHistoryPayload.get_unread_chapters``)."""
     return Subquery(
         _chapters_after_current()
         .values("novel_from_source")
@@ -155,7 +155,7 @@ def unread_chapters_subquery() -> Subquery:
     )
 
 
-# The DB columns behind ChapterSerializer's card fields.
+# The DB columns behind ChapterPayload's card fields.
 CHAPTER_CARD_COLUMNS = (
     "id",
     "chapter_id",
@@ -170,7 +170,7 @@ CHAPTER_CARD_COLUMNS = (
 def next_chapter_subquery() -> Subquery:
     """The content chapter after a history row's current chapter, as one JSON object of the card columns.
     Correlated, so listing histories costs no per-row Chapter query (see
-    ``ReadingHistorySerializer.get_resume``). The latest chapter is not here: it is the source's
+    ``ReadingHistoryPayload.get_resume``). The latest chapter is not here: it is the source's
     stored ``latest_available_chapter``."""
     chapters = _chapters_after_current().order_by("chapter_id")
     card = JSONObject(**{column: column for column in CHAPTER_CARD_COLUMNS})
@@ -180,7 +180,7 @@ def next_chapter_subquery() -> Subquery:
 def annotate_reading_history(
     queryset: QuerySet[ReadingHistory],
 ) -> QuerySet[ReadingHistory]:
-    """Annotate the history rows ``ReadingHistorySerializer`` reads, so a list of histories resolves its
+    """Annotate the history rows ``ReadingHistoryPayload`` reads (and the DRF serializer still nested in novels), so a list of histories resolves its
     unread count and its resume chapter in one query each."""
     return queryset.annotate(
         annotated_unread_chapters=unread_chapters_subquery(),
