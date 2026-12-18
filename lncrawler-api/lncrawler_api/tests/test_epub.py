@@ -42,7 +42,7 @@ class EpubJobTests(MergeTestCase):
         self.source.chapters.update(has_content=True)
 
     def _url(self, name: str) -> str:
-        return reverse(name, args=[self.novel.slug, self.source.source_slug])
+        return reverse(f"api:{name}", args=[self.novel.slug, self.source.source_slug])
 
     def test_job_key_round_trip(self) -> None:
         self.assertEqual(parse_epub_job_key(epub_job_key(7)), (7, None))

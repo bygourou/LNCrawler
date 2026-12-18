@@ -3,7 +3,7 @@ from django.urls import include, path, re_path
 from django.views.decorators.cache import cache_page
 from rest_framework.routers import DefaultRouter
 
-from lncrawler_api.views import seo_views, sources_views
+from lncrawler_api.views import seo_views
 from lncrawler_api.views.csrf import get_csrf_token
 from lncrawler_api.views.sitemap import (
     ChapterListSitemap,
@@ -38,20 +38,10 @@ urlpatterns = [
     # api_project/urls.py).
     # Reviews live in lncrawler_api/routers/reviews.py (Django Ninja,
     # mounted first in api_project/urls.py).
-    # Source detail/chapters/chapter/gallery/vote live in
-    # lncrawler_api/routers/sources.py (Django Ninja, mounted first in
-    # api_project/urls.py); the EPUB pair below stays DRF for now.
+    # Source detail/chapters/chapter/gallery/vote and the EPUB download/prepare
+    # pair live in lncrawler_api/routers/sources.py (Django Ninja, mounted first
+    # in api_project/urls.py).
     # Novel detail/rate live in lncrawler_api/routers/novels.py (see above).
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "novels/<slug:novel_slug>/<slug:source_slug>/download/",
-        sources_views.download_source_epub,
-        name="download_source_epub",
-    ),
-    path(  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-        "novels/<slug:novel_slug>/<slug:source_slug>/download/prepare/",
-        sources_views.prepare_source_epub,
-        name="prepare_source_epub",
-    ),
     # Downloader/jobs endpoints live in lncrawler_api/routers/downloader.py
     # (Django Ninja, mounted first in api_project/urls.py).
     # CSRF token endpoint

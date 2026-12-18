@@ -32,7 +32,7 @@ from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from lncrawler_api.pagination import page_schema
 from lncrawler_api.schemas.comments import VoteTypeEnum, _drf_vote_choice
-from lncrawler_api.schemas.core import _wrap_ref_in_allof
+from lncrawler_api.schemas.core import Job, _wrap_ref_in_allof
 from lncrawler_api.schemas.novels import NovelDetail
 from lncrawler_api.schemas.reading_lists import ChapterCard, ReadingHistoryDetail
 
@@ -40,6 +40,7 @@ __all__ = [
     "ChapterCardSourceChaptersExtrasPage",
     "ChapterContent",
     "ChapterTopComment",
+    "EpubPrepare",
     "GalleryImage",
     "GalleryImageSourceGalleryExtrasPage",
     "NovelStatusEnum",
@@ -329,6 +330,13 @@ def drf_vote_body_shape(value: Any) -> Any:
 
 class VoteOnSourceInputRequest(Schema):
     vote_type: Annotated[VoteTypeEnum, BeforeValidator(_drf_vote_choice)] = Field(...)
+
+
+class EpubPrepare(Schema):
+    """State of an EPUB build: ready to download, or pending on ``job``."""
+
+    state: str
+    job: Job | None = None
 
 
 class SourceChaptersExtras(Schema):

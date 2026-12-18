@@ -7,7 +7,6 @@ from rest_framework.utils.serializer_helpers import ReturnDict
 from lncrawler_api.models import NovelFromSource
 from lncrawler_api.models.chapter_models import Chapter
 from lncrawler_api.serializers.chapter_serializers import ChapterSerializer
-from lncrawler_api.serializers.downloader_serializers import JobSerializer
 from lncrawler_api.serializers.fields import LanguagesField
 from lncrawler_api.serializers.mixins import ProfileFieldsMixin
 from lncrawler_api.serializers.reading_history_serializers import (
@@ -374,10 +373,3 @@ class NovelChaptersBySourceQuerySerializer(serializers.Serializer[Any]):
 
 class SourceEpubQuerySerializer(serializers.Serializer[Any]):
     volume = serializers.IntegerField(required=False)
-
-
-class EpubPrepareSerializer(serializers.Serializer[Any]):
-    """State of an EPUB build: ready to download, or pending on ``job``."""
-
-    state = serializers.CharField()
-    job = JobSerializer(required=False, allow_null=True)
