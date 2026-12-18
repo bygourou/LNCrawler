@@ -1,8 +1,8 @@
 """Sources and chapters (detail, chapter content, chapter list, gallery, vote).
 
-Ported from DRF (``views/sources_views.py``) so no part of the resource is
-split across frameworks -- except the two EPUB operations, which stay on
-DRF in that module for now. Operation ids, tags, url names, descriptions,
+Ported from DRF (``views/sources_views.py``, now deleted) so no part of the
+resource is split across frameworks, EPUB download/prepare included. Operation
+ids, tags, url names, descriptions,
 response shapes and error bodies are pinned to the DRF originals; see
 ``api_project.ninja_api`` for the shared auth/error glue and
 ``lncrawler_api.pagination`` for the shared envelope. The vote transaction,
@@ -29,7 +29,7 @@ from typing import Annotated, Any, cast
 
 from django.contrib.auth.models import AnonymousUser
 from django.db.models import Q, Sum
-from django.http import HttpRequest
+from django.http import FileResponse, HttpRequest, HttpResponseBase
 from django.shortcuts import get_object_or_404
 from ninja import Router
 from pydantic import BeforeValidator
@@ -39,14 +39,16 @@ from rest_framework.exceptions import ValidationError as DrfValidationError
 from api_project.ninja_api import OptionalAuth, request_user
 from auth_app.models import CustomUser
 from lncrawler_api.errors import UnavailableForLegalReasons
-from lncrawler_api.models import Novel, WeeklySourceView
+from lncrawler_api.models import Novel, NovelFromSource, WeeklySourceView
 from lncrawler_api.models.source_helpers import resolve_output_path
 from lncrawler_api.pagination import Page, page_of, page_size_of, paginate_items
+from lncrawler_api.routers.downloader import _job
 from lncrawler_api.schemas.novels import NovelDetail
 from lncrawler_api.schemas.reading_lists import ChapterCard, ReadingHistoryDetail
 from lncrawler_api.schemas.sources import (
     ChapterCardSourceChaptersExtrasPage,
     ChapterContent,
+    EpubPrepare,
     GalleryImage,
     GalleryImageSourceGalleryExtrasPage,
     SourceDetail,
@@ -60,6 +62,12 @@ from lncrawler_api.serializers.sources_serializers import (
     NovelChaptersBySourceQuerySerializer,
     SourceDetailQuerySerializer,
     SourceDetailSerializer,
+    SourceEpubQuerySerializer,
+)
+from lncrawler_api.services.epub_service import (
+    cached_epub,
+    enqueue_epub_job,
+    has_downloadable_chapters,
 )
 from lncrawler_api.services.sources import (
     ArrayLength,
@@ -523,3 +531,119 @@ def source_image_gallery(
             "source_slug": source.source_slug,
         },
     )
+
+
+_VOLUME_PARAMETERS = {
+    "parameters": [
+        {"in": "query", "name": "volume", "schema": {"type": "integer"}},
+    ]
+}
+
+# The 200 is the book itself, a binary body Ninja cannot derive from a return
+# type; the 202 (EpubPrepare) is the view's declared response.
+_DOWNLOAD_PARAMETERS = {
+    **_VOLUME_PARAMETERS,
+    "responses": {
+        200: {
+            "description": "",
+            "content": {
+                "application/epub+zip": {
+                    "schema": {"type": "string", "format": "binary"}
+                }
+            },
+        }
+    },
+}
+
+
+def _epub_request(
+    request: HttpRequest, novel_slug: str, source_slug: str
+) -> tuple[NovelFromSource, int | None]:
+    """Resolve the source and ``?volume=`` of an EPUB request.
+
+    DRF's order is kept: the novel and source 404s, then the DMCA 451, then the
+    query validation (400), then the volume lookup (404).
+    """
+    novel = resolve_novel_slug(novel_slug)
+    source = get_source_or_404(novel, source_slug)
+
+    if novel.is_dmca:
+        raise UnavailableForLegalReasons(
+            "This work is unavailable due to a DMCA takedown request."
+        )
+
+    query_serializer = SourceEpubQuerySerializer(data=request.GET)
+    query_serializer.is_valid(raise_exception=True)
+    volume = query_serializer.validated_data.get("volume")
+    if volume is not None and not source.volumes.filter(volume_id=volume).exists():  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
+        raise NotFound("Volume not found for this source.")
+    return source, volume
+
+
+def _epub_pending(
+    source: NovelFromSource, volume: int | None, request: HttpRequest
+) -> tuple[int, EpubPrepare]:
+    """Queue (or reuse) the epub build job and return the 202 payload."""
+    if not has_downloadable_chapters(source, volume):
+        raise NotFound("No downloadable chapters found for this selection.")
+    job = enqueue_epub_job(source, volume, user=_current_user(request))
+    return 202, EpubPrepare(state="pending", job=_job(job))
+
+
+@router.get(
+    "novels/{slug:novel_slug}/{slug:source_slug}/download/",
+    response={202: EpubPrepare},
+    operation_id="download_source_epub",
+    url_name="download_source_epub",
+    # Empty crawler snapshots render as {} (as DRF did), not as all-null objects.
+    exclude_unset=True,
+    tags=["novels"],
+    auth=OptionalAuth(),
+    openapi_extra=_DOWNLOAD_PARAMETERS,
+)
+def download_source_epub(
+    request: HttpRequest, novel_slug: str, source_slug: str
+) -> HttpResponseBase | tuple[int, EpubPrepare]:
+    """Download the source as an EPUB. Pass ?volume=N for a single volume,
+    omit it for the full novel. If the cached book is fresh it is returned
+    directly; otherwise a background build is queued and 202 is returned.
+    Clients should call prepare_source_epub and poll the job first.
+    """
+    source, volume = _epub_request(request, novel_slug, source_slug)
+
+    cached = cached_epub(source, volume)
+    if cached is None:
+        return _epub_pending(source, volume, request)
+
+    path, filename = cached
+    response = FileResponse(
+        open(path, "rb"),  # noqa: SIM115 -- FileResponse owns and closes the file handle
+        content_type="application/epub+zip",
+        as_attachment=True,
+    )
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
+
+
+@router.post(
+    "novels/{slug:novel_slug}/{slug:source_slug}/download/prepare/",
+    response={200: EpubPrepare, 202: EpubPrepare},
+    operation_id="prepare_source_epub",
+    url_name="prepare_source_epub",
+    exclude_unset=True,
+    tags=["novels"],
+    auth=OptionalAuth(),
+    openapi_extra=_VOLUME_PARAMETERS,
+)
+def prepare_source_epub(
+    request: HttpRequest, novel_slug: str, source_slug: str
+) -> tuple[int, EpubPrepare]:
+    """Make sure the EPUB for this source (or ?volume=N) is ready.
+    200 {"state": "ready"} when the cache is fresh, otherwise
+    202 {"state": "pending", "job": {...}} with a queued build job to poll.
+    """
+    source, volume = _epub_request(request, novel_slug, source_slug)
+
+    if cached_epub(source, volume) is not None:
+        return 200, EpubPrepare(state="ready", job=None)
+    return _epub_pending(source, volume, request)
