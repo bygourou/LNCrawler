@@ -18,7 +18,8 @@ from django.db.models import QuerySet
 from django.http import HttpRequest
 from ninja import Schema
 from pydantic import Field, create_model
-from rest_framework.exceptions import NotFound, ValidationError
+
+from lncrawler_api.api_errors import NotFound, ValidationError
 
 __all__ = [
     "Page",

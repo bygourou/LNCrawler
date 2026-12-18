@@ -25,10 +25,10 @@ from uuid import UUID
 from django.http import HttpRequest
 from ninja import Body, Router
 from pydantic import BeforeValidator
-from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from api_project.ninja_api import request_user
 from auth_app.models import CustomUser
+from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.models.users_models import NovelBookmark as NovelBookmarkModel
 from lncrawler_api.models.users_models import (
     ReaderSettingsSlot as ReaderSettingsSlotModel,
@@ -162,7 +162,7 @@ def _reject_non_object_body(request: HttpRequest) -> None:
         message = (
             f"Invalid data. Expected a dictionary, but got {type(parsed).__name__}."
         )
-    raise DrfValidationError({"non_field_errors": [message]}, code="invalid")
+    raise ValidationError({"non_field_errors": [message]}, code="invalid")
 
 
 def _present_fields(payload: Any, fields: tuple[str, ...]) -> dict[str, Any]:
@@ -531,7 +531,7 @@ def save_reading_position_view(
     """
     _reject_non_object_body(request)
     if "progress" not in payload.model_fields_set:
-        raise DrfValidationError({"progress": ["This field is required."]})
+        raise ValidationError({"progress": ["This field is required."]})
     history = save_reading_position(
         _user(request),
         novel_slug,

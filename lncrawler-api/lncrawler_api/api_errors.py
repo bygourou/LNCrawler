@@ -204,6 +204,28 @@ class NotFound(ApiError):
     default_code = "not_found"
 
 
+class MethodNotAllowed(ApiError):
+    status_code = int(HTTPStatus.METHOD_NOT_ALLOWED)
+    default_detail = gettext_lazy('Method "{method}" not allowed.')
+    default_code = "method_not_allowed"
+
+    def __init__(
+        self,
+        method: str,
+        detail: object = None,
+        code: str | None = None,
+    ) -> None:
+        if detail is None:
+            detail = force_str(self.default_detail).format(method=method)
+        super().__init__(detail, code)
+
+
+class NotAcceptable(ApiError):
+    status_code = int(HTTPStatus.NOT_ACCEPTABLE)
+    default_detail = gettext_lazy("Could not satisfy the request Accept header.")
+    default_code = "not_acceptable"
+
+
 class AuthenticationFailed(ApiError):
     status_code = int(HTTPStatus.UNAUTHORIZED)
     default_detail = gettext_lazy("Incorrect authentication credentials.")

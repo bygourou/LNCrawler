@@ -74,7 +74,7 @@ class ScopedAnonRateThrottle(AnonRateThrottle):
     Attach with Ninja's ``throttle=`` so the check runs after auth and
     before body validation, as DRF's dispatch did. Ninja turns a
     refusal into its own ``Throttled`` exception; the handler in
-    ``api_project.ninja_api`` renders it with DRF ``Throttled``'s body
+    ``api_project.ninja_api`` renders it with ``api_errors.Throttled``'s body
     and ``Retry-After``.
 
     One instance per operation is shared by every request (gunicorn

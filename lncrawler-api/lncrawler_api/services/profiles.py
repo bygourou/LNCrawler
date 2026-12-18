@@ -19,9 +19,9 @@ from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.db.models import Count, Prefetch, Q, QuerySet
 from django.shortcuts import get_object_or_404
-from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from auth_app.models import PRIVACY_SECTIONS, CustomUser
+from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.models.comments_models import Comment
 from lncrawler_api.models.novels_models import Novel, Tag
 from lncrawler_api.models.reviews_models import Review
@@ -306,7 +306,7 @@ def pin_novel(user: CustomUser, novel_id: UUID) -> tuple[ProfilePinnedNovel, boo
         and ProfilePinnedNovel.objects.filter(user=user).count() > MAX_PINNED_NOVELS
     ):
         pin.delete()
-        raise DrfValidationError(f"You can pin at most {MAX_PINNED_NOVELS} novels.")
+        raise ValidationError(f"You can pin at most {MAX_PINNED_NOVELS} novels.")
     return pin, created
 
 

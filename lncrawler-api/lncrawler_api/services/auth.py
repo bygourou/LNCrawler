@@ -26,8 +26,6 @@ from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Count, F, IntegerField, OuterRef, Prefetch, Subquery, Sum
 from django.forms import ImageField as DjangoImageField
-from rest_framework.exceptions import AuthenticationFailed
-from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from auth_app.models import (
     PRIVACY_CHOICES,
@@ -36,6 +34,7 @@ from auth_app.models import (
     CustomUser,
     PasswordResetToken,
 )
+from lncrawler_api.api_errors import AuthenticationFailed, ValidationError
 from lncrawler_api.languages import (
     is_supported_language,
     normalize_language,
@@ -362,15 +361,15 @@ def register_user(payload: RegisterRequest, *, html: bool) -> tuple[CustomUser, 
             cleaned["profile_pic"] = pic
 
     if errors:
-        raise DrfValidationError(errors)
+        raise ValidationError(errors)
 
     # The similarity validator compares against the would-be account.
     candidate = User(username=cleaned["username"], email=cleaned["email"])
     pw_errors = _password_errors(cleaned["password"], candidate)
     if pw_errors:
-        raise DrfValidationError(pw_errors)
+        raise ValidationError(pw_errors)
     if cleaned["password"] != cleaned["password2"]:
-        raise DrfValidationError({"password": ["Password fields didn't match."]})
+        raise ValidationError({"password": ["Password fields didn't match."]})
 
     create_kwargs = {k: v for k, v in cleaned.items() if k != "password2"}
     user = User.objects.create_user(**create_kwargs)  # ty: ignore[missing-attribute] -- AUTH_USER_MODEL manager has create_user; ty resolves the user model as AbstractBaseUser
@@ -389,7 +388,7 @@ def login_user(payload: LoginRequest) -> tuple[CustomUser, str]:
         else:
             cleaned[field] = text
     if errors:
-        raise DrfValidationError(errors)
+        raise ValidationError(errors)
 
     user = authenticate(username=cleaned["username"], password=cleaned["password"])
     if user is None:
@@ -425,15 +424,13 @@ def change_password(user: CustomUser, payload: ChangePasswordRequest) -> str:
             cleaned[field] = text
 
     if errors:
-        raise DrfValidationError(errors)
+        raise ValidationError(errors)
 
     pw_errors = _password_errors(cleaned["new_password"], user)
     if pw_errors:
-        raise DrfValidationError(pw_errors)
+        raise ValidationError(pw_errors)
     if cleaned["new_password"] != cleaned["new_password2"]:
-        raise DrfValidationError(
-            {"new_password": ["New password fields didn't match."]}
-        )
+        raise ValidationError({"new_password": ["New password fields didn't match."]})
 
     user.set_password(cleaned["new_password"])
     user.save()
@@ -495,7 +492,7 @@ def forgot_password(payload: ForgotPasswordRequest) -> None:
     if email is not None:
         errs = _email_errors(email, max_length=None, unique=False) + errs
     if errs:
-        raise DrfValidationError({"email": errs})
+        raise ValidationError({"email": errs})
     user = User.objects.filter(email=email).first()
     if user:
         # Only one outstanding reset token per account: retire the
@@ -522,7 +519,7 @@ def reset_password(payload: ResetPasswordRequest) -> None:
         else:
             cleaned[field] = text
     if errors:
-        raise DrfValidationError(errors)
+        raise ValidationError(errors)
 
     # Resolve the token's user so the similarity validator has context.
     reset_token = PasswordResetToken.objects.filter(
@@ -533,9 +530,9 @@ def reset_password(payload: ResetPasswordRequest) -> None:
         reset_token.user if reset_token else None,
     )
     if pw_errors:
-        raise DrfValidationError(pw_errors)
+        raise ValidationError(pw_errors)
     if cleaned["new_password"] != cleaned["new_password2"]:
-        raise DrfValidationError({"new_password": ["Password fields didn't match."]})
+        raise ValidationError({"new_password": ["Password fields didn't match."]})
 
     with transaction.atomic():
         reset_token = (
@@ -544,7 +541,7 @@ def reset_password(payload: ResetPasswordRequest) -> None:
             .first()
         )
         if reset_token is None or not reset_token.is_valid():
-            raise DrfValidationError("Invalid or expired reset token.")
+            raise ValidationError("Invalid or expired reset token.")
         user = reset_token.user
         user.set_password(cleaned["new_password"])
         user.save()
@@ -670,7 +667,7 @@ def update_profile(
             apply("show_r18", value, errs)
 
     if errors:
-        raise DrfValidationError(errors)
+        raise ValidationError(errors)
 
     for field, value in cleaned.items():
         setattr(user, field, value)

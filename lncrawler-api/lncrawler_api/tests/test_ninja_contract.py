@@ -19,8 +19,6 @@ from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import include, path
 from ninja import NinjaAPI, Schema
 from ninja.errors import ValidationError as NinjaValidationError
-from rest_framework.exceptions import AuthenticationFailed, Throttled
-from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from api_project.ninja_api import (
     DrfSessionAuth,
@@ -30,6 +28,7 @@ from api_project.ninja_api import (
     request_user,
 )
 from auth_app.models import ApiToken
+from lncrawler_api.api_errors import AuthenticationFailed, Throttled, ValidationError
 from lncrawler_api.errors import ConflictError, NotFoundError
 from lncrawler_api.models.users_models import LibraryFolder as LibraryFolderModel
 
@@ -463,14 +462,6 @@ class NinjaHandlerTests(TestCase):
             },
         )
 
-    def test_auth_header_attribute_is_copied_to_www_authenticate(self) -> None:
-        request = RequestFactory().get("/")
-        exc = AuthenticationFailed("nope")
-        cast(Any, exc).auth_header = 'Bearer realm="custom"'
-        response = ninja_api.on_exception(request, exc)
-        self.assertEqual(response.status_code, 401)
-        self.assertEqual(response.headers["WWW-Authenticate"], 'Bearer realm="custom"')
-
     def test_authentication_failed_carries_www_authenticate(self) -> None:
         request = RequestFactory().get("/")
         response = ninja_api.on_exception(
@@ -483,9 +474,9 @@ class NinjaHandlerTests(TestCase):
             {"detail": "Invalid token.", "code": "authentication_failed"},
         )
 
-    def test_drf_validation_error_renders_through_drf_formatter(self) -> None:
+    def test_validation_error_renders_through_formatter(self) -> None:
         status, rendered = self._render(
-            DrfValidationError({"name": ["A folder with this name already exists."]})
+            ValidationError({"name": ["A folder with this name already exists."]})
         )
         self.assertEqual(status, 400)
         self.assertEqual(rendered, DUPLICATE)

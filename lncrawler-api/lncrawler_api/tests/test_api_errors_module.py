@@ -20,7 +20,7 @@ import json
 from collections.abc import Callable
 from typing import Any
 
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.test import RequestFactory, SimpleTestCase
 from django.utils.translation import gettext_lazy
 from rest_framework import exceptions as drf
@@ -481,6 +481,37 @@ class ErrorDetailEqualityTests(SimpleTestCase):
                 self.assertEqual(hash(ours_left), hash(drf_left))
 
 
+def _drf_render(exc: Exception) -> HttpResponse:
+    """DRF's rendering of ``exc``: the oracle this module compares against.
+
+    Reproduces what the DRF exception handler sent before E2 removed it from
+    ``ninja_api``: DRF's status, default code and ``Retry-After``, the
+    ``{"detail", "code"}`` body, the validation body, and the 401
+    ``WWW-Authenticate: Token`` challenge. The validation body formatter is
+    ``ours.validation_error_body``, shared, not independently checked here
+    (its exact shapes are asserted literally below). Removed with this
+    module in F2.
+    """
+    assert isinstance(exc, drf.APIException)
+    headers: dict[str, str] = {}
+    if exc.status_code == 401:
+        headers["WWW-Authenticate"] = "Token"
+    wait = getattr(exc, "wait", None)
+    if isinstance(exc, drf.Throttled) and wait:
+        headers["Retry-After"] = str(int(wait))
+    body: Any
+    if isinstance(exc, drf.ValidationError):
+        body = ours.validation_error_body(exc.detail, exc.default_code or "invalid")
+    else:
+        codes = exc.get_codes()
+        code = codes if isinstance(codes, str) and codes else str(exc.default_code)
+        body = {"detail": str(exc.detail), "code": code}
+    response = JsonResponse(body, status=exc.status_code)
+    for name, value in headers.items():
+        response[name] = value
+    return response
+
+
 class ApiErrorsRenderLikeDrfTests(SimpleTestCase):
     def _render(self, exc: Exception) -> HttpResponse:
         return ninja_api.on_exception(RequestFactory().get("/"), exc)
@@ -489,7 +520,7 @@ class ApiErrorsRenderLikeDrfTests(SimpleTestCase):
         for name, build_ours, build_drf, status in CASES:
             with self.subTest(name):
                 ours_response = self._render(build_ours())
-                drf_response = self._render(build_drf())
+                drf_response = _drf_render(build_drf())
                 self.assertEqual(ours_response.status_code, status)
                 self.assertEqual(drf_response.status_code, status)
                 self.assertEqual(ours_response.content, drf_response.content)

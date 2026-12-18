@@ -44,10 +44,10 @@ from django.contrib.auth.models import AnonymousUser
 from django.http import HttpRequest
 from drf_spectacular.utils import extend_schema_field
 from ninja import Body, Router
-from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from api_project.ninja_api import OptionalAuth, request_user
 from auth_app.models import CustomUser
+from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.pagination import Page, paginate_items
 from lncrawler_api.payloads.reviews import ReviewPayload
 from lncrawler_api.schemas.novels import (
@@ -315,7 +315,7 @@ def _reject_non_object_body(request: HttpRequest) -> None:
         message = (
             f"Invalid data. Expected a dictionary, but got {type(parsed).__name__}."
         )
-    raise DrfValidationError({"non_field_errors": [message]}, code="invalid")
+    raise ValidationError({"non_field_errors": [message]}, code="invalid")
 
 
 @router.get(
@@ -495,7 +495,7 @@ def rate_novel_view(
     # DRF order: body validation, then slug resolution (in the service).
     _reject_non_object_body(request)
     if "rating" not in payload.model_fields_set:
-        raise DrfValidationError({"rating": ["This field is required."]})
+        raise ValidationError({"rating": ["This field is required."]})
     summary = rate_novel(
         novel_slug,
         _current_user(request),

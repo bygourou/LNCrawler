@@ -26,11 +26,10 @@ from uuid import UUID
 from django.http import HttpRequest
 from django.shortcuts import get_object_or_404
 from ninja import Router
-from rest_framework.exceptions import PermissionDenied
-from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from api_project.ninja_api import OptionalAuth, request_user
 from auth_app.models import CustomUser
+from lncrawler_api.api_errors import PermissionDenied, ValidationError
 from lncrawler_api.models.chapter_models import Chapter
 from lncrawler_api.models.comments_models import Comment as CommentModel
 from lncrawler_api.models.comments_models import CommentQuerySet
@@ -243,7 +242,7 @@ def _add_comment(
     try:
         resolved = resolve_author(request_user(request), payload.author_name)
     except AuthorResolutionError as exc:
-        raise DrfValidationError({"author_name": [exc.message]}) from None
+        raise ValidationError({"author_name": [exc.message]}) from None
 
     novel = resolve_novel_slug(novel_slug)
 
@@ -375,7 +374,7 @@ def vote_comment(
     # back as its own).
     user = cast("CustomUser | None", request_user(request))
     if user is None and not client_ip:
-        raise DrfValidationError("Could not identify the voter.")
+        raise ValidationError("Could not identify the voter.")
 
     comment, user_vote = vote_on_comment(
         comment_id, payload.vote_type.value, user=user, client_ip=client_ip

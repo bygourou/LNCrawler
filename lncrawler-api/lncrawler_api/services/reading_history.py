@@ -4,9 +4,9 @@ from uuid import UUID
 
 from django.db import transaction
 from django.db.models import Prefetch, QuerySet
-from rest_framework.exceptions import NotFound
 
 from auth_app.models import CustomUser
+from lncrawler_api.api_errors import NotFound
 from lncrawler_api.errors import ConflictError
 from lncrawler_api.models import Chapter, Novel, NovelFromSource
 from lncrawler_api.models.users_models import ReadingHistory

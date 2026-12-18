@@ -33,11 +33,10 @@ from typing import Annotated, Any, cast
 from django.core.files.uploadedfile import UploadedFile as DjangoUploadedFile
 from django.http import HttpRequest
 from ninja import File, Router, UploadedFile
-from rest_framework.exceptions import UnsupportedMediaType
-from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from api_project.ninja_api import request_user
 from auth_app.models import CustomUser
+from lncrawler_api.api_errors import UnsupportedMediaType, ValidationError
 from lncrawler_api.models.novels_models import Novel
 from lncrawler_api.schemas.imports import (
     ApplyNovelUpdatesImportInputRequest,
@@ -105,11 +104,11 @@ def _reject_non_object_body(request: HttpRequest) -> None:
         message = (
             f"Invalid data. Expected a dictionary, but got {type(parsed).__name__}."
         )
-    raise DrfValidationError({"non_field_errors": [message]}, code="invalid")
+    raise ValidationError({"non_field_errors": [message]}, code="invalid")
 
 
-def _file_error(message: str) -> DrfValidationError:
-    return DrfValidationError({"file": [message]})
+def _file_error(message: str) -> ValidationError:
+    return ValidationError({"file": [message]})
 
 
 def _validated_upload(
@@ -167,14 +166,14 @@ def _validated_upload(
             raise _file_error("No file was submitted.")
         parsed = json.loads(raw)
         if parsed is None:
-            raise DrfValidationError(
+            raise ValidationError(
                 {"non_field_errors": ["No data provided"]}, code="invalid"
             )
         if not isinstance(parsed, dict):
             message = (
                 f"Invalid data. Expected a dictionary, but got {type(parsed).__name__}."
             )
-            raise DrfValidationError({"non_field_errors": [message]}, code="invalid")
+            raise ValidationError({"non_field_errors": [message]}, code="invalid")
         if "file" not in parsed:
             raise _file_error("No file was submitted.")
         if parsed["file"] is None:
@@ -285,7 +284,7 @@ def apply_novelupdates_import_view(
     """Create bookmarks/folders/progress from the user's resolved entries."""
     _reject_non_object_body(request)
     if "entries" not in payload.model_fields_set:
-        raise DrfValidationError({"entries": ["This field is required."]})
+        raise ValidationError({"entries": ["This field is required."]})
     entries = [
         {
             "novel_id": entry.novel_id,

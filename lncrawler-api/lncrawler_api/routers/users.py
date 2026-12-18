@@ -13,10 +13,10 @@ from typing import cast
 
 from django.http import HttpRequest
 from ninja import Router
-from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from api_project.ninja_api import request_user
 from auth_app.models import CustomUser
+from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.schemas.core import UserCompact
 from lncrawler_api.schemas.users import SEARCH_USERS_PARAMETERS
 from lncrawler_api.utils.media_utils import absolute_media_url
@@ -50,9 +50,9 @@ def _search_query(request: HttpRequest) -> str:
     """
     value = request.GET.get("q", "").strip()
     if "\x00" in value:
-        raise DrfValidationError({"q": ["Null characters are not allowed."]})
+        raise ValidationError({"q": ["Null characters are not allowed."]})
     if value and len(value) < 2:
-        raise DrfValidationError({"q": ["q must be at least 2 characters."]})
+        raise ValidationError({"q": ["q must be at least 2 characters."]})
     return value
 
 

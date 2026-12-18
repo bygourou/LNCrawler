@@ -28,10 +28,10 @@ from uuid import UUID
 
 from django.http import HttpRequest
 from ninja import Router
-from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from api_project.ninja_api import OptionalAuth, request_user
 from auth_app.models import CustomUser
+from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.models.reviews_models import Review as ReviewModel
 from lncrawler_api.models.reviews_models import ReviewReaction as ReviewReactionModel
 from lncrawler_api.pagination import Page, paginate_items
@@ -116,7 +116,7 @@ def _reject_non_object_body(request: HttpRequest) -> None:
         message = (
             f"Invalid data. Expected a dictionary, but got {type(parsed).__name__}."
         )
-    raise DrfValidationError({"non_field_errors": [message]}, code="invalid")
+    raise ValidationError({"non_field_errors": [message]}, code="invalid")
 
 
 def _require_present_fields(payload: ReviewCreateRequest) -> None:
@@ -128,7 +128,7 @@ def _require_present_fields(payload: ReviewCreateRequest) -> None:
         if field not in payload.model_fields_set
     }
     if errors:
-        raise DrfValidationError(errors)
+        raise ValidationError(errors)
 
 
 def _present_fields(payload: ReviewCreateRequest) -> dict[str, object]:

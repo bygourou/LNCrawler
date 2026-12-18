@@ -14,10 +14,9 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import IntegrityError, transaction
 from django.db.models import Q, QuerySet
 from django.shortcuts import get_object_or_404
-from rest_framework.exceptions import NotFound, Throttled
-from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from auth_app.models import CustomUser
+from lncrawler_api.api_errors import NotFound, Throttled, ValidationError
 from lncrawler_api.errors import ConflictError
 from lncrawler_api.models.users_models import Friendship
 
@@ -88,7 +87,7 @@ def _resolve_existing(existing: Friendship, user: CustomUser) -> Friendship:
     pending request is returned unchanged.
     """
     if existing.status == Friendship.ACCEPTED:
-        raise DrfValidationError("Already friends.")
+        raise ValidationError("Already friends.")
     if existing.addressee_id == user.pk:
         existing.status = Friendship.ACCEPTED
         existing.save(update_fields=["status", "updated_at"])
@@ -99,7 +98,7 @@ def send_friend_request(user: CustomUser, username: str) -> tuple[Friendship, in
     """Send a friend request; returns the friendship and HTTP status (200 or 201)."""
     target = get_object_or_404(User, username=username)
     if target.pk == user.pk:
-        raise DrfValidationError("You cannot add yourself.")
+        raise ValidationError("You cannot add yourself.")
 
     try:
         with transaction.atomic():

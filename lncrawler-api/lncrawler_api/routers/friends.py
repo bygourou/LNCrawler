@@ -22,10 +22,10 @@ from uuid import UUID
 from django.db.models import QuerySet
 from django.http import HttpRequest
 from ninja import Router
-from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from api_project.ninja_api import request_user
 from auth_app.models import CustomUser
+from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.models.users_models import Friendship as FriendshipModel
 from lncrawler_api.pagination import Page, paginate_items
 from lncrawler_api.schemas.core import UserCompact
@@ -119,7 +119,7 @@ def _request_direction(request: HttpRequest) -> str:
     if raw is None or raw == "":
         return "incoming"
     if raw not in ("incoming", "outgoing"):
-        raise DrfValidationError({"type": [f'"{raw}" is not a valid choice.']})
+        raise ValidationError({"type": [f'"{raw}" is not a valid choice.']})
     return raw
 
 

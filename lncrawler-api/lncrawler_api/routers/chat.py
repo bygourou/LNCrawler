@@ -19,11 +19,10 @@ from uuid import UUID
 from django.http import HttpRequest
 from django.shortcuts import get_object_or_404
 from ninja import Router
-from rest_framework.exceptions import PermissionDenied
-from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from api_project.ninja_api import OptionalAuth, request_user
 from auth_app.models import CustomUser
+from lncrawler_api.api_errors import PermissionDenied, ValidationError
 from lncrawler_api.models.chat_models import ChatMessage as ChatMessageModel
 from lncrawler_api.pagination import Page, paginate_items
 from lncrawler_api.schemas.chat import (
@@ -133,7 +132,7 @@ def add_chat_message(
     try:
         resolved = resolve_author(user, payload.author_name)
     except AuthorResolutionError as exc:
-        raise DrfValidationError({"author_name": [exc.message]}) from None
+        raise ValidationError({"author_name": [exc.message]}) from None
 
     parent = None
     if payload.parent_id:

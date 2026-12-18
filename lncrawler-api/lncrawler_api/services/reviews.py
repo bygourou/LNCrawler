@@ -15,10 +15,9 @@ from uuid import UUID
 
 from django.db.models import QuerySet
 from django.shortcuts import get_object_or_404
-from rest_framework.exceptions import PermissionDenied
-from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from auth_app.models import CustomUser
+from lncrawler_api.api_errors import PermissionDenied, ValidationError
 from lncrawler_api.models.novels_models import Novel
 from lncrawler_api.models.reviews_models import Review, ReviewReaction
 from lncrawler_api.utils import resolve_novel_slug
@@ -68,7 +67,7 @@ def checked_novel_for_add(user: CustomUser, novel_slug: str) -> Novel:
     """
     novel = resolve_novel_slug(novel_slug)
     if Review.objects.filter(novel=novel, user=user).exists():
-        raise DrfValidationError(_DUPLICATE_MESSAGE)
+        raise ValidationError(_DUPLICATE_MESSAGE)
     return novel
 
 
@@ -125,7 +124,7 @@ def add_reaction_row(
     toggle-off path) and the HTTP status."""
     review = get_object_or_404(Review, id=review_id)
     if not ip_address:
-        raise DrfValidationError("Could not determine client IP address")
+        raise ValidationError("Could not determine client IP address")
 
     existing = _existing_reaction(review, user, ip_address)
     if existing is not None:

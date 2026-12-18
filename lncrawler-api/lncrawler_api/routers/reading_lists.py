@@ -33,10 +33,10 @@ from uuid import UUID
 from django.http import HttpRequest
 from ninja import Body, Router
 from pydantic import BeforeValidator
-from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from api_project.ninja_api import OptionalAuth, request_user
 from auth_app.models import CustomUser
+from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.models.users_models import (
     ReadingList as ReadingListModel,
 )
@@ -149,7 +149,7 @@ def _reject_non_object_body(request: HttpRequest) -> None:
         message = (
             f"Invalid data. Expected a dictionary, but got {type(parsed).__name__}."
         )
-    raise DrfValidationError({"non_field_errors": [message]}, code="invalid")
+    raise ValidationError({"non_field_errors": [message]}, code="invalid")
 
 
 def _present_fields(payload: Any, fields: tuple[str, ...]) -> dict[str, Any]:
@@ -369,7 +369,7 @@ def create_reading_list_view(
     user = _user(request)
     _reject_non_object_body(request)
     if "title" not in payload.model_fields_set:
-        raise DrfValidationError({"title": ["This field is required."]})
+        raise ValidationError({"title": ["This field is required."]})
     fields = _present_fields(payload, ("title", "description", "is_public"))
     reading_list = create_reading_list(
         user,
@@ -439,7 +439,7 @@ def add_novel_to_list_view(
     user = _user(request)
     _reject_non_object_body(request)
     if "novel_id" not in payload.model_fields_set:
-        raise DrfValidationError({"novel_id": ["This field is required."]})
+        raise ValidationError({"novel_id": ["This field is required."]})
     item = add_novel_to_list(user, list_id, cast(UUID, payload.novel_id), payload.note)
     return 201, _reading_list_item(item, None)
 

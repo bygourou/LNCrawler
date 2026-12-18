@@ -1,5 +1,6 @@
 """``paginate_items``: the shared envelope, strict page/page_size and the count override."""
 
+import json
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
@@ -8,11 +9,9 @@ from django.http import HttpRequest
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import include, path
 from ninja import NinjaAPI, Schema
-from rest_framework.exceptions import NotFound
-from rest_framework.exceptions import ValidationError as DRFValidationError
 
-from api_project.exception_handler import api_exception_handler
 from api_project.ninja_api import ninja_api
+from lncrawler_api.api_errors import NotFound, ValidationError
 from lncrawler_api.pagination import (
     PageData,
     page_of,
@@ -141,7 +140,7 @@ class PaginateItemsTests(SimpleTestCase):
             ("page_size=101", "page_size"),
         ):
             with self.subTest(raw=raw):
-                with self.assertRaises(DRFValidationError) as raised:
+                with self.assertRaises(ValidationError) as raised:
                     paginate_items(
                         factory.get(f"/items/?{raw}"), ITEMS, unpaginated=True
                     )
@@ -157,7 +156,7 @@ class PaginateItemsTests(SimpleTestCase):
         )
         self.assertEqual(page.items[0], {"username": "user05"})
         self.assertIn("page=2", page.previous or "")
-        with self.assertRaises(DRFValidationError) as raised:
+        with self.assertRaises(ValidationError) as raised:
             paginate_items(factory.get("/items/"), ITEMS, page=0)
         self.assertEqual(raised.exception.detail, {"page": ["Must be at least 1."]})
         with self.assertRaises(ValueError):
@@ -231,9 +230,9 @@ class PaginateItemsTests(SimpleTestCase):
         bare = factory.get("/items/")
         self.assertEqual(page_size_of(bare, 20, 100), 20)
         self.assertIsNone(page_of(bare))
-        with self.assertRaises(DRFValidationError):
+        with self.assertRaises(ValidationError):
             page_size_of(factory.get("/items/?page_size=101"), 20, 100)
-        with self.assertRaises(DRFValidationError):
+        with self.assertRaises(ValidationError):
             page_of(factory.get("/items/?page=abc"))
 
     def test_strict_validation_texts(self) -> None:
@@ -247,18 +246,17 @@ class PaginateItemsTests(SimpleTestCase):
         ]
         for query, field, message in cases:
             with self.subTest(query=query):
-                with self.assertRaises(DRFValidationError) as raised:
+                with self.assertRaises(ValidationError) as raised:
                     paginate_items(factory.get(f"/items/?{query}"), ITEMS)
-                response = api_exception_handler(raised.exception, {})
-                self.assertIsNotNone(response)
-                assert response is not None
+                response = ninja_api.on_exception(factory.get("/"), raised.exception)
+                body = json.loads(response.content)
                 self.assertEqual(response.status_code, 400)
-                self.assertEqual(response.data["code"], "invalid")
-                self.assertEqual(response.data["errors"], {field: [message]})
-                self.assertEqual(response.data["detail"], message)
+                self.assertEqual(body["code"], "invalid")
+                self.assertEqual(body["errors"], {field: [message]})
+                self.assertEqual(body["detail"], message)
 
     def test_custom_max_page_size_rejects_larger_sizes(self) -> None:
-        with self.assertRaises(DRFValidationError) as raised:
+        with self.assertRaises(ValidationError) as raised:
             paginate_items(
                 factory.get("/items/?page_size=3"),
                 ITEMS,

@@ -34,8 +34,8 @@ from uuid import UUID
 from ninja import Field, Schema
 from pydantic import BeforeValidator, GetJsonSchemaHandler
 from pydantic.json_schema import JsonSchemaValue
-from rest_framework.exceptions import ValidationError as DrfValidationError
 
+from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.pagination import page_schema
 from lncrawler_api.schemas._drf_compat import DRF_INT_MAX, _without_maximum
 from lncrawler_api.schemas.auth import _NovelCardStub, _spectacular_def
@@ -224,9 +224,9 @@ def drf_reorder_body(value: Any) -> Any:
     ``{"id": UUID, "position": int}`` dicts for the item schema.
     """
     if value is None:
-        raise DrfValidationError("No data provided")
+        raise ValidationError("No data provided")
     if not isinstance(value, list):
-        raise DrfValidationError(
+        raise ValidationError(
             f'Expected a list of items but got type "{type(value).__name__}".'
         )
     errors: dict[int, dict[str, list[str]]] = {}
@@ -271,7 +271,7 @@ def drf_reorder_body(value: Any) -> Any:
         else:
             normalized.append({"id": parsed_id, "position": parsed_position})
     if errors:
-        raise DrfValidationError(errors)
+        raise ValidationError(errors)
     return normalized
 
 
