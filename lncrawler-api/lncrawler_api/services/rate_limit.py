@@ -51,12 +51,11 @@ def hit_fixed_window(key: str, window_seconds: int, *, now: float | None = None)
 
 
 def _throttle_rates() -> dict[str, Any]:
-    framework: dict[str, Any] = getattr(settings, "REST_FRAMEWORK", None) or {}
-    return framework.get("DEFAULT_THROTTLE_RATES") or {}
+    return getattr(settings, "API_THROTTLE_RATES", None) or {}
 
 
 class ScopedAnonRateThrottle(AnonRateThrottle):
-    """DRF ``AnonRateThrottle`` scoped to one ``DEFAULT_THROTTLE_RATES`` key.
+    """DRF ``AnonRateThrottle`` scoped to one ``API_THROTTLE_RATES`` key.
 
     Behaviour pinned against DRF (see ``tests/test_auth.py``): only
     anonymous requests are throttled (a user authenticated by token or
@@ -64,13 +63,13 @@ class ScopedAnonRateThrottle(AnonRateThrottle):
     is a sliding window of timestamps in the shared cache under DRF's
     ``throttle_<scope>_<ident>`` key, and every allowed hit is recorded
     whether or not the view later succeeds. The rate is re-read from
-    ``settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]`` on every
-    request, so tests can mutate that dict in place exactly as they
-    could under DRF (whose throttle classes snapshot it at import);
-    the env overrides (``THROTTLE_LOGIN`` and friends) are baked into
-    ``settings.py`` the same way. ``NUM_PROXIES`` is likewise read from
-    the same settings dict (DRF's default is ``None``, i.e. the whole
-    ``X-Forwarded-For`` value, whitespace removed, is the identity).
+    ``settings.API_THROTTLE_RATES`` on every request, so tests can
+    mutate that dict in place exactly as they could under DRF (whose
+    throttle classes snapshot it at import); the env overrides
+    (``THROTTLE_LOGIN`` and friends) are baked into ``settings.py`` the
+    same way. ``settings.NUM_PROXIES`` is read the same way (DRF's
+    default is ``None``, i.e. the whole ``X-Forwarded-For`` value,
+    whitespace removed, is the identity).
 
     Attach with Ninja's ``throttle=`` so the check runs after auth and
     before body validation, as DRF's dispatch did. Ninja turns a
@@ -180,8 +179,7 @@ class ScopedAnonRateThrottle(AnonRateThrottle):
     def get_ident(self, request: HttpRequest) -> str | None:
         xff = request.headers.get("x-forwarded-for")
         remote_addr = cast("str | None", request.META.get("REMOTE_ADDR"))
-        framework: dict[str, Any] = getattr(settings, "REST_FRAMEWORK", None) or {}
-        num_proxies = cast("int | None", framework.get("NUM_PROXIES"))
+        num_proxies = cast("int | None", getattr(settings, "NUM_PROXIES", None))
         if num_proxies is not None:
             if num_proxies == 0 or xff is None:
                 return remote_addr

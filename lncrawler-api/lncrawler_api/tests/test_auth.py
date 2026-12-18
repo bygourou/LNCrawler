@@ -1993,19 +1993,16 @@ class UserExistsTests(TestCase):
 
 @contextmanager
 def _throttle_rate(scope: str, value: str) -> Generator[None]:
-    """Temporarily change one ``DEFAULT_THROTTLE_RATES`` entry in place.
+    """Temporarily change one ``API_THROTTLE_RATES`` entry in place.
 
-    DRF's throttle classes snapshot the rates dict at import time, so
-    replacing ``REST_FRAMEWORK`` (``override_settings``) does not reach
-    them; mutating the shared dict is the mechanism that works today
-    (and the one the Ninja throttle helper preserves).
+    Mutates the shared dict rather than using ``override_settings``: the
+    throttle reads it per request, so both would work, but the in-place
+    edit is what the DRF-era tests relied on and keeps this helper's
+    behaviour unchanged.
     """
     from django.conf import settings
 
-    framework: dict[str, Any] = cast(
-        dict[str, Any], getattr(settings, "REST_FRAMEWORK", None) or {}
-    )
-    rates: dict[str, str] = cast(dict[str, str], framework["DEFAULT_THROTTLE_RATES"])
+    rates: dict[str, str] = settings.API_THROTTLE_RATES
     old = rates[scope]
     rates[scope] = value
     try:
@@ -2054,7 +2051,7 @@ class ThrottleTests(AuthClientMixin, TestCase):
             self.assertEqual(self._login().status_code, 429)
             other_ip = self._login(HTTP_X_FORWARDED_FOR="203.0.113.9")
             self.assertEqual(other_ip.status_code, 401)
-            # NUM_PROXIES is unset: the whole X-Forwarded-For value is the
+            # settings.NUM_PROXIES is unset: the whole X-Forwarded-For value is the
             # identity, so a chained header is yet another bucket.
             chained = self._login(HTTP_X_FORWARDED_FOR="203.0.113.9, 10.0.0.1")
             self.assertEqual(chained.status_code, 401)
