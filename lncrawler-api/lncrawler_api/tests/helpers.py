@@ -6,6 +6,7 @@ import re
 import shutil
 import tempfile
 import uuid
+from collections.abc import Mapping
 from typing import Any, cast
 
 from django.core.cache import cache
@@ -17,6 +18,19 @@ from lncrawler_api.models import Chapter, ExternalSource, Novel, NovelFromSource
 from lncrawler_api.models.sources_models import refresh_novel_adult
 from lncrawler_api.services.chapter_stats import refresh_chapter_stats
 from lncrawler_api.services.novel_naming import refresh_naming
+
+
+def _canon(value: Any) -> Any:
+    """Key order, leaf values and leaf Python types.
+
+    Containers are tagged by kind, not by class: DRF wraps the top-level ``.data`` in
+    ``ReturnDict``/``ReturnList``, which the Ninja schemas read exactly like a dict or a list.
+    """
+    if isinstance(value, Mapping):
+        return ("dict", [(key, _canon(item)) for key, item in value.items()])
+    if isinstance(value, list):
+        return ("list", [_canon(item) for item in value])
+    return (type(value), value)
 
 
 def drop_leaked_prewindow_index() -> None:
