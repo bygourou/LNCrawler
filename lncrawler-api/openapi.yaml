@@ -1130,18 +1130,18 @@ paths:
       - cookieAuth: []
       - {}
       responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EpubPrepare'
+          description: ''
         '200':
           content:
             application/epub+zip:
               schema:
                 type: string
                 format: binary
-          description: ''
-        '202':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/EpubPrepare'
           description: ''
   /novels/{novel_slug}/{source_slug}/download/prepare/:
     post:
@@ -2886,6 +2886,16 @@ paths:
                   $ref: '#/components/schemas/UserCompact'
           description: ''
 components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
+    tokenAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: Token-based authentication with required prefix "Token"
   schemas:
     ActionEnum:
       type: string
@@ -4106,11 +4116,11 @@ components:
           maxLength: 512
         output_files:
           type: array
+          nullable: true
+          readOnly: true
           items:
             type: string
             readOnly: true
-          readOnly: true
-          nullable: true
         error_message:
           type: string
           nullable: true
@@ -4193,13 +4203,6 @@ components:
         verdict:
           type: string
     JobStatusEnum:
-      enum:
-      - created
-      - searching
-      - search_completed
-      - downloading
-      - download_completed
-      - failed
       type: string
       description: |-
         * `created` - Created
@@ -4208,18 +4211,25 @@ components:
         * `downloading` - Downloading
         * `download_completed` - Download Completed
         * `failed` - Failed
-    JobTypeEnum:
       enum:
-      - search
-      - download
-      - epub
-      - verify
+      - created
+      - searching
+      - search_completed
+      - downloading
+      - download_completed
+      - failed
+    JobTypeEnum:
       type: string
       description: |-
         * `search` - Search
         * `download` - Download
         * `epub` - EPUB
         * `verify` - Verify
+      enum:
+      - search
+      - download
+      - epub
+      - verify
     LibraryFolder:
       type: object
       description: A library folder with its bookmark count, as ``_folder_count_annotation``
@@ -6280,9 +6290,9 @@ components:
           readOnly: true
         sources:
           type: array
+          readOnly: true
           items:
             $ref: '#/components/schemas/SearchSource'
-          readOnly: true
       required:
       - index
       - sources
@@ -7225,13 +7235,3 @@ components:
       - published_novel
       - fanfic
       - unknown
-  securitySchemes:
-    cookieAuth:
-      type: apiKey
-      in: cookie
-      name: sessionid
-    tokenAuth:
-      type: apiKey
-      in: header
-      name: Authorization
-      description: Token-based authentication with required prefix "Token"
