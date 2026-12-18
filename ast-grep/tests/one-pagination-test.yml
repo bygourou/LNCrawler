@@ -1,9 +1,9 @@
 id: one-pagination
 valid:
   - |
-    from lncrawler_api.pagination import paginate
+    from lncrawler_api.pagination import paginate_items
   - |
-    return paginate(request, novels, NovelSerializer, page_size=24)
+    page = paginate_items(request, novels, page_size=24)
 invalid:
   - |
     from django.core.paginator import Paginator

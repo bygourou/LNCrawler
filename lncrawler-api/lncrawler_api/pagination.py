@@ -16,44 +16,17 @@ from django.core.paginator import InvalidPage, Paginator
 from django.core.paginator import Page as DjangoPage
 from django.db.models import QuerySet
 from django.http import HttpRequest
-from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter
 from ninja import Schema
 from pydantic import Field, create_model
 from rest_framework.exceptions import NotFound, ValidationError
-from rest_framework.pagination import (
-    PageNumberPagination as _DRFPageNumberPagination,
-)
-from rest_framework.request import Request
-from rest_framework.response import Response
-from rest_framework.serializers import (
-    BaseSerializer,
-    IntegerField,
-    JSONField,
-    ListField,
-    Serializer,
-    URLField,
-)
 
 __all__ = [
-    "PAGE_PARAMETERS",
     "Page",
     "PageData",
-    "PageNumberPagination",
     "page_of",
     "page_schema",
-    "page_serializer",
     "page_size_of",
-    "paginate",
     "paginate_items",
-]
-
-# Query parameters of every paginated endpoint, for @extend_schema(parameters=...).
-PAGE_PARAMETERS = [
-    OpenApiParameter("page", OpenApiTypes.INT, description="1-based page number."),
-    OpenApiParameter(
-        "page_size", OpenApiTypes.INT, description="Items per page (endpoint max)."
-    ),
 ]
 
 
@@ -70,22 +43,15 @@ def _parse_positive_int(raw: str, field_name: str) -> int:
     return value
 
 
-def _query_params(request: HttpRequest | Request) -> Mapping[str, Any]:
-    params = getattr(request, "query_params", None)
-    if params is None:
-        params = getattr(request, "GET", {})
-    return cast("Mapping[str, Any]", params)
-
-
 def _page_size_from(
-    request: HttpRequest | Request,
+    request: HttpRequest,
     param: str | None,
     default: int,
     max_page_size: int | None,
 ) -> int:
     if param is None:
         return default
-    raw = _query_params(request).get(param)
+    raw = request.GET.get(param)
     if raw is None:
         return default
     value = _parse_positive_int(str(raw), param)
@@ -95,37 +61,37 @@ def _page_size_from(
 
 
 def _page_number_from(
-    request: HttpRequest | Request, param: str, page_override: int | None
+    request: HttpRequest, param: str, page_override: int | None
 ) -> int:
     if page_override is not None:
         if page_override < 1:
             raise ValidationError({param: ["Must be at least 1."]})
         return page_override
-    raw = _query_params(request).get(param)
+    raw = request.GET.get(param)
     if raw is None:
         return 1
     return _parse_positive_int(str(raw), param)
 
 
 def page_size_of(
-    request: HttpRequest | Request, default: int = 20, max_page_size: int | None = 100
+    request: HttpRequest, default: int = 20, max_page_size: int | None = 100
 ) -> int:
-    """The effective ``page_size`` for ``request``, validated like the paginator.
+    """The effective ``page_size`` for ``request``, validated like :func:`paginate_items`.
 
     Views that need the size before paginating (the chapters ``around``
     arithmetic) read it here instead of parsing query params by hand; an
-    invalid or over-max value raises the same 400 the paginator would.
+    invalid or over-max value raises the same 400 :func:`paginate_items` would.
     """
     return _page_size_from(request, "page_size", default, max_page_size)
 
 
-def page_of(request: HttpRequest | Request) -> int | None:
+def page_of(request: HttpRequest) -> int | None:
     """The ``page`` the client asked for, or ``None`` when it sent none.
 
-    Validates exactly like the paginator (400 on a bad value), for views
+    Validates exactly like :func:`paginate_items` (400 on a bad value), for views
     that must tell an absent page from page 1.
     """
-    raw = _query_params(request).get("page")
+    raw = request.GET.get("page")
     if raw is None:
         return None
     return _parse_positive_int(str(raw), "page")
@@ -164,7 +130,7 @@ def _remove_query_param(url: str, param: str) -> str:
 
 
 def _next_link(
-    request: HttpRequest | Request, page: DjangoPage[Any], param: str = "page"
+    request: HttpRequest, page: DjangoPage[Any], param: str = "page"
 ) -> str | None:
     if not page.has_next():
         return None
@@ -173,7 +139,7 @@ def _next_link(
 
 
 def _previous_link(
-    request: HttpRequest | Request, page: DjangoPage[Any], param: str = "page"
+    request: HttpRequest, page: DjangoPage[Any], param: str = "page"
 ) -> str | None:
     if not page.has_previous():
         return None
@@ -191,18 +157,11 @@ def _slice_page(
     resolve_page_number: Callable[[Paginator[Any]], int],
     count_override: int | None,
     unpaginated: bool,
-    paginator_class: type[Paginator[Any]] = Paginator,
-    invalid_page_message: str = "Invalid page.",
 ) -> DjangoPage[Any]:
-    """The one slicing/validation implementation behind both paginators.
+    """The slicing/validation behind :func:`paginate_items`.
 
-    Page size/number resolution is injected so the DRF paginator keeps
-    its subclass contract (``get_page_size``/``get_page_number`` are
-    honoured, with the paginator passed to the latter) while
-    :func:`paginate_items` resolves them from the query string.
-    Raises the same DRF ``ValidationError`` (400 field errors) and
-    ``NotFound`` (404 past the last page) the DRF paginator always has;
-    ``api_project.ninja_api`` renders those identically in Ninja views.
+    Raises ``ValidationError`` (400 field errors) and ``NotFound`` (404
+    past the last page); ``api_project.ninja_api`` renders both.
     """
     if unpaginated:
         # One page holding everything: size the paginator from the total
@@ -210,15 +169,15 @@ def _slice_page(
         # page/page_size are still validated like everywhere else, and
         # the single page is the only valid one.
         resolve_page_size()
-        paginator: Paginator[Any] = paginator_class(items, 1)
+        paginator: Paginator[Any] = Paginator(items, 1)
         if count_override is not None:
             paginator.count = count_override
         paginator.per_page = max(paginator.count, 1)
         page_number = resolve_page_number(paginator)
         if page_number != 1:
-            raise NotFound(invalid_page_message)
+            raise NotFound("Invalid page.")
     else:
-        paginator = paginator_class(items, resolve_page_size())
+        paginator = Paginator(items, resolve_page_size())
         if count_override is not None:
             # Assignment shadows the cached count: no COUNT query runs.
             paginator.count = count_override
@@ -226,7 +185,7 @@ def _slice_page(
     try:
         return paginator.page(page_number)
     except InvalidPage as exc:
-        raise NotFound(invalid_page_message) from exc
+        raise NotFound("Invalid page.") from exc
 
 
 @dataclass(frozen=True)
@@ -296,7 +255,7 @@ class PageData[ItemT]:
 
 
 def paginate_items[ItemT](
-    request: HttpRequest | Request,
+    request: HttpRequest,
     items: QuerySet[Any, ItemT] | Sequence[ItemT],
     *,
     page_size: int = 20,
@@ -305,11 +264,10 @@ def paginate_items[ItemT](
     page: int | None = None,
     unpaginated: bool = False,
 ) -> PageData[ItemT]:
-    """Framework-free pagination for Ninja routers (and the DRF helper).
+    """Pagination for Ninja routers: the one page-number scheme of the API.
 
-    Reads ``page``/``page_size`` from ``request.GET`` (or DRF's
-    ``query_params``), validates them with the exact 400/404 semantics
-    and messages of the DRF paginator, and returns the page slice plus
+    Reads ``page``/``page_size`` from ``request.GET``, validates them with the exact 400/404 semantics
+    and messages of the former DRF paginator, and returns the page slice plus
     the absolute ``next``/``previous`` links. Serialize ``items``
     yourself (a mapper, a schema) and build the response with
     :func:`page_schema` + :meth:`PageData.to_page` (typed extras),
@@ -372,7 +330,7 @@ def page_schema(
 ) -> type[Page[Any]]:
     """Return the Ninja envelope schema for one paginated response.
 
-    The Ninja analogue of :func:`page_serializer`. ``extras`` makes
+    ``extras`` makes
     any view-declared envelope keys explicit in the schema (pydantic
     silently drops undeclared keys, so a plain ``Page[Item]`` response
     would lose them): pass either an extras ``Schema`` class -- its
@@ -389,7 +347,7 @@ def page_schema(
     segment is derived here. Build instances with
     :meth:`PageData.to_page`, which refuses undeclared extras
     instead of letting validation drop them. Schema-class extras
-    are cached like :func:`page_serializer`; mapping extras are
+    are cached; mapping extras are
     rebuilt per call (their field definitions are unhashable).
     """
     cacheable = extras is None or isinstance(extras, type)
@@ -458,260 +416,3 @@ def page_schema(
     if cacheable:
         _page_schema_cache[key] = page_cls
     return page_cls
-
-
-class _PageSerializer(Serializer[Any]):
-    """Envelope serializer base: undeclared mapping keys pass through.
-
-    The dynamic subclasses built by :func:`page_serializer` declare the
-    envelope fields (and the extra serializer's fields, when one is given);
-    anything else present on the instance mapping — already-serialized
-    ``extra`` data — is merged into the representation untouched.
-    """
-
-    def to_representation(self, instance: Any) -> dict[str, Any]:
-        representation = super().to_representation(instance)
-        if isinstance(instance, Mapping):
-            for key, value in instance.items():
-                representation.setdefault(str(key), value)
-        return representation
-
-
-class _SerializedPageSerializer(_PageSerializer):
-    """Envelope for already-serialized ``results`` (``get_paginated_response``)."""
-
-    count = IntegerField()
-    next = URLField(allow_null=True)
-    previous = URLField(allow_null=True)
-    total_pages = IntegerField()
-    # ``data`` is already serialized by the view, so items pass through.
-    results = ListField(child=JSONField())
-
-
-_PageSerializerT = type[Serializer[Any]]
-_page_serializer_cache: dict[
-    tuple[
-        type[BaseSerializer[Any]],
-        type[Serializer[Any]] | None,
-        tuple[tuple[str, Any], ...],
-    ],
-    _PageSerializerT,
-] = {}
-
-
-def page_serializer(
-    item_serializer_class: type[BaseSerializer[Any]],
-    extra: type[Serializer[Any]] | None = None,
-    *,
-    profile: str | None = None,
-) -> type[Serializer[Any]]:
-    """Return (cached) the serializer class for one paginated envelope.
-
-    ``extra`` is an output serializer class whose fields are declared next to
-    ``results``; use it to declare the response shape for drf-spectacular via
-    ``responses=page_serializer(ItemSerializer, extra=ExtraSerializer)``.
-    ``profile`` is forwarded to the item serializer and is part of the
-    cache key.
-
-    The class is named ``<Base><Profile><Extra>PageSerializer`` — the item
-    class name without its ``Serializer`` suffix, the effective profile
-    (the serializer's ``default_profile`` when none is given), and the extra
-    serializer's name without its ``Serializer`` suffix — so distinct
-    envelopes never collide on one component name.
-    """
-    effective_kwargs: dict[str, Any] = {}
-    if profile is not None:
-        effective_kwargs["profile"] = profile
-    kwargs_key = tuple(sorted(effective_kwargs.items()))
-    key = (item_serializer_class, extra, kwargs_key)
-    cached = _page_serializer_cache.get(key)
-    if cached is not None:
-        return cached
-    namespace: dict[str, Any] = {
-        "__module__": __name__,
-        "count": IntegerField(),
-        "next": URLField(allow_null=True),
-        "previous": URLField(allow_null=True),
-        "total_pages": IntegerField(),
-        "results": item_serializer_class(many=True, **effective_kwargs),
-    }
-    if extra is not None:
-        # Envelope field names win over a colliding extra field.
-        for field_name, field in extra._declared_fields.items():
-            namespace.setdefault(field_name, field)
-    base_name = item_serializer_class.__name__
-    base_name = base_name.removesuffix("Serializer")
-    profile_name = str(
-        effective_kwargs.get("profile")
-        or getattr(item_serializer_class, "default_profile", None)
-        or ""
-    )
-    profile_segment = "".join(
-        part.capitalize() for part in profile_name.split("_") if part
-    )
-    extra_name = extra.__name__ if extra is not None else ""
-    extra_name = extra_name.removesuffix("Serializer")
-    serializer_class = cast(
-        _PageSerializerT,
-        type(
-            f"{base_name}{profile_segment}{extra_name}PageSerializer",
-            (_PageSerializer,),
-            namespace,
-        ),
-    )
-    _page_serializer_cache[key] = serializer_class
-    return serializer_class
-
-
-class PageNumberPagination(_DRFPageNumberPagination):
-    """Page-number pagination with strict ``page``/``page_size`` validation.
-
-    Invalid values raise a ``ValidationError`` keyed by the query parameter
-    (rendered as ``errors.page`` / ``errors.page_size``); a page past the
-    last one raises ``NotFound``. Per-use knobs (``count_override``,
-    ``page_override``, ``unpaginated``) are set by :func:`paginate`.
-    """
-
-    page_size = 20
-    max_page_size = 100
-    page_size_query_param = "page_size"
-
-    count_override: int | None = None
-    page_override: int | None = None
-    unpaginated: bool = False
-
-    def get_page_size(self, request: Request) -> int:
-        if self.page_size_query_param is None:
-            return self.page_size if self.page_size is not None else 20
-        return page_size_of(
-            request,
-            self.page_size if self.page_size is not None else 20,
-            self.max_page_size,
-        )
-
-    def get_page_number(self, request: Request, paginator: Paginator[Any]) -> int:
-        # The error key stays "page" even if page_query_param is
-        # customised -- that is the long-standing contract of this
-        # class, whatever subclass knobs are turned.
-        if self.page_override is not None:
-            if self.page_override < 1:
-                raise ValidationError({"page": ["Must be at least 1."]})
-            return self.page_override
-        raw = request.query_params.get(self.page_query_param)
-        if raw is None:
-            return 1
-        return _parse_positive_int(raw, "page")
-
-    def get_next_link(self) -> str | None:
-        request, page = self.request, self.page
-        if page is None or request is None:  # pragma: no cover - ran first
-            return None
-        return _next_link(request, page, self.page_query_param or "page")
-
-    def get_previous_link(self) -> str | None:
-        request, page = self.request, self.page
-        if page is None or request is None:  # pragma: no cover - ran first
-            return None
-        return _previous_link(request, page, self.page_query_param or "page")
-
-    def paginate_queryset(
-        self,
-        queryset: QuerySet[Any, Any] | Sequence[Any],
-        request: Request,
-        view: Any = None,
-    ) -> list[Any]:
-        self.request = request
-        # Resolution goes through this class's own get_page_size/
-        # get_page_number, so subclass overrides keep working exactly
-        # as they did when this method held the whole implementation.
-        self.page = _slice_page(
-            queryset,
-            resolve_page_size=lambda: self.get_page_size(request),
-            resolve_page_number=lambda paginator: self.get_page_number(
-                request, paginator
-            ),
-            count_override=self.count_override,
-            unpaginated=self.unpaginated,
-            paginator_class=self.django_paginator_class,
-            invalid_page_message=str(self.invalid_page_message),
-        )
-        if self.page.paginator.num_pages > 1 and self.template is not None:
-            self.display_page_controls = True
-        return list(self.page)
-
-    def get_paginated_response(self, data: Any) -> Response:
-        page = self.page
-        if page is None:  # pragma: no cover - paginate_queryset ran first
-            raise RuntimeError("get_paginated_response called before paginate_queryset")
-        serializer = _SerializedPageSerializer(
-            {
-                "count": page.paginator.count,
-                "next": self.get_next_link(),
-                "previous": self.get_previous_link(),
-                "total_pages": page.paginator.num_pages,
-                "results": data,
-            }
-        )
-        return Response(serializer.data)
-
-
-def paginate[ItemT](
-    request: HttpRequest | Request,
-    items: QuerySet[Any, Any] | Sequence[ItemT],
-    item_serializer_class: type[BaseSerializer[Any]],
-    *,
-    context: Mapping[str, Any] | None = None,
-    page_size: int = 20,
-    max_page_size: int = 100,
-    count: int | None = None,
-    page: int | None = None,
-    extra: Serializer[Any] | None = None,
-    unpaginated: bool = False,
-    profile: str | None = None,
-) -> Response:
-    """Paginate ``items`` and return the shared envelope as a ``Response``.
-
-    ``count`` skips the COUNT query (pass a total you already computed);
-    ``page`` overrides the ``page`` query parameter when given;
-    ``extra`` is a bound output serializer (``SearchExtrasSerializer(obj)``):
-    its data sits next to ``results`` and its fields are declared on the page
-    serializer, so the schema matches the body; ``unpaginated=True``
-    returns the whole list as a single page; ``profile`` is forwarded to
-    the item serializer (see ``ProfileFieldsMixin``), so views need no
-    profile-only subclass just to set a default profile.
-
-    Example::
-
-        return paginate(request, novels, NovelSerializer, max_page_size=50,
-                        count=total, extra=SearchExtrasSerializer(filters))
-    """
-    drf_request = request if isinstance(request, Request) else Request(request)
-    # Argument validation (page_size/count) lives in paginate_items, the
-    # framework-free core this DRF helper now delegates slicing to.
-    page_data = paginate_items(
-        drf_request,
-        items,
-        page_size=page_size,
-        max_page_size=max_page_size,
-        count=count,
-        page=page,
-        unpaginated=unpaginated,
-    )
-    payload: dict[str, Any] = {
-        "count": page_data.count,
-        "next": page_data.next,
-        "previous": page_data.previous,
-        "total_pages": page_data.total_pages,
-        "results": page_data.items,
-    }
-    serializer_context: dict[str, Any] = {"request": drf_request}
-    if context:
-        serializer_context.update(context)
-    # The envelope and the extras are each rendered by their own serializer;
-    # page_serializer(item, extra=type(extra)) declares the combined shape.
-    envelope = page_serializer(item_serializer_class, profile=profile)(
-        payload, context=serializer_context
-    ).data
-    if extra is None:
-        return Response(envelope)
-    return Response({**extra.data, **envelope})

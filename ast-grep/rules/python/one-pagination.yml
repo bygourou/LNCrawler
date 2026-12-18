@@ -1,7 +1,7 @@
 id: one-pagination
 language: Python
 severity: error
-message: 'Paginate API lists with lncrawler_api.pagination.paginate, not Django Paginator or a hand-built page.'
+message: 'Paginate API lists with lncrawler_api.pagination.paginate_items, not Django Paginator or a hand-built page.'
 note: |
   One pagination for every API list: envelope {count, next, previous, total_pages, results}
   (+ declared extras), strict page/page_size (400), past-last page 404. A second scheme
