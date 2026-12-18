@@ -16,7 +16,7 @@ from lncrawler_api.models import (
     NovelFromSource,
     ReadingHistory,
 )
-from lncrawler_api.serializers import ReadingHistorySerializer
+from lncrawler_api.payloads.reading_history import ReadingHistoryPayload
 from lncrawler_api.services.reading_history import set_reading_position
 from lncrawler_api.tests.helpers import make_novel, payload
 from lncrawler_api.utils.query_helpers import annotate_reading_history
@@ -226,7 +226,7 @@ class ResumeRuleTests(TestCase):
         )
 
     def _data(self, history: ReadingHistory) -> Any:
-        return ReadingHistorySerializer(history, profile="detail").data
+        return ReadingHistoryPayload(profile="detail").build(history)
 
     def test_mid_chapter_resumes_at_the_position(self) -> None:
         data = self._data(self._history(current=3, position=0.5))

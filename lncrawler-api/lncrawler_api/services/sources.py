@@ -1,10 +1,10 @@
 """Source-page helpers shared by the Ninja sources router.
 
 Chapter navigation counts, the gallery's lazy flattened list and the
-source vote transaction. The DRF ``ChapterSerializer`` /
-``NovelSourceSerializer`` payloads themselves stay in the serializers
-package: the novels, library, profile and reading-list domains still
-render through them.
+source vote transaction. The chapter payloads live in ``payloads.chapters``;
+the DRF ``NovelSourceSerializer`` payload itself stays in the serializers
+package: the novels, profile and reading-list domains still render
+through it.
 """
 
 from collections.abc import Callable, Sequence

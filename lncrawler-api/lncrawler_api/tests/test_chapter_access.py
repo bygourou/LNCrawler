@@ -18,7 +18,8 @@ from unittest.mock import patch
 from django.test import TestCase
 
 from lncrawler_api.models import Chapter, ExternalSource
-from lncrawler_api.serializers import ChapterSerializer, NovelSourceSerializer
+from lncrawler_api.payloads.chapters import ChapterPayload
+from lncrawler_api.serializers import NovelSourceSerializer
 from lncrawler_api.tests.helpers import MergeTestCase, make_novel, make_source
 from lncrawler_api.utils import chapter_access, chapter_utils
 from lncrawler_api.utils.chapter_utils import get_chapter
@@ -195,12 +196,12 @@ class ChapterNumberSerializerTests(TestCase):
         numbered = self.chapter(chapter_id=3, number=Decimal("5.50"))
         legacy = self.chapter(chapter_id=4)
         for profile in ("card", "content"):
-            data = ChapterSerializer(numbered, profile=profile).data
+            data = ChapterPayload(profile=profile).build(numbered)
             self.assertEqual(data["number"], 5.5, profile)
             # Unchanged for the frontend: the position stays, display_title still numbers it.
             self.assertEqual(data["chapter_id"], 3, profile)
             self.assertEqual(data["display_title"], "5.5. The Fool", profile)
-        self.assertEqual(ChapterSerializer(legacy, profile="card").data["number"], 4)
+        self.assertEqual(ChapterPayload(profile="card").build(legacy)["number"], 4)
 
     def test_source_detail_carries_genres_and_the_work_and_translation_types(
         self,

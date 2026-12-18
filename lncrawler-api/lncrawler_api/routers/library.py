@@ -34,6 +34,7 @@ from lncrawler_api.models.users_models import (
     ReaderSettingsSlot as ReaderSettingsSlotModel,
 )
 from lncrawler_api.pagination import Page, paginate_items
+from lncrawler_api.payloads.reading_history import ReadingHistoryPayload
 from lncrawler_api.schemas.auth import NovelCard, ReadingHistoryDetail
 from lncrawler_api.schemas.library import (
     NovelBookmark,
@@ -52,9 +53,6 @@ from lncrawler_api.schemas.library import (
     drf_reorder_body,
 )
 from lncrawler_api.serializers.novels_serializers import NovelSerializer
-from lncrawler_api.serializers.reading_history_serializers import (
-    ReadingHistorySerializer,
-)
 from lncrawler_api.serializers.users_serializers import (
     ReadingHistoryListItemSerializer,
 )
@@ -542,7 +540,7 @@ def save_reading_position_view(
         cast(float, payload.progress),
     )
     return ReadingHistoryDetail(
-        **ReadingHistorySerializer(
-            history, profile="detail", context={"request": request}
-        ).data
+        **ReadingHistoryPayload(profile="detail", context={"request": request}).build(
+            history
+        )
     )
