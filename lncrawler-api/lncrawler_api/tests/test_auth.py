@@ -23,10 +23,9 @@ from django.test import Client, RequestFactory, TestCase, override_settings
 from django.test.client import encode_multipart
 from django.urls import reverse
 from django.utils import timezone
-from rest_framework.authtoken.models import Token
 
 from api_project.ninja_api import _parse_html_body
-from auth_app.models import CustomUser, PasswordResetToken
+from auth_app.models import ApiToken, CustomUser, PasswordResetToken
 from lncrawler_api.models import (
     Chapter,
     NovelBookmark,
@@ -92,7 +91,7 @@ def make_user(username: str = "contractuser", **kwargs: Any) -> CustomUser:
 
 
 def token_key(user: CustomUser) -> str:
-    token, _ = Token.objects.get_or_create(user=user)
+    token, _ = ApiToken.objects.get_or_create(user=user)
     return token.key
 
 
@@ -141,7 +140,9 @@ class RegisterTests(AuthClientMixin, TestCase):
         data = body(response)
         self.assertEqual(set(data), {"token", "user"})
         self.assertTrue(
-            Token.objects.filter(key=data["token"], user__username="brandnew").exists()
+            ApiToken.objects.filter(
+                key=data["token"], user__username="brandnew"
+            ).exists()
         )
         user = data["user"]
         self.assertEqual(user["username"], "brandnew")
@@ -633,7 +634,7 @@ class LogoutTests(AuthClientMixin, TestCase):
         response = self.client.post(url("logout"), HTTP_AUTHORIZATION=f"Token {key}")
         self.assertEqual(response.status_code, 204)
         self.assertEqual(response.content, b"")
-        self.assertFalse(Token.objects.filter(user=self.user).exists())
+        self.assertFalse(ApiToken.objects.filter(user=self.user).exists())
         profile = self.client.get(
             url("user_profile"), HTTP_AUTHORIZATION=f"Token {key}"
         )
@@ -657,7 +658,7 @@ class LogoutTests(AuthClientMixin, TestCase):
         self.client.force_login(self.user)
         response = self.client.post(url("logout"))
         self.assertEqual(response.status_code, 204)
-        self.assertFalse(Token.objects.filter(user=self.user).exists())
+        self.assertFalse(ApiToken.objects.filter(user=self.user).exists())
 
     def test_malformed_body_ignored(self) -> None:
         response = self.client.post(
@@ -1626,7 +1627,7 @@ class ChangePasswordTests(AuthClientMixin, TestCase):
         self.hdr = token_header(self.user)
 
     def test_success_rotates_tokens(self) -> None:
-        old_key = Token.objects.get(user=self.user).key
+        old_key = ApiToken.objects.get(user=self.user).key
         response = self.post_json(
             "change_password",
             {
@@ -1639,9 +1640,11 @@ class ChangePasswordTests(AuthClientMixin, TestCase):
         self.assertEqual(response.status_code, 200, body(response))
         self.assertEqual(set(body(response)), {"token"})
         self.assertNotEqual(body(response)["token"], old_key)
-        self.assertFalse(Token.objects.filter(key=old_key).exists())
+        self.assertFalse(ApiToken.objects.filter(key=old_key).exists())
         self.assertTrue(
-            Token.objects.filter(key=body(response)["token"], user=self.user).exists()
+            ApiToken.objects.filter(
+                key=body(response)["token"], user=self.user
+            ).exists()
         )
         profile = self.client.get(
             url("user_profile"), HTTP_AUTHORIZATION=f"Token {old_key}"
@@ -1838,7 +1841,7 @@ class PasswordResetTests(AuthClientMixin, TestCase):
         self.assertEqual(response.content, b"")
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password(STRONG))
-        self.assertFalse(Token.objects.filter(user=self.user).exists())
+        self.assertFalse(ApiToken.objects.filter(user=self.user).exists())
         self.assertTrue(
             all(t.used for t in PasswordResetToken.objects.filter(user=self.user))
         )

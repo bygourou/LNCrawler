@@ -17,9 +17,8 @@ import uuid
 from typing import Any
 
 from django.test import Client, TestCase
-from rest_framework.authtoken.models import Token
 
-from auth_app.models import CustomUser
+from auth_app.models import ApiToken, CustomUser
 from lncrawler_api.models import Job
 from lncrawler_api.tests.helpers import payload
 
@@ -1095,7 +1094,7 @@ class DownloaderAuthTests(TestCase):
         self.other = CustomUser.objects.create_user(
             username="other", email="other@example.com", password="x"
         )
-        self.token = Token.objects.create(user=self.user)
+        self.token = ApiToken.objects.create(user=self.user)
         self.job = Job.objects.create(
             status=Job.STATUS_CREATED, query="some query", user=self.user
         )

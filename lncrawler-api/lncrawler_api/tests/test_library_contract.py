@@ -14,9 +14,8 @@ import uuid
 from typing import Any, cast
 
 from django.test import RequestFactory, TestCase
-from rest_framework.authtoken.models import Token
 
-from auth_app.models import CustomUser
+from auth_app.models import ApiToken, CustomUser
 from lncrawler_api.models import (
     Chapter,
     Novel,
@@ -73,7 +72,7 @@ class LibraryContractBase(TestCase):
         )
         self.novel = make_novel(title="Alpha", slug="alpha-contract", novel_path="a-c")
         self.second = make_novel(title="Beta", slug="beta-contract", novel_path="b-c")
-        self.token = Token.objects.create(user=self.owner)
+        self.token = ApiToken.objects.create(user=self.owner)
         self.client.force_login(self.owner)
 
     def _bookmark(self, slug: str = "alpha-contract") -> str:

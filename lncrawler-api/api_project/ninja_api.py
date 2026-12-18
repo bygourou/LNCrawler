@@ -55,12 +55,12 @@ from ninja.parser import Parser
 from ninja.security import APIKeyHeader, SessionAuth
 from ninja.security.base import AuthBase
 from pydantic import BaseModel
-from rest_framework.authtoken.models import Token
 from rest_framework.exceptions import APIException, AuthenticationFailed, Throttled
 from rest_framework.exceptions import PermissionDenied as DrfPermissionDenied
 from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from api_project.exception_handler import _code_for, _drf_validation_body
+from auth_app.models import ApiToken
 from lncrawler_api import api_errors
 from lncrawler_api.errors import DomainError
 
@@ -90,8 +90,8 @@ class DrfTokenAuth(APIKeyHeader):
                 "Invalid token header. Token string should not contain spaces."
             )
         try:
-            token = Token.objects.select_related("user").get(key=parts[1])
-        except Token.DoesNotExist:
+            token = ApiToken.objects.select_related("user").get(key=parts[1])
+        except ApiToken.DoesNotExist:
             raise AuthenticationFailed("Invalid token.") from None
         if not token.user.is_active:
             raise AuthenticationFailed("User inactive or deleted.")

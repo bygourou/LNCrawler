@@ -21,7 +21,8 @@ from typing import Any, cast
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import Client, TestCase
-from rest_framework.authtoken.models import Token
+
+from auth_app.models import ApiToken
 
 URL = "/report-error/"
 
@@ -245,7 +246,7 @@ class ReportErrorContractTests(TestCase):
         user = get_user_model().objects.create_user(  # ty: ignore[missing-attribute] -- AUTH_USER_MODEL manager has create_user; ty resolves the user model as AbstractBaseUser
             username="reporter", email="r@example.com", password="pw12345!"
         )
-        token = Token.objects.create(user=user)
+        token = ApiToken.objects.create(user=user)
 
         # A garbage or foreign-scheme Authorization header is ignored:
         # the DRF view ran with authentication_classes([]).

@@ -7,9 +7,8 @@ from typing import Any
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from rest_framework.authtoken.models import Token
 
-from auth_app.models import PasswordResetToken
+from auth_app.models import ApiToken, PasswordResetToken
 
 
 def _body(response: Any) -> Any:
@@ -95,17 +94,17 @@ class AuthResponseContractTests(TestCase):
         self.assertEqual(_body(response)["user"]["username"], "contractuser")
 
     def test_logout_returns_204_and_revokes_token(self) -> None:
-        token = Token.objects.create(user=self.user)
+        token = ApiToken.objects.create(user=self.user)
         response = self.client.post(
             reverse("api:logout"),
             HTTP_AUTHORIZATION=f"Token {token.key}",
         )
         self.assertEqual(response.status_code, 204)
         self.assertEqual(response.content, b"")
-        self.assertFalse(Token.objects.filter(user=self.user).exists())
+        self.assertFalse(ApiToken.objects.filter(user=self.user).exists())
 
     def test_change_password_returns_new_token_only(self) -> None:
-        token = Token.objects.create(user=self.user)
+        token = ApiToken.objects.create(user=self.user)
         response = self._post(
             "change_password",
             {
@@ -118,7 +117,9 @@ class AuthResponseContractTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(set(_body(response)), {"token"})
         self.assertTrue(
-            Token.objects.filter(key=_body(response)["token"], user=self.user).exists()
+            ApiToken.objects.filter(
+                key=_body(response)["token"], user=self.user
+            ).exists()
         )
 
     def test_reset_password_returns_204(self) -> None:

@@ -379,9 +379,9 @@ class FriendsCharacterizationTests(TestCase):
         self.assertEqual(bad_token.headers["WWW-Authenticate"], "Token")
 
     def test_valid_token_authenticates_without_a_session(self) -> None:
-        from rest_framework.authtoken.models import Token
+        from auth_app.models import ApiToken
 
-        token = Token.objects.create(user=self.alice)
+        token = ApiToken.objects.create(user=self.alice)
         anon = self.client.__class__()
         response = anon.post(
             "/friends/requests/bobc/send/",

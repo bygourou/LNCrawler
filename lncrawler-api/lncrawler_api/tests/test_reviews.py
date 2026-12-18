@@ -12,10 +12,9 @@ from typing import Any, cast
 
 from django.test import Client, TestCase
 from django.urls import reverse
-from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
-from auth_app.models import CustomUser
+from auth_app.models import ApiToken, CustomUser
 from lncrawler_api.models.reviews_models import Review, ReviewReaction
 from lncrawler_api.tests.helpers import make_novel, payload
 
@@ -777,7 +776,7 @@ class ReviewCharacterizationTests(TestCase):
         )
 
     def test_reaction_add_session_csrf_enforced_and_token_bypasses(self) -> None:
-        token = Token.objects.create(user=self.other)
+        token = ApiToken.objects.create(user=self.other)
         csrf_client = Client(enforce_csrf_checks=True)
         csrf_client.force_login(self.other)
         # Fetch the csrftoken cookie first (like the frontend): without it
