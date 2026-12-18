@@ -8,7 +8,7 @@ logs them through ``django.request``, which is what feeds the GitHub
 issue reporter.
 """
 
-from typing import Any, NotRequired, TypedDict
+from typing import Any
 
 from django.core.exceptions import (
     PermissionDenied as DjangoPermissionDenied,
@@ -20,60 +20,12 @@ from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
 from rest_framework.views import set_rollback
 
+from lncrawler_api.api_errors import ApiErrorBody, validation_error_body
 from lncrawler_api.errors import DomainError
 
 
-class ApiErrorBody(TypedDict):
-    detail: str
-    code: str
-    errors: NotRequired[dict[str, list[str]]]
-    context: NotRequired[dict[str, object]]
-
-
-def _flatten(
-    detail: object,
-    prefix: str,
-    non_field: list[str],
-    errors: dict[str, list[str]],
-) -> None:
-    if isinstance(detail, dict):
-        for key, value in detail.items():
-            key_text = str(key)
-            if not prefix and key_text == "non_field_errors":
-                _flatten(value, "", non_field, errors)
-            else:
-                child = f"{prefix}.{key_text}" if prefix else key_text
-                _flatten(value, child, non_field, errors)
-    elif isinstance(detail, (list, tuple)):
-        for index, item in enumerate(detail):
-            if isinstance(item, (dict, list, tuple)):
-                child = f"{prefix}.{index}" if prefix else str(index)
-                _flatten(item, child, non_field, errors)
-            elif prefix:
-                errors.setdefault(prefix, []).append(str(item))
-            else:
-                non_field.append(str(item))
-    elif prefix:
-        errors.setdefault(prefix, []).append(str(detail))
-    else:
-        non_field.append(str(detail))
-
-
 def _drf_validation_body(exc: DRFValidationError) -> ApiErrorBody:
-    non_field: list[str] = []
-    errors: dict[str, list[str]] = {}
-    _flatten(exc.detail, "", non_field, errors)
-    body: ApiErrorBody = {
-        # The first message, so clients that only show `detail` still say what was wrong.
-        "detail": next(
-            iter(non_field + [m for ms in errors.values() for m in ms]),
-            "Invalid input.",
-        ),
-        "code": exc.default_code or "invalid",
-    }
-    if errors:
-        body["errors"] = errors
-    return body
+    return validation_error_body(exc.detail, exc.default_code or "invalid")
 
 
 def _first_code(codes: object) -> str | None:

@@ -61,6 +61,7 @@ from rest_framework.exceptions import PermissionDenied as DrfPermissionDenied
 from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from api_project.exception_handler import _code_for, _drf_validation_body
+from lncrawler_api import api_errors
 from lncrawler_api.errors import DomainError
 
 # Per-field DRF error texts that pydantic's generic messages cannot reproduce:
@@ -189,7 +190,7 @@ class OptionalAuth(AuthBase):
 
 # DRF's TokenAuthentication.keyword value; DRF puts it on every 401
 # so clients know the scheme that was tried.
-_WWW_AUTHENTICATE = "Token"
+_WWW_AUTHENTICATE = api_errors.CHALLENGE_SCHEME
 
 _BRACKET_KEY_RE = re.compile(r"^(?P<name>[^\[\]]+)\[(?P<index>\d+)\](?P<rest>.*)$")
 
@@ -634,6 +635,24 @@ def _drf_validation_handler(
     # Reuses api_project.exception_handler's formatter so a DRF serializer
     # error raised in a Ninja view renders exactly as it would under DRF.
     return _error_response(cast(dict[str, Any], _drf_validation_body(exc)), 400)
+
+
+@ninja_api.exception_handler(api_errors.ApiError)
+def _api_error_handler(request: HttpRequest, exc: api_errors.ApiError) -> JsonResponse:
+    """In-house API exceptions (``lncrawler_api.api_errors``), DRF's rendering."""
+    return _error_response(
+        cast(dict[str, Any], exc.error_body()),
+        exc.status_code,
+        headers=exc.headers(),
+    )
+
+
+@ninja_api.exception_handler(api_errors.ValidationError)
+def _api_validation_error_handler(
+    request: HttpRequest, exc: api_errors.ValidationError
+) -> JsonResponse:
+    """In-house ``ValidationError``: same body and 400 as ``_drf_validation_handler``."""
+    return _error_response(cast(dict[str, Any], exc.error_body()), 400)
 
 
 @ninja_api.exception_handler(DomainError)
