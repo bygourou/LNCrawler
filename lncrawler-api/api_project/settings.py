@@ -429,6 +429,20 @@ SPECTACULAR_SETTINGS: dict[str, Any] = {
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
     "PREPROCESSING_HOOKS": ["api_project.settings._filter_spectacular_endpoints"],
+    # Every API operation is on Django Ninja now, so drf-spectacular no
+    # longer emits the auth schemes from DRF's authentication classes;
+    # declare them so the merged schema keeps them (openapi_merge.py).
+    "APPEND_COMPONENTS": {
+        "securitySchemes": {
+            "cookieAuth": {"type": "apiKey", "in": "cookie", "name": "sessionid"},
+            "tokenAuth": {
+                "type": "apiKey",
+                "in": "header",
+                "name": "Authorization",
+                "description": 'Token-based authentication with required prefix "Token"',
+            },
+        }
+    },
     # One stable component name per choice set, pointed at the choices
     # constant that defines it (see ENUM_NAME_OVERRIDES in drf-spectacular).
     "ENUM_NAME_OVERRIDES": {

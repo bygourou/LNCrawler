@@ -15,14 +15,12 @@ from unittest.mock import patch
 from django.http import FileResponse
 from django.test import Client, SimpleTestCase
 from django.urls import reverse
-from pydantic import BaseModel
 from rest_framework.authtoken.models import Token
 
 import lncrawler_api.routers  # noqa: F401 -- importing registers the Ninja routers on ninja_api
 from api_project.ninja_api import ninja_api
 from auth_app.models import CustomUser
 from lncrawler_api.models import Chapter, ExternalSource, Job, Volume
-from lncrawler_api.schemas.core import JobSearchResults, SelectedNovel
 from lncrawler_api.services import epub_service
 from lncrawler_api.services.epub_service import epub_job_key, run_epub_job
 from lncrawler_api.tests.helpers import MergeTestCase, assert_same_json, make_novel
@@ -68,18 +66,8 @@ def _streamed(response: object) -> bytes:
     )
 
 
-def _null_snapshot(schema: type[BaseModel]) -> dict[str, None]:
-    """An empty job snapshot as the shared Ninja Job schema renders it: every field null."""
-    return {name: None for name in schema.model_fields}
-
-
 def _pending_body(job: Job) -> dict[str, Any]:
-    """The 202 body for a fresh build job.
-
-    DRF rendered the empty ``search_results``/``selected_novel`` snapshots as
-    ``{}``; the shared Job schema renders them as all-null objects (pinned by
-    ``test_an_empty_job_snapshot_renders_its_fields_as_null``).
-    """
+    """The 202 body for a fresh build job, as DRF rendered it."""
     return {
         "state": "pending",
         "job": {
@@ -94,8 +82,8 @@ def _pending_body(job: Job) -> dict[str, Any]:
             "total_items": 0,
             "progress_unit": "chapters",
             "progress_percentage": 0,
-            "search_results": _null_snapshot(JobSearchResults),
-            "selected_novel": _null_snapshot(SelectedNovel),
+            "search_results": {},
+            "selected_novel": {},
             "output_path": None,
             "output_files": [],
             "error_message": None,
@@ -168,13 +156,12 @@ class SourceEpubApiTests(MergeTestCase):
         self.assertEqual(list(response.json()["job"]), JOB_KEYS)
         assert_same_json(self, response.json(), _pending_body(job))
 
-    def test_an_empty_job_snapshot_renders_its_fields_as_null(self) -> None:
-        # NEW behaviour, not DRF's: JobSerializer sent an empty snapshot as {}.
+    def test_an_empty_job_snapshot_renders_as_an_empty_object(self) -> None:
         response = Client().post(PREPARE)
 
         job = response.json()["job"]
-        self.assertEqual(job["search_results"], _null_snapshot(JobSearchResults))
-        self.assertEqual(job["selected_novel"], _null_snapshot(SelectedNovel))
+        self.assertEqual(job["search_results"], {})
+        self.assertEqual(job["selected_novel"], {})
 
     def test_stale_cache_queues_a_job_and_returns_202(self) -> None:
         self._build()

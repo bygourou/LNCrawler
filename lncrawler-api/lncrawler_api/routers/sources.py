@@ -595,6 +595,8 @@ def _epub_pending(
     response={202: EpubPrepare},
     operation_id="download_source_epub",
     url_name="download_source_epub",
+    # Empty crawler snapshots render as {} (as DRF did), not as all-null objects.
+    exclude_unset=True,
     tags=["novels"],
     auth=OptionalAuth(),
     openapi_extra=_DOWNLOAD_PARAMETERS,
@@ -628,6 +630,7 @@ def download_source_epub(
     response={200: EpubPrepare, 202: EpubPrepare},
     operation_id="prepare_source_epub",
     url_name="prepare_source_epub",
+    exclude_unset=True,
     tags=["novels"],
     auth=OptionalAuth(),
     openapi_extra=_VOLUME_PARAMETERS,
