@@ -390,14 +390,18 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.AllowAny",
     ],
     "COERCE_DECIMAL_TO_STRING": False,
-    # Scoped rates consumed by ScopedAnonRateThrottle (services/rate_limit.py).
-    "DEFAULT_THROTTLE_RATES": {
-        "login": os.environ.get("THROTTLE_LOGIN", "10/min"),
-        "register": os.environ.get("THROTTLE_REGISTER", "10/hour"),
-        "password_reset": os.environ.get("THROTTLE_PASSWORD_RESET", "5/hour"),
-        "user_exists": os.environ.get("THROTTLE_USER_EXISTS", "30/min"),
-    },
 }
+
+# Scoped rates consumed by ScopedAnonRateThrottle (services/rate_limit.py).
+API_THROTTLE_RATES = {
+    "login": os.environ.get("THROTTLE_LOGIN", "10/min"),
+    "register": os.environ.get("THROTTLE_REGISTER", "10/hour"),
+    "password_reset": os.environ.get("THROTTLE_PASSWORD_RESET", "5/hour"),
+    "user_exists": os.environ.get("THROTTLE_USER_EXISTS", "30/min"),
+}
+# Reverse proxies in front of the API, for the throttle's client IP (see
+# services/rate_limit.py). None: the whole X-Forwarded-For value is the identity.
+NUM_PROXIES = None
 
 # drf-spectacular preprocessing hook: the API is mounted at the site root
 # (no SCHEMA_PATH_PREFIX to select on), so non-API endpoints are dropped
