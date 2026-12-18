@@ -582,6 +582,11 @@ class AutocompleteCharacterizationTests(TestCase):
 
 class HomeCharacterizationTests(NovelsCatalogueBase):
     def test_sections_shape_anonymous(self) -> None:
+        # recently_updated orders by last_chapter_update only: date alpha's
+        # source so the first card does not depend on how Postgres breaks a tie.
+        NovelFromSource.objects.filter(novel=self.alpha).update(
+            last_chapter_update=timezone.now()
+        )
         response = self.client.get("/novels/home/")
         self.assertEqual(response.status_code, 200, response.content)
         data = payload(response)
