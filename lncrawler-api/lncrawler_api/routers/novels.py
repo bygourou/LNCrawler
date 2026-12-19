@@ -49,6 +49,7 @@ from rest_framework.exceptions import ValidationError as DrfValidationError
 from api_project.ninja_api import OptionalAuth, request_user
 from auth_app.models import CustomUser
 from lncrawler_api.pagination import Page, paginate_items
+from lncrawler_api.payloads.reviews import ReviewPayload
 from lncrawler_api.schemas.novels import (
     AutocompleteSuggestion,
     HomePage,
@@ -65,7 +66,6 @@ from lncrawler_api.serializers.novels_serializers import NovelSerializer
 from lncrawler_api.serializers.reading_lists_serializers import (
     ReadingListSerializer,
 )
-from lncrawler_api.serializers.reviews_serializers import ReviewSerializer
 from lncrawler_api.serializers.sources_serializers import NovelSourceSerializer
 from lncrawler_api.services.novels import (
     autocomplete_suggestions,
@@ -375,9 +375,9 @@ def home_page(request: HttpRequest) -> HomePage:
         ],
         recent_reviews=[
             ReviewCard(**payload)
-            for payload in ReviewSerializer(
-                sections.recent_reviews, many=True, context=context, profile="card"
-            ).data
+            for payload in ReviewPayload(profile="card", context=context).build_many(
+                sections.recent_reviews
+            )
         ],
         recommended_novels=_novel_cards(list(sections.recommended_novels), context),
     )

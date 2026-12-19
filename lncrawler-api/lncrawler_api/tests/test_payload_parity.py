@@ -5,7 +5,7 @@ For every profile, over fixtures with nulls, a request-less (anonymous) and a re
 key order, leaf value and leaf Python type, and run the same number of queries.
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from datetime import timezone as dt_timezone
 from decimal import Decimal
@@ -34,21 +34,8 @@ from lncrawler_api.serializers.chapter_serializers import ChapterTopCommentSeria
 from lncrawler_api.serializers.reading_history_serializers import (
     ReadingResumeSerializer,
 )
-from lncrawler_api.tests.helpers import make_novel
+from lncrawler_api.tests.helpers import _canon, make_novel
 from lncrawler_api.utils.query_helpers import annotate_reading_history
-
-
-def _canon(value: Any) -> Any:
-    """Key order, leaf values and leaf Python types.
-
-    Containers are tagged by kind, not by class: DRF wraps the top-level ``.data`` in
-    ``ReturnDict``/``ReturnList``, which the Ninja schemas read exactly like a dict or a list.
-    """
-    if isinstance(value, Mapping):
-        return ("dict", [(key, _canon(item)) for key, item in value.items()])
-    if isinstance(value, list):
-        return ("list", [_canon(item) for item in value])
-    return (type(value), value)
 
 
 def _counted(run: Callable[[], Any]) -> tuple[Any, int]:

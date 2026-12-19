@@ -191,13 +191,15 @@ class SerializerProfileTests(TestCase):
     def test_other_serializer_profiles_match_expected_field_sets(self) -> None:
         """Every merged serializer exposes the same fields its split classes
         used to, through a named profile."""
+        from lncrawler_api.payloads._base import ProfiledPayload
+        from lncrawler_api.payloads.reviews import ReviewPayload
+        from lncrawler_api.payloads.users import UserPayload
         from lncrawler_api.serializers import (
             ReadingListSerializer,
-            ReviewSerializer,
             UserSerializer,
         )
 
-        cases = {
+        cases: dict[Any, dict[str, list[str]]] = {
             ReadingListSerializer: {
                 "card": [
                     "id",
@@ -226,7 +228,7 @@ class SerializerProfileTests(TestCase):
                     "updated_at",
                 ],
             },
-            ReviewSerializer: {
+            ReviewPayload: {
                 "card": [
                     "id",
                     "novel_title",
@@ -273,14 +275,20 @@ class SerializerProfileTests(TestCase):
                     "show_r18",
                     "pinned_novels",
                 ],
+            },
+            UserPayload: {
                 "compact": ["id", "username", "profile_pic"],
             },
         }
 
         for serializer_class, profiles in cases.items():
             for profile, expected in profiles.items():
+                if issubclass(serializer_class, ProfiledPayload):
+                    actual = list(serializer_class.profiles[profile])
+                else:
+                    actual = list(serializer_class(profile=profile).fields)
                 self.assertEqual(
-                    list(serializer_class(profile=profile).fields),
+                    actual,
                     expected,
                     f"{serializer_class.__name__}:{profile}",
                 )
