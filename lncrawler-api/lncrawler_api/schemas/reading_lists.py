@@ -45,6 +45,7 @@ from lncrawler_api.schemas.core import (
     _strip_null,
     _wrap_ref_in_allof,
 )
+from lncrawler_api.schemas.query import CheckedText
 
 __all__ = [
     "AddCollaboratorInputRequest",
@@ -175,10 +176,10 @@ def _drf_uuid(value: Any) -> Any:
 class ReadingListSearchQuery(Schema):
     """The ``search`` query parameter of ``reading-lists/``, as submitted.
 
-    Not trimmed and not character-checked; blank means no search.
+    Not trimmed; NUL and surrogates are refused (DRF CharField). Blank means no search.
     """
 
-    search: str = ""
+    search: CheckedText = ""
 
 
 class ReadingListRoleEnum(str, enum.Enum):
