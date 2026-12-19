@@ -180,7 +180,7 @@ def next_chapter_subquery() -> Subquery:
 def annotate_reading_history(
     queryset: QuerySet[ReadingHistory],
 ) -> QuerySet[ReadingHistory]:
-    """Annotate the history rows ``ReadingHistoryPayload`` reads (and the DRF serializer still nested in novels), so a list of histories resolves its
+    """Annotate the history rows ``ReadingHistoryPayload`` reads (and the novel payloads that nest them), so a list of histories resolves its
     unread count and its resume chapter in one query each."""
     return queryset.annotate(
         annotated_unread_chapters=unread_chapters_subquery(),
@@ -324,7 +324,7 @@ def sources_queryset(
     return qs
 
 
-# The prefetch set of each novel payload, keyed by the NovelSerializer profile that reads it.
+# The prefetch set of each novel payload, keyed by the NovelPayload profile that reads it.
 #   sources:   the NovelSourceSerializer profile of the nested sources (see sources_queryset)
 #   counters:  the card aggregates (rating average and count, total and weekly views), annotated in SQL
 #   bookmarks: the viewer's own bookmark rows, when a user is given
@@ -384,7 +384,7 @@ def novel_queryset(
     ip: str | None = None,
     languages: Collection[str] | None = None,
 ) -> QuerySet[Novel]:
-    """The novels ``NovelSerializer(profile=...)`` renders, with everything the profile reads resolved up front:
+    """The novels ``NovelPayload(profile=...)`` renders, with everything the profile reads resolved up front:
     the card counters as SQL annotations, and the relations of
     ``NOVEL_PREFETCH_PROFILES[profile]`` prefetched. Pass the request user so bookmark and progress lookups are
     one query each, and ``languages`` (the same ones the serializer context carries) to scope the view counters.

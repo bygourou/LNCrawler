@@ -377,17 +377,14 @@ class SourceDetailPayload(NovelSourcePayload):
     }
 
     def get_novel(self, obj: NovelFromSource) -> dict[str, Any]:
-        # Still rendered by the DRF NovelSerializer until the novel payloads move (step P-C).
-        # Imported here: novels_serializers imports this module's sibling, so a module-level
-        # import would be a cycle.
-        from lncrawler_api.serializers.novels_serializers import NovelSerializer
+        # Imported here: payloads.novels imports this module, so a module-level import would be a cycle.
+        from lncrawler_api.payloads.novels import NovelPayload
 
         novel = self.context.get("novel") or obj.novel
-        return NovelSerializer(
-            novel,
+        return NovelPayload(
             context={
                 "request": self.context.get("request"),
                 "languages": self.context.get("languages"),
             },
             profile="detail",
-        ).data
+        ).build(novel)

@@ -18,12 +18,14 @@ from ninja import Body, Router
 from api_project.ninja_api import OptionalAuth, request_user
 from auth_app.models import CustomUser
 from lncrawler_api.api_errors import ValidationError
+from lncrawler_api.payloads.novels import NovelPayload
 from lncrawler_api.schemas.auth import (
     AuthToken,
     AuthTokenUser,
     ChangePasswordRequest,
     ForgotPasswordRequest,
     LoginRequest,
+    NovelCard,
     PatchedUserMeRequest,
     PrivacyLevelEnum,
     PrivacySettings,
@@ -35,7 +37,6 @@ from lncrawler_api.schemas.auth import (
     UserMe,
     UserMeRequest,
 )
-from lncrawler_api.serializers.novels_serializers import NovelSerializer
 from lncrawler_api.services.auth import (
     change_password,
     chapters_counts,
@@ -157,11 +158,9 @@ def _me(
         privacy_settings = PrivacySettings(**sections)
 
     read_count, not_read_yet = chapters_counts(user)
-    pinned = NovelSerializer(
+    pinned = NovelPayload(context=context or {}).build_many(
         pinned_novel_list(user, viewer if with_request else None),
-        many=True,
-        context=context or {},
-    ).data
+    )
 
     stored_languages = user.preferred_languages
     return UserMe(
@@ -184,7 +183,7 @@ def _me(
         language_filter_enabled=user.language_filter_enabled,
         discoverable=user.discoverable,
         show_r18=ShowR18Enum(user.show_r18),
-        pinned_novels=list(pinned),
+        pinned_novels=[NovelCard(**payload) for payload in pinned],
     )
 
 

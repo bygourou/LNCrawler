@@ -7,11 +7,10 @@ the DRF originals; see ``api_project.ninja_api`` for the shared
 auth/error glue and ``lncrawler_api.pagination`` for the shared
 envelope. The transitions themselves -- role-based visibility, the
 position arithmetic, the reorder permutation -- live in
-``lncrawler_api.services.reading_lists``; the DRF
-``ReadingListSerializer`` stays for the still-DRF novel detail domain
-(the public-profile tab reuses this router's card mapper), and the
-novel payloads nested in items still come
-from its ``NovelSerializer`` (card/preview), carried by the
+``lncrawler_api.services.reading_lists``; the list
+payloads come from ``lncrawler_api.payloads.reading_lists`` (the public-profile tab
+reuses this router's card mapper), and the novel payloads nested in items
+come from ``lncrawler_api.payloads.novels`` (card/preview), carried by the
 pass-through ``NovelCard`` stub in ``schemas.reading_lists``.
 
 Auth: browsing and the detail are optional-auth (DRF's ``AllowAny``
@@ -45,6 +44,7 @@ from lncrawler_api.models.users_models import (
 )
 from lncrawler_api.models.users_models import ReadingListItem as ReadingListItemModel
 from lncrawler_api.pagination import Page, paginate_items
+from lncrawler_api.payloads.novels import NovelPayload
 from lncrawler_api.schemas.core import UserCompact
 from lncrawler_api.schemas.reading_lists import (
     AddCollaboratorInputRequest,
@@ -65,7 +65,6 @@ from lncrawler_api.schemas.reading_lists import (
     UpdateListItemInputRequest,
     drf_reorder_body,
 )
-from lncrawler_api.serializers.novels_serializers import NovelSerializer
 from lncrawler_api.services.reading_lists import (
     add_collaborator,
     add_novel_to_list,
@@ -192,13 +191,13 @@ def _visible_items(reading_list: ReadingListModel) -> list[ReadingListItemModel]
 
 
 def _novel_card(item: ReadingListItemModel, request: HttpRequest | None) -> NovelCard:
-    """The item's novel through the still-DRF card serializer.
+    """The item's novel as a card payload.
 
     ``request=None`` reproduces add/update-item responses, which the
     DRF views serialized with no request context.
     """
     context: dict[str, Any] = {"request": request} if request is not None else {}
-    payload = NovelSerializer(item.novel, profile="card", context=context).data
+    payload = NovelPayload(profile="card", context=context).build(item.novel)
     return NovelCard(**payload)
 
 
@@ -215,9 +214,9 @@ def _reading_list_item(
 
 
 def _preview_novel(item: ReadingListItemModel, request: HttpRequest) -> NovelPreview:
-    payload = NovelSerializer(
-        item.novel, profile="preview", context={"request": request}
-    ).data
+    payload = NovelPayload(profile="preview", context={"request": request}).build(
+        item.novel
+    )
     source = payload.get("suggested_source")
     return NovelPreview(
         id=payload["id"],

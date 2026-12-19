@@ -129,17 +129,17 @@ class NovelUpdatesImportTests(TestCase):
 
         from django.core.files.uploadedfile import SimpleUploadedFile
 
-        from lncrawler_api.serializers.novels_serializers import NovelSerializer
+        from lncrawler_api.payloads.novels import NovelPayload
 
         self.client.force_login(self.user)
         counts: dict[Any, int] = {}
-        original = NovelSerializer.to_representation
+        original = NovelPayload.build
 
-        def counting(serializer: NovelSerializer, instance: Any) -> Any:
+        def counting(payload: NovelPayload, instance: Any) -> Any:
             counts[instance.pk] = counts.get(instance.pk, 0) + 1
-            return original(serializer, instance)
+            return original(payload, instance)
 
-        with patch.object(NovelSerializer, "to_representation", counting):
+        with patch.object(NovelPayload, "build", counting):
             response = self.client.post(
                 reverse("api:parse_novelupdates_import"),
                 data={
