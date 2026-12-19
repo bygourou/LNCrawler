@@ -1,6 +1,6 @@
 # lncrawler-api
 
-Django + DRF API. Python tooling (ruff, mypy, ty, deptry, ast-grep) runs from this venv:
+Django + Django Ninja API. Python tooling (ruff, mypy, ty, deptry, ast-grep) runs from this venv:
 `uv run …` or `.venv/bin/…` (see the uv/ruff/ty skills).
 
 ## Types
@@ -10,7 +10,7 @@ Django + DRF API. Python tooling (ruff, mypy, ty, deptry, ast-grep) runs from th
   (re-stage them). By hand: `npm run api:sync` (in lncrawler-frontend/); check.sh `openapi` verifies.
 - New endpoints go in Django Ninja routers (`lncrawler_api/routers/<domain>.py` with a module-level
   `router = Router()` — auto-discovered (sorted, `_*` skipped) by `routers/__init__.py`, no registry
-  edit; schemas in `lncrawler_api/schemas/<domain>.py`, shared ones in `schemas/core.py`); DRF is only for unported domains.
+  edit; schemas in `lncrawler_api/schemas/<domain>.py`, shared ones in `schemas/core.py`). Ninja is the only API framework.
 
 ## Database
 - After a migration, apply it in the container: `docker exec lncrawler-api-1 python manage.py migrate`.
