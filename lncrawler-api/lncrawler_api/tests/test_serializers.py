@@ -181,12 +181,10 @@ class SerializerProfileTests(TestCase):
             )
 
     def test_source_profiles_match_legacy_field_sets(self) -> None:
-        from lncrawler_api.serializers import NovelSourceSerializer
+        from lncrawler_api.payloads.sources import NovelSourcePayload
 
         for profile, expected in self.SOURCE_FIELDS.items():
-            self.assertEqual(
-                list(NovelSourceSerializer(profile=profile).fields), expected, profile
-            )
+            self.assertEqual(NovelSourcePayload.profiles[profile], expected, profile)
 
     def test_other_serializer_profiles_match_expected_field_sets(self) -> None:
         """Every merged serializer exposes the same fields its split classes
@@ -606,7 +604,7 @@ class SerializerProfileTests(TestCase):
         """``available_chapters_count`` must exclude chapters without content
         while ``chapters_count`` keeps the total (the source page shows 25/500),
         both on the stored source row and on a queryset-loaded one."""
-        from lncrawler_api.serializers import NovelSourceSerializer
+        from lncrawler_api.payloads.sources import NovelSourcePayload
         from lncrawler_api.services.chapter_stats import refresh_chapter_stats
         from lncrawler_api.utils.query_helpers import sources_queryset
 
@@ -623,13 +621,13 @@ class SerializerProfileTests(TestCase):
         refresh_chapter_stats([source.pk])
         source.refresh_from_db()
 
-        plain = NovelSourceSerializer(source, profile="card").data
+        plain = NovelSourcePayload(profile="card").build(source)
         self.assertEqual(plain["chapters_count"], 3)
         self.assertEqual(plain["available_chapters_count"], 2)
 
-        loaded = NovelSourceSerializer(
-            sources_queryset().get(pk=source.pk), profile="card"
-        ).data
+        loaded = NovelSourcePayload(profile="card").build(
+            sources_queryset().get(pk=source.pk)
+        )
         self.assertEqual(loaded["chapters_count"], 3)
         self.assertEqual(loaded["available_chapters_count"], 2)
 

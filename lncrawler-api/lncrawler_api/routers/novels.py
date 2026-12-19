@@ -50,6 +50,7 @@ from auth_app.models import CustomUser
 from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.pagination import Page, paginate_items
 from lncrawler_api.payloads.reviews import ReviewPayload
+from lncrawler_api.payloads.sources import NovelSourcePayload
 from lncrawler_api.schemas.novels import (
     AutocompleteSuggestion,
     HomePage,
@@ -66,7 +67,6 @@ from lncrawler_api.serializers.novels_serializers import NovelSerializer
 from lncrawler_api.serializers.reading_lists_serializers import (
     ReadingListSerializer,
 )
-from lncrawler_api.serializers.sources_serializers import NovelSourceSerializer
 from lncrawler_api.services.novels import (
     autocomplete_suggestions,
     home_sections,
@@ -369,9 +369,9 @@ def home_page(request: HttpRequest) -> HomePage:
         recently_added=_novel_cards(sections.recently_added, context),
         recently_updated=[
             NovelSourceCard(**payload)
-            for payload in NovelSourceSerializer(
-                sections.recently_updated, many=True, context=context, profile="card"
-            ).data
+            for payload in NovelSourcePayload(
+                context=context, profile="card"
+            ).build_many(sections.recently_updated)
         ],
         recent_reviews=[
             ReviewCard(**payload)
