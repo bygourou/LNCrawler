@@ -972,6 +972,121 @@ class ListJobsTests(TestCase):
         self.assertEqual(payload(response)["count"], 0)
         self.assertEqual(payload(response)["results"], [])
 
+    def test_list_item_pins_nested_search_results(self) -> None:
+        # The whole item, nested snapshot included: key order, null vs absent,
+        # dropped unknown keys. The list and get_job must agree on it.
+        job = Job.objects.create(
+            status=Job.STATUS_SEARCH_COMPLETED,
+            job_type=Job.JOB_TYPE_SEARCH,
+            query="nested",
+            search_results={
+                "status": "success",
+                "partial": False,
+                "extra_key": "dropme",
+                "results": [
+                    {
+                        "index": 0,
+                        "title": "Solo",
+                        "sources": [
+                            {
+                                "index": 0,
+                                "url": "http://a.invalid/x",
+                                "info": "Webnovel",
+                                "cover": None,
+                                "added": True,
+                                "extra": 1,
+                            },
+                            {"index": 1, "url": "http://b.invalid/x"},
+                        ],
+                    },
+                    {"index": 1, "title": "Empty", "sources": []},
+                    {"index": 2, "title": None, "sources": None},
+                ],
+            },
+            selected_novel={
+                "title": "Solo",
+                "volumes": 1,
+                "chapters": 3,
+                "url": "http://a.invalid/x",
+            },
+            output_files=["a.json"],
+        )
+        expected = {
+            "id": str(job.id),
+            "status": "search_completed",
+            "status_display": "Search Completed",
+            "job_type": "search",
+            "query": "nested",
+            "progress": 0,
+            "total_items": 0,
+            "progress_unit": "chapters",
+            "progress_percentage": 0,
+            "search_results": {
+                "status": "success",
+                "results": [
+                    {
+                        "index": 0,
+                        "title": "Solo",
+                        "sources": [
+                            {
+                                "index": 0,
+                                "url": "http://a.invalid/x",
+                                "info": "Webnovel",
+                                "cover": None,
+                                "added": True,
+                            },
+                            {"index": 1, "url": "http://b.invalid/x"},
+                        ],
+                    },
+                    {"index": 1, "title": "Empty", "sources": []},
+                    {"index": 2, "title": None, "sources": None},
+                ],
+                "partial": False,
+            },
+            "selected_novel": {
+                "title": "Solo",
+                "volumes": 1,
+                "chapters": 3,
+                "url": "http://a.invalid/x",
+            },
+            "output_path": None,
+            "output_files": ["a.json"],
+            "error_message": None,
+            "import_message": None,
+        }
+        listed = next(
+            j
+            for j in payload(self.client.get("/downloader/jobs/"))["results"]
+            if j["id"] == str(job.id)
+        )
+        single = payload(self.client.get(f"/downloader/jobs/{job.id}/"))
+        for item in (listed, single):
+            self.assertEqual(
+                list(item),
+                [
+                    "id",
+                    "status",
+                    "status_display",
+                    "job_type",
+                    "query",
+                    "created_at",
+                    "updated_at",
+                    "progress",
+                    "total_items",
+                    "progress_unit",
+                    "progress_percentage",
+                    "search_results",
+                    "selected_novel",
+                    "output_path",
+                    "output_files",
+                    "error_message",
+                    "import_message",
+                ],
+            )
+            self.assertTrue(item.pop("created_at").endswith("Z"))
+            self.assertTrue(item.pop("updated_at").endswith("Z"))
+            self.assertEqual(item, expected)
+
     def test_job_type_filter_and_errors(self) -> None:
         response = self.client.get("/downloader/jobs/", {"job_type": "download"})
         self.assertEqual(self._types(response), [("download", "downloading")])
