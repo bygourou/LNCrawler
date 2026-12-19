@@ -40,7 +40,7 @@ from pydantic import (
 from pydantic.json_schema import JsonSchemaValue
 
 from lncrawler_api.schemas._drf_compat import DRF_INT_MAX
-from lncrawler_api.schemas.query import StrippedText
+from lncrawler_api.schemas.query import StrippedText, TrimmedText
 
 __all__ = [
     "AuthToken",
@@ -1077,7 +1077,7 @@ class UserExistsQuery(Schema):
     Repeated parameters: the last value wins.
     """
 
-    username: StrippedText = ""
+    username: TrimmedText = ""
     email: Annotated[StrippedText, AfterValidator(_valid_email_or_blank)] = Field(
         "", json_schema_extra={"format": "email"}
     )
