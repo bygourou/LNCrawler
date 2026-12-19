@@ -152,8 +152,14 @@ class LibraryQueryContractTests(LibraryContractBase):
         response = self.client.get(LIBRARY_URL + "?folder=not-a-uuid")
         self.assertEqual(response.status_code, 400)
         self.assertEqual(
-            payload(response)["errors"],
-            {"folder": ["folder must be 'all', 'unfiled' or a folder id."]},
+            payload(response),
+            {
+                "detail": "folder must be 'all', 'unfiled' or a folder id.",
+                "code": "invalid",
+                "errors": {
+                    "folder": ["folder must be 'all', 'unfiled' or a folder id."]
+                },
+            },
         )
 
     def test_blank_folder_and_sort_fall_back_to_defaults(self) -> None:
@@ -176,32 +182,49 @@ class LibraryQueryContractTests(LibraryContractBase):
         folder = self.client.get(LIBRARY_URL + "?folder=%00")
         self.assertEqual(folder.status_code, 400, payload(folder))
         self.assertEqual(
-            payload(folder)["errors"],
-            {"folder": ["Null characters are not allowed."]},
+            payload(folder),
+            {
+                "detail": "Null characters are not allowed.",
+                "code": "invalid",
+                "errors": {"folder": ["Null characters are not allowed."]},
+            },
         )
         languages = self.client.get(LIBRARY_URL + "?languages=en,%00fr")
         self.assertEqual(languages.status_code, 400, payload(languages))
         self.assertEqual(
-            payload(languages)["errors"],
-            {"languages": ["Null characters are not allowed."]},
+            payload(languages),
+            {
+                "detail": "Null characters are not allowed.",
+                "code": "invalid",
+                "errors": {"languages": ["Null characters are not allowed."]},
+            },
         )
 
     def test_unsupported_language_exact_body(self) -> None:
         response = self.client.get(LIBRARY_URL + "?languages=xx")
         self.assertEqual(response.status_code, 400)
         self.assertEqual(
-            payload(response)["errors"], {"languages": ["Unsupported language: xx."]}
+            payload(response),
+            {
+                "detail": "Unsupported language: xx.",
+                "code": "invalid",
+                "errors": {"languages": ["Unsupported language: xx."]},
+            },
         )
 
     def test_multiple_query_errors_are_collected(self) -> None:
         response = self.client.get(LIBRARY_URL + "?sort=bogus&folder=nope&languages=xx")
         self.assertEqual(response.status_code, 400)
         self.assertEqual(
-            payload(response)["errors"],
+            payload(response),
             {
-                "folder": ["folder must be 'all', 'unfiled' or a folder id."],
-                "sort": ['"bogus" is not a valid choice.'],
-                "languages": ["Unsupported language: xx."],
+                "detail": "folder must be 'all', 'unfiled' or a folder id.",
+                "code": "invalid",
+                "errors": {
+                    "folder": ["folder must be 'all', 'unfiled' or a folder id."],
+                    "sort": ['"bogus" is not a valid choice.'],
+                    "languages": ["Unsupported language: xx."],
+                },
             },
         )
 
@@ -227,14 +250,33 @@ class LibraryQueryContractTests(LibraryContractBase):
         page = self.client.get(LIBRARY_URL + "?page=abc")
         self.assertEqual(page.status_code, 400)
         self.assertEqual(
-            payload(page)["errors"], {"page": ["Must be a positive integer."]}
+            payload(page),
+            {
+                "detail": "Must be a positive integer.",
+                "code": "invalid",
+                "errors": {"page": ["Must be a positive integer."]},
+            },
         )
         size = self.client.get(LIBRARY_URL + "?page_size=101")
+        self.assertEqual(size.status_code, 400)
         self.assertEqual(
-            payload(size)["errors"], {"page_size": ["Must be at most 100."]}
+            payload(size),
+            {
+                "detail": "Must be at most 100.",
+                "code": "invalid",
+                "errors": {"page_size": ["Must be at most 100."]},
+            },
         )
         zero = self.client.get(LIBRARY_URL + "?page=0")
         self.assertEqual(zero.status_code, 400)
+        self.assertEqual(
+            payload(zero),
+            {
+                "detail": "Must be a positive integer.",
+                "code": "invalid",
+                "errors": {"page": ["Must be a positive integer."]},
+            },
+        )
         past = self.client.get(LIBRARY_URL + "?page=2")
         self.assertEqual(past.status_code, 404)
         self.assertEqual(payload(past)["detail"], "Invalid page.")
@@ -244,8 +286,45 @@ class LibraryQueryContractTests(LibraryContractBase):
     # rejected ``page``, so ``sort`` stays out of the errors until R2 lands.
     def test_query_validation_precedes_pagination(self) -> None:
         response = self.client.get(LIBRARY_URL + "?sort=bogus&page=abc")
+        self.assertEqual(
+            payload(response),
+            {
+                "detail": '"bogus" is not a valid choice.',
+                "code": "invalid",
+                "errors": {
+                    "sort": ['"bogus" is not a valid choice.'],
+                    "page": ["Must be a positive integer."],
+                },
+            },
+        )
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(set(payload(response)["errors"]), {"page"})
+
+    def test_page_errors_join_other_query_errors(self) -> None:
+        response = self.client.get(LIBRARY_URL + "?search=%00&page=0")
+        self.assertEqual(response.status_code, 400, payload(response))
+        self.assertEqual(
+            payload(response),
+            {
+                "detail": "Null characters are not allowed.",
+                "code": "invalid",
+                "errors": {
+                    "search": ["Null characters are not allowed."],
+                    "page": ["Must be a positive integer."],
+                },
+            },
+        )
+
+    def test_null_characters_in_search_exact(self) -> None:
+        response = self.client.get(LIBRARY_URL + "?search=a%00b")
+        self.assertEqual(response.status_code, 400, payload(response))
+        self.assertEqual(
+            payload(response),
+            {
+                "detail": "Null characters are not allowed.",
+                "code": "invalid",
+                "errors": {"search": ["Null characters are not allowed."]},
+            },
+        )
 
     def test_search_is_trimmed(self) -> None:
         self._bookmark()

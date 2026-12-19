@@ -166,6 +166,7 @@ EXPECTED_COMPONENT_NAMES = {
     "JobTypeEnum",
     "LibraryFolder",
     "LibraryFolderInputRequest",
+    "LibraryQuery",
     "LoginRequest",
     "NovelBookmark",
     "NovelCard",
