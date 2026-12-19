@@ -686,7 +686,7 @@ def _available_chapters_of(novel_ids: Any) -> int:
 def chapters_counts(user: CustomUser) -> tuple[int, int]:
     """(read, not-read-yet) chapter counts for the ``me`` payload.
 
-    Same arithmetic as ``UserSerializer.get_chapters_read_count`` /
+    Same arithmetic as the former ``UserSerializer.get_chapters_read_count`` /
     ``get_chapters_not_read_yet_count`` but aggregated in two queries
     instead of one count per reading history.
     """

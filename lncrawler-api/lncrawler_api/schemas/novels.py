@@ -11,10 +11,10 @@ handler turns a ``ValueError`` raised here into the field message
 verbatim (see ``api_project.ninja_api``).
 
 The novel profile payloads (``NovelDetail``, ``SimilarNovelCard``,
-``NovelSourceSummary``, ``ReviewCard``) are still built by the DRF
-serializers the unported catalogue domains keep using, so they travel
-through pass-through stubs declared in DRF field order (keeping the
-JSON key order byte-identical), with their published definitions
+``NovelSourceSummary``, ``ReviewCard``) are built by the payload classes
+(``NovelPayload``, ``SimilarNovelPayload``, ``NovelSourcePayload``,
+``ReviewPayload``), so they travel through pass-through stubs declared in
+the payload's field order (keeping the JSON key order byte-identical), with their published definitions
 injected verbatim below -- the same mechanism ``schemas.auth`` uses
 for ``NovelCard``. ``NovelCard``/``NovelSourceCard``/``ChapterCard``/
 ``ReadingHistoryDetail`` stubs are reused from

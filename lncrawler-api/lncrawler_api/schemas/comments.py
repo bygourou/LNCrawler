@@ -190,7 +190,7 @@ class CommentNovel(Schema):
     """Serializes a comment through one of several profiles.
 
     ``novel`` is the default comment thread; ``chapter`` adds the target
-    labels carried in the serializer context; ``profile`` adds the target a
+    labels carried in the payload context; ``profile`` adds the target a
     comment was posted on (for the profile comments tab).
     """
 
@@ -219,7 +219,7 @@ class CommentChapter(Schema):
     """Serializes a comment through one of several profiles.
 
     ``novel`` is the default comment thread; ``chapter`` adds the target
-    labels carried in the serializer context; ``profile`` adds the target a
+    labels carried in the payload context; ``profile`` adds the target a
     comment was posted on (for the profile comments tab).
     """
 
@@ -249,7 +249,7 @@ class CommentThread(Schema):
     """Serializes a comment through one of several profiles.
 
     ``novel`` is the default comment thread; ``chapter`` adds the target
-    labels carried in the serializer context; ``profile`` adds the target a
+    labels carried in the payload context; ``profile`` adds the target a
     comment was posted on (for the profile comments tab).
     """
 

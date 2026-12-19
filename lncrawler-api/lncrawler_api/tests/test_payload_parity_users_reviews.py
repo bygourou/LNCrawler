@@ -1,47 +1,169 @@
-"""Payloads must render what the DRF serializers rendered, and run the same queries.
+"""Snapshots of the user, review and reaction payloads, over the fixtures and viewers the routers use.
 
-The DRF ``UserSerializer`` (compact) and ``ReviewSerializer`` / ``ReactionSerializer``
-are the oracles. Each ported profile is compared over fixtures that cover nulls (no
-canonical source, no profile picture), anonymous and token viewers, and the
-prefetched and bare querysets. ``_canon`` compares key order, values and the exact
-Python type of every leaf; DRF's ``ReturnDict``/``ReturnList`` are compared as
-``dict``/``list`` because they are only subclasses of those.
+``SHAPES`` pins, per payload class and profile, the key order, leaf types and nulls seen across the
+scenarios (``helpers.matches_shape`` reads them). ``ITEMS`` pins the length of every list scenario and
+``QUERIES`` the query count of every scenario. The fixtures cover nulls (no canonical source, no profile picture), anonymous and token
+viewers, and the prefetched and bare querysets.
 """
 
 from collections.abc import Callable
 from datetime import UTC, datetime
+from functools import partial
 from typing import Any
-from uuid import UUID
 
 from django.contrib.auth.models import AnonymousUser
-from django.db import connection
-from django.db.models import QuerySet
 from django.test import RequestFactory, TestCase
-from django.test.utils import CaptureQueriesContext
 
 from auth_app.models import CustomUser
 from lncrawler_api.models.reviews_models import Review, ReviewReaction
 from lncrawler_api.payloads.reviews import ReactionPayload, ReviewPayload
 from lncrawler_api.payloads.users import UserPayload
 from lncrawler_api.routers.novels import _ViewerRequest
-from lncrawler_api.serializers.reviews_serializers import (
-    ReactionSerializer,
-    ReviewSerializer,
-)
-from lncrawler_api.serializers.users_serializers import UserSerializer
 from lncrawler_api.services.reviews import list_reviews_queryset
-from lncrawler_api.tests.helpers import _canon, bare_novel, make_novel
+from lncrawler_api.tests.helpers import (
+    Scenario,
+    assert_snapshot,
+    bare_novel,
+    make_novel,
+    measure,
+    nullable,
+)
+
+# @@SNAPSHOTS@@
+SHAPES: dict[str, Any] = {
+    "ReactionPayload.default": (
+        ("id", "str"),
+        ("reaction", "str"),
+    ),
+    "ReviewPayload.card": (
+        ("id", "str"),
+        ("novel_title", "str?"),
+        ("novel_slug", "str"),
+        (
+            "user",
+            (
+                ("id", "int"),
+                ("username", "str"),
+                ("profile_pic", "str?"),
+            ),
+        ),
+        ("title", "str"),
+        ("content", "str"),
+        ("rating", "int"),
+        ("created_at", "str"),
+    ),
+    "ReviewPayload.detail": (
+        ("id", "str"),
+        ("novel_title", "str?"),
+        ("novel_slug", "str"),
+        (
+            "user",
+            (
+                ("id", "int"),
+                ("username", "str"),
+                ("profile_pic", "str?"),
+            ),
+        ),
+        ("title", "str"),
+        ("content", "str"),
+        ("rating", "int"),
+        ("created_at", "str"),
+        ("updated_at", "str"),
+        ("reaction_count", "int"),
+        (
+            "reactions",
+            (
+                (
+                    ("id", "str"),
+                    ("reaction", "str"),
+                ),
+            ),
+        ),
+        (
+            "current_user_reaction",
+            nullable(
+                (
+                    ("id", "str"),
+                    ("reaction", "str"),
+                )
+            ),
+        ),
+    ),
+    "UserPayload.compact": (
+        ("id", "int"),
+        ("username", "str"),
+        ("profile_pic", "str?"),
+    ),
+}
+ITEMS: dict[str, int] = {
+    "reviews/card/prefetched=False/anonymous": 1,
+    "reviews/card/prefetched=False/no_request": 1,
+    "reviews/card/prefetched=False/token_alice": 1,
+    "reviews/card/prefetched=False/token_bob": 1,
+    "reviews/card/prefetched=True/anonymous": 1,
+    "reviews/card/prefetched=True/no_request": 1,
+    "reviews/card/prefetched=True/token_alice": 1,
+    "reviews/card/prefetched=True/token_bob": 1,
+    "reviews/detail/prefetched=False/anonymous": 1,
+    "reviews/detail/prefetched=False/no_request": 1,
+    "reviews/detail/prefetched=False/token_alice": 1,
+    "reviews/detail/prefetched=False/token_bob": 1,
+    "reviews/detail/prefetched=True/anonymous": 1,
+    "reviews/detail/prefetched=True/no_request": 1,
+    "reviews/detail/prefetched=True/token_alice": 1,
+    "reviews/detail/prefetched=True/token_bob": 1,
+    "users-many": 2,
+}
+
+QUERIES: dict[str, int] = {
+    "reaction/1": 0,
+    "reaction/2": 0,
+    "review/card/alpha/anonymous": 3,
+    "review/card/alpha/no_request": 3,
+    "review/card/alpha/token_alice": 3,
+    "review/card/alpha/token_bob": 3,
+    "review/card/bare/anonymous": 2,
+    "review/card/bare/no_request": 2,
+    "review/card/bare/token_alice": 2,
+    "review/card/bare/token_bob": 2,
+    "review/detail/alpha/anonymous": 3,
+    "review/detail/alpha/no_request": 3,
+    "review/detail/alpha/token_alice": 3,
+    "review/detail/alpha/token_bob": 3,
+    "review/detail/bare/anonymous": 2,
+    "review/detail/bare/no_request": 2,
+    "review/detail/bare/token_alice": 2,
+    "review/detail/bare/token_bob": 2,
+    "reviews/card/prefetched=False/anonymous": 4,
+    "reviews/card/prefetched=False/no_request": 4,
+    "reviews/card/prefetched=False/token_alice": 4,
+    "reviews/card/prefetched=False/token_bob": 4,
+    "reviews/card/prefetched=True/anonymous": 4,
+    "reviews/card/prefetched=True/no_request": 4,
+    "reviews/card/prefetched=True/token_alice": 4,
+    "reviews/card/prefetched=True/token_bob": 4,
+    "reviews/detail/prefetched=False/anonymous": 7,
+    "reviews/detail/prefetched=False/no_request": 6,
+    "reviews/detail/prefetched=False/token_alice": 7,
+    "reviews/detail/prefetched=False/token_bob": 7,
+    "reviews/detail/prefetched=True/anonymous": 4,
+    "reviews/detail/prefetched=True/no_request": 4,
+    "reviews/detail/prefetched=True/token_alice": 4,
+    "reviews/detail/prefetched=True/token_bob": 4,
+    "user/anonymous/alice": 1,
+    "user/anonymous/bob": 1,
+    "user/no_request/alice": 1,
+    "user/no_request/bob": 1,
+    "user/token_alice/alice": 1,
+    "user/token_alice/bob": 1,
+    "user/token_bob/alice": 1,
+    "user/token_bob/bob": 1,
+    "users-many": 1,
+}
 
 # Distinct on purpose: a swapped created_at / updated_at must change the output.
 REVIEW_CREATED = datetime(2026, 3, 4, 10, 0, tzinfo=UTC)
 REVIEW_UPDATED = datetime(2026, 3, 9, 18, 30, tzinfo=UTC)
-
-
-def _run(build: Callable[..., Any], *args: Any) -> tuple[Any, int]:
-    """The output of ``build(*args)`` and the number of queries it ran."""
-    with CaptureQueriesContext(connection) as captured:
-        out = build(*args)
-    return out, len(captured.captured_queries)
 
 
 class PayloadParityBase(TestCase):
@@ -106,140 +228,183 @@ class PayloadParityBase(TestCase):
             "token_bob": {"request": _ViewerRequest(token_bob, self.bob)},
         }
 
-    def assertSameOutput(self, drf: Any, payload: Any, label: str) -> None:
-        self.assertEqual(_canon(payload), _canon(drf), label)
-
-    def review_queryset(self, slug: str, prefetched: bool) -> QuerySet[Review]:
+    def review_queryset(self, slug: str, prefetched: bool) -> Any:
         if prefetched:
             return list_reviews_queryset(slug)
         return Review.objects.filter(novel__slug=slug)
 
 
-def _drf_user(user_pk: int, context: dict[str, Any]) -> Any:
-    return UserSerializer(
-        CustomUser.objects.get(pk=user_pk), profile="compact", context=context
-    ).data
+def _build(payload: type[Any], obj: Any, *, many: bool = False, **kwargs: Any) -> Any:
+    """The payload's output for ``obj`` (or for an iterable of them), built with a fresh instance."""
+    instance = payload(**kwargs)
+    return instance.build_many(obj) if many else instance.build(obj)
 
 
-def _payload_user(user_pk: int, context: dict[str, Any]) -> Any:
-    return UserPayload(profile="compact", context=context).build(
-        CustomUser.objects.get(pk=user_pk)
-    )
-
-
-def _drf_users_many(context: dict[str, Any]) -> Any:
-    return UserSerializer(
-        CustomUser.objects.order_by("pk"),
-        many=True,
-        profile="compact",
-        context=context,
-    ).data
-
-
-def _payload_users_many(context: dict[str, Any]) -> Any:
-    return UserPayload(profile="compact", context=context).build_many(
-        CustomUser.objects.order_by("pk")
-    )
-
-
-def _drf_reviews_many(
-    queryset: QuerySet[Review], profile: str, context: dict[str, Any]
+def _fetch_build(
+    fetch: Callable[[], Any], payload: type[Any], *, many: bool = False, **kwargs: Any
 ) -> Any:
-    return ReviewSerializer(queryset, many=True, profile=profile, context=context).data
+    """Fetch the object(s), then build them: the fetch is measured too, as in the routers."""
+    return _build(payload, fetch(), many=many, **kwargs)
 
 
-def _payload_reviews_many(
-    queryset: QuerySet[Review], profile: str, context: dict[str, Any]
-) -> Any:
-    return ReviewPayload(profile=profile, context=context).build_many(queryset)
-
-
-def _drf_review_one(
-    review_pk: UUID, slug: str, profile: str, context: dict[str, Any]
-) -> Any:
-    review = list_reviews_queryset(slug).get(pk=review_pk)
-    return ReviewSerializer(review, profile=profile, context=context).data
-
-
-def _payload_review_one(
-    review_pk: UUID, slug: str, profile: str, context: dict[str, Any]
-) -> Any:
-    review = list_reviews_queryset(slug).get(pk=review_pk)
-    return ReviewPayload(profile=profile, context=context).build(review)
+def _user_scenarios(test: PayloadParityBase) -> list[Scenario]:
+    scenarios: list[Scenario] = []
+    for name, context in test.contexts().items():
+        for user in (test.alice, test.bob):
+            scenarios.append(
+                (
+                    f"user/{name}/{user.username}",
+                    "UserPayload.compact",
+                    partial(
+                        _fetch_build,
+                        partial(CustomUser.objects.get, pk=user.pk),
+                        UserPayload,
+                        profile="compact",
+                        context=context,
+                    ),
+                )
+            )
+    return scenarios
 
 
 class UserPayloadParityTests(PayloadParityBase):
-    def test_compact_matches_drf_with_and_without_picture(self) -> None:
-        for name, context in self.contexts().items():
-            for user in (self.alice, self.bob):
-                label = f"{name}/{user.username}"
-                drf, drf_queries = _run(_drf_user, user.pk, context)
-                ours, our_queries = _run(_payload_user, user.pk, context)
-                self.assertSameOutput(drf, ours, label)
-                self.assertEqual(our_queries, drf_queries, label)
+    def test_compact_matches_its_snapshot_with_and_without_picture(self) -> None:
+        for measured in measure(_user_scenarios(self)):
+            assert_snapshot(self, measured, SHAPES, QUERIES, ITEMS)
 
-    def test_list_matches_drf_many(self) -> None:
+    def test_list_matches_its_snapshot(self) -> None:
         context = self.contexts()["token_alice"]
-        drf, drf_queries = _run(_drf_users_many, context)
-        ours, our_queries = _run(_payload_users_many, context)
-        self.assertSameOutput(drf, ours, "many")
-        self.assertEqual(our_queries, drf_queries, "many")
+        scenario = (
+            "users-many",
+            "many:UserPayload.compact",
+            partial(
+                _fetch_build,
+                partial(CustomUser.objects.order_by, "pk"),
+                UserPayload,
+                many=True,
+                profile="compact",
+                context=context,
+            ),
+        )
+        for measured in measure([scenario]):
+            assert_snapshot(self, measured, SHAPES, QUERIES, ITEMS)
 
-    def test_unknown_profile_raises_like_drf(self) -> None:
-        with self.assertRaises(ValueError):
-            UserSerializer(profile="nope")
+    def test_unknown_profile_is_rejected(self) -> None:
         with self.assertRaises(ValueError):
             UserPayload(profile="me")
 
 
-class ReviewPayloadParityTests(PayloadParityBase):
-    def test_many_matches_drf_for_every_profile_context_and_queryset(self) -> None:
-        for profile in ReviewPayload.profiles:
-            for prefetched in (True, False):
-                for name, context in self.contexts().items():
-                    label = f"{profile}/prefetched={prefetched}/{name}"
-                    queryset = self.review_queryset(self.novel.slug, prefetched)
-                    drf, drf_queries = _run(
-                        _drf_reviews_many, queryset, profile, context
+def _review_many_scenarios(test: PayloadParityBase) -> list[Scenario]:
+    scenarios: list[Scenario] = []
+    for profile in ReviewPayload.profiles:
+        for prefetched in (True, False):
+            for name, context in test.contexts().items():
+                scenarios.append(
+                    (
+                        f"reviews/{profile}/prefetched={prefetched}/{name}",
+                        f"many:ReviewPayload.{profile}",
+                        partial(
+                            _fetch_build,
+                            partial(test.review_queryset, test.novel.slug, prefetched),
+                            ReviewPayload,
+                            many=True,
+                            profile=profile,
+                            context=context,
+                        ),
                     )
-                    queryset = self.review_queryset(self.novel.slug, prefetched)
-                    ours, our_queries = _run(
-                        _payload_reviews_many, queryset, profile, context
-                    )
-                    self.assertSameOutput(drf, ours, label)
-                    self.assertEqual(our_queries, drf_queries, label)
+                )
+    return scenarios
 
-    def test_single_matches_drf_including_null_canonical_source(self) -> None:
-        for profile in ReviewPayload.profiles:
-            for review in (self.review, self.bare_review):
-                for name, context in self.contexts().items():
-                    label = f"{profile}/{review.novel.slug}/{name}"
-                    args = (review.pk, review.novel.slug, profile, context)
-                    drf, drf_queries = _run(_drf_review_one, *args)
-                    ours, our_queries = _run(_payload_review_one, *args)
-                    self.assertSameOutput(drf, ours, label)
-                    self.assertEqual(our_queries, drf_queries, label)
+
+def _review_one_scenarios(test: PayloadParityBase) -> list[Scenario]:
+    scenarios: list[Scenario] = []
+    for profile in ReviewPayload.profiles:
+        for review in (test.review, test.bare_review):
+            for name, context in test.contexts().items():
+                scenarios.append(
+                    (
+                        f"review/{profile}/{review.novel.slug}/{name}",
+                        f"ReviewPayload.{profile}",
+                        partial(
+                            _fetch_build,
+                            partial(
+                                list_reviews_queryset(review.novel.slug).get,
+                                pk=review.pk,
+                            ),
+                            ReviewPayload,
+                            profile=profile,
+                            context=context,
+                        ),
+                    )
+                )
+    return scenarios
+
+
+class ReviewPayloadParityTests(PayloadParityBase):
+    def test_many_matches_its_snapshot_for_every_profile_context_and_queryset(
+        self,
+    ) -> None:
+        for measured in measure(_review_many_scenarios(self)):
+            assert_snapshot(self, measured, SHAPES, QUERIES, ITEMS)
+
+    def test_single_matches_its_snapshot_including_null_canonical_source(self) -> None:
+        for measured in measure(_review_one_scenarios(self)):
+            assert_snapshot(self, measured, SHAPES, QUERIES, ITEMS)
+
+    def test_review_values_are_literal(self) -> None:
+        # The timestamps are distinct, so swapping created_at and updated_at changes the output.
+        context = self.contexts()["no_request"]
+        review = list_reviews_queryset(self.novel.slug).get(pk=self.review.pk)
+        card = ReviewPayload(profile="card", context=context).build(review)
+        self.assertEqual(card["created_at"], "2026-03-04T10:00:00Z")
+        detail = ReviewPayload(profile="detail", context=context).build(review)
+        self.assertEqual(detail["created_at"], "2026-03-04T10:00:00Z")
+        self.assertEqual(detail["updated_at"], "2026-03-09T18:30:00Z")
+        self.assertEqual(detail["title"], "Très bien")
+        self.assertEqual(detail["reaction_count"], 2)
+        self.assertCountEqual(
+            [reaction["reaction"] for reaction in detail["reactions"]],
+            ["heart", "sparkle"],
+        )
+        # Bob reacted "heart" from his account: his own reaction, with its stored text.
+        bob = ReviewPayload(profile="detail", context=self.contexts()["token_bob"])
+        self.assertEqual(
+            bob.build(review)["current_user_reaction"]["reaction"], "heart"
+        )
 
     def test_null_canonical_title_and_null_picture_in_detail(self) -> None:
         context = self.contexts()["no_request"]
-        ours = ReviewPayload(profile="detail", context=context).build(
+        built = ReviewPayload(profile="detail", context=context).build(
             list_reviews_queryset(self.bare.slug).get(pk=self.bare_review.pk)
         )
-        self.assertIsNone(ours["novel_title"])
-        self.assertIsNone(ours["user"]["profile_pic"])
-        self.assertEqual(ours["reactions"], [])
-        self.assertIsNone(ours["current_user_reaction"])
+        self.assertIsNone(built["novel_title"])
+        self.assertIsNone(built["user"]["profile_pic"])
+        self.assertEqual(built["reactions"], [])
+        self.assertIsNone(built["current_user_reaction"])
 
-    def test_unknown_profile_raises_like_drf(self) -> None:
-        with self.assertRaises(ValueError):
-            ReviewSerializer(profile="nope")
+    def test_unknown_profile_is_rejected(self) -> None:
         with self.assertRaises(ValueError):
             ReviewPayload(profile="nope")
 
 
 class ReactionPayloadParityTests(PayloadParityBase):
-    def test_reaction_matches_drf(self) -> None:
-        for reaction in ReviewReaction.objects.order_by("pk"):
-            drf = ReactionSerializer(reaction).data
-            ours = ReactionPayload().build(reaction)
-            self.assertSameOutput(drf, ours, str(reaction.pk))
+    def test_reactions_match_their_snapshot(self) -> None:
+        scenarios: list[Scenario] = [
+            (
+                f"reaction/{index}",
+                "ReactionPayload.default",
+                partial(_build, ReactionPayload, reaction),
+            )
+            for index, reaction in enumerate(
+                # The primary key is a UUID: order by creation (heart, then sparkle).
+                ReviewReaction.objects.order_by("created_at"),
+                start=1,
+            )
+        ]
+        self.assertEqual(len(scenarios), 2)
+        measured = measure(scenarios)
+        self.assertEqual(
+            [item.output["reaction"] for item in measured], ["heart", "sparkle"]
+        )
+        for item in measured:
+            assert_snapshot(self, item, SHAPES, QUERIES, ITEMS)

@@ -11,12 +11,11 @@ Plain ``Schema`` classes reproducing the drf-spectacular components
 exactly (names, required sets, nullability, ``readOnly``), so the
 generated frontend client is unchanged.
 
-The novel payloads still come from the DRF ``NovelSerializer``
-(library/card profiles, which the unported catalogue and profile
-domains keep using): ``NovelLibrary`` and ``ReadingHistoryListItemCard``
-are pass-through stubs in the ``schemas.auth`` style, carrying the
-DRF-built dicts unchanged with the exact spectacular definitions
-injected. ``NovelSourceLibrary``/``ReadingHistoryLibrary`` did not
+The novel payloads come from ``NovelPayload`` (library/card profiles,
+which the catalogue and profile domains share): ``NovelLibrary`` and
+``ReadingHistoryListItemCard`` are pass-through stubs in the ``schemas.auth``
+style, carrying the payload dicts unchanged with the exact spectacular
+definitions injected. ``NovelSourceLibrary``/``ReadingHistoryLibrary`` did not
 exist as stubs yet, so their definitions are injected here the same
 way; the ``ChapterCard``/``NovelCard``/``ReadingHistoryDetail`` pieces
 are reused from ``schemas.auth``.
@@ -24,8 +23,8 @@ are reused from ``schemas.auth``.
 Two input shapes need manual replay instead of pydantic constraints:
 
 - The item-update and reader-settings bodies are runtime-lenient
-  (``Any`` fields): the routers run the DRF serializers' exact
-  pipelines in the services after their 404 checks, which pydantic
+  (``Any`` fields): the services replay the validation pipeline after
+  the 404 checks, which pydantic
   validation (inherently first) could not preserve. Absent stays
   absent (``model_fields_set``); the published shapes are injected.
 - ``SaveReadingPositionInputRequest`` is runtime-optional for the
@@ -259,9 +258,9 @@ _LIBRARY_DEFS: dict[str, Any] = {
         "(last read) merged in. The view prefetches the card-ready novel onto\n"
         "``history_card_novel`` so a page still loads in bulk.\n"
         "\n"
-        "Subclassing ``NovelSerializer`` (card profile plus ``kind``/``at``) is\n"
-        "what lets the schema describe the merged payload; the representation\n"
-        "itself is still built by hand below, never from the history row.",
+        "Built on the card profile of ``NovelPayload`` plus ``kind``/``at``, which\n"
+        "is what lets the schema describe the merged payload; the representation\n"
+        "itself is built by ``ReadingHistoryListItemPayload``, never from the history row.",
         "properties": {
             "id": {"type": "string", "format": "uuid", "readOnly": True},
             "slug": {

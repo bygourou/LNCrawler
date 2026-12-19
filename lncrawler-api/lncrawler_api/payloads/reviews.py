@@ -1,4 +1,4 @@
-"""Review and review-reaction payloads (``ReviewSerializer``, ``ReactionSerializer``)."""
+"""Review and review-reaction payloads (replacing ``ReviewSerializer`` and ``ReactionSerializer``)."""
 
 from typing import Any, ClassVar
 

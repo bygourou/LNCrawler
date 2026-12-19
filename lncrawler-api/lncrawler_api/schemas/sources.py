@@ -7,12 +7,11 @@ Plain ``Schema`` classes reproducing the drf-spectacular components
 ``GalleryImageSourceGalleryExtrasPage`` exactly (names, required sets,
 nullability, ``readOnly``), so the generated frontend client is unchanged.
 The chapter-card and reading-history shapes are the shared pass-through
-stubs from ``schemas.reading_lists`` (still built by the DRF serializers
-the novels/library domains keep using), and the nested ``NovelDetail``
+stubs from ``schemas.reading_lists`` (built by the payload classes), and the nested ``NovelDetail``
 (with ``NovelSourceSummary``/``SimilarNovelCard``) is imported from
 ``schemas.novels``, which owns those components -- each is defined once.
-Bomb-proof key order: stub fields are declared in the DRF serializers'
-profile order and nested dicts pass through untouched, so the JSON stays
+Bomb-proof key order: stub fields are declared in the payloads' profile
+order and nested dicts pass through untouched, so the JSON stays
 byte-identical.
 
 ``VoteOnSourceInputRequest`` is guarded by ``drf_vote_body_shape``

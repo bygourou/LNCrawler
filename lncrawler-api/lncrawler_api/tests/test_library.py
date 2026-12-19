@@ -22,10 +22,8 @@ from lncrawler_api.models import (
     ReadingListCollaborator,
     ReadingListItem,
 )
-from lncrawler_api.serializers.chapter_serializers import ChapterSerializer
-from lncrawler_api.serializers.reading_history_serializers import (
-    ReadingHistorySerializer,
-)
+from lncrawler_api.payloads.chapters import ChapterPayload
+from lncrawler_api.payloads.reading_history import ReadingHistoryPayload
 from lncrawler_api.services.chapter_stats import refresh_chapter_stats
 from lncrawler_api.tests.helpers import make_novel, payload
 from lncrawler_api.utils.query_helpers import annotate_reading_history
@@ -655,7 +653,7 @@ class LibraryReadingHistoryTests(LibraryFixtures, TestCase):
         # The unread count only counts content chapters.
         self.assertEqual(
             histories["Novel 1"]["source_latest_chapter"],
-            dict(ChapterSerializer(chapters[5]).data),
+            dict(ChapterPayload().build(chapters[5])),
         )
         self.assertEqual(histories["Novel 1"]["unread_chapters"], 3)
         self.assertIn("resume", histories["Novel 1"])
@@ -682,11 +680,11 @@ class LibraryReadingHistoryTests(LibraryFixtures, TestCase):
             )
         ).get()
 
-        data = ReadingHistorySerializer(history, profile="detail").data
+        data = ReadingHistoryPayload(profile="detail").build(history)
 
         self.assertEqual(
             data["resume"],
-            {"chapter": dict(ChapterSerializer(chapters[3]).data), "progress": 0},
+            {"chapter": dict(ChapterPayload().build(chapters[3])), "progress": 0},
         )
 
 

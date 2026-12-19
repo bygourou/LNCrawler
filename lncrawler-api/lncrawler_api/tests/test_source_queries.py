@@ -1,9 +1,9 @@
-"""The source query parsers (``services/novels``) against the DRF query serializers they replace.
+"""The source query parsers (``services/novels``): every case's outcome, pinned literally.
 
-Each case runs the DRF serializer (``SourceDetailQuerySerializer``, ``NovelChaptersBySourceQuerySerializer``,
-``SourceEpubQuerySerializer``) and the plain parser on the same query string. Valid input must give the
-same values; invalid input must raise our ``ValidationError`` with the same response (status, body, headers)
-once both are rendered by ``ninja_api.on_exception``, the handler the router's errors go through.
+Each case is a query string with its outcome. Valid input gives the parsed value. Invalid input gives
+our ``ValidationError`` rendered by ``ninja_api.on_exception``, the handler the router's errors go
+through: the status, the Content-Type and the exact body bytes. The outcomes were captured from the DRF
+query serializers that the parsers replaced, and each one is pinned here.
 """
 
 import json
@@ -11,20 +11,13 @@ from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlencode
 
-from django.http import HttpResponse, JsonResponse, QueryDict
+from django.http import HttpResponse, QueryDict
 from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.urls import reverse
-from rest_framework import serializers
-from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from api_project.ninja_api import ninja_api
 from lncrawler_api import api_errors
 from lncrawler_api.models import NovelFromSource
-from lncrawler_api.serializers.sources_serializers import (
-    NovelChaptersBySourceQuerySerializer,
-    SourceDetailQuerySerializer,
-    SourceEpubQuerySerializer,
-)
 from lncrawler_api.services.novels import (
     parse_chapters_by_source_params,
     parse_source_detail_languages,
@@ -33,64 +26,203 @@ from lncrawler_api.services.novels import (
 from lncrawler_api.tests.helpers import make_novel
 
 Pairs = list[tuple[str, str]]
+Outcome = tuple[Any, ...]
 
-CHAPTER_CASES: list[Pairs] = [
-    [],
-    [("search", "  abc  ")],
-    [("search", "   ")],
-    [("search", "")],
-    [("search", "a\x00b")],
-    [("search", "first"), ("search", "last")],
-    [("around", "12")],
-    [("around", "12.0")],
-    [("around", " 5 ")],
-    [("around", "1_000")],
-    [("around", "")],
-    [("around", "1e3")],
-    [("around", "0")],
-    [("around", "-1")],
-    [("around", "9223372036854775807")],
-    [("around", "9223372036854775808")],
-    [("around", "1" * 1001)],
-    [("search", "a\x00"), ("around", "zz")],
-    [("search", "ok"), ("around", "3")],
-    [("around", " ")],  # ``around=%20``: whitespace only
-    [("around", "\t")],
-    [("search", "李 ✨"), ("around", "7")],
-    [("search", "Été 二")],
-    [("search", " ")],  # no-break space: blank or not, both sides must agree
+CHAPTER_CASES: list[tuple[Pairs, Outcome]] = [
+    ([], ("valid", ["", None])),
+    ([("search", "  abc  ")], ("valid", ["abc", None])),
+    ([("search", "   ")], ("valid", ["", None])),
+    ([("search", "")], ("valid", ["", None])),
+    (
+        [("search", "a\x00b")],
+        (
+            "invalid",
+            400,
+            "application/json",
+            '{"detail": "Null characters are not allowed.", "code": "invalid", "errors": {"search": ["Null characters are not allowed."]}}',
+        ),
+    ),
+    ([("search", "first"), ("search", "last")], ("valid", ["last", None])),
+    ([("around", "12")], ("valid", ["", 12])),
+    ([("around", "12.0")], ("valid", ["", 12])),
+    ([("around", " 5 ")], ("valid", ["", 5])),
+    ([("around", "1_000")], ("valid", ["", 1000])),
+    ([("around", "")], ("valid", ["", None])),
+    (
+        [("around", "1e3")],
+        (
+            "invalid",
+            400,
+            "application/json",
+            '{"detail": "A valid integer is required.", "code": "invalid", "errors": {"around": ["A valid integer is required."]}}',
+        ),
+    ),
+    (
+        [("around", "0")],
+        (
+            "invalid",
+            400,
+            "application/json",
+            '{"detail": "Ensure this value is greater than or equal to 1.", "code": "invalid", "errors": {"around": ["Ensure this value is greater than or equal to 1."]}}',
+        ),
+    ),
+    (
+        [("around", "-1")],
+        (
+            "invalid",
+            400,
+            "application/json",
+            '{"detail": "Ensure this value is greater than or equal to 1.", "code": "invalid", "errors": {"around": ["Ensure this value is greater than or equal to 1."]}}',
+        ),
+    ),
+    ([("around", "9223372036854775807")], ("valid", ["", 9223372036854775807])),
+    (
+        [("around", "9223372036854775808")],
+        (
+            "invalid",
+            400,
+            "application/json",
+            '{"detail": "Ensure this value is less than or equal to 9223372036854775807.", "code": "invalid", "errors": {"around": ["Ensure this value is less than or equal to 9223372036854775807."]}}',
+        ),
+    ),
+    (
+        [
+            (
+                "around",
+                "11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
+            )
+        ],
+        (
+            "invalid",
+            400,
+            "application/json",
+            '{"detail": "String value too large.", "code": "invalid", "errors": {"around": ["String value too large."]}}',
+        ),
+    ),
+    (
+        [("search", "a\x00"), ("around", "zz")],
+        (
+            "invalid",
+            400,
+            "application/json",
+            '{"detail": "Null characters are not allowed.", "code": "invalid", "errors": {"search": ["Null characters are not allowed."], "around": ["A valid integer is required."]}}',
+        ),
+    ),
+    ([("search", "ok"), ("around", "3")], ("valid", ["ok", 3])),
+    (
+        [("around", " ")],
+        (
+            "invalid",
+            400,
+            "application/json",
+            '{"detail": "A valid integer is required.", "code": "invalid", "errors": {"around": ["A valid integer is required."]}}',
+        ),
+    ),
+    (
+        [("around", "\t")],
+        (
+            "invalid",
+            400,
+            "application/json",
+            '{"detail": "A valid integer is required.", "code": "invalid", "errors": {"around": ["A valid integer is required."]}}',
+        ),
+    ),
+    ([("search", "李 ✨"), ("around", "7")], ("valid", ["李 ✨", 7])),
+    ([("search", "Été 二")], ("valid", ["Été 二", None])),
+    ([("search", "\xa0")], ("valid", ["", None])),
 ]
 
-SOURCE_DETAIL_CASES: list[Pairs] = [
-    [],
-    [("languages", "")],
-    [("languages", "en,fr")],
-    [("languages", "en"), ("languages", "fr,en")],
-    [("languages", " en ")],
-    [("languages", "en, xx")],
-    [("languages", "zz")],
-    [("languages", "en\x00")],
-    [("languages", "EN")],
-    [("languages", "En,FR")],
-    [("languages", "")],
-    [("languages", ""), ("languages", "")],
-    [("languages", ""), ("languages", "en")],
-    [("languages", "en"), ("languages", "")],
-    [("languages", "en,"), ("languages", "fr")],
+SOURCE_DETAIL_CASES: list[tuple[Pairs, Outcome]] = [
+    ([], ("valid", [])),
+    ([("languages", "")], ("valid", [])),
+    ([("languages", "en,fr")], ("valid", ["en", "fr"])),
+    ([("languages", "en"), ("languages", "fr,en")], ("valid", ["en", "fr"])),
+    ([("languages", " en ")], ("valid", ["en"])),
+    (
+        [("languages", "en, xx")],
+        (
+            "invalid",
+            400,
+            "application/json",
+            '{"detail": "Unsupported language: xx.", "code": "invalid", "errors": {"languages": ["Unsupported language: xx."]}}',
+        ),
+    ),
+    (
+        [("languages", "zz")],
+        (
+            "invalid",
+            400,
+            "application/json",
+            '{"detail": "Unsupported language: zz.", "code": "invalid", "errors": {"languages": ["Unsupported language: zz."]}}',
+        ),
+    ),
+    (
+        [("languages", "en\x00")],
+        (
+            "invalid",
+            400,
+            "application/json",
+            '{"detail": "Null characters are not allowed.", "code": "invalid", "errors": {"languages.0": ["Null characters are not allowed."]}}',
+        ),
+    ),
+    ([("languages", "EN")], ("valid", ["en"])),
+    ([("languages", "En,FR")], ("valid", ["en", "fr"])),
+    ([("languages", "")], ("valid", [])),
+    ([("languages", ""), ("languages", "")], ("valid", [])),
+    ([("languages", ""), ("languages", "en")], ("valid", ["en"])),
+    ([("languages", "en"), ("languages", "")], ("valid", ["en"])),
+    ([("languages", "en,"), ("languages", "fr")], ("valid", ["en", "fr"])),
 ]
 
-EPUB_CASES: list[Pairs] = [
-    [],
-    [("volume", "3")],
-    [("volume", "2.0")],
-    [("volume", "")],
-    [("volume", "-1")],
-    [("volume", "abc")],
-    [("volume", "1" * 1001)],
-    [("volume", "5"), ("volume", "x")],
-    [("volume", " ")],
-    [("volume", "")],
-    [("search", "李")],
+EPUB_CASES: list[tuple[Pairs, Outcome]] = [
+    ([], ("valid", None)),
+    ([("volume", "3")], ("valid", 3)),
+    ([("volume", "2.0")], ("valid", 2)),
+    ([("volume", "")], ("valid", None)),
+    ([("volume", "-1")], ("valid", -1)),
+    (
+        [("volume", "abc")],
+        (
+            "invalid",
+            400,
+            "application/json",
+            '{"detail": "A valid integer is required.", "code": "invalid", "errors": {"volume": ["A valid integer is required."]}}',
+        ),
+    ),
+    (
+        [
+            (
+                "volume",
+                "11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
+            )
+        ],
+        (
+            "invalid",
+            400,
+            "application/json",
+            '{"detail": "String value too large.", "code": "invalid", "errors": {"volume": ["String value too large."]}}',
+        ),
+    ),
+    (
+        [("volume", "5"), ("volume", "x")],
+        (
+            "invalid",
+            400,
+            "application/json",
+            '{"detail": "A valid integer is required.", "code": "invalid", "errors": {"volume": ["A valid integer is required."]}}',
+        ),
+    ),
+    (
+        [("volume", " ")],
+        (
+            "invalid",
+            400,
+            "application/json",
+            '{"detail": "A valid integer is required.", "code": "invalid", "errors": {"volume": ["A valid integer is required."]}}',
+        ),
+    ),
+    ([("volume", "")], ("valid", None)),
+    ([("search", "李")], ("valid", None)),
 ]
 
 
@@ -102,57 +234,40 @@ def _render(exc: Exception) -> HttpResponse:
     return ninja_api.on_exception(RequestFactory().get("/"), exc)
 
 
-def _drf_render(exc: DrfValidationError) -> HttpResponse:
-    """DRF's rendering of a serializer's errors: the oracle, as in ``test_api_errors_module``.
-
-    Reproduces what the DRF exception handler sent before E2 removed it from ``ninja_api``: status
-    400 and the validation body. The body formatter is ``api_errors.validation_error_body``; its
-    shapes are pinned literally in the api_errors tests.
-    """
-    return JsonResponse(
-        api_errors.validation_error_body(exc.detail, "invalid"), status=400
-    )
+def _pinned(cases: list[tuple[Pairs, Outcome]], pairs: Pairs) -> Outcome:
+    """The pinned outcome of ``pairs`` in a case table."""
+    for case_pairs, outcome in cases:
+        if case_pairs == pairs:
+            return outcome
+    raise KeyError(pairs)
 
 
-class _ParityMixin(SimpleTestCase):
-    def assert_same_outcome(
-        self,
-        serializer_class: type[serializers.Serializer[Any]],
-        parse: Callable[[QueryDict], Any],
-        pairs: Pairs,
-        compare: Callable[[Any, dict[str, Any]], None],
-    ) -> None:
-        query = _query(pairs)
-        drf = serializer_class(data=query)
-        drf_valid = drf.is_valid()
-        try:
-            parsed = parse(query)
-        except api_errors.ValidationError as exc:
-            self.assertFalse(drf_valid, pairs)
-            expected = _drf_render(DrfValidationError(drf.errors))
-            actual = _render(exc)
-            self.assertEqual(actual.status_code, expected.status_code, pairs)
-            self.assertEqual(actual.content, expected.content, pairs)
-            self.assertEqual(actual["Content-Type"], expected["Content-Type"], pairs)
-            self.assertEqual(dict(actual.headers), dict(expected.headers), pairs)
-            return
-        self.assertTrue(drf_valid, pairs)
-        compare(parsed, drf.validated_data)
+def _outcome(
+    parse: Callable[[QueryDict], Any], pairs: Pairs, chapters: bool
+) -> Outcome:
+    """The outcome of one query string, in the shape the case tables pin."""
+    try:
+        parsed = parse(_query(pairs))
+    except api_errors.ValidationError as exc:
+        response = _render(exc)
+        return (
+            "invalid",
+            response.status_code,
+            response["Content-Type"],
+            response.content.decode("utf-8"),
+        )
+    if chapters:
+        return ("valid", [parsed.search, parsed.around])
+    return ("valid", parsed)
 
 
-class ChapterQueryParityTests(_ParityMixin):
-    def test_every_case_matches_the_drf_serializer(self) -> None:
-        def compare(parsed: Any, validated: dict[str, Any]) -> None:
-            self.assertEqual(parsed.search, validated["search"])
-            self.assertEqual(parsed.around, validated.get("around"))
-
-        for pairs in CHAPTER_CASES:
+class ChapterQueryTests(SimpleTestCase):
+    def test_every_case_has_its_pinned_outcome(self) -> None:
+        for pairs, expected in CHAPTER_CASES:
             with self.subTest(pairs=pairs):
-                self.assert_same_outcome(
-                    NovelChaptersBySourceQuerySerializer,
-                    parse_chapters_by_source_params,
-                    pairs,
-                    compare,
+                self.assertEqual(
+                    _outcome(parse_chapters_by_source_params, pairs, chapters=True),
+                    expected,
                 )
 
     def test_invalid_around_pins_the_body(self) -> None:
@@ -187,38 +302,28 @@ class ChapterQueryParityTests(_ParityMixin):
         )
 
 
-class SourceDetailQueryParityTests(_ParityMixin):
-    def test_every_case_matches_the_drf_serializer(self) -> None:
-        def compare(parsed: Any, validated: dict[str, Any]) -> None:
-            self.assertEqual(parsed, validated["languages"])
-
-        for pairs in SOURCE_DETAIL_CASES:
+class SourceDetailQueryTests(SimpleTestCase):
+    def test_every_case_has_its_pinned_outcome(self) -> None:
+        for pairs, expected in SOURCE_DETAIL_CASES:
             with self.subTest(pairs=pairs):
-                self.assert_same_outcome(
-                    SourceDetailQuerySerializer,
-                    parse_source_detail_languages,
-                    pairs,
-                    compare,
+                self.assertEqual(
+                    _outcome(parse_source_detail_languages, pairs, chapters=False),
+                    expected,
                 )
 
 
-class EpubQueryParityTests(_ParityMixin):
-    def test_every_case_matches_the_drf_serializer(self) -> None:
-        def compare(parsed: Any, validated: dict[str, Any]) -> None:
-            self.assertEqual(parsed, validated.get("volume"))
-
-        for pairs in EPUB_CASES:
+class EpubQueryTests(SimpleTestCase):
+    def test_every_case_has_its_pinned_outcome(self) -> None:
+        for pairs, expected in EPUB_CASES:
             with self.subTest(pairs=pairs):
-                self.assert_same_outcome(
-                    SourceEpubQuerySerializer,
-                    parse_source_epub_volume,
-                    pairs,
-                    compare,
+                self.assertEqual(
+                    _outcome(parse_source_epub_volume, pairs, chapters=False),
+                    expected,
                 )
 
 
 class SourceQueryEndpointTests(TestCase):
-    """The three routes answer an invalid query with the body the DRF serializer produced."""
+    """The three routes answer an invalid query with the body pinned in the case tables."""
 
     def setUp(self) -> None:
         self.novel = make_novel("Query Errors", "query-errors")
@@ -226,17 +331,20 @@ class SourceQueryEndpointTests(TestCase):
         self.source.source_slug = "query-src"
         self.source.save(update_fields=["source_slug"])
 
-    def _drf_response(self, serializer_class: type, pairs: Pairs) -> HttpResponse:
-        drf = serializer_class(data=_query(pairs))
-        drf.is_valid()
-        return _drf_render(DrfValidationError(drf.errors))
-
-    def _assert_same_error(self, response: Any, expected: HttpResponse) -> None:
+    def _assert_pinned(
+        self, response: Any, pairs: Pairs, cases: list[tuple[Pairs, Outcome]]
+    ) -> None:
         # Byte for byte: the client contract includes the key order of the error body.
-        # ``response`` is the test client's response, which is not an ``HttpResponse`` subclass.
-        self.assertEqual(response.status_code, expected.status_code)
-        self.assertEqual(response["Content-Type"], expected["Content-Type"])
-        self.assertEqual(response.content, expected.content)
+        expected = _pinned(cases, pairs)
+        self.assertEqual(
+            (
+                "invalid",
+                response.status_code,
+                response["Content-Type"],
+                response.content.decode("utf-8"),
+            ),
+            expected,
+        )
 
     def test_source_detail_rejects_an_unsupported_language(self) -> None:
         url = reverse(
@@ -247,10 +355,7 @@ class SourceQueryEndpointTests(TestCase):
             },
         )
         response = self.client.get(url, {"languages": "zz"})
-        self._assert_same_error(
-            response,
-            self._drf_response(SourceDetailQuerySerializer, [("languages", "zz")]),
-        )
+        self._assert_pinned(response, [("languages", "zz")], SOURCE_DETAIL_CASES)
 
     def test_chapters_by_source_rejects_a_bad_around(self) -> None:
         url = reverse(
@@ -261,10 +366,7 @@ class SourceQueryEndpointTests(TestCase):
             },
         )
         response = self.client.get(url, {"around": "0"})
-        self._assert_same_error(
-            response,
-            self._drf_response(NovelChaptersBySourceQuerySerializer, [("around", "0")]),
-        )
+        self._assert_pinned(response, [("around", "0")], CHAPTER_CASES)
 
     def test_epub_rejects_a_bad_volume(self) -> None:
         url = reverse(
@@ -275,7 +377,4 @@ class SourceQueryEndpointTests(TestCase):
             },
         )
         response = self.client.get(url, {"volume": "abc"})
-        self._assert_same_error(
-            response,
-            self._drf_response(SourceEpubQuerySerializer, [("volume", "abc")]),
-        )
+        self._assert_pinned(response, [("volume", "abc")], EPUB_CASES)

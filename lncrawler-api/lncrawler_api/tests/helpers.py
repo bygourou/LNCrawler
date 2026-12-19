@@ -6,13 +6,14 @@ import re
 import shutil
 import tempfile
 import uuid
-from collections.abc import Mapping
-from typing import Any, cast
+from collections.abc import Callable, Iterable, Mapping
+from typing import Any, NamedTuple, cast
 
 from django.core.cache import cache
 from django.db import connection
 from django.test import TestCase, override_settings
-from rest_framework.renderers import JSONRenderer
+from django.test.utils import CaptureQueriesContext
+from ninja.responses import NinjaJSONEncoder
 
 from lncrawler_api.models import Chapter, ExternalSource, Novel, NovelFromSource
 from lncrawler_api.models.sources_models import refresh_novel_adult
@@ -20,17 +21,116 @@ from lncrawler_api.services.chapter_stats import refresh_chapter_stats
 from lncrawler_api.services.novel_naming import refresh_naming
 
 
-def _canon(value: Any) -> Any:
-    """Key order, leaf values and leaf Python types.
+def shape(value: Any) -> Any:
+    """The key order and leaf types of a payload, as nested tuples.
 
-    Containers are tagged by kind, not by class: DRF wraps the top-level ``.data`` in
-    ``ReturnDict``/``ReturnList``, which the Ninja schemas read exactly like a dict or a list.
+    An object is a tuple of ``(key, shape)`` pairs in key order, an array a tuple of the distinct
+    shapes of its items, and a leaf its Python type name. Snapshot tests pin these literally.
     """
     if isinstance(value, Mapping):
-        return ("dict", [(key, _canon(item)) for key, item in value.items()])
+        return tuple((key, shape(item)) for key, item in value.items())
     if isinstance(value, list):
-        return ("list", [_canon(item) for item in value])
-    return (type(value), value)
+        distinct: list[Any] = []
+        for item in value:
+            item_shape = shape(item)
+            if item_shape not in distinct:
+                distinct.append(item_shape)
+        return tuple(distinct)
+    return type(value).__name__
+
+
+class Nullable(NamedTuple):
+    """A container snapshot that also accepts None. Leaves say so with a ``?`` suffix instead."""
+
+    shape: Any
+
+
+def nullable(shape: Any) -> Nullable:
+    """Mark a container snapshot (object or array) as one that may be None."""
+    return Nullable(shape)
+
+
+def matches_shape(value: Any, expected: Any) -> bool:
+    """Whether ``value`` has the key order, leaf types and nulls of ``expected`` (a snapshot).
+
+    An object is a tuple of ``(key, shape)`` pairs: its key set and order must match. An array is a
+    tuple holding the shape of its items: each item must match it, and ``()`` accepts only an empty
+    array. A leaf is a type name (``"str"``), several names joined by ``|`` (``"float|int"``), or
+    ``"NoneType"`` for a value that is always None. None is accepted only where the snapshot says so:
+    a leaf with a ``?`` suffix (``"str?"``) or an object/array wrapped in ``nullable(...)``.
+    """
+    if isinstance(expected, Nullable):
+        return value is None or matches_shape(value, expected.shape)
+    if value is None:
+        return expected == "NoneType" or (
+            isinstance(expected, str) and expected.endswith("?")
+        )
+    if isinstance(value, Mapping):
+        if not isinstance(expected, tuple):
+            return False
+        keys = tuple(key for key, _ in expected)
+        if tuple(value) != keys:
+            return False
+        return all(matches_shape(value[key], child) for key, child in expected)
+    if isinstance(value, list):
+        if not isinstance(expected, tuple):
+            return False
+        if not expected:
+            return not value
+        return all(
+            any(matches_shape(item, alternative) for alternative in expected)
+            for item in value
+        )
+    if not isinstance(expected, str):
+        return False
+    return type(value).__name__ in expected.removesuffix("?").split("|")
+
+
+Scenario = tuple[str, str, Callable[[], Any]]
+"""A ``(label, snapshot key, build)`` triple: ``build()`` returns one payload output."""
+
+
+class Measured(NamedTuple):
+    """One scenario's output, its snapshot key and its query count."""
+
+    label: str
+    key: str
+    output: Any
+    queries: int
+
+
+def measure(scenarios: Iterable[Scenario]) -> list[Measured]:
+    """Run each scenario against a cold cache and count the queries its build runs."""
+    results: list[Measured] = []
+    for label, key, build in scenarios:
+        cache.clear()
+        with CaptureQueriesContext(connection) as captured:
+            output = build()
+        results.append(Measured(label, key, output, len(captured.captured_queries)))
+    return results
+
+
+def assert_snapshot(
+    test: TestCase,
+    measured: Measured,
+    shapes: Mapping[str, Any],
+    queries: Mapping[str, int],
+    items: Mapping[str, int],
+) -> None:
+    """Assert a scenario has its snapshot's shape, its pinned query count and, for a list, its length.
+
+    A ``many:<key>`` scenario is a list: it must hold ``items[label]`` objects, each matching the
+    ``<key>`` snapshot.
+    """
+    if measured.key.startswith("many:"):
+        expected = shapes[measured.key.removeprefix("many:")]
+        test.assertIsInstance(measured.output, list, measured.label)
+        test.assertEqual(len(measured.output), items[measured.label], measured.label)
+        ok = all(matches_shape(item, expected) for item in measured.output)
+    else:
+        ok = matches_shape(measured.output, shapes[measured.key])
+    test.assertTrue(ok, f"{measured.label}: {shape(measured.output)}")
+    test.assertEqual(measured.queries, queries[measured.label], measured.label)
 
 
 def drop_leaked_prewindow_index() -> None:
@@ -209,18 +309,11 @@ class LanguageAwareSourceTestCase(TestCase):
 
 
 def payload(response: object) -> Any:
-    """The parsed body of a response from DRF's test client.
+    """The parsed JSON body of a test client response, or None when it has no content.
 
     Django's stubs type a test client response as ``_MonkeyPatchedWSGIResponse``, which has no
-    ``data``; the objects DRF's ``APIClient`` returns do have it, and the tests read it everywhere.
-    One cast here beats a suppression at each of the ~180 call sites.
-
-    Ninja views return plain ``JsonResponse`` objects (no ``.data``), so
-    fall back to parsing the content -- same parsed body, one helper for
-    both frameworks during the migration.
+    ``json`` method known to the type checker; one cast here beats a suppression at each call site.
     """
-    if hasattr(response, "data"):
-        return cast(Any, response).data
     if not getattr(cast(Any, response), "content", b""):
         return None
     return cast(Any, response).json()
@@ -244,9 +337,10 @@ def _normalize_iso_datetime(value: str) -> str:
 def normalize_json_datetimes(value: Any) -> Any:
     """Truncate ISO datetimes in a parsed JSON payload to millisecond precision.
 
-    Ninja emits milliseconds where DRF emits microseconds (both accepted
-    project-wide), so payloads compared across frameworks are normalized
-    the same way on both sides before any value comparison.
+    The payload strings from ``_repr.datetime_iso`` keep microseconds, while the HTTP response
+    goes through Ninja's encoder, which emits milliseconds. Both sides of a comparison are truncated
+    the same way, so the contract tests match what a client receives. The cost: a microsecond drift
+    in a payload string is not caught here; ``ReprHelperTests`` pins the microsecond value.
     """
     if isinstance(value, dict):
         return {key: normalize_json_datetimes(item) for key, item in value.items()}
@@ -257,14 +351,9 @@ def normalize_json_datetimes(value: Any) -> Any:
     return value
 
 
-def drf_json(data: Any) -> Any:
-    """Render DRF serializer data with DRF's JSONRenderer and parse it back.
-
-    The parsed counterpart of a Ninja response body for the same
-    serializer output: datetimes, UUIDs and decimals take their DRF
-    JSON spellings and key order is the serializer's.
-    """
-    return json.loads(JSONRenderer().render(data).decode("utf-8"))
+def api_json(data: Any) -> Any:
+    """``data`` as a Ninja response body: Ninja's JSON encoder, then parsed back."""
+    return json.loads(json.dumps(data, cls=NinjaJSONEncoder))
 
 
 def assert_same_json(test_case: TestCase, actual: Any, expected: Any) -> None:
@@ -273,8 +362,7 @@ def assert_same_json(test_case: TestCase, actual: Any, expected: Any) -> None:
     The comparison recurses into every nested object and list, so a
     key reordering (or a dropped/added key) at any nesting level fails,
     with the JSON path of the first difference. ISO datetimes are
-    normalized to millisecond precision on both sides first, the one
-    accepted cross-framework difference.
+    normalized to millisecond precision on both sides first.
     """
     _assert_same_json(
         test_case,

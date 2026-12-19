@@ -446,13 +446,13 @@ class TagAdultPropagationTests(TestCase):
         self.assertTrue(source.is_adult)
 
     def test_source_detail_lists_its_r18_tags(self) -> None:
-        from lncrawler_api.serializers import NovelSourceSerializer
+        from lncrawler_api.payloads.sources import NovelSourcePayload
 
         Tag.objects.create(name="Harem", is_adult=True)
         Tag.objects.create(name="Isekai")
         source = self._source("http://s/3")
         _set_source_tags(source, ["Harem", "Isekai"])
-        data = NovelSourceSerializer(source, profile="detail").data
+        data = NovelSourcePayload(profile="detail").build(source)
         self.assertEqual(data["adult_tags"], ["Harem"])
 
     def test_import_with_plain_tags_leaves_source_alone(self) -> None:
@@ -584,7 +584,7 @@ class NovelMajorityAdultTests(TestCase):
         self.assertEqual(novel_ids, {self.one_of_two.pk, self.clean.pk})
 
     def test_novel_serializer_reports_the_same_rule(self) -> None:
-        from lncrawler_api.serializers import NovelSerializer
+        from lncrawler_api.payloads.novels import NovelPayload
         from lncrawler_api.utils.query_helpers import novel_queryset
 
         pks = [
@@ -594,7 +594,7 @@ class NovelMajorityAdultTests(TestCase):
             self.clean.pk,
         ]
         flags = {
-            novel.pk: NovelSerializer(novel, context={"request": None}).data["is_adult"]
+            novel.pk: NovelPayload(context={"request": None}).build(novel)["is_adult"]
             for novel in novel_queryset(Novel.objects.filter(pk__in=pks))
         }
         self.assertEqual(

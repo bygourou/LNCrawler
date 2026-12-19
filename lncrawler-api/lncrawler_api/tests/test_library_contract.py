@@ -24,17 +24,12 @@ from lncrawler_api.models import (
     NovelFromSource,
 )
 from lncrawler_api.models.users_models import LibraryFolder, ReadingHistory
-from lncrawler_api.serializers.novels_serializers import NovelSerializer
-from lncrawler_api.serializers.reading_history_serializers import (
-    ReadingHistorySerializer,
-)
-from lncrawler_api.serializers.users_serializers import (
-    ReadingHistoryListItemSerializer,
-)
+from lncrawler_api.payloads.novels import NovelPayload, ReadingHistoryListItemPayload
+from lncrawler_api.payloads.reading_history import ReadingHistoryPayload
 from lncrawler_api.services.reading_history import history_queryset
 from lncrawler_api.tests.helpers import (
+    api_json,
     assert_same_json,
-    drf_json,
     make_novel,
     payload,
 )
@@ -876,9 +871,9 @@ class ReadingPositionContractTests(TestCase):
 
 
 class LibraryKeyOrderTests(LibraryContractBase):
-    """JSON key order stays byte-identical to DRF's, nested objects included."""
+    """JSON key order stays byte-identical to the payload builders', nested objects included."""
 
-    def test_nested_key_order_matches_drf(self) -> None:
+    def test_nested_key_order_matches_payload(self) -> None:
         source = NovelFromSource.objects.get(novel=self.novel)
         source.source_slug = "source-a"
         source.save(update_fields=["source_slug"])
@@ -910,7 +905,7 @@ class LibraryKeyOrderTests(LibraryContractBase):
         request.user = self.owner
         context = {"request": request}
 
-        # Position detail, against the DRF detail serializer for the same row.
+        # Position detail, against the detail payload for the same row.
         history = (
             ReadingHistory.objects.select_related(
                 "novel",
@@ -923,12 +918,12 @@ class LibraryKeyOrderTests(LibraryContractBase):
         )
         self.assertIsNotNone(history)
         assert history is not None
-        expected_position = drf_json(
-            ReadingHistorySerializer(history, profile="detail", context=context).data
+        expected_position = api_json(
+            ReadingHistoryPayload(profile="detail", context=context).build(history)
         )
         assert_same_json(self, payload(position_response), expected_position)
 
-        # Library card, against the DRF library profile for the same novel
+        # Library card, against the library payload for the same novel
         # (fetched and attached exactly as the router fetches it).
         bookmark = NovelBookmark.objects.get(user=self.owner, novel=self.novel)
         card_novel = novel_queryset(
@@ -938,22 +933,22 @@ class LibraryKeyOrderTests(LibraryContractBase):
         assert card_novel is not None
         cast(Any, card_novel).library_bookmark = bookmark
         cast(Any, card_novel).user_bookmarks = [True]
-        expected_card = drf_json(
-            NovelSerializer(
-                card_novel,
+        expected_card = api_json(
+            NovelPayload(
                 profile="library",
                 context={**context, "show_notes": True, "show_ratings": True},
-            ).data
+            ).build(card_novel)
         )
         library_response = self.client.get(LIBRARY_URL)
         self.assertEqual(library_response.status_code, 200, payload(library_response))
         assert_same_json(self, payload(library_response)["results"][0], expected_card)
 
-        # History item, against the DRF list serializer for the same row.
-        expected_item = drf_json(
-            ReadingHistoryListItemSerializer(
-                history_queryset(self.owner).first(), context=context
-            ).data
+        # History item, against the list payload for the same row.
+        first_row = history_queryset(self.owner).first()
+        self.assertIsNotNone(first_row)
+        assert first_row is not None
+        expected_item = api_json(
+            ReadingHistoryListItemPayload(context=context).build(first_row)
         )
         history_response = self.client.get(HISTORY_URL)
         self.assertEqual(history_response.status_code, 200, payload(history_response))

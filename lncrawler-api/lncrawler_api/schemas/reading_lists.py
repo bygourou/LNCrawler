@@ -445,11 +445,11 @@ class ReadingListCollaborator(Schema):
         return schema
 
 
-# ``NovelCard`` payloads still come from the DRF ``NovelSerializer``
-# (see ``routers.reading_lists``). These stubs carry them through
-# unchanged like the ones in ``schemas.auth``, but declare every card
-# field (``Any``-typed, in the DRF serializer's order) so the JSON key
-# order stays byte-identical to DRF's; the published definitions are
+# ``NovelCard`` payloads come from ``NovelPayload`` (see
+# ``routers.reading_lists``). These stubs carry them through unchanged
+# like the ones in ``schemas.auth``, but declare every card field
+# (``Any``-typed, in the payload's order) so the JSON key order stays
+# byte-identical to the published one; the published definitions are
 # the exact spectacular ones via the auth stub hooks.
 class ChapterCard(_NovelCardStub):
     id: Any

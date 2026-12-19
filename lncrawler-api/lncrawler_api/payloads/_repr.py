@@ -1,8 +1,8 @@
 """DRF ``to_representation`` equivalents, one helper per model field type.
 
 Each helper returns what the DRF field it replaces returns for the same value. ``None`` stays
-``None``, as ``Serializer.to_representation`` does for every field. The parity tests pin each helper
-against its DRF field.
+``None``, as ``Serializer.to_representation`` does for every field. ``ReprHelperTests`` pins each
+helper's output literally (value and Python type).
 """
 
 import datetime

@@ -239,7 +239,7 @@ class AdultContentFilterTests(LanguageAwareSourceTestCase):
     def test_source_payload_reports_novel_level_adult_flag(self) -> None:
         # A novel is adult if more than half of its sources are, so a clean
         # source of an adult novel must still report the novel-level flag.
-        from lncrawler_api.serializers import NovelSourceSerializer
+        from lncrawler_api.payloads.sources import NovelSourcePayload
         from lncrawler_api.utils.query_helpers import sources_queryset
 
         clean = NovelFromSource.objects.create(
@@ -251,7 +251,7 @@ class AdultContentFilterTests(LanguageAwareSourceTestCase):
         )
         self._flag_adult()
         clean_source = sources_queryset().get(pk=clean.pk)
-        data = NovelSourceSerializer(clean_source, profile="card").data
+        data = NovelSourcePayload(profile="card").build(clean_source)
         self.assertTrue(data["is_adult"])
 
 

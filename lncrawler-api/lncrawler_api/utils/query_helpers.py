@@ -242,15 +242,15 @@ def rating_count_subquery() -> Subquery:
     )
 
 
-# The NovelSourceSerializer profiles a source query can be shaped for.
+# The NovelSourcePayload profiles a source query can be shaped for.
 SOURCE_PROFILES = ("card", "library", "preview", "summary", "detail")
 
 
 def sources_queryset(
     profile: str = "card", ip: str | None = None, user: UserLike = None
 ) -> QuerySet[NovelFromSource]:
-    """Sources with what the source serializer's ``profile`` reads (see
-    ``NovelSourceSerializer.field_profiles``). Every profile joins the parent
+    """Sources with what the source payload's ``profile`` reads (see
+    ``NovelSourcePayload.profiles``). Every profile joins the parent
     novel and the stored latest available chapter.
 
     ``card`` prefetches authors/tags, the list payload. ``detail`` adds the
@@ -325,10 +325,10 @@ def sources_queryset(
 
 
 # The prefetch set of each novel payload, keyed by the NovelPayload profile that reads it.
-#   sources:   the NovelSourceSerializer profile of the nested sources (see sources_queryset)
+#   sources:   the NovelSourcePayload profile of the nested sources (see sources_queryset)
 #   counters:  the card aggregates (rating average and count, total and weekly views), annotated in SQL
 #   bookmarks: the viewer's own bookmark rows, when a user is given
-#   history:   the ReadingHistorySerializer profile of the viewer's progress rows, when a user is given
+#   history:   the ReadingHistoryPayload profile of the viewer's progress rows, when a user is given
 NOVEL_PREFETCH_PROFILES: dict[str, dict[str, Any]] = {
     # Cards on home, search and lists: authors/tags, counters, the viewer's bookmark and progress.
     "card": {
@@ -365,7 +365,7 @@ NOVEL_PREFETCH_PROFILES: dict[str, dict[str, Any]] = {
 def reading_history_queryset(
     user: CustomUser, history_profile: str
 ) -> QuerySet[ReadingHistory]:
-    """The viewer's history rows, shaped for ``ReadingHistorySerializer``'s ``history_profile``: 'detail'
+    """The viewer's history rows, shaped for ``ReadingHistoryPayload``'s ``history_profile``: 'detail'
     adds the novel. Both carry the source's name and latest chapter and the resume and unread counts."""
     histories = ReadingHistory.objects.filter(user=user).select_related(
         "source__latest_available_chapter",

@@ -1,4 +1,4 @@
-"""User payloads (``UserSerializer``). Only the ``compact`` profile is ported: it is
+"""User payloads (replacing the DRF ``UserSerializer``). Only the ``compact`` profile is ported: it is
 the identity that review and reading-list payloads nest; ``me`` has no production caller."""
 
 from typing import ClassVar
