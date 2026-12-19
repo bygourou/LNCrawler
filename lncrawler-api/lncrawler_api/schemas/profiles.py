@@ -1,7 +1,7 @@
 """Pydantic schemas for the public-profiles endpoints (Django Ninja).
 
 Plain ``Schema`` classes reproducing the drf-spectacular components
-``UserPublic`` (the public profile of ``UserSerializer``), its nested
+``UserPublic`` (the public profile the former ``UserSerializer`` built), its nested
 ``SocialLinks`` (reused from ``schemas.auth``), ``CurrentlyReading``,
 ``RecentRead`` and ``TopGenre``, ``ProfileCommentProfile`` and its page,
 ``ProfilePinnedNovel`` and the public-mirror library page
@@ -148,12 +148,12 @@ class UserPublic(Schema):
 
 
 class ProfileCommentProfile(Schema):
-    """A profile-tab comment, for use through ``paginate``.
+    """A profile-tab comment, for use through ``paginate_items``.
 
     The view resolves each page's reply trees and the viewer's votes in bulk
     and attaches them to the comment objects (``_profile_replies`` /
     ``_profile_user_vote``) before the paginator hands them over, so the
-    nested serialization stays query-free without a serializer context.
+    nested serialization stays query-free without a payload context.
     """
 
     id: UUID = Field(..., json_schema_extra={"readOnly": True})

@@ -23,10 +23,9 @@ component below, multipart-only, via the view-function marker
 The router replays DRF's other parsers (form, JSON) by hand.
 
 ``NuImportEntryOutput.novel``/``candidates`` reuse the ``NovelCard``
-pass-through stub from ``schemas.auth``: the payloads are still built
-by the DRF ``NovelSerializer`` (which the unported catalogue domains
-keep using), and its spectacular component is injected verbatim
-there, so the JSON stays byte-identical.
+pass-through stub from ``schemas.auth``: the payloads are built by
+``NovelPayload`` (which the catalogue domains share), and its spectacular
+component is injected verbatim there, so the JSON stays byte-identical.
 """
 
 import re

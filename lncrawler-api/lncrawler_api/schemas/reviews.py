@@ -136,7 +136,7 @@ def _drf_choice(value: Any) -> Any:
 # schema still marks every field required, exactly as spectacular did
 # (it never knew about ``partial=True``).
 class ReviewCreateRequest(Schema):
-    """Serializer for creating and updating reviews"""
+    """Input for creating and updating a review."""
 
     title: Annotated[str | None, BeforeValidator(_drf_string)] = Field(
         default_factory=lambda: None, min_length=1, max_length=200
@@ -156,13 +156,13 @@ class ReviewCreateRequest(Schema):
 
 
 class ReactionCreateRequest(Schema):
-    """Serializer for adding reactions to reviews"""
+    """Input for adding a reaction to a review."""
 
     reaction: Annotated[ReviewReactionEnum, BeforeValidator(_drf_choice)]
 
 
 class Reaction(Schema):
-    """Simplified serializer for reactions shown in review listings"""
+    """A reaction as shown in review listings."""
 
     id: UUID = Field(..., json_schema_extra={"readOnly": True})
     reaction: ReviewReactionEnum

@@ -3123,12 +3123,12 @@ components:
     ChapterCardSourceChaptersExtrasPage:
       type: object
       description: |-
-        Envelope serializer base: undeclared mapping keys pass through.
+        Envelope base: undeclared mapping keys pass through.
 
-        The dynamic subclasses built by :func:`page_serializer` declare the
-        envelope fields (and the extra serializer's fields, when one is given);
-        anything else present on the instance mapping — already-serialized
-        ``extra`` data — is merged into the representation untouched.
+        The subclasses built by :func:`page_schema` declare the envelope fields
+        (and the extra schema's fields, when one is given); anything else present
+        on the instance mapping — already-serialized ``extra`` data — is merged
+        into the representation untouched.
       properties:
         page:
           type: integer
@@ -3378,12 +3378,12 @@ components:
     ChatMessagePage:
       type: object
       description: |-
-        Envelope serializer base: undeclared mapping keys pass through.
+        Envelope base: undeclared mapping keys pass through.
 
-        The dynamic subclasses built by :func:`page_serializer` declare the
-        envelope fields (and the extra serializer's fields, when one is given);
-        anything else present on the instance mapping — already-serialized
-        ``extra`` data — is merged into the representation untouched.
+        The subclasses built by :func:`page_schema` declare the envelope fields
+        (and the extra schema's fields, when one is given); anything else present
+        on the instance mapping — already-serialized ``extra`` data — is merged
+        into the representation untouched.
       properties:
         count:
           type: integer
@@ -3440,7 +3440,7 @@ components:
         Serializes a comment through one of several profiles.
 
         ``novel`` is the default comment thread; ``chapter`` adds the target
-        labels carried in the serializer context; ``profile`` adds the target a
+        labels carried in the payload context; ``profile`` adds the target a
         comment was posted on (for the profile comments tab).
       properties:
         id:
@@ -3527,7 +3527,7 @@ components:
         Serializes a comment through one of several profiles.
 
         ``novel`` is the default comment thread; ``chapter`` adds the target
-        labels carried in the serializer context; ``profile`` adds the target a
+        labels carried in the payload context; ``profile`` adds the target a
         comment was posted on (for the profile comments tab).
       properties:
         id:
@@ -3594,7 +3594,7 @@ components:
         Serializes a comment through one of several profiles.
 
         ``novel`` is the default comment thread; ``chapter`` adds the target
-        labels carried in the serializer context; ``profile`` adds the target a
+        labels carried in the payload context; ``profile`` adds the target a
         comment was posted on (for the profile comments tab).
       properties:
         id:
@@ -3678,12 +3678,12 @@ components:
     CommentThreadPage:
       type: object
       description: |-
-        Envelope serializer base: undeclared mapping keys pass through.
+        Envelope base: undeclared mapping keys pass through.
 
-        The dynamic subclasses built by :func:`page_serializer` declare the
-        envelope fields (and the extra serializer's fields, when one is given);
-        anything else present on the instance mapping — already-serialized
-        ``extra`` data — is merged into the representation untouched.
+        The subclasses built by :func:`page_schema` declare the envelope fields
+        (and the extra schema's fields, when one is given); anything else present
+        on the instance mapping — already-serialized ``extra`` data — is merged
+        into the representation untouched.
       properties:
         count:
           type: integer
@@ -3906,12 +3906,12 @@ components:
     FriendshipPage:
       type: object
       description: |-
-        Envelope serializer base: undeclared mapping keys pass through.
+        Envelope base: undeclared mapping keys pass through.
 
-        The dynamic subclasses built by :func:`page_serializer` declare the
-        envelope fields (and the extra serializer's fields, when one is given);
-        anything else present on the instance mapping — already-serialized
-        ``extra`` data — is merged into the representation untouched.
+        The subclasses built by :func:`page_schema` declare the envelope fields
+        (and the extra schema's fields, when one is given); anything else present
+        on the instance mapping — already-serialized ``extra`` data — is merged
+        into the representation untouched.
       properties:
         count:
           type: integer
@@ -3963,12 +3963,12 @@ components:
     GalleryImageSourceGalleryExtrasPage:
       type: object
       description: |-
-        Envelope serializer base: undeclared mapping keys pass through.
+        Envelope base: undeclared mapping keys pass through.
 
-        The dynamic subclasses built by :func:`page_serializer` declare the
-        envelope fields (and the extra serializer's fields, when one is given);
-        anything else present on the instance mapping — already-serialized
-        ``extra`` data — is merged into the representation untouched.
+        The subclasses built by :func:`page_schema` declare the envelope fields
+        (and the extra schema's fields, when one is given); anything else present
+        on the instance mapping — already-serialized ``extra`` data — is merged
+        into the representation untouched.
       properties:
         novel_id:
           type: string
@@ -4143,12 +4143,12 @@ components:
     JobPage:
       type: object
       description: |-
-        Envelope serializer base: undeclared mapping keys pass through.
+        Envelope base: undeclared mapping keys pass through.
 
-        The dynamic subclasses built by :func:`page_serializer` declare the
-        envelope fields (and the extra serializer's fields, when one is given);
-        anything else present on the instance mapping — already-serialized
-        ``extra`` data — is merged into the representation untouched.
+        The subclasses built by :func:`page_schema` declare the envelope fields
+        (and the extra schema's fields, when one is given); anything else present
+        on the instance mapping — already-serialized ``extra`` data — is merged
+        into the representation untouched.
       properties:
         count:
           type: integer
@@ -4398,12 +4398,12 @@ components:
     NovelCardPage:
       type: object
       description: |-
-        Envelope serializer base: undeclared mapping keys pass through.
+        Envelope base: undeclared mapping keys pass through.
 
-        The dynamic subclasses built by :func:`page_serializer` declare the
-        envelope fields (and the extra serializer's fields, when one is given);
-        anything else present on the instance mapping — already-serialized
-        ``extra`` data — is merged into the representation untouched.
+        The subclasses built by :func:`page_schema` declare the envelope fields
+        (and the extra schema's fields, when one is given); anything else present
+        on the instance mapping — already-serialized ``extra`` data — is merged
+        into the representation untouched.
       properties:
         count:
           type: integer
@@ -4430,12 +4430,12 @@ components:
     NovelCardSearchNovelsExtrasPage:
       type: object
       description: |-
-        Envelope serializer base: undeclared mapping keys pass through.
+        Envelope base: undeclared mapping keys pass through.
 
-        The dynamic subclasses built by :func:`page_serializer` declare the
-        envelope fields (and the extra serializer's fields, when one is given);
-        anything else present on the instance mapping — already-serialized
-        ``extra`` data — is merged into the representation untouched.
+        The subclasses built by :func:`page_schema` declare the envelope fields
+        (and the extra schema's fields, when one is given); anything else present
+        on the instance mapping — already-serialized ``extra`` data — is merged
+        into the representation untouched.
       properties:
         hidden_adult:
           type: integer
@@ -4640,12 +4640,12 @@ components:
     NovelLibraryLibraryExtrasPage:
       type: object
       description: |-
-        Envelope serializer base: undeclared mapping keys pass through.
+        Envelope base: undeclared mapping keys pass through.
 
-        The dynamic subclasses built by :func:`page_serializer` declare the
-        envelope fields (and the extra serializer's fields, when one is given);
-        anything else present on the instance mapping — already-serialized
-        ``extra`` data — is merged into the representation untouched.
+        The subclasses built by :func:`page_schema` declare the envelope fields
+        (and the extra schema's fields, when one is given); anything else present
+        on the instance mapping — already-serialized ``extra`` data — is merged
+        into the representation untouched.
       properties:
         folders:
           type: array
@@ -5176,12 +5176,12 @@ components:
     ProfileCommentProfile:
       type: object
       description: |-
-        A profile-tab comment, for use through ``paginate``.
+        A profile-tab comment, for use through ``paginate_items``.
 
         The view resolves each page's reply trees and the viewer's votes in bulk
         and attaches them to the comment objects (``_profile_replies`` /
         ``_profile_user_vote``) before the paginator hands them over, so the
-        nested serialization stays query-free without a serializer context.
+        nested serialization stays query-free without a payload context.
       properties:
         id:
           type: string
@@ -5265,12 +5265,12 @@ components:
     ProfileCommentProfilePage:
       type: object
       description: |-
-        Envelope serializer base: undeclared mapping keys pass through.
+        Envelope base: undeclared mapping keys pass through.
 
-        The dynamic subclasses built by :func:`page_serializer` declare the
-        envelope fields (and the extra serializer's fields, when one is given);
-        anything else present on the instance mapping — already-serialized
-        ``extra`` data — is merged into the representation untouched.
+        The subclasses built by :func:`page_schema` declare the envelope fields
+        (and the extra schema's fields, when one is given); anything else present
+        on the instance mapping — already-serialized ``extra`` data — is merged
+        into the representation untouched.
       properties:
         count:
           type: integer
@@ -5359,7 +5359,7 @@ components:
       - user_rating
     Reaction:
       type: object
-      description: Simplified serializer for reactions shown in review listings
+      description: A reaction as shown in review listings.
       properties:
         id:
           type: string
@@ -5372,7 +5372,7 @@ components:
       - reaction
     ReactionCreateRequest:
       type: object
-      description: Serializer for adding reactions to reviews
+      description: Input for adding a reaction to a review.
       properties:
         reaction:
           $ref: '#/components/schemas/ReviewReactionEnum'
@@ -5569,9 +5569,9 @@ components:
         (last read) merged in. The view prefetches the card-ready novel onto
         ``history_card_novel`` so a page still loads in bulk.
 
-        Subclassing ``NovelSerializer`` (card profile plus ``kind``/``at``) is
-        what lets the schema describe the merged payload; the representation
-        itself is still built by hand below, never from the history row.
+        Built on the card profile of ``NovelPayload`` plus ``kind``/``at``, which
+        is what lets the schema describe the merged payload; the representation
+        itself is built by ``ReadingHistoryListItemPayload``, never from the history row.
       properties:
         id:
           type: string
@@ -5658,12 +5658,12 @@ components:
     ReadingHistoryListItemCardPage:
       type: object
       description: |-
-        Envelope serializer base: undeclared mapping keys pass through.
+        Envelope base: undeclared mapping keys pass through.
 
-        The dynamic subclasses built by :func:`page_serializer` declare the
-        envelope fields (and the extra serializer's fields, when one is given);
-        anything else present on the instance mapping — already-serialized
-        ``extra`` data — is merged into the representation untouched.
+        The subclasses built by :func:`page_schema` declare the envelope fields
+        (and the extra schema's fields, when one is given); anything else present
+        on the instance mapping — already-serialized ``extra`` data — is merged
+        into the representation untouched.
       properties:
         count:
           type: integer
@@ -5756,12 +5756,12 @@ components:
     ReadingListCardPage:
       type: object
       description: |-
-        Envelope serializer base: undeclared mapping keys pass through.
+        Envelope base: undeclared mapping keys pass through.
 
-        The dynamic subclasses built by :func:`page_serializer` declare the
-        envelope fields (and the extra serializer's fields, when one is given);
-        anything else present on the instance mapping — already-serialized
-        ``extra`` data — is merged into the representation untouched.
+        The subclasses built by :func:`page_schema` declare the envelope fields
+        (and the extra schema's fields, when one is given); anything else present
+        on the instance mapping — already-serialized ``extra`` data — is merged
+        into the representation untouched.
       properties:
         count:
           type: integer
@@ -6125,7 +6125,7 @@ components:
       - user
     ReviewCreateRequest:
       type: object
-      description: Serializer for creating and updating reviews
+      description: Input for creating and updating a review.
       properties:
         title:
           type: string
@@ -6212,12 +6212,12 @@ components:
     ReviewDetailPage:
       type: object
       description: |-
-        Envelope serializer base: undeclared mapping keys pass through.
+        Envelope base: undeclared mapping keys pass through.
 
-        The dynamic subclasses built by :func:`page_serializer` declare the
-        envelope fields (and the extra serializer's fields, when one is given);
-        anything else present on the instance mapping — already-serialized
-        ``extra`` data — is merged into the representation untouched.
+        The subclasses built by :func:`page_schema` declare the envelope fields
+        (and the extra schema's fields, when one is given); anything else present
+        on the instance mapping — already-serialized ``extra`` data — is merged
+        into the representation untouched.
       properties:
         count:
           type: integer
@@ -6895,12 +6895,12 @@ components:
     UserCompactPage:
       type: object
       description: |-
-        Envelope serializer base: undeclared mapping keys pass through.
+        Envelope base: undeclared mapping keys pass through.
 
-        The dynamic subclasses built by :func:`page_serializer` declare the
-        envelope fields (and the extra serializer's fields, when one is given);
-        anything else present on the instance mapping — already-serialized
-        ``extra`` data — is merged into the representation untouched.
+        The subclasses built by :func:`page_schema` declare the envelope fields
+        (and the extra schema's fields, when one is given); anything else present
+        on the instance mapping — already-serialized ``extra`` data — is merged
+        into the representation untouched.
       properties:
         count:
           type: integer

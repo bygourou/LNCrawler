@@ -20,7 +20,7 @@ Auth: every operation is optional-auth (DRF's ``AllowAny`` with the
 requesting user read opportunistically for viewer fields -- bookmarks,
 reading history, the anonymous-IP rating, the adult default; a
 present-but-invalid token still 401s, session writes still get the
-CSRF check). The DRF serializers read the viewer off the context
+CSRF check). The payload builders read the viewer off the context
 request, so they get a shim whose ``user`` is the Ninja auth result
 (token users included), never ``request.user`` alone.
 
@@ -239,7 +239,7 @@ _AUTOCOMPLETE_PARAMETERS = {
 class _ViewerRequest:
     """The real request with ``user`` swapped for the serializer viewer.
 
-    The DRF serializers read the viewer (and the client IP) off the
+    The payload builders read the viewer (and the client IP) off the
     context request; under Ninja a token-authenticated user's
     ``request.user`` stays anonymous, so the viewer is the auth
     result (or an ``AnonymousUser``, as DRF presented it).
