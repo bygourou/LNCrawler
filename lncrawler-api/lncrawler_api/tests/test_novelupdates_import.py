@@ -698,6 +698,20 @@ class NovelUpdatesImportTests(TestCase):
         self.assertEqual(form.status_code, 400)
         self.assertEqual(payload(form)["code"], "parse_error")
 
+    def test_parse_bad_content_length_without_content_type(self) -> None:
+        # A non-integer CONTENT_LENGTH reads as 0: "no file", not a 415.
+        self.client.force_login(self.user)
+        response = self.client.post(
+            self.PARSE_URL, data=b"hello", content_type="", CONTENT_LENGTH="abc"
+        )
+        self.assertEqual(response.status_code, 400, payload(response))
+        self.assertEqual(
+            payload(response),
+            self._invalid(
+                "No file was submitted.", {"file": ["No file was submitted."]}
+            ),
+        )
+
     def test_apply_entries_must_be_a_list(self) -> None:
         cases = (
             (None, "This field may not be null."),
