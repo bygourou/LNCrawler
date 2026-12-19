@@ -35,7 +35,7 @@ from lncrawler_api import routers  # noqa: F401 -- importing registers the Ninja
 # 3-tuple that Django 6's include() rejects; unpack it. Its root pattern
 # (name="api-root", serving the API title/links page at "") is dropped so
 # it cannot shadow the DRF router root -- the merged schema is generated
-# with path_prefix="" instead (see the merge_openapi command).
+# with path_prefix="" instead (see the export_openapi command).
 _ninja_patterns, _ninja_app_name, _ninja_namespace = ninja_api.urls
 _ninja_patterns = [p for p in _ninja_patterns if getattr(p, "name", None) != "api-root"]
 

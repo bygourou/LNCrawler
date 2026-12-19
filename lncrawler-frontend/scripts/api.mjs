@@ -2,10 +2,9 @@
 // Typed API client for the lncrawler frontend.
 //
 // The backend owns lncrawler-api/openapi.yaml, generated on the host (uv run
-// in lncrawler-api/, no Docker) by drf-spectacular then merged with the
-// Ninja schema (merge_openapi). Orval (orval.config.ts)
-// turns it into the committed client under src/generated/api/ (endpoints/
-// and model/).
+// in lncrawler-api/, no Docker) from the Django Ninja routes (export_openapi).
+// Orval (orval.config.ts) turns it into the committed client under
+// src/generated/api/ (endpoints/ and model/).
 //
 //   node scripts/api.mjs sync    regenerate openapi.yaml, then the client
 //   node scripts/api.mjs check   fail if the schema or any generated file is out of date
@@ -71,25 +70,15 @@ function run(command, args, { cwd = ROOT, env = process.env } = {}) {
     });
 }
 
-// drf-spectacular on the host. LOGS_DIR must be a writable directory of our
-// own: lncrawler-api/logs/ is owned by root (written by the API container).
-function spectacular(outFile, logsDir) {
+// The OpenAPI 3.0 document, from the Ninja routes. LOGS_DIR must be a writable
+// directory of our own: lncrawler-api/logs/ is owned by root (written by the
+// API container). The command rejects operationId and component collisions,
+// so checking here -- before Orval, on both sync and check paths -- is what
+// enforces name uniqueness.
+function exportOpenapi(outFile, logsDir) {
     return run(
         'uv',
-        ['run', 'python', 'manage.py', 'spectacular', '--validate', '--fail-on-warn', '--file', outFile],
-        { cwd: API_DIR, env: { ...process.env, LOGS_DIR: logsDir, LOG_LEVEL: 'WARNING' } },
-    );
-}
-
-// Merge the spectacular schema (still-DRF routes) with the Ninja schema
-// (ported routes) into one OpenAPI 3.0 file. The merge rejects
-// operationId/component collisions, so checking here -- before Orval, on
-// both sync and check paths -- is what enforces component name uniqueness
-// across the two generators.
-function mergeOpenapi(inFile, outFile, logsDir) {
-    return run(
-        'uv',
-        ['run', 'python', 'manage.py', 'merge_openapi', '--spectacular', inFile, '--out', outFile],
+        ['run', 'python', 'manage.py', 'export_openapi', '--out', outFile],
         { cwd: API_DIR, env: { ...process.env, LOGS_DIR: logsDir, LOG_LEVEL: 'WARNING' } },
     );
 }
@@ -117,9 +106,7 @@ async function withFreshTree(fn) {
     const freshApi = makeTempDir('.api-tmp-', GENERATED_DIR);
     try {
         const freshYaml = path.join(yamlDir, 'openapi.yaml');
-        const drfYaml = path.join(yamlDir, 'drf.yaml');
-        if (!(await spectacular(drfYaml, logsDir))) return null;
-        if (!(await mergeOpenapi(drfYaml, freshYaml, logsDir))) return null;
+        if (!(await exportOpenapi(freshYaml, logsDir))) return null;
         if (!(await orval(freshYaml, freshApi))) return null;
         return await fn(freshYaml, freshApi);
     } finally {

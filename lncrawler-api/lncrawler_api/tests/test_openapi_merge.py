@@ -1,14 +1,15 @@
 """Unit tests for the OpenAPI merge/conversion rules.
 
-Mostly synthetic dicts, plus one test merging the real Ninja schema
-and pinning chat's security against the committed ``openapi.yaml``.
-The collision policy is what makes the DRF -> Ninja transition safe: a
-path+method, operationId or component-name clash between spectacular and
-Ninja must abort generation instead of silently overwriting part of the
+Mostly synthetic dicts, plus tests building the real Ninja schema onto
+``BASE_DOCUMENT`` and pinning the result against the committed
+``openapi.yaml`` (byte for byte). The collision policy keeps the contract
+safe: a path+method, operationId or component-name clash between the base
+document and Ninja must abort generation instead of silently overwriting part of the
 contract the frontend client is generated from.
 """
 
 import copy
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -18,18 +19,20 @@ from django.test import SimpleTestCase
 import lncrawler_api.routers  # noqa: F401 -- importing registers the Ninja routers on ninja_api
 from api_project.ninja_api import ninja_api
 from api_project.openapi_merge import (
+    BASE_DOCUMENT,
     MergeCollisionError,
+    build_openapi,
     convert_31_to_30,
     merge_openapi,
 )
+from api_project.openapi_yaml import dump_openapi
 
 
-def _spec(paths: dict[str, Any], schemas: dict[str, Any]) -> dict[str, Any]:
-    return {
-        "openapi": "3.0.3",
-        "paths": paths,
-        "components": {"schemas": schemas, "securitySchemes": {}},
-    }
+def _base(paths: dict[str, Any], schemas: dict[str, Any]) -> dict[str, Any]:
+    base = copy.deepcopy(BASE_DOCUMENT)
+    base["paths"] = paths
+    base["components"]["schemas"] = schemas
+    return base
 
 
 def _ninja(paths: dict[str, Any], schemas: dict[str, Any]) -> dict[str, Any]:
@@ -53,13 +56,13 @@ THING = {
 
 class MergeCollisionTests(SimpleTestCase):
     def test_path_and_method_in_both_schemas_aborts(self) -> None:
-        spec = _spec({"/a/": {"get": _op("a_list")}}, {})
+        spec = _base({"/a/": {"get": _op("a_list")}}, {})
         ninja = _ninja({"/a/": {"get": _op("a_list_ninja")}}, {})
         with self.assertRaisesRegex(MergeCollisionError, "GET /a/ exists in both"):
             merge_openapi(spec, ninja)
 
     def test_duplicated_operation_id_aborts(self) -> None:
-        spec = _spec({"/a/": {"get": _op("shared_id")}}, {})
+        spec = _base({"/a/": {"get": _op("shared_id")}}, {})
         ninja = _ninja({"/b/": {"get": _op("shared_id")}}, {})
         with self.assertRaisesRegex(MergeCollisionError, "shared_id"):
             merge_openapi(spec, ninja)
@@ -70,27 +73,27 @@ class MergeCollisionTests(SimpleTestCase):
             "properties": {"name": {"type": "integer"}},
             "required": ["name"],
         }
-        spec = _spec({}, {"Thing": THING})
+        spec = _base({}, {"Thing": THING})
         ninja = _ninja({}, {"Thing": other})
         with self.assertRaisesRegex(MergeCollisionError, "Thing"):
             merge_openapi(spec, ninja)
 
     def test_identical_component_is_deduped(self) -> None:
-        # required order differs (spectacular sorts it): still one component.
+        # required order differs (the committed file sorts it): still one component.
         ninja_thing = {
             "type": "object",
             "title": "Thing",
             "properties": {"name": {"type": "string", "title": "Name"}},
             "required": ["name"],
         }
-        spec = _spec({}, {"Thing": THING})
+        spec = _base({}, {"Thing": THING})
         ninja = _ninja({}, {"Thing": ninja_thing})
         _merged, report = merge_openapi(spec, ninja)
         self.assertEqual(report["components_deduped"], ["Thing"])
         self.assertEqual(report["components_added"], [])
 
     def test_new_component_is_added(self) -> None:
-        _merged, report = merge_openapi(_spec({}, {}), _ninja({}, {"Thing": THING}))
+        _merged, report = merge_openapi(_base({}, {}), _ninja({}, {"Thing": THING}))
         self.assertEqual(report["components_added"], ["Thing"])
 
 
@@ -112,7 +115,7 @@ class TitleStrippingTests(SimpleTestCase):
             "required": ["name", "title"],
         }
         merged, _report = merge_openapi(
-            _spec({}, {}), _ninja({}, {"Thing": ninja_thing})
+            _base({}, {}), _ninja({}, {"Thing": ninja_thing})
         )
         thing = merged["components"]["schemas"]["Thing"]
         self.assertNotIn("title", thing)
@@ -169,20 +172,7 @@ class Convert31To30Tests(SimpleTestCase):
 
 
 class OptionalAuthSecurityTests(SimpleTestCase):
-    """OptionalAuth expands to spectacular's AllowAny security shape."""
-
-    def _spec_with_schemes(self) -> dict[str, Any]:
-        spec = _spec({}, {})
-        spec["components"]["securitySchemes"] = {
-            "tokenAuth": {
-                "type": "apiKey",
-                "in": "header",
-                "name": "Authorization",
-                "description": 'Token-based authentication with required prefix "Token"',
-            },
-            "cookieAuth": {"type": "apiKey", "in": "cookie", "name": "sessionid"},
-        }
-        return spec
+    """OptionalAuth expands to the committed AllowAny security shape."""
 
     def test_optional_auth_expands_and_adds_no_scheme(self) -> None:
         op = _op("chat_retrieve")
@@ -198,7 +188,7 @@ class OptionalAuthSecurityTests(SimpleTestCase):
                 "name": "Authorization",
             }
         }
-        merged, _report = merge_openapi(self._spec_with_schemes(), ninja)
+        merged, _report = merge_openapi(_base({}, {}), ninja)
         self.assertEqual(
             merged["paths"]["/chat/"]["get"]["security"],
             [{"tokenAuth": []}, {"cookieAuth": []}, {}],
@@ -208,7 +198,7 @@ class OptionalAuthSecurityTests(SimpleTestCase):
             {"tokenAuth", "cookieAuth"},
         )
 
-    def test_optional_auth_without_spectacular_schemes_aborts_clearly(self) -> None:
+    def test_optional_auth_without_base_schemes_aborts_clearly(self) -> None:
         op = _op("chat_retrieve")
         op["security"] = [{"OptionalAuth": []}]
         ninja = _ninja({"/chat/": {"get": op}}, {})
@@ -219,23 +209,25 @@ class OptionalAuthSecurityTests(SimpleTestCase):
                 "name": "Authorization",
             }
         }
+        base = _base({}, {})
+        base["components"]["securitySchemes"] = {}
         with self.assertRaisesRegex(
             MergeCollisionError, "no such security scheme.*tokenAuth"
         ):
-            merge_openapi(_spec({}, {}), ninja)
+            merge_openapi(base, ninja)
 
     def test_protected_schemes_still_rename(self) -> None:
         op = _op("chat_edit_update")
         op["security"] = [{"DrfTokenAuth": []}, {"DrfSessionAuth": []}]
         merged, _report = merge_openapi(
-            self._spec_with_schemes(), _ninja({"/chat/x/": {"put": op}}, {})
+            _base({}, {}), _ninja({"/chat/x/": {"put": op}}, {})
         )
         self.assertEqual(
             merged["paths"]["/chat/x/"]["put"]["security"],
             [{"tokenAuth": []}, {"cookieAuth": []}],
         )
 
-    def test_query_parameter_required_false_is_dropped_spectacular_style(self) -> None:
+    def test_query_parameter_required_false_is_dropped_committed_style(self) -> None:
         op = _op("chat_retrieve")
         op["parameters"] = [
             {
@@ -253,7 +245,7 @@ class OptionalAuthSecurityTests(SimpleTestCase):
             },
         ]
         merged, _report = merge_openapi(
-            self._spec_with_schemes(), _ninja({"/chat/": {"get": op}}, {})
+            _base({}, {}), _ninja({"/chat/": {"get": op}}, {})
         )
         parameters = merged["paths"]["/chat/"]["get"]["parameters"]
         self.assertEqual(
@@ -285,7 +277,7 @@ class ComponentNormalizationTests(SimpleTestCase):
             "required": ["parent", "name"],
         }
         merged, _report = merge_openapi(
-            _spec({}, {}), _ninja({}, {"Child": ninja_thing})
+            _base({}, {}), _ninja({}, {"Child": ninja_thing})
         )
         child = merged["components"]["schemas"]["Child"]
         self.assertEqual(child["required"], ["name", "parent"])
@@ -293,9 +285,9 @@ class ComponentNormalizationTests(SimpleTestCase):
         self.assertEqual(list(parent), ["allOf", "readOnly", "nullable"])
 
     def test_new_converter_path_sorts_before_literal_sibling(self) -> None:
-        # Spectacular's pattern order puts <uuid:...>/edit/ before the
+        # The committed pattern order puts <uuid:...>/edit/ before the
         # literal add/ sibling; templated alphabetical order would not.
-        spec = _spec({"/comments/": {"get": _op("comments_list")}}, {})
+        spec = _base({"/comments/": {"get": _op("comments_list")}}, {})
         ninja = _ninja(
             {
                 "/chat/add/": {"post": _op("chat_add_create")},
@@ -312,7 +304,7 @@ class ComponentNormalizationTests(SimpleTestCase):
 
 
 class NullableRefMergeTests(SimpleTestCase):
-    def test_nullable_ref_through_merge_matches_spectacular_shape(self) -> None:
+    def test_nullable_ref_through_merge_matches_committed_shape(self) -> None:
         ninja_thing = {
             "type": "object",
             "properties": {
@@ -326,7 +318,7 @@ class NullableRefMergeTests(SimpleTestCase):
             },
         }
         merged, _report = merge_openapi(
-            _spec({}, {}), _ninja({}, {"Child": ninja_thing})
+            _base({}, {}), _ninja({}, {"Child": ninja_thing})
         )
         parent = merged["components"]["schemas"]["Child"]["properties"]["parent"]
         self.assertEqual(parent["allOf"], [{"$ref": "#/components/schemas/Parent"}])
@@ -334,30 +326,30 @@ class NullableRefMergeTests(SimpleTestCase):
         self.assertTrue(parent["readOnly"])
 
 
-class RealNinjaSchemaMergeTests(SimpleTestCase):
-    """The real Ninja schema merges to the committed contract (chat)."""
+class ExportedDocumentTests(SimpleTestCase):
+    """The real Ninja schema, built onto BASE_DOCUMENT, is the committed contract."""
 
-    def test_real_ninja_schema_chat_security_matches_committed_yaml(self) -> None:
+    def test_base_document_is_not_mutated(self) -> None:
+        before = copy.deepcopy(BASE_DOCUMENT)
+        build_openapi(ninja_api.get_openapi_schema(path_prefix=""))
+        self.assertEqual(BASE_DOCUMENT, before)
+
+    def test_document_renders_to_the_committed_bytes(self) -> None:
+        committed_path = Path(__file__).resolve().parents[2] / "openapi.yaml"
+        merged, _report = build_openapi(ninja_api.get_openapi_schema(path_prefix=""))
+        self.assertEqual(dump_openapi(merged), committed_path.read_bytes())
+
+    def test_chat_security_matches_committed_yaml(self) -> None:
         committed_path = Path(__file__).resolve().parents[2] / "openapi.yaml"
         committed: dict[str, Any] = yaml.safe_load(committed_path.read_text())
         ninja_schema = ninja_api.get_openapi_schema(path_prefix="")
-        # Simulate the spectacular half as it stands after the ports so far:
-        # every operation Ninja serves removed, everything else (including
-        # tokenAuth/cookieAuth) as committed.
-        spectacular = copy.deepcopy(committed)
-        for path, operations in ninja_schema["paths"].items():
-            committed_ops = spectacular["paths"].get(path, {})
-            for method in operations:
-                committed_ops.pop(method, None)
-            if path in spectacular["paths"] and not set(committed_ops) - {"parameters"}:
-                del spectacular["paths"][path]
         # The live Ninja schema really does carry the composite scheme
         # on the chat operations before merging.
         self.assertEqual(
             ninja_schema["paths"]["/chat/"]["get"]["security"],
             [{"OptionalAuth": []}],
         )
-        merged, _report = merge_openapi(spectacular, ninja_schema)
+        merged, _report = build_openapi(ninja_schema)
         # Chat security is exactly what the committed document carries:
         # AllowAny shape for list/add, protected shape for edit.
         allow_any: list[dict[str, Any]] = [{"tokenAuth": []}, {"cookieAuth": []}, {}]
@@ -383,3 +375,28 @@ class RealNinjaSchemaMergeTests(SimpleTestCase):
             set(merged["components"]["schemas"]),
             set(committed["components"]["schemas"]),
         )
+
+
+class DumperTests(SimpleTestCase):
+    """The committed YAML conventions (drf-spectacular's renderer options)."""
+
+    def test_libyaml_dumper_is_in_use(self) -> None:
+        # The pure-Python dumper folds emoji lines differently: no fallback.
+        self.assertTrue(yaml.__with_libyaml__)
+
+    def test_multiline_string_is_a_literal_block(self) -> None:
+        text = dump_openapi({"description": "line 1\nline 2"}).decode()
+        self.assertEqual(text, "description: |-\n  line 1\n  line 2\n")
+
+    def test_shared_objects_are_written_out_not_aliased(self) -> None:
+        shared = {"type": "string"}
+        text = dump_openapi({"a": shared, "b": shared}).decode()
+        self.assertEqual(text, "a:\n  type: string\nb:\n  type: string\n")
+
+    def test_fractionless_decimal_is_an_integer(self) -> None:
+        text = dump_openapi({"whole": Decimal(2), "exact": Decimal("1.5")}).decode()
+        self.assertEqual(text, "whole: 2\nexact: 1.5\n")
+
+    def test_key_order_is_kept_and_unicode_is_literal(self) -> None:
+        text = dump_openapi({"z": "é", "a": 1}).decode()
+        self.assertEqual(text, "z: é\na: 1\n")

@@ -1,45 +1,72 @@
-"""Merge the spectacular (DRF) and Ninja OpenAPI schemas into one document.
+"""Build the committed OpenAPI document from the Django Ninja schema alone.
 
-Part of the DRF -> Django Ninja migration. The committed
-``lncrawler-api/openapi.yaml`` stays OpenAPI 3.0 (spectacular's dialect), so
-Ninja's 3.1 output is converted down before merging:
+``lncrawler-api/openapi.yaml`` is OpenAPI 3.0 and Ninja emits 3.1, so the
+Ninja schema is converted down before it is merged onto ``BASE_DOCUMENT``.
+``BASE_DOCUMENT`` is the skeleton drf-spectacular emitted once every
+operation had moved to Ninja: info, the two security schemes, no paths.
+
+The 3.1 -> 3.0 conversion:
 
 - ``anyOf``/``type`` unions with a ``null`` branch become ``nullable: true``
-  (a lone ``$ref`` branch becomes ``allOf: [{$ref}]``, spectacular's shape
+  (a lone ``$ref`` branch becomes ``allOf: [{$ref}]``, the committed shape
   for a nullable reference)
 - ``enum``/``const`` containing ``null`` drop it and become ``nullable``
 - ``const`` becomes a single-value ``enum``
 - ``prefixItems`` collapses to ``items`` (approximation; no ported schema
   uses tuples today)
 
-Presentation-only Ninja artefacts spectacular never emits are normalised
-away: pydantic ``title`` keys, Ninja's auto-generated operation ``summary``,
-empty ``parameters`` lists, and response descriptions (spectacular's
-convention is ``""`` with a body, ``"No response body"`` without).
+Presentation-only Ninja artefacts are normalised away: pydantic ``title``
+keys, Ninja's auto-generated operation ``summary``, empty ``parameters``
+lists, and response descriptions (the committed convention is ``""`` with a
+body, ``"No response body"`` without).
 
-Collisions are errors, not silent overwrites (Ninja itself only warns on
-duplicate operation ids within its own schema, and says nothing about
-cross-framework component names): a path+method present in both schemas, a
-duplicated ``operationId`` across the merged document, or a component whose
-converted Ninja shape differs from the spectacular one all abort the merge.
-Security schemes are the one exception: spectacular's definitions win (they
-carry e.g. the ``Token``-prefix description) and Ninja's class-named schemes
-are renamed to match via ``SECURITY_SCHEME_RENAMES`` -- Ninja 1.8 hardcodes
-the scheme name to the auth class name and offers no setting. The composite
-``OptionalAuth`` scheme (token or session, anonymous allowed) is expanded
-per operation to spectacular's AllowAny shape -- ``tokenAuth``, then
-``cookieAuth``, then anonymous ``{}`` -- and contributes no scheme of its
-own, so no new security scheme ever appears in the merged document.
+Collisions are errors, not silent overwrites: a path+method present in both
+the base and Ninja, a duplicated ``operationId`` across the merged document,
+or a component whose converted Ninja shape differs from the base one all
+abort the merge. Security schemes are the one exception: the base's
+definitions win (they carry e.g. the ``Token``-prefix description) and
+Ninja's class-named schemes are renamed to match via
+``SECURITY_SCHEME_RENAMES`` -- Ninja 1.8 hardcodes the scheme name to the
+auth class name and offers no setting. The composite ``OptionalAuth`` scheme
+(token or session, anonymous allowed) is expanded per operation to the
+AllowAny shape -- ``tokenAuth``, then ``cookieAuth``, then anonymous ``{}`` --
+and contributes no scheme of its own, so no new security scheme ever appears
+in the document.
 """
 
 import copy
 from typing import Any
 
+from api_project.ninja_api import ninja_api
+
 SECURITY_SCHEME_RENAMES = {"DrfTokenAuth": "tokenAuth", "DrfSessionAuth": "cookieAuth"}
 
 # Ninja's OptionalAuth (api_project.ninja_api) is one composite scheme;
-# spectacular renders the same AllowAny operations as three requirements.
+# The committed file lists the same AllowAny operations as three requirements.
 _OPTIONAL_AUTH_SCHEME = "OptionalAuth"
+
+
+# The skeleton of the committed file (drf-spectacular's output before the last
+# DRF route moved to Ninja). Key order is the committed order; the merge
+# deep-copies it, so this constant is never mutated.
+BASE_DOCUMENT: dict[str, Any] = {
+    "openapi": "3.0.3",
+    # The title and version are set once, on the Ninja API.
+    "info": {"title": ninja_api.title, "version": ninja_api.version},
+    "paths": {},
+    "components": {
+        "securitySchemes": {
+            "cookieAuth": {"type": "apiKey", "in": "cookie", "name": "sessionid"},
+            "tokenAuth": {
+                "type": "apiKey",
+                "in": "header",
+                "name": "Authorization",
+                "description": 'Token-based authentication with required prefix "Token"',
+            },
+        },
+        "schemas": {},
+    },
+}
 
 
 class MergeCollisionError(ValueError):
@@ -66,7 +93,7 @@ def convert_31_to_30(node: Any) -> Any:
             if nulls and len(rest) == 1:
                 branch = rest[0]
                 if "$ref" in branch:
-                    # Spectacular's nullable-reference shape: the $ref moves
+                    # The committed nullable-reference shape: the $ref moves
                     # under allOf; siblings (readOnly, description, ...)
                     # stay on the outer schema.
                     converted["allOf"] = [{"$ref": branch["$ref"]}]
@@ -106,7 +133,7 @@ def convert_31_to_30(node: Any) -> Any:
 
 
 def _canonical(node: Any) -> Any:
-    """Comparison form: ``required`` is a set, but spectacular sorts it
+    """Comparison form: ``required`` is a set, but the committed file sorts it
     alphabetically while pydantic keeps field order."""
     if isinstance(node, list):
         return [_canonical(item) for item in node]
@@ -172,12 +199,12 @@ def _strip_titles(node: Any) -> Any:
     return node
 
 
-# Spectacular builds operation dicts in this order and the YAML renderer
+# The committed file builds operation dicts in this order and the YAML renderer
 # preserves insertion order, so rebuild Ninja operations the same way to
 # keep the committed schema diff to content, not key order. The same goes
 # for parameter dicts and for components only Ninja contributes (their
-# key order follows pydantic's, so re-order them spectacular-style), and
-# new components slot in alphabetically -- spectacular enumerates
+# key order follows pydantic's, so re-order them the committed way), and
+# new components slot in alphabetically -- the committed file lists
 # components sorted by name.
 _PARAMETER_KEY_ORDER = ["in", "name", "schema", "description", "required"]
 _SCHEMA_KEY_ORDER = [
@@ -223,7 +250,7 @@ def _order_property(prop: Any) -> Any:
         return prop
     prop = _order_schema_dicts(prop)
     if "allOf" in prop:
-        # Spectacular's nullable-reference shape puts its wrapper first:
+        # The committed nullable-reference shape puts its wrapper first:
         # allOf, then readOnly, then nullable -- unlike scalar schemas,
         # where nullable precedes readOnly in _SCHEMA_KEY_ORDER.
         return _ordered(prop, ["allOf", "readOnly", "nullable"])
@@ -231,7 +258,7 @@ def _order_property(prop: Any) -> Any:
 
 
 def _order_schema_dicts(node: Any) -> Any:
-    """Re-order property/parameter schema dicts to spectacular's key order."""
+    """Re-order property/parameter schema dicts to the committed key order."""
     if isinstance(node, list):
         return [_order_schema_dicts(item) for item in node]
     if isinstance(node, dict):
@@ -250,7 +277,7 @@ def _order_schema_dicts(node: Any) -> Any:
 
 
 def _sort_required(node: Any) -> Any:
-    """Spectacular lists required fields alphabetically; pydantic in field order."""
+    """The committed file lists required fields alphabetically; pydantic in field order."""
     if isinstance(node, list):
         return [_sort_required(item) for item in node]
     if isinstance(node, dict):
@@ -272,7 +299,7 @@ def _normalize_component(schema: Any) -> Any:
 
 
 def _path_sort_key(path: str) -> str:
-    """Spectacular enumerates paths by their Django converter pattern.
+    """The committed file enumerates paths by their Django converter pattern.
 
     ``<uuid:message_id>`` sorts before a literal sibling segment such
     as ``add`` (``<`` < letters), while the templated ``{message_id}``
@@ -304,7 +331,7 @@ def _normalize_operation(operation: dict[str, Any]) -> dict[str, Any]:
     if operation.get("parameters") == []:
         operation.pop("parameters")
     responses = operation.get("responses") or {}
-    # Ninja keys responses by int; spectacular by string ("200").
+    # Ninja keys responses by int; the committed file by string ("200").
     if any(not isinstance(status, str) for status in responses):
         responses = {str(status): response for status, response in responses.items()}
         operation["responses"] = responses
@@ -313,9 +340,9 @@ def _normalize_operation(operation: dict[str, Any]) -> dict[str, Any]:
         normalized_parameters = []
         for parameter in parameters:
             if isinstance(parameter, dict):
-                # Spectacular omits required=False (its query parameters
+                # The committed file omits required=False (its query parameters
                 # are all optional); Ninja spells it out. Drop it so the
-                # merged document keeps spectacular's shape byte-for-byte.
+                # merged document keeps the committed shape byte-for-byte.
                 parameter = {
                     key: value
                     for key, value in parameter.items()
@@ -356,7 +383,7 @@ def _normalize_operation(operation: dict[str, Any]) -> dict[str, Any]:
                 continue
             for name, scopes in requirement.items():
                 if name == _OPTIONAL_AUTH_SCHEME:
-                    # spectacular's AllowAny shape, in its order.
+                    # The committed AllowAny shape, in its order.
                     normalized_security.append({"tokenAuth": []})
                     normalized_security.append({"cookieAuth": []})
                     normalized_security.append({})
@@ -373,17 +400,17 @@ def _normalize_operation(operation: dict[str, Any]) -> dict[str, Any]:
 
 
 def merge_openapi(
-    spectacular: dict[str, Any], ninja: dict[str, Any]
+    base: dict[str, Any], ninja: dict[str, Any]
 ) -> tuple[dict[str, Any], dict[str, list[str]]]:
-    """Merge ``ninja`` (3.1) into ``spectacular`` (3.0); return (merged, report)."""
+    """Merge ``ninja`` (3.1) into ``base`` (3.0); return (merged, report)."""
     ninja = _strip_titles(convert_31_to_30(copy.deepcopy(ninja)))
-    merged = copy.deepcopy(spectacular)
+    merged = copy.deepcopy(base)
     merged_paths = merged.setdefault("paths", {})
     report: dict[str, list[str]] = {
         "operations": [],
         "components_added": [],
         "components_deduped": [],
-        "security_schemes_kept_spectacular": [],
+        "security_schemes_kept_base": [],
     }
 
     operation_ids = {
@@ -395,7 +422,7 @@ def merge_openapi(
     }
     ninja_paths: dict[str, Any] = ninja.get("paths") or {}
     # OptionalAuth expands to tokenAuth+cookieAuth+anonymous per
-    # operation; that expansion dangles if the spectacular side has
+    # operation; that expansion dangles if the base document has
     # no such schemes, so fail here with the actual problem named.
     ninja_schemes: dict[str, Any] = (ninja.get("components") or {}).get(
         "securitySchemes"
@@ -409,14 +436,14 @@ def merge_openapi(
         for requirement in operation.get("security") or []
     )
     if uses_optional_auth:
-        spectacular_schemes: dict[str, Any] = (merged.get("components") or {}).get(
+        base_schemes: dict[str, Any] = (merged.get("components") or {}).get(
             "securitySchemes"
         ) or {}
-        missing_schemes = sorted({"tokenAuth", "cookieAuth"} - set(spectacular_schemes))
+        missing_schemes = sorted({"tokenAuth", "cookieAuth"} - set(base_schemes))
         if missing_schemes:
             raise MergeCollisionError(
                 "OptionalAuth expands to tokenAuth + cookieAuth + {} per "
-                f"operation, but the spectacular schema defines no such "
+                f"operation, but the base document defines no such "
                 f"security scheme(s): {', '.join(missing_schemes)}"
             )
     preexisting_paths = list(merged_paths)
@@ -437,12 +464,9 @@ def merge_openapi(
             operation_ids.add(operation_id)
             target[method] = _normalize_operation(operation)
             report["operations"].append(f"{method.upper()} {path} ({operation_id})")
-    # Spectacular enumerates paths in URLconf order (not alphabetical), so
-    # existing entries keep their places; a Ninja-only path is inserted at
-    # its slot under spectacular's converter-pattern ordering (see
-    # _path_sort_key), which reproduces the position the DRF operation
-    # occupied under endpoint enumeration for the paths ported so far.
-    # Touched path items get the conventional method order.
+    # Entries already in the base keep their places; a Ninja-only path goes
+    # in at its slot under the committed converter-pattern order (see
+    # _path_sort_key). Touched path items get the conventional method order.
     new_paths = sorted(
         (path for path in ninja_paths if path not in preexisting_paths),
         key=_path_sort_key,
@@ -474,8 +498,7 @@ def merge_openapi(
             report["components_deduped"].append(name)
         else:
             conflicts.append(name)
-    # Spectacular enumerates components sorted by name; keep that order so
-    # a Ninja-only component lands where the DRF one used to sit.
+    # The committed file lists components sorted by name; keep that order.
     components["schemas"] = {
         name: merged_schemas[name] for name in sorted(merged_schemas)
     }
@@ -483,7 +506,7 @@ def merge_openapi(
         raise MergeCollisionError(
             "Component shape collision(s): "
             + ", ".join(sorted(conflicts))
-            + " -- the Ninja schema must match the spectacular one exactly, "
+            + " -- the Ninja schema must match the existing one exactly, "
             "or be renamed (which would change the generated client)."
         )
 
@@ -498,5 +521,10 @@ def merge_openapi(
         if name not in merged_schemes:
             merged_schemes[name] = scheme
         elif merged_schemes[name] != scheme:
-            report["security_schemes_kept_spectacular"].append(name)
+            report["security_schemes_kept_base"].append(name)
     return merged, report
+
+
+def build_openapi(ninja: dict[str, Any]) -> tuple[dict[str, Any], dict[str, list[str]]]:
+    """The committed document: ``BASE_DOCUMENT`` merged with the Ninja schema."""
+    return merge_openapi(BASE_DOCUMENT, ninja)

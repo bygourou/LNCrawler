@@ -37,8 +37,9 @@ repos:
         files: ^lncrawler-frontend/.*\.(ts|tsx)$
       - id: openapi
         name: openapi schema + API client (api.mjs fix)
-        # Regenerates lncrawler-api/openapi.yaml and src/generated/api/ on the
-        # host (uv + Orval, no Docker) when an API shape changed. It then fails
+        # Regenerates lncrawler-api/openapi.yaml (export_openapi) and
+        # src/generated/api/ on the host (uv + Orval, no Docker) when an API
+        # shape changed. It then fails
         # on purpose, so the commit stops and the regenerated files get staged.
         entry: node lncrawler-frontend/scripts/api.mjs fix
         language: system
