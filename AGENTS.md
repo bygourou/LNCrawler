@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Monorepo: `lncrawler-api/` (Django/DRF), `lncrawler-crawler/` (source plugins),
+Monorepo: `lncrawler-api/` (Django + Django Ninja), `lncrawler-crawler/` (source plugins),
 `lncrawler-frontend/` (React/TS). **Before working in one of them, read its own `AGENTS.md`.**
 Every `AGENTS.md` is capped at 50 lines (`check.sh` step `agents-md`): to add a rule,
 merge or reorganize existing ones.

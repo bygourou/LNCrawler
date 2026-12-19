@@ -103,8 +103,6 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    "rest_framework",
-    "drf_spectacular",
     "corsheaders",
     "lncrawler_api",
     "auth_app",
@@ -167,10 +165,9 @@ DATABASES = {
 }
 
 # Shared cache: one DatabaseCache for every gunicorn worker instead of the
-# default per-process LocMemCache, so the DRF throttles on
-# login/register/password-reset/user-exists (their histories live in the
-# default cache) and the /report-error/ limiter count across the 3 workers
-# instead of each allowing its own full rate. Best-effort only:
+# default per-process LocMemCache, so the login/register/password-reset/user-exists
+# throttles (their histories live in the default cache) and the /report-error/
+# limiter count across the 3 workers instead of each allowing its own full rate. Best-effort only:
 # DatabaseCache.incr() is a get+set, so increments racing between workers can
 # be lost; strict limits would need Redis.
 # Sizing: the live keys in this alias are per-IP throttle/report-error
@@ -377,16 +374,6 @@ TAG_TRGM_MIN = 0.6
 TAG_CLUSTER_MAX = 12
 
 IMPORT_FOLDER_PATH = os.path.join(BASE_DIR.parent, "imports")
-
-REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework.authentication.SessionAuthentication",
-    ],
-    "DEFAULT_PERMISSION_CLASSES": [
-        "rest_framework.permissions.AllowAny",
-    ],
-    "COERCE_DECIMAL_TO_STRING": False,
-}
 
 # Scoped rates consumed by ScopedAnonRateThrottle (services/rate_limit.py).
 API_THROTTLE_RATES = {

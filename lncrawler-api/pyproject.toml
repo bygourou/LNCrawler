@@ -10,8 +10,6 @@ dependencies = [
     "Django==6.1.4",
     "django-cors-headers==4.9.0",
     "django-ninja>=1.8,<2",
-    "djangorestframework==3.18.3",
-    "drf-spectacular==0.30.0",
     "gunicorn==27.0.1",
     "lingua-language-detector==1.4.2",  # 2.x has no cp315 wheel yet; low-accuracy mode, never preload (see verify/language.py)
     "lxml==6.2.1",
@@ -45,7 +43,6 @@ dev = [
     "deptry==0.25.1",
     "django-stubs[compatible-mypy]==6.1.3",
     "django-upgrade==1.33.0",
-    "djangorestframework-stubs==3.18.2",
     "lxml-stubs==0.5.1",
     "mypy==2.4.1",
     "prek==0.6.1",
@@ -126,12 +123,10 @@ known_first_party = ["lncrawl"]
 # DEP002 = declared in pyproject but not imported in code:
 # - django-cors-headers: enabled by the "corsheaders" string in
 #   INSTALLED_APPS/MIDDLEWARE in settings.py, never imported.
-# - drf-spectacular: enabled by the "drf_spectacular" string in
-#   INSTALLED_APPS and the DEFAULT_SCHEMA_CLASS string in settings.py.
 # - gunicorn: launched as a CLI (see start.sh / gunicorn.conf.py).
 # - psycopg-binary: binary wheel wanted at runtime by psycopg, not imported.
 # DEP004 = imported in code but declared only in a non-runtime group:
 # - pytest-queryguard: imported by api_project/test_runner.py, which only the
 #   test runner loads; it is in the ``test`` group (the API image installs
 #   that group only with API_TEST_DEPS=true, prod never does).
-per_rule_ignores = { DEP002 = ["django-cors-headers", "drf-spectacular", "gunicorn", "psycopg-binary"], DEP004 = ["pytest_queryguard"] }
+per_rule_ignores = { DEP002 = ["django-cors-headers", "gunicorn", "psycopg-binary"], DEP004 = ["pytest_queryguard"] }

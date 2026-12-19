@@ -6,7 +6,6 @@ media/
 reports/*
 !reports/mtl-review.md
 static/admin/
-static/rest_framework/
 
 
 
