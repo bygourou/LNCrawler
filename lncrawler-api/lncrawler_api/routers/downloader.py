@@ -28,12 +28,8 @@ from lncrawler_api.models import Job as JobModel
 from lncrawler_api.pagination import Page, paginate_items
 from lncrawler_api.schemas.core import (
     Job,
-    JobSearchResults,
     JobStatusEnum,
     JobTypeEnum,
-    SearchResultGroup,
-    SearchSource,
-    SelectedNovel,
 )
 from lncrawler_api.schemas.downloader import (
     DownloadResults,
@@ -135,9 +131,9 @@ def _snapshot_bool(value: Any) -> Any:
     return bool(value)
 
 
-def _search_source(data: Any) -> SearchSource:
+def _search_source(data: Any) -> dict[str, Any]:
     if not isinstance(data, dict):
-        return SearchSource()
+        return {}
     kwargs: dict[str, Any] = {}
     if "index" in data:
         kwargs["index"] = _snapshot_int(data["index"])
@@ -146,12 +142,12 @@ def _search_source(data: Any) -> SearchSource:
             kwargs[key] = _snapshot_char(data[key])
     if "added" in data:
         kwargs["added"] = _snapshot_bool(data["added"])
-    return SearchSource(**kwargs)
+    return kwargs
 
 
-def _search_group(data: Any) -> SearchResultGroup:
+def _search_group(data: Any) -> dict[str, Any]:
     if not isinstance(data, dict):
-        return SearchResultGroup()
+        return {}
     kwargs: dict[str, Any] = {}
     if "index" in data:
         kwargs["index"] = _snapshot_int(data["index"])
@@ -162,14 +158,14 @@ def _search_group(data: Any) -> SearchResultGroup:
             kwargs["sources"] = None
         elif isinstance(data["sources"], list):
             kwargs["sources"] = [_search_source(s) for s in data["sources"]]
-    return SearchResultGroup(**kwargs)
+    return kwargs
 
 
-def _job_search_results(data: Any) -> JobSearchResults | None:
+def _job_search_results(data: Any) -> dict[str, Any] | None:
     if data is None:
         return None
     if not isinstance(data, dict):
-        return JobSearchResults()
+        return {}
     kwargs: dict[str, Any] = {}
     for key in (
         "status",
@@ -189,14 +185,14 @@ def _job_search_results(data: Any) -> JobSearchResults | None:
             kwargs["results"] = None
         elif isinstance(data["results"], list):
             kwargs["results"] = [_search_group(g) for g in data["results"]]
-    return JobSearchResults(**kwargs)
+    return kwargs
 
 
-def _selected_novel(data: Any) -> SelectedNovel | None:
+def _selected_novel(data: Any) -> dict[str, Any] | None:
     if data is None:
         return None
     if not isinstance(data, dict):
-        return SelectedNovel()
+        return {}
     kwargs: dict[str, Any] = {}
     for key in ("title", "url", "folder"):
         if key in data:
@@ -204,7 +200,7 @@ def _selected_novel(data: Any) -> SelectedNovel | None:
     for key in ("volumes", "chapters"):
         if key in data:
             kwargs[key] = _snapshot_int(data[key])
-    return SelectedNovel(**kwargs)
+    return kwargs
 
 
 def _reject_non_object_body(request: HttpRequest) -> None:
@@ -228,26 +224,29 @@ def _reject_non_object_body(request: HttpRequest) -> None:
     raise ValidationError({"non_field_errors": [message]}, code="invalid")
 
 
-def _job(job: JobModel) -> Job:
-    return Job(
-        id=job.id,
-        status=JobStatusEnum(job.status),
-        status_display=job.get_status_display(),
-        job_type=JobTypeEnum(job.job_type),
-        query=job.query,
-        created_at=job.created_at,
-        updated_at=job.updated_at,
-        progress=job.progress,
-        total_items=job.total_items,
-        progress_unit=job.progress_unit,
-        progress_percentage=job.get_progress_percentage(),
-        search_results=_job_search_results(job.search_results),
-        selected_novel=_selected_novel(job.selected_novel),
-        output_path=job.output_path,
-        output_files=job.output_files,
-        error_message=job.error_message,
-        import_message=job.import_message,
-    )
+def _job(job: JobModel) -> dict[str, Any]:
+    # Plain dicts, not Job instances: ninja re-validates a nested Schema at every
+    # level it passes through (DjangoGetter), so a page of jobs was validated
+    # several times over. The dict is validated once, by to_page or by Ninja.
+    return {
+        "id": job.id,
+        "status": JobStatusEnum(job.status),
+        "status_display": job.get_status_display(),
+        "job_type": JobTypeEnum(job.job_type),
+        "query": job.query,
+        "created_at": job.created_at,
+        "updated_at": job.updated_at,
+        "progress": job.progress,
+        "total_items": job.total_items,
+        "progress_unit": job.progress_unit,
+        "progress_percentage": job.get_progress_percentage(),
+        "search_results": _job_search_results(job.search_results),
+        "selected_novel": _selected_novel(job.selected_novel),
+        "output_path": job.output_path,
+        "output_files": job.output_files,
+        "error_message": job.error_message,
+        "import_message": job.import_message,
+    }
 
 
 def _search_status(job: JobModel) -> SearchStatus:
@@ -266,18 +265,18 @@ def _search_status(job: JobModel) -> SearchStatus:
     )
 
 
-def _download_status(job: JobModel) -> DownloadStatus:
-    return DownloadStatus(
-        job_status=job.status,
-        status_display=job.get_status_display(),
-        download_completed=job.status == JobModel.STATUS_DOWNLOAD_COMPLETED,
-        progress=job.progress,
-        total_chapters=job.total_items,
-        total_items=job.total_items,
-        progress_unit=job.progress_unit,
-        progress_percentage=job.get_progress_percentage(),
-        selected_novel=_selected_novel(job.selected_novel),
-    )
+def _download_status(job: JobModel) -> dict[str, Any]:
+    return {
+        "job_status": job.status,
+        "status_display": job.get_status_display(),
+        "download_completed": job.status == JobModel.STATUS_DOWNLOAD_COMPLETED,
+        "progress": job.progress,
+        "total_chapters": job.total_items,
+        "total_items": job.total_items,
+        "progress_unit": job.progress_unit,
+        "progress_percentage": job.get_progress_percentage(),
+        "selected_novel": _selected_novel(job.selected_novel),
+    }
 
 
 @router.post(
@@ -291,7 +290,7 @@ def _download_status(job: JobModel) -> DownloadStatus:
 )
 def start_search(
     request: HttpRequest, payload: StartSearchInputRequest
-) -> tuple[int, Job]:
+) -> tuple[int, dict[str, Any]]:
     """Start a novel search"""
     job = DownloaderService.start_search(payload.query, user=_current_user(request))
     return 201, _job(job)
@@ -320,13 +319,13 @@ def get_search_status(request: HttpRequest, job_id: UUID) -> SearchStatus:
     auth=OptionalAuth(),
     exclude_unset=True,
 )
-def get_search_results(request: HttpRequest, job_id: UUID) -> SearchResults:
+def get_search_results(request: HttpRequest, job_id: UUID) -> dict[str, Any]:
     """Get the results of a search job"""
     data = DownloaderService.get_search_results(job_id) or {}
-    return SearchResults(
-        results=[_search_group(group) for group in data.get("results") or []],
-        is_partial=bool(data.get("partial", False)),
-    )
+    return {
+        "results": [_search_group(group) for group in data.get("results") or []],
+        "is_partial": bool(data.get("partial", False)),
+    }
 
 
 @router.post(
@@ -345,7 +344,7 @@ def start_download(
         StartDownloadInputRequest,
         Body(default_factory=StartDownloadInputRequest),  # ty: ignore[not-callable] -- Ninja Body() is a FieldInfo factory; ty resolves ninja.Body to a generic alias (mypy accepts)
     ],
-) -> tuple[int, Job]:
+) -> tuple[int, dict[str, Any]]:
     """Start downloading a novel"""
     _reject_non_object_body(request)
     # Always use JSON format and download all chapters
@@ -370,7 +369,7 @@ def start_download(
 )
 def start_direct_download(
     request: HttpRequest, payload: StartDirectDownloadInputRequest
-) -> tuple[int, Job]:
+) -> tuple[int, dict[str, Any]]:
     """Start downloading a novel directly from URL"""
     job = DownloaderService.start_direct_download(
         payload.novel_url, user=_current_user(request)
@@ -387,7 +386,7 @@ def start_direct_download(
     auth=OptionalAuth(),
     exclude_unset=True,
 )
-def get_download_status(request: HttpRequest, job_id: UUID) -> DownloadStatus:
+def get_download_status(request: HttpRequest, job_id: UUID) -> dict[str, Any]:
     """Get the status of a download job"""
     return _download_status(DownloaderService.get_download_status(job_id))
 
@@ -401,17 +400,17 @@ def get_download_status(request: HttpRequest, job_id: UUID) -> DownloadStatus:
     auth=OptionalAuth(),
     exclude_unset=True,
 )
-def get_download_results(request: HttpRequest, job_id: UUID) -> DownloadResults:
+def get_download_results(request: HttpRequest, job_id: UUID) -> dict[str, Any]:
     """Get the results of a download job"""
     data = DownloaderService.get_download_results(job_id)
-    return DownloadResults(
-        output_path=data.get("output_path"),
-        output_files=data.get("output_files"),
-        selected_novel=_selected_novel(data.get("selected_novel")),
-        output_slug=data.get("output_slug"),
+    return {
+        "output_path": data.get("output_path"),
+        "output_files": data.get("output_files"),
+        "selected_novel": _selected_novel(data.get("selected_novel")),
+        "output_slug": data.get("output_slug"),
         # The DRF serializer emitted this null when the service omitted it.
-        import_message=data.get("import_message"),
-    )
+        "import_message": data.get("import_message"),
+    }
 
 
 @router.post(
@@ -484,7 +483,7 @@ def list_jobs(request: HttpRequest) -> Page[Job]:
     auth=OptionalAuth(),
     exclude_unset=True,
 )
-def job_details(request: HttpRequest, job_id: UUID) -> Job:
+def job_details(request: HttpRequest, job_id: UUID) -> dict[str, Any]:
     """Get details of a specific job"""
     try:
         job = JobModel.objects.get(id=job_id)

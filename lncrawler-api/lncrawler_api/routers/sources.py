@@ -579,7 +579,8 @@ def _epub_pending(
     if not has_downloadable_chapters(source, volume):
         raise NotFound("No downloadable chapters found for this selection.")
     job = enqueue_epub_job(source, volume, user=_current_user(request))
-    return 202, EpubPrepare(state="pending", job=_job(job))
+    # _job is a plain dict; the one nested Job is validated here, once.
+    return 202, EpubPrepare.model_validate({"state": "pending", "job": _job(job)})
 
 
 @router.get(
