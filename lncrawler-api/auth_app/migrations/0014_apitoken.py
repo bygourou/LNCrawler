@@ -2,12 +2,14 @@
 # rest_framework.authtoken app) without copying data. The state change is a
 # CreateModel; the database work is skipped when the table is already there.
 
+from typing import Any
+
 import django.db.models.deletion
 from django.conf import settings
 from django.db import migrations, models
 
 
-def create_if_missing(apps, schema_editor):
+def create_if_missing(apps: Any, schema_editor: Any) -> None:  # historical-model registry: typed as Any (see django-stubs migration-state limits)
     connection = schema_editor.connection
     if "authtoken_token" in connection.introspection.table_names():
         return
