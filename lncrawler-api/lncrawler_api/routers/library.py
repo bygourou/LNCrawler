@@ -8,8 +8,8 @@ descriptions, response shapes and error bodies are pinned to the DRF
 originals; see ``api_project.ninja_api`` for the shared auth/error
 glue and ``lncrawler_api.pagination`` for the shared envelope. The
 logic lives in ``services.library`` and ``services.reading_history``;
-the novel payloads in the library and history lists still come from
-the DRF ``NovelSerializer`` (library/card profiles), carried by the
+the novel payloads in the library and history lists come from
+``lncrawler_api.payloads.novels`` (library/card profiles), carried by the
 pass-through stubs in ``schemas.library``.
 
 ``page``/``page_size`` and the ``LibraryQuery`` params are declared
@@ -34,6 +34,7 @@ from lncrawler_api.models.users_models import (
     ReaderSettingsSlot as ReaderSettingsSlotModel,
 )
 from lncrawler_api.pagination import Page, paginate_items
+from lncrawler_api.payloads.novels import NovelPayload, ReadingHistoryListItemPayload
 from lncrawler_api.payloads.reading_history import ReadingHistoryPayload
 from lncrawler_api.schemas.auth import NovelCard, ReadingHistoryDetail
 from lncrawler_api.schemas.library import (
@@ -51,10 +52,6 @@ from lncrawler_api.schemas.library import (
     SlotEnum,
     UpdateLibraryItemInputRequest,
     drf_reorder_body,
-)
-from lncrawler_api.serializers.novels_serializers import NovelSerializer
-from lncrawler_api.serializers.users_serializers import (
-    ReadingHistoryListItemSerializer,
 )
 from lncrawler_api.services.library import (
     add_bookmark,
@@ -225,24 +222,22 @@ def list_bookmarked_novels(request: HttpRequest) -> Page[NovelLibrary]:
     )
     results = [
         NovelLibrary(
-            **NovelSerializer(
-                novel,
+            **NovelPayload(
                 profile="library",
                 context={
                     "request": request,
                     "show_notes": True,
                     "show_ratings": True,
                 },
-            ).data
+            ).build(novel)
         )
         for novel in page.items
     ]
     recommendations = [
         NovelCard(
-            **NovelSerializer(
-                novel,
+            **NovelPayload(
                 context={"request": request, "languages": data.languages},
-            ).data
+            ).build(novel)
         )
         for novel in data.recommendations or []
     ]
@@ -478,9 +473,7 @@ def list_reading_history_view(
         ReadingHistoryListItemCardPage,
         results=[
             ReadingHistoryListItemCard(
-                **ReadingHistoryListItemSerializer(
-                    row, context={"request": request}
-                ).data
+                **ReadingHistoryListItemPayload(context={"request": request}).build(row)
             )
             for row in page.items
         ],

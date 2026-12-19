@@ -38,6 +38,7 @@ from api_project.ninja_api import request_user
 from auth_app.models import CustomUser
 from lncrawler_api.api_errors import UnsupportedMediaType, ValidationError
 from lncrawler_api.models.novels_models import Novel
+from lncrawler_api.payloads.novels import NovelPayload
 from lncrawler_api.schemas.imports import (
     ApplyNovelUpdatesImportInputRequest,
     NuImportApplyOutput,
@@ -45,7 +46,6 @@ from lncrawler_api.schemas.imports import (
     NuImportParseOutput,
     ParseNovelUpdatesImportInputRequest,
 )
-from lncrawler_api.serializers.novels_serializers import NovelSerializer
 from lncrawler_api.services.novelupdates_import_service import (
     MAX_UPLOAD_BYTES,
     apply_novelupdates_import,
@@ -66,7 +66,7 @@ def _user(request: HttpRequest) -> CustomUser:
 class _ViewerRequest:
     """The real request with ``user`` swapped for the serializer viewer.
 
-    ``NovelSerializer`` reads its viewer from ``context["request"]``;
+    ``NovelPayload`` reads its viewer from ``context["request"]``;
     under token auth ``request.user`` is still anonymous, so swap in
     the authenticated user exactly like the auth router does.
     """
@@ -195,16 +195,15 @@ def _validated_upload(
 def _novel_card(
     novel: Novel, cache: dict[str, Any], request: HttpRequest, user: CustomUser
 ) -> Any:
-    """The ``NovelSerializer`` card payload, serialized once per novel."""
+    """The ``NovelPayload`` card payload, built once per novel."""
     key = str(novel.pk)
     if key not in cache:
-        cache[key] = NovelSerializer(
-            novel,
+        cache[key] = NovelPayload(
             context={
                 "request": _ViewerRequest(request, user),
                 "novel_data_cache": cache,
             },
-        ).data
+        ).build(novel)
     return cache[key]
 
 

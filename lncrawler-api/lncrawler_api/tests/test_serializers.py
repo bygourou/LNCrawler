@@ -173,12 +173,10 @@ class SerializerProfileTests(TestCase):
         cache.clear()
 
     def test_novel_profiles_match_legacy_field_sets(self) -> None:
-        from lncrawler_api.serializers import NovelSerializer
+        from lncrawler_api.payloads.novels import NovelPayload
 
         for profile, expected in self.NOVEL_FIELDS.items():
-            self.assertEqual(
-                list(NovelSerializer(profile=profile).fields), expected, profile
-            )
+            self.assertEqual(NovelPayload.profiles[profile], expected, profile)
 
     def test_source_profiles_match_legacy_field_sets(self) -> None:
         from lncrawler_api.payloads.sources import NovelSourcePayload
@@ -190,15 +188,13 @@ class SerializerProfileTests(TestCase):
         """Every merged serializer exposes the same fields its split classes
         used to, through a named profile."""
         from lncrawler_api.payloads._base import ProfiledPayload
+        from lncrawler_api.payloads.reading_lists import ReadingListPayload
         from lncrawler_api.payloads.reviews import ReviewPayload
         from lncrawler_api.payloads.users import UserPayload
-        from lncrawler_api.serializers import (
-            ReadingListSerializer,
-            UserSerializer,
-        )
+        from lncrawler_api.serializers import UserSerializer
 
         cases: dict[Any, dict[str, list[str]]] = {
-            ReadingListSerializer: {
+            ReadingListPayload: {
                 "card": [
                     "id",
                     "title",
@@ -378,10 +374,10 @@ class SerializerProfileTests(TestCase):
                 )
 
     def test_unknown_profile_is_rejected(self) -> None:
-        from lncrawler_api.serializers import NovelSerializer
+        from lncrawler_api.payloads.novels import NovelPayload
 
         with self.assertRaises(ValueError):
-            NovelSerializer(profile="nope")
+            NovelPayload(profile="nope")
 
     def test_chapter_neighbour_ids_expose_unavailable_gap(self) -> None:
         """With chapters [6 available, 7 unavailable, 8 available], the content
@@ -493,20 +489,18 @@ class SerializerProfileTests(TestCase):
         so a ratings-table lookup cannot produce it)."""
         from types import SimpleNamespace
 
-        from lncrawler_api.serializers import NovelSerializer
+        from lncrawler_api.payloads.novels import NovelPayload
 
         novel = self._make_novel(1)
         cast(Any, novel).library_bookmark = SimpleNamespace(owner_rating=5)
 
-        shown = NovelSerializer(
-            novel,
+        shown = NovelPayload(
             profile="library",
             context={"request": None, "show_ratings": True},
         )
         self.assertEqual(shown.get_user_rating(novel), 5)
 
-        hidden = NovelSerializer(
-            novel,
+        hidden = NovelPayload(
             profile="library",
             context={"request": None, "show_ratings": False},
         )
@@ -522,17 +516,16 @@ class SerializerProfileTests(TestCase):
         from django.test.utils import CaptureQueriesContext
 
         from lncrawler_api.models import ReadingHistory
-        from lncrawler_api.serializers import NovelSerializer
+        from lncrawler_api.payloads.novels import NovelPayload
 
         user = get_user_model().objects.create_user(username="failclosed", password="x")
         novel = self._make_novel(1)
 
         with CaptureQueriesContext(connection) as captured:
-            data = NovelSerializer(
-                novel,
+            data = NovelPayload(
                 profile="library",
                 context={"request": SimpleNamespace(user=user)},
-            ).data
+            ).build(novel)
 
         self.assertIsNone(data["reading_history"])
         self.assertIsNone(data["reading_source"])
@@ -643,7 +636,7 @@ class SerializerProfileTests(TestCase):
         # A source-less novel's summed views are NULL, which sorts first on a
         # Postgres DESC, so it used to be recommended ahead of real novels and
         # rendered as a broken card (no suggested_source -> no cover).
-        from lncrawler_api.serializers import NovelSerializer
+        from lncrawler_api.payloads.novels import NovelPayload
 
         target = make_novel(title="Target", slug="target", novel_path="t")
         for index in range(3):
@@ -658,7 +651,7 @@ class SerializerProfileTests(TestCase):
         detail = novel_queryset(
             Novel.objects.filter(pk=target.pk), profile="detail"
         ).get()
-        data = NovelSerializer(detail, profile="detail", context={"request": None}).data
+        data = NovelPayload(profile="detail", context={"request": None}).build(detail)
         titles = [item["suggested_source"]["title"] for item in data["similar_novels"]]
         self.assertEqual(titles[-1], "No Source")
         self.assertTrue(
@@ -712,7 +705,7 @@ class SerializerProfileTests(TestCase):
     def test_suggested_source_breaks_vote_ties_by_content_chapters(self) -> None:
         """Two equally-voted sources: the one with more chapters that actually
         have content wins, so the card isn't pointed at an empty source."""
-        from lncrawler_api.serializers import NovelSerializer
+        from lncrawler_api.payloads.novels import NovelPayload
 
         novel = make_novel(title="Tie", slug="tie", novel_path="tie")
         weak = NovelFromSource.objects.create(
@@ -754,10 +747,9 @@ class SerializerProfileTests(TestCase):
 
         from lncrawler_api.utils.query_helpers import novel_queryset
 
-        data = NovelSerializer(
+        data = NovelPayload(context={"request": None}).build(
             novel_queryset(Novel.objects.filter(pk=novel.pk)).get(),
-            context={"request": None},
-        ).data
+        )
         self.assertEqual(data["suggested_source"]["source_slug"], "strong")
 
     def test_unread_chapters_counts_only_content_after_current(self) -> None:
@@ -836,7 +828,7 @@ class NovelCardCountersTests(TestCase):
             )
 
     def test_card_and_detail_profiles_read_the_same_counters(self) -> None:
-        from lncrawler_api.serializers import NovelSerializer
+        from lncrawler_api.payloads.novels import NovelPayload
         from lncrawler_api.utils.query_helpers import novel_queryset
 
         novel = self._novel()
@@ -846,26 +838,26 @@ class NovelCardCountersTests(TestCase):
             loaded = novel_queryset(
                 Novel.objects.filter(pk=novel.pk), profile=profile
             ).get()
-            data = NovelSerializer(
-                loaded, profile=profile, context={"request": None}
-            ).data
+            data = NovelPayload(profile=profile, context={"request": None}).build(
+                loaded
+            )
             self.assertEqual(data["avg_rating"], 2.5, profile)
             self.assertEqual(data["rating_count"], 20, profile)
             self.assertEqual(data["total_views"], 107, profile)
             self.assertEqual(data["weekly_views"], 8, profile)
 
     def test_unrated_novel_reports_no_average(self) -> None:
-        from lncrawler_api.serializers import NovelSerializer
+        from lncrawler_api.payloads.novels import NovelPayload
         from lncrawler_api.utils.query_helpers import novel_queryset
 
         novel = self._novel()
         loaded = novel_queryset(Novel.objects.filter(pk=novel.pk)).get()
-        data = NovelSerializer(loaded, context={"request": None}).data
+        data = NovelPayload(context={"request": None}).build(loaded)
         self.assertIsNone(data["avg_rating"])
         self.assertEqual(data["rating_count"], 0)
 
     def test_language_scopes_total_and_weekly_views(self) -> None:
-        from lncrawler_api.serializers import NovelSerializer
+        from lncrawler_api.payloads.novels import NovelPayload
         from lncrawler_api.utils.query_helpers import novel_queryset
 
         novel = self._novel()
@@ -874,7 +866,7 @@ class NovelCardCountersTests(TestCase):
         ).get()
         self.assertEqual(getattr(scoped, "card_total_views", None), 7)
         self.assertEqual(getattr(scoped, "card_weekly_views", None), 5)
-        data = NovelSerializer(scoped, context={"request": None}).data
+        data = NovelPayload(context={"request": None}).build(scoped)
         self.assertEqual(data["total_views"], 7)
         self.assertEqual(data["weekly_views"], 5)
 
@@ -883,8 +875,8 @@ class NovelCardCountersTests(TestCase):
         self.assertEqual(getattr(everything, "card_weekly_views", None), 8)
 
     def test_counters_fail_loudly_without_the_annotations(self) -> None:
-        from lncrawler_api.serializers import NovelSerializer
+        from lncrawler_api.payloads.novels import NovelPayload
 
         novel = self._novel()
         with self.assertRaisesMessage(AttributeError, "card_"):
-            _ = NovelSerializer(novel, context={"request": None}).data
+            _ = NovelPayload(context={"request": None}).build(novel)

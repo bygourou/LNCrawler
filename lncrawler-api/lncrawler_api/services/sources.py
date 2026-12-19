@@ -2,9 +2,8 @@
 
 Chapter navigation counts, the gallery's lazy flattened list and the
 source vote transaction. The chapter payloads live in ``payloads.chapters``;
-the DRF ``NovelSourceSerializer`` payload itself stays in the serializers
-package: the novels, profile and reading-list domains still render
-through it.
+the source payload itself lives in ``payloads.sources``, and the novel
+payloads nest it.
 """
 
 from collections.abc import Callable, Sequence

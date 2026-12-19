@@ -7,9 +7,9 @@ response shapes and error bodies are pinned to the DRF originals; see
 ``api_project.ninja_api`` for the shared auth/error glue and
 ``lncrawler_api.pagination`` for the shared envelope. The vote transaction,
 the lazy gallery list and the volume flag live in
-``lncrawler_api.services.sources``; the source/chapter payloads still come
-from the DRF serializers the novels, library, profile and reading-list
-domains keep using, carried by the schemas in ``schemas.sources``.
+``lncrawler_api.services.sources``; the source/chapter payloads come from
+``lncrawler_api.payloads.sources`` and ``payloads.chapters``, carried by the
+schemas in ``schemas.sources``.
 
 Auth: every operation is optional-auth (DRF's ``AllowAny`` with the
 requesting user read opportunistically for the viewer-aware fields --
@@ -137,7 +137,7 @@ _CHAPTERS_PARAMETERS = {
 class _ViewerRequest:
     """The real request with ``user`` swapped for the serializer viewer.
 
-    ``NovelSerializer`` reads its viewer from ``context["request"]``;
+    ``NovelPayload`` reads its viewer from ``context["request"]``;
     under token auth ``request.user`` is still anonymous, so swap in
     the authenticated user (or an anonymous one) exactly like the
     imports router does.

@@ -3,9 +3,8 @@
 Ported verbatim from the DRF ``reading_lists_views``: the role-based
 visibility checks, every 403/404 text, the add/remove position
 arithmetic and the reorder permutation rules are the DRF originals'.
-The DRF ``ReadingListSerializer`` stays for the still-DRF novel-detail
-domain that renders lists through it, so ``get_reading_list_role`` lives
-here and the serializer imports it.
+The reading-list payloads (``lncrawler_api.payloads.reading_lists``) render
+lists, so ``get_reading_list_role`` lives here and the payload imports it.
 """
 
 from collections.abc import Collection, Mapping

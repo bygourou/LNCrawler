@@ -9,9 +9,8 @@ envelope. Query construction, the search ranking arithmetic and the
 home rankings live in ``lncrawler_api.services.novels``; query-string
 validation replays the old DRF input serializers there.
 
-The payloads are still built by the DRF ``NovelSerializer`` (card and
-detail profiles, kept for the still-DRF profile/source/library
-domains) and carried unchanged by the pass-through stubs in
+The payloads are built by ``lncrawler_api.payloads.novels.NovelPayload`` (card and
+detail profiles) and carried unchanged by the pass-through stubs in
 ``schemas.novels``/``schemas.reading_lists``, exactly as the
 reading-lists port carries its item novels. Shaping runs through one
 ``many=True`` call per section/page, as the DRF views did, so the
@@ -42,6 +41,7 @@ from api_project.ninja_api import OptionalAuth, request_user
 from auth_app.models import CustomUser
 from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.pagination import Page, paginate_items
+from lncrawler_api.payloads.novels import NovelPayload
 from lncrawler_api.payloads.reviews import ReviewPayload
 from lncrawler_api.payloads.sources import NovelSourcePayload
 from lncrawler_api.schemas.novels import (
@@ -56,7 +56,6 @@ from lncrawler_api.schemas.novels import (
     SearchNovelsFilters,
 )
 from lncrawler_api.schemas.reading_lists import NovelCard, NovelSourceCard
-from lncrawler_api.serializers.novels_serializers import NovelSerializer
 from lncrawler_api.services.novels import (
     autocomplete_suggestions,
     home_sections,
@@ -276,7 +275,7 @@ def _context(
 def _novel_cards(novels: Any, context: dict[str, Any]) -> list[NovelCard]:
     return [
         NovelCard(**payload)
-        for payload in NovelSerializer(novels, many=True, context=context).data
+        for payload in NovelPayload(context=context).build_many(novels)
     ]
 
 
@@ -452,11 +451,10 @@ def novel_detail_by_slug(request: HttpRequest, novel_slug: str) -> NovelDetail:
     novel = novel_detail_novel(
         novel_slug, _current_user(request), get_client_ip(request)
     )
-    payload = NovelSerializer(
-        novel,
+    payload = NovelPayload(
         context=_context(request, languages),
         profile="detail",
-    ).data
+    ).build(novel)
     return NovelDetail(**payload)
 
 

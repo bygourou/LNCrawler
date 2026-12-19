@@ -12,7 +12,7 @@ owner's list and its public mirror build the identical payload, the
 mirror simply never carries progress), reviews and reading lists render
 through their routers' card mappers, profile comments load reply trees
 through ``services.comments`` like the thread views, and pinned/recent
-novels still come from the DRF ``NovelSerializer`` (card profile),
+novels come from ``NovelPayload`` (card profile),
 carried by the pass-through stub in ``schemas.auth``.
 
 Auth: the GETs are optional-auth operations (DRF's ``AllowAny`` with
@@ -39,6 +39,7 @@ from api_project.ninja_api import OptionalAuth, request_user
 from auth_app.models import CustomUser
 from lncrawler_api.models.comments_models import Comment as CommentModel
 from lncrawler_api.pagination import Page, paginate_items
+from lncrawler_api.payloads.novels import NovelPayload
 from lncrawler_api.privacy import can_view
 from lncrawler_api.routers.reading_lists import _card as _reading_list_card
 from lncrawler_api.routers.reviews import _review as _review_detail
@@ -58,7 +59,6 @@ from lncrawler_api.schemas.profiles import (
 )
 from lncrawler_api.schemas.reading_lists import ReadingListCardPage
 from lncrawler_api.schemas.reviews import ReviewDetailPage
-from lncrawler_api.serializers.novels_serializers import NovelSerializer
 from lncrawler_api.services.auth import pinned_novel_list
 from lncrawler_api.services.friends import friend_user_queryset
 from lncrawler_api.services.library import library_page_data, parse_library_query
@@ -151,7 +151,7 @@ def _current_user(request: HttpRequest) -> CustomUser | None:
 class _ViewerRequest:
     """The real request with ``user`` swapped for the viewer (token-safe).
 
-    The still-DRF ``NovelSerializer`` reads its viewer off the context
+    ``NovelPayload`` reads its viewer off the context
     request's ``user``; Ninja's ``request.user`` only knows the session,
     so token viewers are swapped in the same way ``routers.auth`` does.
     Anonymous becomes ``AnonymousUser``, as DRF handed serializers.
@@ -175,7 +175,7 @@ def _user_compact(user: CustomUser, request: HttpRequest) -> UserCompact:
 
 
 def _novel_card(novel: Any, context: dict[str, Any]) -> NovelCard:
-    return NovelCard(**NovelSerializer(novel, context=context).data)
+    return NovelCard(**NovelPayload(context=context).build(novel))
 
 
 def _currently_reading(history: Any, context: dict[str, Any]) -> CurrentlyReading:
@@ -300,15 +300,14 @@ def user_library(request: HttpRequest, username: str) -> Page[NovelLibrary]:
     )
     results = [
         NovelLibrary(
-            **NovelSerializer(
-                novel,
+            **NovelPayload(
                 profile="library",
                 context={
                     "request": request,
                     "show_notes": can_view(viewer, owner, "library_notes"),
                     "show_ratings": can_view(viewer, owner, "library_ratings"),
                 },
-            ).data
+            ).build(novel)
         )
         for novel in page.items
     ]
