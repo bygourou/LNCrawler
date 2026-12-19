@@ -35,6 +35,9 @@ repos:
         entry: "bash -c 'cd lncrawler-frontend || exit 1; args=(); for f in \"$@\"; do args+=(\"${f#lncrawler-frontend/}\"); done; BIN=node_modules/.bin/oxlint; if [ -x \"$BIN\" ]; then exec \"$BIN\" \"${args[@]}\"; else CFG=$(mktemp); printf \"{}\" > \"$CFG\"; npx --yes oxlint --config \"$CFG\" \"${args[@]}\"; rc=$?; rm -f \"$CFG\"; exit $rc; fi' bash"
         language: system
         files: ^lncrawler-frontend/.*\.(ts|tsx)$
+        # .oxlintrc.json ignores the generated client; oxlint exits 1 when
+        # every file it gets is ignored, so a client-only commit would fail.
+        exclude: ^lncrawler-frontend/src/generated/
       - id: openapi
         name: openapi schema + API client (api.mjs fix)
         # Regenerates lncrawler-api/openapi.yaml (export_openapi) and
