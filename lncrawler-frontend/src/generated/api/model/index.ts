@@ -94,6 +94,7 @@ export * from './novelStatusEnum';
 export * from './nuImportApplyOutput';
 export * from './nuImportEntryOutput';
 export * from './nuImportParseOutput';
+export * from './pageQuery';
 export * from './parseNovelUpdatesImportInputRequest';
 export * from './patchedUpdateLibraryItemInputRequest';
 export * from './patchedUserMeRequest';

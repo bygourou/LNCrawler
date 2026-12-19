@@ -7,13 +7,19 @@
 
 export type NovelsChaptersRetrieveParams = {
   /**
+   * 1-based page number.
+   * @minimum 1
+   */
+  page?: number;
+  /**
+   * Items per page (endpoint max).
+   * @minimum 1
+   */
+  page_size?: number;
+  /**
    * @minimum 1
    * @maximum 9223372036854776000
    */
   around?: number;
-  /** 1-based page number. */
-  page?: number;
-  /** Items per page (endpoint max). */
-  page_size?: number;
   search?: string;
 };

@@ -17,9 +17,8 @@ still get the CSRF check); adding and the detail PUT/DELETE are
 protected (the NinjaAPI default) plus the ownership check, exactly
 like DRF's ``IsAuthenticated``.
 
-``page``/``page_size`` are declared for the schema only (see
-``paginate_items``): Ninja must not validate them, or pydantic would
-rewrite the strict 400 texts the shared paginator owns.
+``page``/``page_size`` are declared as ``Query[PageQuery]`` (see
+``paginate_items``).
 """
 
 import json
@@ -27,14 +26,14 @@ from typing import cast
 from uuid import UUID
 
 from django.http import HttpRequest
-from ninja import Router
+from ninja import Query, Router
 
 from api_project.ninja_api import OptionalAuth, request_user
 from auth_app.models import CustomUser
 from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.models.reviews_models import Review as ReviewModel
 from lncrawler_api.models.reviews_models import ReviewReaction as ReviewReactionModel
-from lncrawler_api.pagination import Page, paginate_items
+from lncrawler_api.pagination import Page, PageQuery, paginate_items
 from lncrawler_api.schemas.core import UserCompact
 from lncrawler_api.schemas.reviews import (
     RatingEnum,
@@ -59,23 +58,6 @@ from lncrawler_api.utils.ip_utils import get_client_ip
 from lncrawler_api.utils.media_utils import absolute_media_url
 
 router = Router()
-
-_PAGE_PARAMETERS = {
-    "parameters": [
-        {
-            "in": "query",
-            "name": "page",
-            "schema": {"type": "integer"},
-            "description": "1-based page number.",
-        },
-        {
-            "in": "query",
-            "name": "page_size",
-            "schema": {"type": "integer"},
-            "description": "Items per page (endpoint max).",
-        },
-    ]
-}
 
 _REVIEW_FIELDS = ("title", "content", "rating")
 
@@ -198,14 +180,17 @@ def _review(
     url_name="novel_reviews",
     tags=["novels"],
     auth=OptionalAuth(),
-    openapi_extra=_PAGE_PARAMETERS,
 )
-def list_novel_reviews(request: HttpRequest, novel_slug: str) -> Page[ReviewDetail]:
+def list_novel_reviews(
+    request: HttpRequest, novel_slug: str, paging: Query[PageQuery]
+) -> Page[ReviewDetail]:
     """Get all reviews for a novel, in the shared paginated envelope."""
     viewer = _current_user(request)
     ip_address = get_client_ip(request)
     reviews = list_reviews_queryset(novel_slug)
-    page = paginate_items(request, reviews, page_size=4, max_page_size=50)
+    page = paginate_items(
+        request, reviews, paging=paging, page_size=4, max_page_size=50
+    )
     return page.to_page(
         ReviewDetailPage,
         results=[_review(review, request, viewer, ip_address) for review in page.items],

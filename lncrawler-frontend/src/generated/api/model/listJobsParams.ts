@@ -7,6 +7,16 @@
 import type { ListJobsJobType } from './listJobsJobType';
 
 export type ListJobsParams = {
+  /**
+   * 1-based page number.
+   * @minimum 1
+   */
+  page?: number;
+  /**
+   * Items per page (endpoint max).
+   * @minimum 1
+   */
+  page_size?: number;
   active?: boolean;
   /**
    * * `search` - Search
@@ -16,8 +26,4 @@ export type ListJobsParams = {
    * @minLength 1
    */
   job_type?: ListJobsJobType;
-  /** 1-based page number. */
-  page?: number;
-  /** Items per page (endpoint max). */
-  page_size?: number;
 };

@@ -19,13 +19,13 @@ from typing import Annotated, Any, cast
 from uuid import UUID
 
 from django.http import HttpRequest
-from ninja import Body, Router
+from ninja import Body, Query, Router
 
 from api_project.ninja_api import OptionalAuth, request_user
 from auth_app.models import CustomUser
 from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.models import Job as JobModel
-from lncrawler_api.pagination import Page, paginate_items
+from lncrawler_api.pagination import Page, PageQuery, paginate_items
 from lncrawler_api.schemas.core import (
     Job,
     JobStatusEnum,
@@ -46,13 +46,10 @@ from lncrawler_api.services.downloader_service import JobNotFound
 
 router = Router()
 
-# page/page_size are declared for the schema only (see paginate_items):
-# Ninja must not validate them, or pydantic would rewrite the strict
-# 400 texts the shared paginator owns. Types/descriptions match the
-# old spectacular PAGE_PARAMETERS exactly. ``active``/``job_type`` join
-# them here (also schema-only): the router parses them from
-# ``request.GET`` itself so repeated params keep the last value and the
-# DRF ChoiceField/BooleanField texts stay verbatim.
+# ``active``/``job_type`` are declared for the schema only: the router parses
+# them from ``request.GET`` itself so repeated params keep the last value and
+# the DRF ChoiceField/BooleanField texts stay verbatim. ``page``/``page_size``
+# come from ``Query[PageQuery]``.
 _LIST_JOB_PARAMETERS = {
     "parameters": [
         {
@@ -72,18 +69,6 @@ _LIST_JOB_PARAMETERS = {
                 "* `search` - Search\n* `download` - Download\n"
                 "* `epub` - EPUB\n* `verify` - Verify"
             ),
-        },
-        {
-            "in": "query",
-            "name": "page",
-            "schema": {"type": "integer"},
-            "description": "1-based page number.",
-        },
-        {
-            "in": "query",
-            "name": "page_size",
-            "schema": {"type": "integer"},
-            "description": "Items per page (endpoint max).",
         },
     ]
 }
@@ -437,7 +422,7 @@ def cancel_job(request: HttpRequest, job_id: UUID) -> tuple[int, None]:
     exclude_unset=True,
     openapi_extra=_LIST_JOB_PARAMETERS,
 )
-def list_jobs(request: HttpRequest) -> Page[Job]:
+def list_jobs(request: HttpRequest, paging: Query[PageQuery]) -> Page[Job]:
     """List jobs. Pass ?active=1 to only get queued/running jobs, ?job_type=download to only get downloads."""
     # DRF validated both fields in one pass: report every bad key at once.
     errors: dict[str, list[str]] = {}
@@ -470,7 +455,7 @@ def list_jobs(request: HttpRequest) -> Page[Job]:
             ]
         )
     jobs = jobs.order_by("-created_at")
-    page = paginate_items(request, jobs, page_size=20, max_page_size=100)
+    page = paginate_items(request, jobs, paging=paging, page_size=20, max_page_size=100)
     return page.to_page(JobPage, results=[_job(job) for job in page.items])
 
 

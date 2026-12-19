@@ -26,7 +26,6 @@ __all__ = [
     "Page",
     "PageData",
     "PageQuery",
-    "page_of",
     "page_schema",
     "page_size_of",
     "paginate_items",
@@ -34,9 +33,10 @@ __all__ = [
 
 
 class PageQuery(Schema):
-    """The ``page``/``page_size`` query parameters, declared as ``Query[PageQuery]``.
+    """The page and page_size query parameters of a paginated route.
 
-    Strictly validated like :func:`paginate_items` (400 on a bad value).
+    Each must be a positive integer. A bad value is a 400, answered before
+    the view runs, so it wins over a 404 or 403 on the object.
     """
 
     page: PositiveQueryInt | None = Field(None, description="1-based page number.")
@@ -45,71 +45,27 @@ class PageQuery(Schema):
     )
 
 
-def _parse_positive_int(raw: str, field_name: str) -> int:
-    """Parse a query value as a strictly positive int, or raise a field error."""
-    try:
-        value = int(raw)
-    except TypeError, ValueError:
-        value = 0
-    # int() alone would accept "1_0" and surrounding whitespace tricks stay
-    # harmless, but underscores are not a plain decimal representation.
-    if value < 1 or "_" in raw:
-        raise ValidationError({field_name: ["Must be a positive integer."]})
-    return value
-
-
-def _page_size_from(
-    request: HttpRequest,
-    param: str | None,
-    default: int,
-    max_page_size: int | None,
-) -> int:
-    if param is None:
-        return default
-    raw = request.GET.get(param)
-    if raw is None:
-        return default
-    value = _parse_positive_int(str(raw), param)
-    if max_page_size is not None and value > max_page_size:
-        raise ValidationError({param: [f"Must be at most {max_page_size}."]})
-    return value
-
-
-def _page_number_from(
-    request: HttpRequest, param: str, page_override: int | None
-) -> int:
-    if page_override is not None:
-        if page_override < 1:
-            raise ValidationError({param: ["Must be at least 1."]})
-        return page_override
-    raw = request.GET.get(param)
-    if raw is None:
-        return 1
-    return _parse_positive_int(str(raw), param)
-
-
 def page_size_of(
-    request: HttpRequest, default: int = 20, max_page_size: int | None = 100
+    paging: PageQuery, default: int = 20, max_page_size: int | None = 100
 ) -> int:
-    """The effective ``page_size`` for ``request``, validated like :func:`paginate_items`.
+    """The effective ``page_size`` of ``paging``, capped like :func:`paginate_items`.
 
     Views that need the size before paginating (the chapters ``around``
-    arithmetic) read it here instead of parsing query params by hand; an
-    invalid or over-max value raises the same 400 :func:`paginate_items` would.
+    arithmetic) use it so the over-max 400 is the same one the paginator gives.
     """
-    return _page_size_from(request, "page_size", default, max_page_size)
+    if paging.page_size is None:
+        return default
+    if max_page_size is not None and paging.page_size > max_page_size:
+        raise ValidationError({"page_size": [f"Must be at most {max_page_size}."]})
+    return paging.page_size
 
 
-def page_of(request: HttpRequest) -> int | None:
-    """The ``page`` the client asked for, or ``None`` when it sent none.
-
-    Validates exactly like :func:`paginate_items` (400 on a bad value), for views
-    that must tell an absent page from page 1.
-    """
-    raw = request.GET.get("page")
-    if raw is None:
-        return None
-    return _parse_positive_int(str(raw), "page")
+def _page_number(paging: PageQuery, page_override: int | None) -> int:
+    if page_override is not None:
+        if page_override < 1:
+            raise ValidationError({"page": ["Must be at least 1."]})
+        return page_override
+    return paging.page or 1
 
 
 def _replace_query_param(url: str, param: str, value: Any) -> str:
@@ -273,6 +229,7 @@ def paginate_items[ItemT](
     request: HttpRequest,
     items: QuerySet[Any, ItemT] | Sequence[ItemT],
     *,
+    paging: PageQuery,
     page_size: int = 20,
     max_page_size: int | None = 100,
     count: int | None = None,
@@ -281,17 +238,15 @@ def paginate_items[ItemT](
 ) -> PageData[ItemT]:
     """Pagination for Ninja routers: the one page-number scheme of the API.
 
-    Reads ``page``/``page_size`` from ``request.GET``, validates them with the exact 400/404 semantics
-    and messages of the former DRF paginator, and returns the page slice plus
-    the absolute ``next``/``previous`` links. Serialize ``items``
-    yourself (a mapper, a schema) and build the response with
-    :func:`page_schema` + :meth:`PageData.to_page` (typed extras),
-    or :meth:`PageData.envelope` for a plain dict without extras.
-
-    Ninja operations declare ``page``/``page_size`` in the OpenAPI
-    ``openapi_extra`` parameters (type integer) rather than the view
-    signature, so this function stays the single validator: pydantic
-    would otherwise rewrite the error texts (``abc``/``0``/``1_0``...).
+    ``paging`` is the route's ``Query[PageQuery]``, already validated by Ninja
+    (the 400 texts of the former DRF paginator). This function owns the two
+    checks that depend on the route: ``page_size`` against ``max_page_size``,
+    and the 404 for a page past the end. ``page``, when given, overrides
+    ``paging.page``. It returns the page slice plus the absolute
+    ``next``/``previous`` links. Serialize ``items`` yourself (a mapper, a
+    schema) and build the response with :func:`page_schema` +
+    :meth:`PageData.to_page` (typed extras), or :meth:`PageData.envelope`
+    for a plain dict without extras.
     """
     if page_size < 1 or (max_page_size is not None and max_page_size < page_size):
         raise ValueError("Expected 1 <= page_size <= max_page_size.")
@@ -299,10 +254,8 @@ def paginate_items[ItemT](
         raise ValueError("count must be >= 0.")
     page_obj = _slice_page(
         items,
-        resolve_page_size=lambda: _page_size_from(
-            request, "page_size", page_size, max_page_size
-        ),
-        resolve_page_number=lambda _paginator: _page_number_from(request, "page", page),
+        resolve_page_size=lambda: page_size_of(paging, page_size, max_page_size),
+        resolve_page_number=lambda _paginator: _page_number(paging, page),
         count_override=count,
         unpaginated=unpaginated,
     )

@@ -7,13 +7,19 @@
 import type { UsersProfileLibraryRetrieveSort } from './usersProfileLibraryRetrieveSort';
 
 export type UsersProfileLibraryRetrieveParams = {
+  /**
+   * 1-based page number.
+   * @minimum 1
+   */
+  page?: number;
+  /**
+   * Items per page (endpoint max).
+   * @minimum 1
+   */
+  page_size?: number;
   /** @minLength 1 */
   folder?: string;
   languages?: string[];
-  /** 1-based page number. */
-  page?: number;
-  /** Items per page (endpoint max). */
-  page_size?: number;
   search?: string;
   /**
    * * `custom` - custom

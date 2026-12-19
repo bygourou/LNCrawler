@@ -17,10 +17,10 @@ reading position, bookmarks, ratings, the viewer's vote; a
 present-but-invalid token still 401s, session writes still get the CSRF
 check). Voting itself stays IP-keyed only, exactly as DRF had it.
 
-``page``/``page_size``/``search``/``around``/``languages`` are declared for
-the schema only (see ``paginate_items`` and the query serializers below):
-Ninja must not validate them, or pydantic would rewrite the strict 400
-texts the paginator and the old query serializers own.
+``page``/``page_size`` are declared as ``Query[PageQuery]`` (see
+``paginate_items``). ``search``/``around``/``languages`` are declared for the
+schema only (see the query serializers below): Ninja must not validate them,
+or pydantic would rewrite the strict 400 texts the old serializers own.
 """
 
 import os
@@ -31,7 +31,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.db.models import Q, Sum
 from django.http import FileResponse, HttpRequest, HttpResponseBase
 from django.shortcuts import get_object_or_404
-from ninja import Router
+from ninja import Query, Router
 from pydantic import BeforeValidator
 
 from api_project.ninja_api import OptionalAuth, request_user
@@ -40,7 +40,7 @@ from lncrawler_api.api_errors import NotFound, ValidationError
 from lncrawler_api.errors import UnavailableForLegalReasons
 from lncrawler_api.models import Novel, NovelFromSource, WeeklySourceView
 from lncrawler_api.models.source_helpers import resolve_output_path
-from lncrawler_api.pagination import Page, page_of, page_size_of, paginate_items
+from lncrawler_api.pagination import Page, PageQuery, page_size_of, paginate_items
 from lncrawler_api.payloads.chapters import ChapterPayload
 from lncrawler_api.payloads.sources import SourceDetailPayload
 from lncrawler_api.routers.downloader import _job
@@ -89,23 +89,6 @@ from lncrawler_api.utils.query_helpers import novel_queryset, sources_queryset
 
 router = Router()
 
-_PAGE_PARAMETERS = {
-    "parameters": [
-        {
-            "in": "query",
-            "name": "page",
-            "schema": {"type": "integer"},
-            "description": "1-based page number.",
-        },
-        {
-            "in": "query",
-            "name": "page_size",
-            "schema": {"type": "integer"},
-            "description": "Items per page (endpoint max).",
-        },
-    ]
-}
-
 _LANGUAGES_PARAMETERS = {
     "parameters": [
         {
@@ -128,7 +111,6 @@ _CHAPTERS_PARAMETERS = {
                 "format": "int64",
             },
         },
-        *_PAGE_PARAMETERS["parameters"],
         {"in": "query", "name": "search", "schema": {"type": "string", "default": ""}},
     ]
 }
@@ -309,7 +291,10 @@ def vote_source(
     openapi_extra=_CHAPTERS_PARAMETERS,
 )
 def novel_chapters_by_source(
-    request: HttpRequest, novel_slug: str, source_slug: str
+    request: HttpRequest,
+    novel_slug: str,
+    source_slug: str,
+    paging: Query[PageQuery],
 ) -> Page[ChapterCard]:
     """Get all chapters for a specific novel source using slugs with pagination"""
     novel = resolve_novel_slug(novel_slug)
@@ -328,13 +313,13 @@ def novel_chapters_by_source(
     # The stored count of all the source's chapters (services/chapter_stats),
     # not a COUNT over the list; a search counts its filtered queryset instead.
     total_count = None if search else source.chapters_count
-    requested_page = page_of(request)
+    requested_page = paging.page
     page_number = None
     if requested_page is None and around is not None and not search:
         # One indexed count of the chapters up to `around`; the page is the one
         # holding the last of them. `page_size_of` validates `page_size`
         # like the paginator (400 on an unparsable or out-of-range value).
-        page_size = page_size_of(request, 100, 500)
+        page_size = page_size_of(paging, 100, 500)
         upto = source.chapters.filter(chapter_id__lte=around).count()  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
         page_number = max(1, -(-upto // page_size))
     served_page = page_number if page_number is not None else (requested_page or 1)
@@ -344,6 +329,7 @@ def novel_chapters_by_source(
     page = paginate_items(
         request,
         chapters,
+        paging=paging,
         page_size=100,
         max_page_size=500,
         count=total_count,
@@ -415,10 +401,9 @@ def chapter_content_by_number(
     url_name="source_image_gallery",
     tags=["novels"],
     auth=OptionalAuth(),
-    openapi_extra=_PAGE_PARAMETERS,
 )
 def source_image_gallery(
-    request: HttpRequest, novel_slug: str, source_slug: str
+    request: HttpRequest, novel_slug: str, source_slug: str, paging: Query[PageQuery]
 ) -> Page[GalleryImage]:
     """Get all images from a specific source for gallery display"""
     novel = resolve_novel_slug(novel_slug)
@@ -509,6 +494,7 @@ def source_image_gallery(
     page = paginate_items(
         request,
         VirtualList(total_images, produce),
+        paging=paging,
         page_size=20,
         max_page_size=100,
         count=total_images,

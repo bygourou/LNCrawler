@@ -25,7 +25,7 @@ from uuid import UUID
 
 from django.http import HttpRequest
 from django.shortcuts import get_object_or_404
-from ninja import Router
+from ninja import Query, Router
 
 from api_project.ninja_api import OptionalAuth, request_user
 from auth_app.models import CustomUser
@@ -33,7 +33,7 @@ from lncrawler_api.api_errors import PermissionDenied, ValidationError
 from lncrawler_api.models.chapter_models import Chapter
 from lncrawler_api.models.comments_models import Comment as CommentModel
 from lncrawler_api.models.comments_models import CommentQuerySet
-from lncrawler_api.pagination import Page, paginate_items
+from lncrawler_api.pagination import Page, PageQuery, paginate_items
 from lncrawler_api.schemas.comments import (
     AddCommentInputRequest,
     Comment,
@@ -61,27 +61,6 @@ from lncrawler_api.utils.media_utils import absolute_media_url
 from lncrawler_api.utils.novel_resolution import get_chapter_or_404, get_source_or_404
 
 router = Router()
-
-# page/page_size are declared for the schema only (see paginate_items):
-# Ninja must not validate them, or pydantic would rewrite the strict
-# 400 texts the shared paginator owns. Types/descriptions match the
-# old spectacular PAGE_PARAMETERS exactly.
-_PAGE_PARAMETERS = {
-    "parameters": [
-        {
-            "in": "query",
-            "name": "page",
-            "schema": {"type": "integer"},
-            "description": "1-based page number.",
-        },
-        {
-            "in": "query",
-            "name": "page_size",
-            "schema": {"type": "integer"},
-            "description": "Items per page (endpoint max).",
-        },
-    ]
-}
 
 
 def _user_compact(user: CustomUser, request: HttpRequest) -> UserCompact:
@@ -195,7 +174,7 @@ def _polymorphic(instance: CommentNovel | CommentChapter) -> Comment:
 
 
 def _threaded_page(
-    request: HttpRequest, comments: CommentQuerySet
+    request: HttpRequest, paging: PageQuery, comments: CommentQuerySet
 ) -> Page[CommentThread]:
     """Paginate the top-level comments, each with its full reply tree.
 
@@ -215,6 +194,7 @@ def _threaded_page(
     page = paginate_items(
         request,
         ThreadRoots(roots, request_user(request), children, user_votes),
+        paging=paging,
         page_size=20,
         max_page_size=100,
     )
@@ -280,12 +260,13 @@ def _add_comment(
     url_name="novel_comments",
     tags=["novels"],
     auth=OptionalAuth(),
-    openapi_extra=_PAGE_PARAMETERS,
 )
-def novel_comments(request: HttpRequest, novel_slug: str) -> Page[CommentThread]:
+def novel_comments(
+    request: HttpRequest, novel_slug: str, paging: Query[PageQuery]
+) -> Page[CommentThread]:
     """Get comments for a specific novel and its chapters"""
     novel = resolve_novel_slug(novel_slug)
-    return _threaded_page(request, CommentModel.objects.for_novel(novel))
+    return _threaded_page(request, paging, CommentModel.objects.for_novel(novel))
 
 
 @router.post(
@@ -315,10 +296,13 @@ def add_novel_comment(
     url_name="chapter_comments",
     tags=["novels"],
     auth=OptionalAuth(),
-    openapi_extra=_PAGE_PARAMETERS,
 )
 def chapter_comments(
-    request: HttpRequest, novel_slug: str, source_slug: str, chapter_number: int
+    request: HttpRequest,
+    novel_slug: str,
+    source_slug: str,
+    chapter_number: int,
+    paging: Query[PageQuery],
 ) -> Page[CommentThread]:
     """Get comments for a specific chapter across all sources of the novel"""
     novel = resolve_novel_slug(novel_slug)
@@ -328,7 +312,9 @@ def chapter_comments(
     # Every source of the novel carries its own copy of this chapter number;
     # the commented chapter is shared across them, so one query covers them all.
     return _threaded_page(
-        request, CommentModel.objects.for_chapter_number(novel.id, chapter_number)
+        request,
+        paging,
+        CommentModel.objects.for_chapter_number(novel.id, chapter_number),
     )
 
 

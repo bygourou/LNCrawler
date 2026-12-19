@@ -19,10 +19,10 @@ list visibility; an invalid token still 401s); the user-lists endpoint
 and every write are protected (the NinjaAPI default), exactly like
 DRF's ``IsAuthenticated`` plus the in-service role checks.
 
-``page``/``page_size``/``search`` are declared for the schema only
-(see ``paginate_items``): Ninja must not validate them, or pydantic
-would rewrite the strict 400 texts the shared paginator and the old
-``ListAllReadingListsQuerySerializer`` own.
+``page``/``page_size`` are declared as ``Query[PageQuery]`` (see
+``paginate_items``). ``search`` is declared for the schema only: Ninja must
+not validate it, or pydantic would rewrite the texts the old
+``ListAllReadingListsQuerySerializer`` owns.
 """
 
 import json
@@ -30,7 +30,7 @@ from typing import Annotated, Any, cast
 from uuid import UUID
 
 from django.http import HttpRequest
-from ninja import Body, Router
+from ninja import Body, Query, Router
 from pydantic import BeforeValidator
 
 from api_project.ninja_api import OptionalAuth, request_user
@@ -43,7 +43,7 @@ from lncrawler_api.models.users_models import (
     ReadingListCollaborator as ReadingListCollaboratorModel,
 )
 from lncrawler_api.models.users_models import ReadingListItem as ReadingListItemModel
-from lncrawler_api.pagination import Page, paginate_items
+from lncrawler_api.pagination import Page, PageQuery, paginate_items
 from lncrawler_api.payloads.novels import NovelPayload
 from lncrawler_api.schemas.core import UserCompact
 from lncrawler_api.schemas.reading_lists import (
@@ -87,26 +87,8 @@ from lncrawler_api.utils.media_utils import absolute_media_url
 
 router = Router()
 
-_PAGE_PARAMETERS = {
-    "parameters": [
-        {
-            "in": "query",
-            "name": "page",
-            "schema": {"type": "integer"},
-            "description": "1-based page number.",
-        },
-        {
-            "in": "query",
-            "name": "page_size",
-            "schema": {"type": "integer"},
-            "description": "Items per page (endpoint max).",
-        },
-    ]
-}
-
 _LIST_PARAMETERS = {
     "parameters": [
-        *_PAGE_PARAMETERS["parameters"],
         {"in": "query", "name": "search", "schema": {"type": "string", "default": ""}},
     ]
 }
@@ -291,7 +273,9 @@ def _detail(
     auth=OptionalAuth(),
     openapi_extra=_LIST_PARAMETERS,
 )
-def list_all_reading_lists(request: HttpRequest) -> Page[ReadingListCard]:
+def list_all_reading_lists(
+    request: HttpRequest, paging: Query[PageQuery]
+) -> Page[ReadingListCard]:
     """
     List all public reading lists, with optional title/description search.
     """
@@ -302,6 +286,7 @@ def list_all_reading_lists(request: HttpRequest) -> Page[ReadingListCard]:
     page = paginate_items(
         request,
         public_lists_queryset(viewer, search),
+        paging=paging,
         page_size=20,
         max_page_size=100,
     )
@@ -317,16 +302,21 @@ def list_all_reading_lists(request: HttpRequest) -> Page[ReadingListCard]:
     operation_id="list_user_reading_lists",
     url_name="get_user_reading_lists",
     tags=["users"],
-    openapi_extra=_PAGE_PARAMETERS,
 )
-def get_user_reading_lists(request: HttpRequest) -> Page[ReadingListCard]:
+def get_user_reading_lists(
+    request: HttpRequest, paging: Query[PageQuery]
+) -> Page[ReadingListCard]:
     """
     Get all reading lists the current user can edit or read: their own lists
     plus lists shared with them as editor or reader.
     """
     user = _user(request)
     page = paginate_items(
-        request, user_lists_queryset(user), page_size=20, max_page_size=100
+        request,
+        user_lists_queryset(user),
+        paging=paging,
+        page_size=20,
+        max_page_size=100,
     )
     return page.to_page(
         ReadingListCardPage,

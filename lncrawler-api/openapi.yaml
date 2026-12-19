@@ -253,11 +253,13 @@ paths:
         name: page
         schema:
           type: integer
+          minimum: 1
         description: 1-based page number.
       - in: query
         name: page_size
         schema:
           type: integer
+          minimum: 1
         description: Items per page (endpoint max).
       tags:
       - chat
@@ -493,6 +495,18 @@ paths:
         to only get downloads.
       parameters:
       - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+        description: 1-based page number.
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+        description: Items per page (endpoint max).
+      - in: query
         name: active
         schema:
           type: boolean
@@ -512,16 +526,6 @@ paths:
           * `download` - Download
           * `epub` - EPUB
           * `verify` - Verify
-      - in: query
-        name: page
-        schema:
-          type: integer
-        description: 1-based page number.
-      - in: query
-        name: page_size
-        schema:
-          type: integer
-        description: Items per page (endpoint max).
       tags:
       - downloader
       security:
@@ -659,11 +663,13 @@ paths:
         name: page
         schema:
           type: integer
+          minimum: 1
         description: 1-based page number.
       - in: query
         name: page_size
         schema:
           type: integer
+          minimum: 1
         description: Items per page (endpoint max).
       tags:
       - friends
@@ -705,11 +711,13 @@ paths:
         name: page
         schema:
           type: integer
+          minimum: 1
         description: 1-based page number.
       - in: query
         name: page_size
         schema:
           type: integer
+          minimum: 1
         description: Items per page (endpoint max).
       - in: query
         name: type
@@ -849,11 +857,13 @@ paths:
         name: page
         schema:
           type: integer
+          minimum: 1
         description: 1-based page number.
       - in: query
         name: page_size
         schema:
           type: integer
+          minimum: 1
         description: Items per page (endpoint max).
       tags:
       - novels
@@ -988,11 +998,13 @@ paths:
         name: page
         schema:
           type: integer
+          minimum: 1
         description: 1-based page number.
       - in: query
         name: page_size
         schema:
           type: integer
+          minimum: 1
         description: Items per page (endpoint max).
       tags:
       - novels
@@ -1066,22 +1078,24 @@ paths:
           type: string
         required: true
       - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+        description: 1-based page number.
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+        description: Items per page (endpoint max).
+      - in: query
         name: around
         schema:
           type: integer
           format: int64
           minimum: 1
           maximum: 9223372036854775807
-      - in: query
-        name: page
-        schema:
-          type: integer
-        description: 1-based page number.
-      - in: query
-        name: page_size
-        schema:
-          type: integer
-        description: Items per page (endpoint max).
       - in: query
         name: search
         schema:
@@ -1203,11 +1217,13 @@ paths:
         name: page
         schema:
           type: integer
+          minimum: 1
         description: 1-based page number.
       - in: query
         name: page_size
         schema:
           type: integer
+          minimum: 1
         description: Items per page (endpoint max).
       tags:
       - novels
@@ -1270,11 +1286,13 @@ paths:
         name: page
         schema:
           type: integer
+          minimum: 1
         description: 1-based page number.
       - in: query
         name: page_size
         schema:
           type: integer
+          minimum: 1
         description: Items per page (endpoint max).
       tags:
       - novels
@@ -1366,11 +1384,13 @@ paths:
         name: page
         schema:
           type: integer
+          minimum: 1
         description: 1-based page number.
       - in: query
         name: page_size
         schema:
           type: integer
+          minimum: 1
         description: Items per page (endpoint max).
       tags:
       - novels
@@ -1495,6 +1515,18 @@ paths:
       description: Search novels with various filters
       parameters:
       - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+        description: 1-based page number.
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+        description: Items per page (endpoint max).
+      - in: query
         name: adult
         schema:
           type: string
@@ -1544,16 +1576,6 @@ paths:
           format: double
           minimum: 0
           maximum: 5
-      - in: query
-        name: page
-        schema:
-          type: integer
-        description: 1-based page number.
-      - in: query
-        name: page_size
-        schema:
-          type: integer
-        description: Items per page (endpoint max).
       - in: query
         name: query
         schema:
@@ -1637,11 +1659,13 @@ paths:
         name: page
         schema:
           type: integer
+          minimum: 1
         description: 1-based page number.
       - in: query
         name: page_size
         schema:
           type: integer
+          minimum: 1
         description: Items per page (endpoint max).
       - in: query
         name: search
@@ -2135,6 +2159,18 @@ paths:
         order, notes and the user's own ratings.
       parameters:
       - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+        description: 1-based page number.
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+        description: Items per page (endpoint max).
+      - in: query
         name: folder
         schema:
           type: string
@@ -2146,16 +2182,6 @@ paths:
           type: array
           items:
             type: string
-      - in: query
-        name: page
-        schema:
-          type: integer
-        description: 1-based page number.
-      - in: query
-        name: page_size
-        schema:
-          type: integer
-        description: Items per page (endpoint max).
       - in: query
         name: search
         schema:
@@ -2438,11 +2464,13 @@ paths:
         name: page
         schema:
           type: integer
+          minimum: 1
         description: 1-based page number.
       - in: query
         name: page_size
         schema:
           type: integer
+          minimum: 1
         description: Items per page (endpoint max).
       tags:
       - users
@@ -2470,11 +2498,13 @@ paths:
         name: page
         schema:
           type: integer
+          minimum: 1
         description: 1-based page number.
       - in: query
         name: page_size
         schema:
           type: integer
+          minimum: 1
         description: Items per page (endpoint max).
       tags:
       - users
@@ -2499,6 +2529,18 @@ paths:
           type: string
         required: true
       - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+        description: 1-based page number.
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+        description: Items per page (endpoint max).
+      - in: query
         name: folder
         schema:
           type: string
@@ -2510,16 +2552,6 @@ paths:
           type: array
           items:
             type: string
-      - in: query
-        name: page
-        schema:
-          type: integer
-        description: 1-based page number.
-      - in: query
-        name: page_size
-        schema:
-          type: integer
-        description: Items per page (endpoint max).
       - in: query
         name: search
         schema:
@@ -2567,11 +2599,13 @@ paths:
         name: page
         schema:
           type: integer
+          minimum: 1
         description: 1-based page number.
       - in: query
         name: page_size
         schema:
           type: integer
+          minimum: 1
         description: Items per page (endpoint max).
       tags:
       - users
@@ -2599,11 +2633,13 @@ paths:
         name: page
         schema:
           type: integer
+          minimum: 1
         description: 1-based page number.
       - in: query
         name: page_size
         schema:
           type: integer
+          minimum: 1
         description: Items per page (endpoint max).
       tags:
       - users
@@ -2753,11 +2789,13 @@ paths:
         name: page
         schema:
           type: integer
+          minimum: 1
         description: 1-based page number.
       - in: query
         name: page_size
         schema:
           type: integer
+          minimum: 1
         description: Items per page (endpoint max).
       tags:
       - users
@@ -2843,11 +2881,13 @@ paths:
         name: page
         schema:
           type: integer
+          minimum: 1
         description: 1-based page number.
       - in: query
         name: page_size
         schema:
           type: integer
+          minimum: 1
         description: Items per page (endpoint max).
       tags:
       - users
@@ -5043,6 +5083,20 @@ components:
       required:
       - count
       - entries
+    PageQuery:
+      type: object
+      description: |-
+        The page and page_size query parameters of a paginated route.
+
+        Each must be a positive integer. A bad value is a 400, answered before
+        the view runs, so it wins over a 404 or 403 on the object.
+      properties:
+        page:
+          type: integer
+          minimum: 1
+        page_size:
+          type: integer
+          minimum: 1
     ParseNovelUpdatesImportInputRequest:
       type: object
       properties:

@@ -24,10 +24,10 @@ CSRF check). The DRF serializers read the viewer off the context
 request, so they get a shim whose ``user`` is the Ninja auth result
 (token users included), never ``request.user`` alone.
 
-``page``/``page_size`` and the other query parameters are declared
-for the schema only (see ``paginate_items`` and ``services.novels``):
-Ninja must not validate them, or pydantic would rewrite the strict
-400 texts the shared paginator and the old query serializers own.
+``page``/``page_size`` are declared as ``Query[PageQuery]`` (see
+``paginate_items``). The other query parameters are declared for the
+schema only (see ``services.novels``): Ninja must not validate them, or
+pydantic would rewrite the 400 texts the old query serializers own.
 """
 
 import json
@@ -35,12 +35,12 @@ from typing import Annotated, Any, cast
 
 from django.contrib.auth.models import AnonymousUser
 from django.http import HttpRequest
-from ninja import Body, Router
+from ninja import Body, Query, Router
 
 from api_project.ninja_api import OptionalAuth, request_user
 from auth_app.models import CustomUser
 from lncrawler_api.api_errors import ValidationError
-from lncrawler_api.pagination import Page, paginate_items
+from lncrawler_api.pagination import Page, PageQuery, paginate_items
 from lncrawler_api.payloads.novels import NovelPayload
 from lncrawler_api.payloads.reviews import ReviewPayload
 from lncrawler_api.payloads.sources import NovelSourcePayload
@@ -70,23 +70,6 @@ from lncrawler_api.services.novels import (
 from lncrawler_api.utils.ip_utils import get_client_ip
 
 router = Router()
-
-_PAGE_PARAMETERS = {
-    "parameters": [
-        {
-            "in": "query",
-            "name": "page",
-            "schema": {"type": "integer"},
-            "description": "1-based page number.",
-        },
-        {
-            "in": "query",
-            "name": "page_size",
-            "schema": {"type": "integer"},
-            "description": "Items per page (endpoint max).",
-        },
-    ]
-}
 
 _LANGUAGES_PARAMETERS = {
     "parameters": [
@@ -145,7 +128,6 @@ _SEARCH_PARAMETERS = {
                 "type": "number",
             },
         },
-        *_PAGE_PARAMETERS["parameters"],
         {
             "in": "query",
             "name": "query",
@@ -314,15 +296,19 @@ def _reject_non_object_body(request: HttpRequest) -> None:
     url_name="list_novels",
     tags=["novels"],
     auth=OptionalAuth(),
-    openapi_extra=_PAGE_PARAMETERS,
 )
-def list_novels(request: HttpRequest) -> Page[NovelCard]:
+def list_novels(request: HttpRequest, paging: Query[PageQuery]) -> Page[NovelCard]:
     """
     List all novels with pagination
     """
     novels, total_count = list_novels_queryset(_current_user(request))
     page = paginate_items(
-        request, novels, page_size=20, max_page_size=50, count=total_count
+        request,
+        novels,
+        paging=paging,
+        page_size=20,
+        max_page_size=50,
+        count=total_count,
     )
     return page.to_page(
         NovelCardPage, results=_novel_cards(page.items, _context(request))
@@ -381,7 +367,7 @@ def home_page(request: HttpRequest) -> HomePage:
     auth=OptionalAuth(),
     openapi_extra=_SEARCH_PARAMETERS,
 )
-def search_novels(request: HttpRequest) -> Page[NovelCard]:
+def search_novels(request: HttpRequest, paging: Query[PageQuery]) -> Page[NovelCard]:
     """
     Search novels with various filters
     """
@@ -389,7 +375,12 @@ def search_novels(request: HttpRequest) -> Page[NovelCard]:
     params = parse_search_params(request.GET, viewer)
     novels, total_count, hidden_adult = search_novels_queryset(params, viewer)
     page = paginate_items(
-        request, novels, page_size=20, max_page_size=50, count=total_count
+        request,
+        novels,
+        paging=paging,
+        page_size=20,
+        max_page_size=50,
+        count=total_count,
     )
     return page.to_page(
         NovelCardSearchNovelsExtrasPage,

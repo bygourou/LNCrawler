@@ -5,9 +5,9 @@ valid:
   - |
     @router.get("/novels", response=NovelPage, operation_id="list_novels", tags=["novels"], url_name="list_novels")
     def list_novels(request, filters: Query[NovelFilters]):
-        return paginate_items(request, novels, page_size=24)
+        return paginate_items(request, novels, paging=paging, page_size=24)
   - |
-    page = paginate_items(request, novels, page_size=24)
+    page = paginate_items(request, novels, paging=paging, page_size=24)
 invalid:
   - |
     from django.core.paginator import Paginator

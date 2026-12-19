@@ -9,11 +9,10 @@ envelope. All five operations are protected (the NinjaAPI default),
 exactly like DRF's ``IsAuthenticated``. The transitions themselves
 live in ``lncrawler_api.services.friends``.
 
-``page``/``page_size``/``type`` are declared for the schema only (see
-``paginate_items``): Ninja must not validate them, or pydantic would
-rewrite the strict 400 texts the shared paginator and the old
-``ListFriendRequestsQuerySerializer`` ChoiceField own. Types and
-descriptions match the old spectacular parameters exactly.
+``page``/``page_size`` are declared as ``Query[PageQuery]`` (see
+``paginate_items``). ``type`` is declared for the schema only: Ninja must not
+validate it, or pydantic would rewrite the 400 text the old
+``ListFriendRequestsQuerySerializer`` ChoiceField owns.
 """
 
 from typing import cast
@@ -21,13 +20,13 @@ from uuid import UUID
 
 from django.db.models import QuerySet
 from django.http import HttpRequest
-from ninja import Router
+from ninja import Query, Router
 
 from api_project.ninja_api import request_user
 from auth_app.models import CustomUser
 from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.models.users_models import Friendship as FriendshipModel
-from lncrawler_api.pagination import Page, paginate_items
+from lncrawler_api.pagination import Page, PageQuery, paginate_items
 from lncrawler_api.schemas.core import UserCompact
 from lncrawler_api.schemas.friends import (
     Friendship,
@@ -47,26 +46,8 @@ from lncrawler_api.utils.media_utils import absolute_media_url
 
 router = Router()
 
-_PAGE_PARAMETERS = {
-    "parameters": [
-        {
-            "in": "query",
-            "name": "page",
-            "schema": {"type": "integer"},
-            "description": "1-based page number.",
-        },
-        {
-            "in": "query",
-            "name": "page_size",
-            "schema": {"type": "integer"},
-            "description": "Items per page (endpoint max).",
-        },
-    ]
-}
-
 _REQUESTS_PARAMETERS = {
     "parameters": [
-        *_PAGE_PARAMETERS["parameters"],
         {
             "in": "query",
             "name": "type",
@@ -129,12 +110,13 @@ def _request_direction(request: HttpRequest) -> str:
     operation_id="friends_retrieve",
     url_name="list_friends",
     tags=["friends"],
-    openapi_extra=_PAGE_PARAMETERS,
 )
-def list_friends(request: HttpRequest) -> Page[UserCompact]:
+def list_friends(request: HttpRequest, paging: Query[PageQuery]) -> Page[UserCompact]:
     """List the authenticated user's accepted friends, paginated."""
     friends = friend_user_queryset(_user(request)).order_by("username")
-    page = paginate_items(request, friends, page_size=50, max_page_size=50)
+    page = paginate_items(
+        request, friends, paging=paging, page_size=50, max_page_size=50
+    )
     return page.to_page(
         UserCompactPage,
         results=[_user_compact(user, request) for user in page.items],
@@ -149,12 +131,16 @@ def list_friends(request: HttpRequest) -> Page[UserCompact]:
     tags=["friends"],
     openapi_extra=_REQUESTS_PARAMETERS,
 )
-def list_friend_requests(request: HttpRequest) -> Page[Friendship]:
+def list_friend_requests(
+    request: HttpRequest, paging: Query[PageQuery]
+) -> Page[Friendship]:
     """List the authenticated user's friend requests: ?type=incoming (default) or outgoing."""
     friendships: QuerySet[FriendshipModel] = friend_requests_queryset(
         _user(request), _request_direction(request)
     )
-    page = paginate_items(request, friendships, page_size=20, max_page_size=100)
+    page = paginate_items(
+        request, friendships, paging=paging, page_size=20, max_page_size=100
+    )
     return page.to_page(
         FriendshipPage,
         results=[_friendship(friendship, request) for friendship in page.items],
