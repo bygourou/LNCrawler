@@ -1174,7 +1174,7 @@ class CommentsListCharacterizationTests(TestCase):
                 )
 
     def test_invalid_and_valid_token(self) -> None:
-        from rest_framework.authtoken.models import Token
+        from auth_app.models import ApiToken
 
         Comment.objects.create(novel=self.novel, author_name="guest", message="one")
         bad = self.client.get(self.novel_url, HTTP_AUTHORIZATION="Token deadbeef")
@@ -1185,7 +1185,7 @@ class CommentsListCharacterizationTests(TestCase):
         )
         self.assertEqual(bad.headers["WWW-Authenticate"], "Token")
 
-        token = Token.objects.create(user=self.user)
+        token = ApiToken.objects.create(user=self.user)
         ok = self.client.get(self.novel_url, HTTP_AUTHORIZATION=f"Token {token.key}")
         self.assertEqual(ok.status_code, 200)
 
@@ -1270,9 +1270,9 @@ class CommentAddCharacterizationTests(TestCase):
         self.assertEqual(body["source_name"], self.source.external_source.source_name)
 
     def test_token_authenticated_autofill_and_no_spoofing(self) -> None:
-        from rest_framework.authtoken.models import Token
+        from auth_app.models import ApiToken
 
-        token = Token.objects.create(user=self.user)
+        token = ApiToken.objects.create(user=self.user)
         for data in (
             {"message": "hi"},
             {"message": "hi", "author_name": None},
@@ -2030,9 +2030,9 @@ class CommentEditCharacterizationTests(TestCase):
         self.assertEqual(self.comment.message, "original")
 
     def test_valid_token_can_edit_own_comment(self) -> None:
-        from rest_framework.authtoken.models import Token
+        from auth_app.models import ApiToken
 
-        token = Token.objects.create(user=self.owner)
+        token = ApiToken.objects.create(user=self.owner)
         response = self._put(
             self.comment.id,
             {"message": "changed by token"},

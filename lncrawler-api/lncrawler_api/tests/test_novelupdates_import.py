@@ -7,9 +7,8 @@ from typing import Any, cast
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
-from rest_framework.authtoken.models import Token
 
-from auth_app.models import CustomUser
+from auth_app.models import ApiToken, CustomUser
 from lncrawler_api.models import (
     Chapter,
     ExternalSource,
@@ -422,7 +421,7 @@ class NovelUpdatesImportTests(TestCase):
                 self.assertEqual(response.headers["WWW-Authenticate"], "Token")
 
     def test_token_auth_and_bad_token(self) -> None:
-        key = Token.objects.create(user=self.user).key
+        key = ApiToken.objects.create(user=self.user).key
         ok = self.client.post(
             self.APPLY_URL,
             data=json.dumps({"entries": []}),
@@ -601,7 +600,7 @@ class NovelUpdatesImportTests(TestCase):
         self.assertTrue(payload(malformed)["detail"].startswith("JSON parse error - "))
 
     def test_parse_with_token_header(self) -> None:
-        key = Token.objects.create(user=self.user).key
+        key = ApiToken.objects.create(user=self.user).key
         response = self.client.post(
             self.PARSE_URL,
             {"file": self._file(self.SAMPLE.encode())},

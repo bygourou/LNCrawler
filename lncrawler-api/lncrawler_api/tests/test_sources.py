@@ -19,9 +19,8 @@ from django.core.cache import cache
 from django.db import IntegrityError, connection
 from django.shortcuts import get_object_or_404
 from django.test import RequestFactory, TransactionTestCase
-from rest_framework.authtoken.models import Token
 
-from auth_app.models import CustomUser
+from auth_app.models import ApiToken, CustomUser
 from lncrawler_api.models import (
     AlternativeTitle,
     Author,
@@ -294,7 +293,7 @@ class SourceEndpointsTests(MergeTestCase):
 
         # Token auth must see the same viewer fields (request.user is the
         # session user under Ninja, so the router swaps in the token user).
-        token = Token.objects.create(user=user)
+        token = ApiToken.objects.create(user=user)
         data = payload(
             self.client.get(f"{self.base}/", HTTP_AUTHORIZATION=f"Token {token.key}")
         )

@@ -344,10 +344,10 @@ class ChatListCharacterizationTests(TestCase):
         self.assertEqual(response.headers["WWW-Authenticate"], "Token")
 
     def test_valid_token_lists_messages(self) -> None:
-        from rest_framework.authtoken.models import Token
+        from auth_app.models import ApiToken
 
         ChatMessage.objects.create(author_name="a", message="m")
-        token = Token.objects.create(user=self.user)
+        token = ApiToken.objects.create(user=self.user)
         response = self.client.get(
             self.list_url, HTTP_AUTHORIZATION=f"Token {token.key}"
         )
@@ -657,9 +657,9 @@ class ChatAddCharacterizationTests(TestCase):
         self.assertEqual(response.json()["message"], "hi")
 
     def test_token_auth_and_invalid_token(self) -> None:
-        from rest_framework.authtoken.models import Token
+        from auth_app.models import ApiToken
 
-        token = Token.objects.create(user=self.user)
+        token = ApiToken.objects.create(user=self.user)
         by_token = self._post(
             {"message": "hi"}, HTTP_AUTHORIZATION=f"Token {token.key}"
         )
@@ -849,9 +849,9 @@ class ChatEditCharacterizationTests(TestCase):
         self.assertEqual(ghost.json(), expected)
 
     def test_valid_token_can_edit_own_message(self) -> None:
-        from rest_framework.authtoken.models import Token
+        from auth_app.models import ApiToken
 
-        token = Token.objects.create(user=self.user)
+        token = ApiToken.objects.create(user=self.user)
         response = self._put(
             self.message.id,
             {"message": "changed by token"},

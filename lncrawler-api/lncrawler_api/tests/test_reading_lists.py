@@ -13,9 +13,8 @@ import uuid
 from typing import Any
 
 from django.test import Client, TestCase
-from rest_framework.authtoken.models import Token
 
-from auth_app.models import CustomUser
+from auth_app.models import ApiToken, CustomUser
 from lncrawler_api.models import (
     Novel,
     ReadingList,
@@ -144,7 +143,7 @@ class ReadingListEndpointTests(TestCase):
     def _headers(self, user: CustomUser | None) -> dict[str, Any]:
         if user is None:
             return {}
-        token, _created = Token.objects.get_or_create(user=user)
+        token, _created = ApiToken.objects.get_or_create(user=user)
         key = token.key
         return {"HTTP_AUTHORIZATION": f"Token {key}"}
 

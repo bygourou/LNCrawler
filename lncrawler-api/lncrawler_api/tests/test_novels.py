@@ -18,9 +18,8 @@ from django.db import IntegrityError
 from django.http import QueryDict
 from django.test import Client, RequestFactory, TestCase
 from django.utils import timezone
-from rest_framework.authtoken.models import Token
 
-from auth_app.models import CustomUser
+from auth_app.models import ApiToken, CustomUser
 from lncrawler_api.models import (
     Author,
     Chapter,
@@ -149,7 +148,7 @@ class ListNovelsCharacterizationTests(NovelsCatalogueBase):
         self.assertIs(by_slug["beta"]["is_bookmarked"], False)
 
         self.client.logout()
-        token = Token.objects.create(user=self.user)
+        token = ApiToken.objects.create(user=self.user)
         response = self.client.get(
             "/novels/", headers={"authorization": f"Token {token.key}"}
         )
@@ -394,7 +393,7 @@ class RateNovelCharacterizationTests(NovelsCatalogueBase):
         self.assertEqual(NovelRating.objects.get(novel=self.alpha).rating, 5)
 
     def test_token_user_rating_needs_no_csrf_but_session_does(self) -> None:
-        token = Token.objects.create(user=self.user)
+        token = ApiToken.objects.create(user=self.user)
         response = self.client.post(
             self.URL,
             data=json.dumps({"rating": 3}),

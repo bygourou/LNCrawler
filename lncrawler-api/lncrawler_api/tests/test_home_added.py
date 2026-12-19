@@ -12,8 +12,8 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
-from rest_framework.authtoken.models import Token
 
+from auth_app.models import ApiToken
 from lncrawler_api.models import ExternalSource, Job, Novel, NovelFromSource
 from lncrawler_api.services import DownloaderService
 from lncrawler_api.tests.helpers import make_source, payload, set_adult
@@ -48,7 +48,7 @@ class DownloadViewAuthTests(TestCase):
         self.user = get_user_model().objects.create_user(
             username="u1", email="u1@example.com", password="x"
         )
-        self.token = Token.objects.create(user=self.user)
+        self.token = ApiToken.objects.create(user=self.user)
 
     def _post(self, name: str, data: Any) -> Any:
         return self.client.post(

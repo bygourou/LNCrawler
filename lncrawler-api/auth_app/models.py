@@ -1,10 +1,13 @@
 import hashlib
+import secrets
 from datetime import timedelta
-from typing import cast
+from typing import Any, cast
 
+from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 # Sections of a profile whose visibility is user-controlled.
 PRIVACY_SECTIONS = [
@@ -80,3 +83,46 @@ class PasswordResetToken(models.Model):
 
     def is_valid(self) -> bool:
         return not self.used and self.created_at > timezone.now() - timedelta(hours=24)
+
+
+class ApiToken(models.Model):
+    """Key for the ``Authorization: Token <key>`` header.
+
+    Points at the ``authtoken_token`` table left by the removed
+    ``rest_framework.authtoken`` app, so existing keys keep working. Migration
+    0014_apitoken adopts that table: it neither creates nor copies it.
+    """
+
+    key = models.CharField(_("Key"), max_length=40, primary_key=True)
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        related_name="auth_token",
+        on_delete=models.CASCADE,
+        verbose_name=_("User"),
+    )
+    created = models.DateTimeField(_("Created"), auto_now_add=True)
+
+    class Meta:
+        db_table = "authtoken_token"
+        verbose_name = _("Token")
+        verbose_name_plural = _("Tokens")
+
+    def __str__(self) -> str:
+        return self.key
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Generate the key on first save; force INSERT for new tokens.
+
+        Same behaviour as DRF's ``authtoken.Token.save``: a new instance can
+        never overwrite an existing key.
+        """
+        if not self.key:
+            self.key = self.generate_key()
+            # For new objects, force INSERT to prevent overwriting existing tokens
+            if self._state.adding:
+                kwargs["force_insert"] = True
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def generate_key(cls) -> str:
+        return secrets.token_hex(20)

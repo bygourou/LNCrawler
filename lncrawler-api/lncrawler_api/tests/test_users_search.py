@@ -171,9 +171,9 @@ class UserSearchTests(TestCase):
         self.assertEqual(response.headers["WWW-Authenticate"], "Token")
 
     def test_token_auth_and_invalid_token(self) -> None:
-        from rest_framework.authtoken.models import Token
+        from auth_app.models import ApiToken
 
-        token = Token.objects.create(user=self.seeker)
+        token = ApiToken.objects.create(user=self.seeker)
         anon = Client()
         ok = anon.get(SEARCH, {"q": "sear"}, HTTP_AUTHORIZATION=f"Token {token.key}")
         self.assertEqual(ok.status_code, 200, payload(ok))

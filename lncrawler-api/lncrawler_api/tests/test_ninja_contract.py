@@ -19,7 +19,6 @@ from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import include, path
 from ninja import NinjaAPI, Schema
 from ninja.errors import ValidationError as NinjaValidationError
-from rest_framework.authtoken.models import Token
 from rest_framework.exceptions import AuthenticationFailed, Throttled
 from rest_framework.exceptions import ValidationError as DrfValidationError
 
@@ -30,6 +29,7 @@ from api_project.ninja_api import (
     ninja_api,
     request_user,
 )
+from auth_app.models import ApiToken
 from lncrawler_api.errors import ConflictError, NotFoundError
 from lncrawler_api.models.users_models import LibraryFolder as LibraryFolderModel
 
@@ -286,7 +286,7 @@ class LibraryFoldersContractTests(TestCase):
         self.assertEqual(body(invalid_theirs), body(invalid_ghost))
 
     def test_token_header_edge_forms(self) -> None:
-        token = Token.objects.create(user=self.user)
+        token = ApiToken.objects.create(user=self.user)
         anon = Client(enforce_csrf_checks=True)
         cases = [
             ("Token", 401, "Invalid token header. No credentials provided."),
@@ -361,7 +361,7 @@ class LibraryFoldersContractTests(TestCase):
         self.assertEqual(ok.status_code, 201, body(ok))
 
     def test_token_auth_without_csrf_and_invalid_token(self) -> None:
-        token = Token.objects.create(user=self.user)
+        token = ApiToken.objects.create(user=self.user)
         anon = Client(enforce_csrf_checks=True)
 
         created = post_json(
@@ -611,7 +611,7 @@ class AuthMatrixTests(TestCase):
         self.user = get_user_model().objects.create_user(
             username="contractowner", email="contract@example.com", password="pw12345!"
         )
-        self.token = Token.objects.create(user=self.user)
+        self.token = ApiToken.objects.create(user=self.user)
         self.session_client = Client(enforce_csrf_checks=True)
         self.session_client.force_login(self.user)
         self.session_client.get("/csrf-token/")

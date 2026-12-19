@@ -26,13 +26,13 @@ from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Count, F, IntegerField, OuterRef, Prefetch, Subquery, Sum
 from django.forms import ImageField as DjangoImageField
-from rest_framework.authtoken.models import Token
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from auth_app.models import (
     PRIVACY_CHOICES,
     PRIVACY_SECTIONS,
+    ApiToken,
     CustomUser,
     PasswordResetToken,
 )
@@ -374,7 +374,7 @@ def register_user(payload: RegisterRequest, *, html: bool) -> tuple[CustomUser, 
 
     create_kwargs = {k: v for k, v in cleaned.items() if k != "password2"}
     user = User.objects.create_user(**create_kwargs)  # ty: ignore[missing-attribute] -- AUTH_USER_MODEL manager has create_user; ty resolves the user model as AbstractBaseUser
-    token, _created = Token.objects.get_or_create(user=user)
+    token, _created = ApiToken.objects.get_or_create(user=user)
     return user, token.key
 
 
@@ -394,7 +394,7 @@ def login_user(payload: LoginRequest) -> tuple[CustomUser, str]:
     user = authenticate(username=cleaned["username"], password=cleaned["password"])
     if user is None:
         raise AuthenticationFailed("Invalid Credentials")
-    token, _created = Token.objects.get_or_create(user=user)
+    token, _created = ApiToken.objects.get_or_create(user=user)
     return user, token.key  # ty: ignore[invalid-explicit-return] -- AUTH_USER_MODEL resolves to CustomUser under django-stubs (mypy); ty sees AbstractBaseUser
 
 
@@ -437,8 +437,8 @@ def change_password(user: CustomUser, payload: ChangePasswordRequest) -> str:
 
     user.set_password(cleaned["new_password"])
     user.save()
-    Token.objects.filter(user=user).delete()
-    return Token.objects.create(user=user).key
+    ApiToken.objects.filter(user=user).delete()
+    return ApiToken.objects.create(user=user).key
 
 
 def send_password_reset_email(user: CustomUser, reset_token: str) -> bool:
@@ -551,7 +551,7 @@ def reset_password(payload: ResetPasswordRequest) -> None:
         # Burn every outstanding reset token for this account.
         PasswordResetToken.objects.filter(user=user).update(used=True)
         # Invalidate all existing auth tokens for security
-        Token.objects.filter(user=user).delete()
+        ApiToken.objects.filter(user=user).delete()
 
 
 def user_exists(username: str, email: str) -> dict[str, bool]:

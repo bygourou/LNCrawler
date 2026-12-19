@@ -15,11 +15,10 @@ from unittest.mock import patch
 from django.http import FileResponse
 from django.test import Client, SimpleTestCase
 from django.urls import reverse
-from rest_framework.authtoken.models import Token
 
 import lncrawler_api.routers  # noqa: F401 -- importing registers the Ninja routers on ninja_api
 from api_project.ninja_api import ninja_api
-from auth_app.models import CustomUser
+from auth_app.models import ApiToken, CustomUser
 from lncrawler_api.models import Chapter, ExternalSource, Job, Volume
 from lncrawler_api.services import epub_service
 from lncrawler_api.services.epub_service import epub_job_key, run_epub_job
@@ -110,7 +109,7 @@ class SourceEpubApiTests(MergeTestCase):
         self.user = CustomUser.objects.create_user(
             email="epub-api@example.com", password="pw-epub-api-123", username="epubapi"
         )
-        self.token = Token.objects.create(user=self.user)
+        self.token = ApiToken.objects.create(user=self.user)
 
     def _cache_path(self) -> str:
         return epub_service._cached_book_path(self.source, None)

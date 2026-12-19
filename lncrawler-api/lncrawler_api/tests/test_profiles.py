@@ -19,9 +19,8 @@ from uuid import UUID, uuid4
 from django.core.cache import cache
 from django.test import TestCase
 from django.utils import timezone
-from rest_framework.authtoken.models import Token
 
-from auth_app.models import CustomUser
+from auth_app.models import ApiToken, CustomUser
 from lncrawler_api.models import (
     Author,
     Chapter,
@@ -53,7 +52,7 @@ from lncrawler_api.tests.helpers import (
 
 
 def token_key(user: CustomUser) -> str:
-    token, _ = Token.objects.get_or_create(user=user)
+    token, _ = ApiToken.objects.get_or_create(user=user)
     return token.key
 
 
