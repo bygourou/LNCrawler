@@ -10,16 +10,16 @@ optionals, blank markers).
 
 import json
 from datetime import timedelta
-from typing import Any, cast
+from typing import Any, cast, get_args
 from unittest import mock
 
 from django.core.cache import cache
 from django.db import IntegrityError
-from django.http import QueryDict
 from django.test import Client, RequestFactory, TestCase
 from django.utils import timezone
 
 from auth_app.models import ApiToken, CustomUser
+from lncrawler_api.languages import SHARED_CONSTANTS
 from lncrawler_api.models import (
     Author,
     Chapter,
@@ -41,6 +41,7 @@ from lncrawler_api.models.users_models import (
     ReadingListCollaborator,
     ReadingListItem,
 )
+from lncrawler_api.schemas.novels import NovelSort, NovelStatusFilter, SearchNovelsQuery
 from lncrawler_api.serializers.novels_serializers import NovelSerializer
 from lncrawler_api.serializers.reviews_serializers import ReviewSerializer
 from lncrawler_api.serializers.sources_serializers import NovelSourceSerializer
@@ -48,7 +49,7 @@ from lncrawler_api.services.novels import (
     home_sections,
     list_novels_queryset,
     novel_detail_novel,
-    parse_search_params,
+    resolve_search_params,
     search_novels_queryset,
 )
 from lncrawler_api.tests.helpers import (
@@ -574,8 +575,27 @@ class AutocompleteCharacterizationTests(TestCase):
         response = self.client.get("/novels/autocomplete/?type=tag&query=%00")
         self.assertEqual(response.status_code, 400, response.content)
         self.assertEqual(
-            payload(response)["errors"],
-            {"query": ["Null characters are not allowed."]},
+            response.json(),
+            {
+                "detail": "Null characters are not allowed.",
+                "code": "invalid",
+                "errors": {"query": ["Null characters are not allowed."]},
+            },
+        )
+
+    def test_limit_text_over_the_cap_is_refused_like_drf(self) -> None:
+        # DRF IntegerField refuses text over 1000 characters before parsing it.
+        response = self.client.get(
+            "/novels/autocomplete/?type=tag&query=a&limit=" + "1" * 1001
+        )
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(
+            response.json(),
+            {
+                "detail": "String value too large.",
+                "code": "invalid",
+                "errors": {"limit": ["String value too large."]},
+            },
         )
 
 
@@ -621,6 +641,16 @@ class HomeCharacterizationTests(NovelsCatalogueBase):
         self.assertEqual(
             payload(response)["errors"],
             {"languages": ["Unsupported language: xx."]},
+        )
+        response = self.client.get("/novels/home/?languages=fr&languages=%00en")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json(),
+            {
+                "detail": "Null characters are not allowed.",
+                "code": "invalid",
+                "errors": {"languages.1": ["Null characters are not allowed."]},
+            },
         )
 
     def test_recommended_only_for_authenticated_with_history(self) -> None:
@@ -728,6 +758,75 @@ class SearchCharacterizationTests(NovelsCatalogueBase):
                 self.assertEqual(response.status_code, 400, (url, response.content))
                 self.assertEqual(payload(response)["errors"], errors, url)
 
+    def test_exact_bodies_for_choices_and_text(self) -> None:
+        cases: list[tuple[str, dict[str, Any]]] = [
+            (
+                "/novels/search/?sort_by=bogus",
+                {
+                    "detail": '"bogus" is not a valid choice.',
+                    "code": "invalid",
+                    "errors": {"sort_by": ['"bogus" is not a valid choice.']},
+                },
+            ),
+            (
+                "/novels/search/?sort_order=sideways",
+                {
+                    "detail": '"sideways" is not a valid choice.',
+                    "code": "invalid",
+                    "errors": {"sort_order": ['"sideways" is not a valid choice.']},
+                },
+            ),
+            (
+                "/novels/search/?author=%00x",
+                {
+                    "detail": "Null characters are not allowed.",
+                    "code": "invalid",
+                    "errors": {"author.0": ["Null characters are not allowed."]},
+                },
+            ),
+            (
+                "/novels/search/?genre=ok&genre=%00x",
+                {
+                    "detail": "Null characters are not allowed.",
+                    "code": "invalid",
+                    "errors": {"genre.1": ["Null characters are not allowed."]},
+                },
+            ),
+            (
+                "/novels/search/?exclude_tag=%00x",
+                {
+                    "detail": "Null characters are not allowed.",
+                    "code": "invalid",
+                    "errors": {"exclude_tag.0": ["Null characters are not allowed."]},
+                },
+            ),
+            (
+                "/novels/search/?status=Bogus&adult=maybe",
+                {
+                    "detail": '"Bogus" is not a valid choice.',
+                    "code": "invalid",
+                    "errors": {
+                        "status": ['"Bogus" is not a valid choice.'],
+                        "adult": ['"maybe" is not a valid choice.'],
+                    },
+                },
+            ),
+        ]
+        for url, body in cases:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(response.json(), body)
+
+    def test_literal_choices_match_their_sources(self) -> None:
+        # The Literal aliases are static (for the type checker and the schema);
+        # these tests keep them equal to the runtime lists they mirror.
+        self.assertEqual(list(get_args(NovelSort)), SHARED_CONSTANTS["novel_sorts"])
+        self.assertEqual(
+            list(get_args(NovelStatusFilter)),
+            [value for value, _label in NovelFromSource.STATUS_CHOICES] + [""],
+        )
+
     def test_blank_and_repeated_values(self) -> None:
         # Blank status is the no-filter default; blank query matches all.
         # Blank sort_by/sort_order/adult are treated as absent by DRF's
@@ -800,6 +899,32 @@ class SearchCharacterizationTests(NovelsCatalogueBase):
         # to 0 and stay excluded.
         data = payload(self.client.get("/novels/search/?min_rating=0"))
         self.assertEqual(data["count"], 1)
+
+    def test_sort_defaults_are_pinned(self) -> None:
+        # The schema default of sort_by is popularity (blank too); sort_order
+        # and adult stay None in the schema and are derived by the service.
+        cases: tuple[tuple[dict[str, str], str, str], ...] = (
+            ({}, "popularity", "desc"),
+            ({"sort_by": "title"}, "title", "asc"),
+            ({"sort_by": ""}, "popularity", "desc"),
+        )
+        for raw, sort_by, sort_order in cases:
+            with self.subTest(raw=raw):
+                params = resolve_search_params(
+                    SearchNovelsQuery.model_validate(raw), None
+                )
+                self.assertEqual(params.sort_by, sort_by)
+                self.assertEqual(params.sort_order, sort_order)
+
+    def test_query_and_page_errors_are_reported_together(self) -> None:
+        # Validation runs before the queryset: a bad page_size is reported
+        # with the bad sort_by, and a bad page alone is a 400 with no results.
+        response = self.client.get("/novels/search/?page_size=abc&sort_by=bogus")
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(set(payload(response)["errors"]), {"page_size", "sort_by"})
+        response = self.client.get("/novels/search/?page=abc")
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(set(payload(response)["errors"]), {"page"})
 
     def test_frontend_search_replay(self) -> None:
         # The exact parameter set ``searchRequestFromUrl`` sends: repeated
@@ -1083,7 +1208,9 @@ class NovelPayloadContractTests(NovelsCatalogueBase):
         self.assertEqual(data["results"][0]["suggested_source"]["title"], "Alpha FR")
         self.assertEqual(data["results"][0]["languages"], ["fr"])
 
-        params = parse_search_params(QueryDict("languages=fr"), self.user)
+        params = resolve_search_params(
+            SearchNovelsQuery.model_validate({"languages": ["fr"]}), self.user
+        )
         novels, total, hidden_adult = search_novels_queryset(params, self.user)
         expected = {
             "hidden_adult": hidden_adult,

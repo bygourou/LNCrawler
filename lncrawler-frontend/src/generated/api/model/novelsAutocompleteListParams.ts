@@ -7,17 +7,11 @@
 import type { NovelsAutocompleteListType } from './novelsAutocompleteListType';
 
 export type NovelsAutocompleteListParams = {
+  type: NovelsAutocompleteListType;
+  query?: string;
   /**
    * @minimum 1
    * @maximum 50
    */
   limit?: number;
-  query?: string;
-  /**
-   * * `tag` - tag
-   * * `genre` - genre
-   * * `author` - author
-   * @minLength 1
-   */
-  type: NovelsAutocompleteListType;
 };

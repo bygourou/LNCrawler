@@ -10,6 +10,22 @@ import type { NovelsSearchRetrieveSortOrder } from './novelsSearchRetrieveSortOr
 import type { NovelsSearchRetrieveStatus } from './novelsSearchRetrieveStatus';
 
 export type NovelsSearchRetrieveParams = {
+  query?: string;
+  tag?: string[];
+  exclude_tag?: string[];
+  author?: string[];
+  genre?: string[];
+  status?: NovelsSearchRetrieveStatus;
+  languages?: string[];
+  language?: string[];
+  /**
+   * @minimum 0
+   * @maximum 5
+   */
+  min_rating?: number;
+  sort_by?: NovelsSearchRetrieveSortBy;
+  sort_order?: NovelsSearchRetrieveSortOrder;
+  adult?: NovelsSearchRetrieveAdult;
   /**
    * 1-based page number.
    * @minimum 1
@@ -20,47 +36,4 @@ export type NovelsSearchRetrieveParams = {
    * @minimum 1
    */
   page_size?: number;
-  /**
-   * * `hide` - hide
-   * * `show` - show
-   * * `only` - only
-   * @minLength 1
-   */
-  adult?: NovelsSearchRetrieveAdult;
-  author?: string[];
-  exclude_tag?: string[];
-  genre?: string[];
-  language?: string[];
-  languages?: string[];
-  /**
-   * @minimum 0
-   * @maximum 5
-   */
-  min_rating?: number;
-  query?: string;
-  /**
-   * * `title` - title
-   * * `rating` - rating
-   * * `date_added` - date_added
-   * * `popularity` - popularity
-   * * `trending` - trending
-   * * `last_updated` - last_updated
-   * @minLength 1
-   */
-  sort_by?: NovelsSearchRetrieveSortBy;
-  /**
-   * * `asc` - asc
-   * * `desc` - desc
-   * @minLength 1
-   */
-  sort_order?: NovelsSearchRetrieveSortOrder;
-  /**
-   * * `Ongoing` - Ongoing
-   * * `Completed` - Completed
-   * * `Unknown` - Unknown
-   * * `On Hiatus` - On Hiatus
-   * * `Cancelled` - Cancelled
-   */
-  status?: NovelsSearchRetrieveStatus;
-  tag?: string[];
 };

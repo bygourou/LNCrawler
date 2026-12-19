@@ -23,7 +23,7 @@ for ``NovelCard``. ``NovelCard``/``NovelSourceCard``/``ChapterCard``/
 
 import copy
 import re
-from typing import Annotated, Any, cast
+from typing import Annotated, Any, Literal, cast
 
 from ninja import Field, Schema
 from pydantic import BeforeValidator, GetJsonSchemaHandler
@@ -36,6 +36,14 @@ from lncrawler_api.schemas.auth import (
     _rewrite_refs,
 )
 from lncrawler_api.schemas.core import UserCompact, _force_required
+from lncrawler_api.schemas.query import (
+    BLANK_IS_DEFAULT,
+    DRF_FLOAT,
+    DRF_INTEGER,
+    CheckedText,
+    Languages,
+    TrimmedText,
+)
 from lncrawler_api.schemas.reading_lists import (
     ChapterCard,
     NovelCard,
@@ -46,17 +54,22 @@ from lncrawler_api.schemas.reading_lists import (
 from lncrawler_api.schemas.reviews import RatingEnum
 
 __all__ = [
+    "AutocompleteQuery",
     "AutocompleteSuggestion",
     "HomePage",
+    "LanguagesQuery",
     "NovelCardPage",
     "NovelCardSearchNovelsExtrasPage",
     "NovelDetail",
+    "NovelSort",
     "NovelSourceSummary",
+    "NovelStatusFilter",
     "RateNovelInputRequest",
     "RatingSummary",
     "ReviewCard",
     "SearchNovelsExtras",
     "SearchNovelsFilters",
+    "SearchNovelsQuery",
     "SimilarNovelCard",
 ]
 
@@ -512,3 +525,49 @@ class HomePage(Schema):
 
 NovelCardPage = page_schema(NovelCard)
 NovelCardSearchNovelsExtrasPage = page_schema(NovelCard, extras=SearchNovelsExtras)
+
+# Query parameters of the novels operations: declared as ``Query[...]`` on the
+# routes, so Ninja validates them and publishes them (see schemas.query).
+NovelSort = Literal[
+    "title", "rating", "date_added", "popularity", "trending", "last_updated"
+]
+NovelStatusFilter = Literal[
+    "Ongoing", "Completed", "Unknown", "On Hiatus", "Cancelled", ""
+]
+
+
+class LanguagesQuery(Schema):
+    """The ``languages`` filter of the home and novel detail pages."""
+
+    languages: Languages = Field(default_factory=list)
+
+
+class SearchNovelsQuery(Schema):
+    """The filters of ``novels/search/``, validated in field order.
+
+    ``sort_by`` defaults to popularity (blank too). ``sort_order`` and ``adult``
+    are None when absent or blank; the service derives them
+    (``services.novels.resolve_search_params``).
+    """
+
+    query: TrimmedText = ""
+    tag: list[CheckedText] = Field(default_factory=list)
+    exclude_tag: list[CheckedText] = Field(default_factory=list)
+    author: list[CheckedText] = Field(default_factory=list)
+    genre: list[CheckedText] = Field(default_factory=list)
+    status: NovelStatusFilter = ""
+    languages: Languages = Field(default_factory=list)
+    # Legacy single-language parameter, merged into ``languages``.
+    language: Languages = Field(default_factory=list)
+    min_rating: Annotated[Annotated[float, Field(ge=0, le=5)] | None, DRF_FLOAT] = None
+    sort_by: Annotated[NovelSort, BLANK_IS_DEFAULT] = "popularity"
+    sort_order: Annotated[Literal["asc", "desc"] | None, BLANK_IS_DEFAULT] = None
+    adult: Annotated[Literal["hide", "show", "only"] | None, BLANK_IS_DEFAULT] = None
+
+
+class AutocompleteQuery(Schema):
+    """The parameters of ``novels/autocomplete/``."""
+
+    type: Literal["tag", "genre", "author"]
+    query: TrimmedText = ""
+    limit: Annotated[Annotated[int, Field(ge=1, le=50)], DRF_INTEGER] = 10
