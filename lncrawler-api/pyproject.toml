@@ -9,7 +9,7 @@ dependencies = [
     "defusedxml==0.7.1",
     "Django==6.1.4",
     "django-cors-headers==4.9.0",
-    "django-ninja>=1.8,<2",
+    "django-ninja==1.8.0",  # validation_error_from_error_contexts copies 1.8 internals
     "djangorestframework==3.18.3",
     "drf-spectacular==0.30.0",
     "gunicorn==27.0.1",
@@ -23,6 +23,7 @@ dependencies = [
     "psycopg==3.3.10",
     "psycopg-binary==3.3.10",
     "pydantic==2.14.4",
+    "pydantic-core==2.50.5",  # PydanticUseDefault (blank query value = field default)
     "python-dotenv==1.2.4",
     "python-slugify==9.2.1",
     "pyyaml>=6.0.4",
