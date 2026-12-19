@@ -22,10 +22,10 @@ present-but-invalid token still 401s); each tab then applies
 views did. Pinning is protected (the NinjaAPI default), exactly like
 DRF's ``IsAuthenticated``.
 
-``page``/``page_size`` and the library query params are declared for
-the schema only (see ``paginate_items``): Ninja must not validate them,
-or pydantic would rewrite the strict 400 texts the shared paginator and
-``services.library.parse_library_query`` own.
+``page``/``page_size`` are declared as ``Query[PageQuery]`` (see
+``paginate_items``). The library query params are declared for the schema
+only: Ninja must not validate them, or pydantic would rewrite the 400 texts
+``services.library.parse_library_query`` owns.
 """
 
 from typing import Any, cast
@@ -33,12 +33,12 @@ from uuid import UUID
 
 from django.contrib.auth.models import AnonymousUser
 from django.http import HttpRequest
-from ninja import Router
+from ninja import Query, Router
 
 from api_project.ninja_api import OptionalAuth, request_user
 from auth_app.models import CustomUser
 from lncrawler_api.models.comments_models import Comment as CommentModel
-from lncrawler_api.pagination import Page, paginate_items
+from lncrawler_api.pagination import Page, PageQuery, paginate_items
 from lncrawler_api.payloads.novels import NovelPayload
 from lncrawler_api.privacy import can_view
 from lncrawler_api.routers.reading_lists import _card as _reading_list_card
@@ -85,23 +85,6 @@ from lncrawler_api.utils.responses import forbidden
 
 router = Router()
 
-_PAGE_PARAMETERS = {
-    "parameters": [
-        {
-            "in": "query",
-            "name": "page",
-            "schema": {"type": "integer"},
-            "description": "1-based page number.",
-        },
-        {
-            "in": "query",
-            "name": "page_size",
-            "schema": {"type": "integer"},
-            "description": "Items per page (endpoint max).",
-        },
-    ]
-}
-
 # The old LibraryQuerySerializer parameters, exactly as spectacular
 # published them (folder/search/sort defaults, languages as an array).
 _LIBRARY_PARAMETERS = {
@@ -116,7 +99,6 @@ _LIBRARY_PARAMETERS = {
             "name": "languages",
             "schema": {"type": "array", "items": {"type": "string"}},
         },
-        *_PAGE_PARAMETERS["parameters"],
         {
             "in": "query",
             "name": "search",
@@ -277,7 +259,9 @@ def _folder(folder: Any) -> dict[str, Any]:
     exclude_unset=True,
     openapi_extra=_LIBRARY_PARAMETERS,
 )
-def user_library(request: HttpRequest, username: str) -> Page[NovelLibrary]:
+def user_library(
+    request: HttpRequest, username: str, paging: Query[PageQuery]
+) -> Page[NovelLibrary]:
     owner = get_owner(username)
     viewer = _current_user(request)
     if not can_view(viewer, owner, "library"):
@@ -294,6 +278,7 @@ def user_library(request: HttpRequest, username: str) -> Page[NovelLibrary]:
     page = paginate_items(
         request,
         data.novels,
+        paging=paging,
         page_size=24,
         max_page_size=100,
         unpaginated=data.sort == "custom",
@@ -328,9 +313,10 @@ def user_library(request: HttpRequest, username: str) -> Page[NovelLibrary]:
     url_name="profile_user_reviews",
     tags=["users"],
     auth=OptionalAuth(),
-    openapi_extra=_PAGE_PARAMETERS,
 )
-def user_reviews(request: HttpRequest, username: str) -> Page[Any]:
+def user_reviews(
+    request: HttpRequest, username: str, paging: Query[PageQuery]
+) -> Page[Any]:
     owner = get_owner(username)
     viewer = _current_user(request)
     if not can_view(viewer, owner, "reviews"):
@@ -338,6 +324,7 @@ def user_reviews(request: HttpRequest, username: str) -> Page[Any]:
     page = paginate_items(
         request,
         profile_reviews_queryset(owner, viewer),
+        paging=paging,
         page_size=20,
         max_page_size=50,
     )
@@ -423,9 +410,10 @@ def _profile_comment(
     url_name="profile_user_comments",
     tags=["users"],
     auth=OptionalAuth(),
-    openapi_extra=_PAGE_PARAMETERS,
 )
-def user_comments(request: HttpRequest, username: str) -> Page[ProfileCommentProfile]:
+def user_comments(
+    request: HttpRequest, username: str, paging: Query[PageQuery]
+) -> Page[ProfileCommentProfile]:
     owner = get_owner(username)
     viewer = _current_user(request)
     if not can_view(viewer, owner, "comments"):
@@ -437,6 +425,7 @@ def user_comments(request: HttpRequest, username: str) -> Page[ProfileCommentPro
         ProfileCommentRoots(
             profile_comments_queryset(owner, viewer), viewer, children, user_votes
         ),
+        paging=paging,
         page_size=20,
         max_page_size=100,
     )
@@ -456,9 +445,10 @@ def user_comments(request: HttpRequest, username: str) -> Page[ProfileCommentPro
     url_name="profile_user_reading_lists",
     tags=["users"],
     auth=OptionalAuth(),
-    openapi_extra=_PAGE_PARAMETERS,
 )
-def user_reading_lists(request: HttpRequest, username: str) -> Page[Any]:
+def user_reading_lists(
+    request: HttpRequest, username: str, paging: Query[PageQuery]
+) -> Page[Any]:
     owner = get_owner(username)
     viewer = _current_user(request)
     is_owner = viewer is not None and viewer.pk == owner.pk
@@ -467,6 +457,7 @@ def user_reading_lists(request: HttpRequest, username: str) -> Page[Any]:
     page = paginate_items(
         request,
         profile_reading_lists_queryset(owner, viewer),
+        paging=paging,
         page_size=20,
         max_page_size=100,
     )
@@ -486,15 +477,18 @@ def user_reading_lists(request: HttpRequest, username: str) -> Page[Any]:
     url_name="user_friends",
     tags=["users"],
     auth=OptionalAuth(),
-    openapi_extra=_PAGE_PARAMETERS,
 )
-def user_friends(request: HttpRequest, username: str) -> Page[UserCompact]:
+def user_friends(
+    request: HttpRequest, username: str, paging: Query[PageQuery]
+) -> Page[UserCompact]:
     owner = get_owner(username)
     viewer = _current_user(request)
     if not can_view(viewer, owner, "friends"):
         forbidden("This user's friends are private.")
     friends = friend_user_queryset(owner).order_by("username")
-    page = paginate_items(request, friends, page_size=20, max_page_size=100)
+    page = paginate_items(
+        request, friends, paging=paging, page_size=20, max_page_size=100
+    )
     return page.to_page(
         UserCompactPage,
         results=[_user_compact(user, request) for user in page.items],

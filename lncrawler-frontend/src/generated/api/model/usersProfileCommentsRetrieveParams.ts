@@ -6,8 +6,14 @@
  */
 
 export type UsersProfileCommentsRetrieveParams = {
-  /** 1-based page number. */
+  /**
+   * 1-based page number.
+   * @minimum 1
+   */
   page?: number;
-  /** Items per page (endpoint max). */
+  /**
+   * Items per page (endpoint max).
+   * @minimum 1
+   */
   page_size?: number;
 };

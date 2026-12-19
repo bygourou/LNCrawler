@@ -12,10 +12,10 @@ the novel payloads in the library and history lists come from
 ``lncrawler_api.payloads.novels`` (library/card profiles), carried by the
 pass-through stubs in ``schemas.library``.
 
-``page``/``page_size`` and the ``LibraryQuery`` params are declared
-for the schema only (see ``paginate_items``): Ninja must not validate
-them, or pydantic would rewrite the strict 400 texts the shared
-paginator and the old ``LibraryQuerySerializer`` own.
+``page``/``page_size`` are declared as ``Query[PageQuery]`` (see
+``paginate_items``). The ``LibraryQuery`` params are declared for the
+schema only: Ninja must not validate them, or pydantic would rewrite the
+400 texts the old ``LibraryQuerySerializer`` owns.
 """
 
 import json
@@ -23,7 +23,7 @@ from typing import Annotated, Any, cast
 from uuid import UUID
 
 from django.http import HttpRequest
-from ninja import Body, Router
+from ninja import Body, Query, Router
 from pydantic import BeforeValidator
 
 from api_project.ninja_api import request_user
@@ -33,7 +33,7 @@ from lncrawler_api.models.users_models import NovelBookmark as NovelBookmarkMode
 from lncrawler_api.models.users_models import (
     ReaderSettingsSlot as ReaderSettingsSlotModel,
 )
-from lncrawler_api.pagination import Page, paginate_items
+from lncrawler_api.pagination import Page, PageQuery, paginate_items
 from lncrawler_api.payloads.novels import NovelPayload, ReadingHistoryListItemPayload
 from lncrawler_api.payloads.reading_history import ReadingHistoryPayload
 from lncrawler_api.schemas.auth import NovelCard, ReadingHistoryDetail
@@ -76,23 +76,6 @@ from lncrawler_api.services.reading_history import (
 
 router = Router()
 
-_PAGE_PARAMETERS = {
-    "parameters": [
-        {
-            "in": "query",
-            "name": "page",
-            "schema": {"type": "integer"},
-            "description": "1-based page number.",
-        },
-        {
-            "in": "query",
-            "name": "page_size",
-            "schema": {"type": "integer"},
-            "description": "Items per page (endpoint max).",
-        },
-    ]
-}
-
 # The old LibraryQuerySerializer parameters, exactly as spectacular
 # published them (folder/search/sort defaults, languages as an array).
 _LIBRARY_PARAMETERS = {
@@ -107,7 +90,6 @@ _LIBRARY_PARAMETERS = {
             "name": "languages",
             "schema": {"type": "array", "items": {"type": "string"}},
         },
-        *_PAGE_PARAMETERS["parameters"],
         {
             "in": "query",
             "name": "search",
@@ -198,7 +180,9 @@ def _folder(folder: Any) -> dict[str, Any]:
     tags=["users"],
     openapi_extra=_LIBRARY_PARAMETERS,
 )
-def list_bookmarked_novels(request: HttpRequest) -> Page[NovelLibrary]:
+def list_bookmarked_novels(
+    request: HttpRequest, paging: Query[PageQuery]
+) -> Page[NovelLibrary]:
     """
     List the authenticated user's library (bookmarks) with folders, custom
     order, notes and the user's own ratings.
@@ -216,6 +200,7 @@ def list_bookmarked_novels(request: HttpRequest) -> Page[NovelLibrary]:
     page = paginate_items(
         request,
         data.novels,
+        paging=paging,
         page_size=24,
         max_page_size=100,
         unpaginated=data.sort == "custom",
@@ -457,17 +442,20 @@ def update_reader_settings_slot_view(
     operation_id="users_reading_history_retrieve",
     url_name="list_reading_history",
     tags=["users"],
-    openapi_extra=_PAGE_PARAMETERS,
 )
 def list_reading_history_view(
-    request: HttpRequest,
+    request: HttpRequest, paging: Query[PageQuery]
 ) -> Page[ReadingHistoryListItemCard]:
     """
     The authenticated user's reading history, newest first. Any ``?kind=`` value is ignored.
     An item is a novel card with ``kind`` and ``at`` (last read).
     """
     page = paginate_items(
-        request, history_queryset(_user(request)), page_size=20, max_page_size=50
+        request,
+        history_queryset(_user(request)),
+        paging=paging,
+        page_size=20,
+        max_page_size=50,
     )
     return page.to_page(
         ReadingHistoryListItemCardPage,

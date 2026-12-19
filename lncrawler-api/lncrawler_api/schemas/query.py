@@ -109,7 +109,7 @@ def _drf_float(value: Any) -> Any:
 
 
 def _positive_int(value: Any) -> Any:
-    """The rules of the former ``pagination._parse_positive_int``, unchanged."""
+    """A plain decimal integer of at least 1; blanks, decimals and underscores are refused."""
     if not isinstance(value, str):
         return value
     try:

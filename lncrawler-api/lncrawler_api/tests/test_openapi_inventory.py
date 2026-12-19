@@ -183,6 +183,7 @@ EXPECTED_COMPONENT_NAMES = {
     "NuImportApplyOutput",
     "NuImportEntryOutput",
     "NuImportParseOutput",
+    "PageQuery",
     "ParseNovelUpdatesImportInputRequest",
     "PatchedUpdateLibraryItemInputRequest",
     "PatchedUserMeRequest",

@@ -11,6 +11,16 @@ import type { NovelsSearchRetrieveStatus } from './novelsSearchRetrieveStatus';
 
 export type NovelsSearchRetrieveParams = {
   /**
+   * 1-based page number.
+   * @minimum 1
+   */
+  page?: number;
+  /**
+   * Items per page (endpoint max).
+   * @minimum 1
+   */
+  page_size?: number;
+  /**
    * * `hide` - hide
    * * `show` - show
    * * `only` - only
@@ -27,10 +37,6 @@ export type NovelsSearchRetrieveParams = {
    * @maximum 5
    */
   min_rating?: number;
-  /** 1-based page number. */
-  page?: number;
-  /** Items per page (endpoint max). */
-  page_size?: number;
   query?: string;
   /**
    * * `title` - title

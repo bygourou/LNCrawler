@@ -18,13 +18,13 @@ from uuid import UUID
 
 from django.http import HttpRequest
 from django.shortcuts import get_object_or_404
-from ninja import Router
+from ninja import Query, Router
 
 from api_project.ninja_api import OptionalAuth, request_user
 from auth_app.models import CustomUser
 from lncrawler_api.api_errors import PermissionDenied, ValidationError
 from lncrawler_api.models.chat_models import ChatMessage as ChatMessageModel
-from lncrawler_api.pagination import Page, paginate_items
+from lncrawler_api.pagination import Page, PageQuery, paginate_items
 from lncrawler_api.schemas.chat import (
     AddChatMessageInputRequest,
     ChatMessage,
@@ -44,27 +44,6 @@ from lncrawler_api.utils.media_utils import absolute_media_url
 router = Router()
 
 PARENT_PREVIEW_LENGTH = 200
-
-# page/page_size are declared for the schema only (see paginate_items):
-# Ninja must not validate them, or pydantic would rewrite the strict
-# 400 texts the shared paginator owns. Types/descriptions match the
-# old spectacular PAGE_PARAMETERS exactly.
-_PAGE_PARAMETERS = {
-    "parameters": [
-        {
-            "in": "query",
-            "name": "page",
-            "schema": {"type": "integer"},
-            "description": "1-based page number.",
-        },
-        {
-            "in": "query",
-            "name": "page_size",
-            "schema": {"type": "integer"},
-            "description": "Items per page (endpoint max).",
-        },
-    ]
-}
 
 
 def _user_compact(user: CustomUser, request: HttpRequest) -> UserCompact:
@@ -104,12 +83,13 @@ def _chat_message(message: ChatMessageModel, request: HttpRequest) -> ChatMessag
     url_name="list_chat",
     tags=["chat"],
     auth=OptionalAuth(),
-    openapi_extra=_PAGE_PARAMETERS,
 )
-def list_chat(request: HttpRequest) -> Page[ChatMessage]:
+def list_chat(request: HttpRequest, paging: Query[PageQuery]) -> Page[ChatMessage]:
     """List chat messages, newest first, in the shared paginated envelope."""
     messages = ChatMessageModel.objects.select_related("parent", "user")
-    page = paginate_items(request, messages, page_size=100, max_page_size=100)
+    page = paginate_items(
+        request, messages, paging=paging, page_size=100, max_page_size=100
+    )
     return page.to_page(
         ChatMessagePage,
         results=[_chat_message(message, request) for message in page.items],
