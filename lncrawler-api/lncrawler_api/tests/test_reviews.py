@@ -12,7 +12,6 @@ from typing import Any, cast
 
 from django.test import Client, TestCase
 from django.urls import reverse
-from rest_framework.test import APIClient
 
 from auth_app.models import ApiToken, CustomUser
 from lncrawler_api.models.reviews_models import Review, ReviewReaction
@@ -21,7 +20,7 @@ from lncrawler_api.tests.helpers import make_novel, payload
 
 class ReviewEndpointTests(TestCase):
     def setUp(self) -> None:
-        self.client = APIClient()
+        self.client = Client()
         self.novel = make_novel("Reviewed", "reviewed")
         self.user = CustomUser.objects.create_user(
             username="reviewer", email="reviewer@example.com", password="pw12345!"
@@ -78,30 +77,38 @@ class ReviewEndpointTests(TestCase):
         response = self.client.post(
             url,
             {"title": "Bad", "content": "Nope", "rating": 6},
-            format="json",
+            content_type="application/json",
         )
         self.assertEqual(response.status_code, 400)
         self.assertEqual(Review.objects.count(), 1)
 
     def test_add_reaction_rejects_an_unknown_reaction(self) -> None:
         url = reverse("api:add_reaction", kwargs={"review_id": self.review.id})
-        response = self.client.post(url, {"reaction": "whatever"}, format="json")
+        response = self.client.post(
+            url, {"reaction": "whatever"}, content_type="application/json"
+        )
         self.assertEqual(response.status_code, 400)
 
     def test_add_reaction_creates_then_updates_then_toggles_off(self) -> None:
         url = reverse("api:add_reaction", kwargs={"review_id": self.review.id})
 
-        created = self.client.post(url, {"reaction": "heart"}, format="json")
+        created = self.client.post(
+            url, {"reaction": "heart"}, content_type="application/json"
+        )
         self.assertEqual(created.status_code, 201, payload(created))
         self.assertEqual(payload(created)["reaction"], "heart")
         self.assertIn("id", payload(created))
 
-        updated = self.client.post(url, {"reaction": "laugh"}, format="json")
+        updated = self.client.post(
+            url, {"reaction": "laugh"}, content_type="application/json"
+        )
         self.assertEqual(updated.status_code, 200, payload(updated))
         self.assertEqual(payload(updated)["id"], payload(created)["id"])
         self.assertEqual(payload(updated)["reaction"], "laugh")
 
-        removed = self.client.post(url, {"reaction": "laugh"}, format="json")
+        removed = self.client.post(
+            url, {"reaction": "laugh"}, content_type="application/json"
+        )
         self.assertEqual(removed.status_code, 204)
         self.assertEqual(removed.content, b"")
 

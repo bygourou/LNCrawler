@@ -11,7 +11,6 @@ from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import Client, TestCase, TransactionTestCase
 from django.urls import reverse
-from rest_framework.test import APIClient
 
 from auth_app.models import CustomUser
 from lncrawler_api.models import (
@@ -28,7 +27,7 @@ from lncrawler_api.utils import MAX_MESSAGE_LENGTH
 
 class CommentThreadTests(TestCase):
     def setUp(self) -> None:
-        self.client = APIClient()
+        self.client = Client()
         self.novel = make_novel("Comments", "comments")
         self.source = make_source(self.novel)
         self.source.source_slug = "site"
@@ -199,7 +198,7 @@ class CommentThreadTests(TestCase):
         response = self.client.post(
             url,
             {"parent_id": str(root.id), "message": "A reply", "author_name": "Replier"},
-            format="json",
+            content_type="application/json",
         )
         self.assertEqual(response.status_code, 201, payload(response))
         self.assertEqual(payload(response)["type"], "chapter")
@@ -223,7 +222,7 @@ class CommentThreadTests(TestCase):
         response = self.client.post(
             url,
             {"parent_id": str(root.id), "message": "Reply", "author_name": "Replier"},
-            format="json",
+            content_type="application/json",
         )
         self.assertEqual(response.status_code, 404)
         self.assertFalse(Comment.objects.filter(message="Reply").exists())
@@ -285,7 +284,7 @@ class CommentThreadTests(TestCase):
 
 class CommentWriteTests(TestCase):
     def setUp(self) -> None:
-        self.client = APIClient()
+        self.client = Client()
         self.novel = make_novel("Writes", "writes")
         self.owner = get_user_model().objects.create_user(
             username="owner", email="owner@example.com", password="x"
@@ -306,7 +305,7 @@ class CommentWriteTests(TestCase):
         response = self.client.post(
             self.add_url,
             {"message": "  Hello  ", "author_name": "Guest"},
-            format="json",
+            content_type="application/json",
         )
         self.assertEqual(response.status_code, 201, payload(response))
         self.assertEqual(payload(response)["message"], "Hello")
@@ -315,7 +314,9 @@ class CommentWriteTests(TestCase):
 
     def test_add_comment_rejects_a_blank_message(self) -> None:
         response = self.client.post(
-            self.add_url, {"message": "   ", "author_name": "Guest"}, format="json"
+            self.add_url,
+            {"message": "   ", "author_name": "Guest"},
+            content_type="application/json",
         )
         self.assertEqual(response.status_code, 400)
         self.assertFalse(Comment.objects.exists())
@@ -324,13 +325,15 @@ class CommentWriteTests(TestCase):
         response = self.client.post(
             self.add_url,
             {"message": "x" * (MAX_MESSAGE_LENGTH + 1), "author_name": "Guest"},
-            format="json",
+            content_type="application/json",
         )
         self.assertEqual(response.status_code, 400)
         self.assertFalse(Comment.objects.exists())
 
     def test_guest_comment_needs_an_author_name(self) -> None:
-        response = self.client.post(self.add_url, {"message": "Hello"}, format="json")
+        response = self.client.post(
+            self.add_url, {"message": "Hello"}, content_type="application/json"
+        )
         self.assertEqual(response.status_code, 400)
         self.assertIn("Author name", payload(response)["detail"])
 
@@ -338,7 +341,7 @@ class CommentWriteTests(TestCase):
         response = self.client.post(
             self.add_url,
             {"message": "Hello", "author_name": "Guest", "parent_id": "not-a-uuid"},
-            format="json",
+            content_type="application/json",
         )
         self.assertEqual(response.status_code, 400)
         self.assertFalse(Comment.objects.exists())
@@ -348,7 +351,7 @@ class CommentWriteTests(TestCase):
         response = self.client.post(
             self.add_url,
             {"message": "Reply", "author_name": "Guest", "parent_id": str(root.id)},
-            format="json",
+            content_type="application/json",
         )
         self.assertEqual(response.status_code, 201, payload(response))
         self.assertEqual(
@@ -361,7 +364,7 @@ class CommentWriteTests(TestCase):
         response = self.client.post(
             self.add_url,
             {"message": "Hello", "author_name": "Guest", "parent_id": str(foreign.id)},
-            format="json",
+            content_type="application/json",
         )
         self.assertEqual(response.status_code, 404)
         self.assertFalse(Comment.objects.filter(message="Hello").exists())
@@ -370,7 +373,7 @@ class CommentWriteTests(TestCase):
         response = self.client.post(
             self.add_url,
             {"message": "Hello", "author_name": "Guest", "contains_spoiler": "banana"},
-            format="json",
+            content_type="application/json",
         )
         self.assertEqual(response.status_code, 400)
         self.assertFalse(Comment.objects.exists())
@@ -379,7 +382,7 @@ class CommentWriteTests(TestCase):
         response = self.client.post(
             self.add_url,
             {"message": "Hello", "author_name": "Guest", "contains_spoiler": "false"},
-            format="json",
+            content_type="application/json",
         )
         self.assertEqual(response.status_code, 201, payload(response))
         self.assertFalse(payload(response)["contains_spoiler"])
@@ -403,7 +406,9 @@ class CommentWriteTests(TestCase):
 
     def vote_summary(self, comment: Comment, vote_type: str) -> Any:
         response = self.client.post(
-            self.vote_url(comment), {"vote_type": vote_type}, format="json"
+            self.vote_url(comment),
+            {"vote_type": vote_type},
+            content_type="application/json",
         )
         self.assertEqual(response.status_code, 200, payload(response))
         body = payload(response)
@@ -412,7 +417,9 @@ class CommentWriteTests(TestCase):
     def test_vote_rejects_an_unknown_vote_type(self) -> None:
         comment = self.make_comment()
         response = self.client.post(
-            self.vote_url(comment), {"vote_type": "sideways"}, format="json"
+            self.vote_url(comment),
+            {"vote_type": "sideways"},
+            content_type="application/json",
         )
         self.assertEqual(response.status_code, 400)
 
@@ -420,7 +427,7 @@ class CommentWriteTests(TestCase):
         comment = self.make_comment()
 
         up = self.client.post(
-            self.vote_url(comment), {"vote_type": "up"}, format="json"
+            self.vote_url(comment), {"vote_type": "up"}, content_type="application/json"
         )
         self.assertEqual(payload(up)["id"], str(comment.id))
         self.assertEqual(payload(up)["user_vote"], "up")
@@ -434,7 +441,9 @@ class CommentWriteTests(TestCase):
         )
 
         down = self.client.post(
-            self.vote_url(comment), {"vote_type": "down"}, format="json"
+            self.vote_url(comment),
+            {"vote_type": "down"},
+            content_type="application/json",
         )
         self.assertEqual(payload(down)["user_vote"], "down")
         self.assertEqual(
@@ -451,12 +460,12 @@ class CommentWriteTests(TestCase):
         self.client.force_login(self.owner)
 
         up = self.client.post(
-            self.vote_url(comment), {"vote_type": "up"}, format="json"
+            self.vote_url(comment), {"vote_type": "up"}, content_type="application/json"
         )
         self.assertEqual((payload(up)["upvotes"], payload(up)["user_vote"]), (1, "up"))
 
         again = self.client.post(
-            self.vote_url(comment), {"vote_type": "up"}, format="json"
+            self.vote_url(comment), {"vote_type": "up"}, content_type="application/json"
         )
         self.assertEqual(again.status_code, 200, payload(again))
         self.assertEqual(
@@ -474,9 +483,15 @@ class CommentWriteTests(TestCase):
 
     def test_guest_voting_the_same_type_again_removes_the_vote(self) -> None:
         comment = self.make_comment()
-        self.client.post(self.vote_url(comment), {"vote_type": "down"}, format="json")
+        self.client.post(
+            self.vote_url(comment),
+            {"vote_type": "down"},
+            content_type="application/json",
+        )
         again = self.client.post(
-            self.vote_url(comment), {"vote_type": "down"}, format="json"
+            self.vote_url(comment),
+            {"vote_type": "down"},
+            content_type="application/json",
         )
         self.assertEqual(
             (payload(again)["downvotes"], payload(again)["user_vote"]), (0, None)
@@ -495,7 +510,7 @@ class CommentWriteTests(TestCase):
 
         self.client.force_login(self.owner)
         removed = self.client.post(
-            self.vote_url(comment), {"vote_type": "up"}, format="json"
+            self.vote_url(comment), {"vote_type": "up"}, content_type="application/json"
         )
         self.assertEqual(
             (
@@ -519,7 +534,7 @@ class CommentWriteTests(TestCase):
 
         self.client.force_login(self.owner)
         switched = self.client.post(
-            self.vote_url(comment), {"vote_type": "up"}, format="json"
+            self.vote_url(comment), {"vote_type": "up"}, content_type="application/json"
         )
         self.assertEqual(
             (
@@ -599,7 +614,7 @@ class CommentWriteTests(TestCase):
         response = self.client.post(
             self.vote_url(comment),
             {"vote_type": "up"},
-            format="json",
+            content_type="application/json",
             REMOTE_ADDR="",
         )
         self.assertEqual(response.status_code, 200, payload(response))
@@ -679,7 +694,9 @@ class CommentWriteTests(TestCase):
             return item["user_vote"]
 
         self.client.force_login(self.owner)
-        self.client.post(self.vote_url(comment), {"vote_type": "up"}, format="json")
+        self.client.post(
+            self.vote_url(comment), {"vote_type": "up"}, content_type="application/json"
+        )
         self.assertEqual(listed_user_vote(), "up")
 
         # A freshly registered account on the same IP (the test client is
@@ -701,7 +718,9 @@ class CommentWriteTests(TestCase):
     def test_edit_requires_login(self) -> None:
         comment = self.owned_comment()
         response = self.client.put(
-            self.edit_url(comment), {"message": "Changed"}, format="json"
+            self.edit_url(comment),
+            {"message": "Changed"},
+            content_type="application/json",
         )
         self.assertEqual(response.status_code, 401)
 
@@ -709,7 +728,9 @@ class CommentWriteTests(TestCase):
         comment = self.owned_comment()
         self.client.force_login(self.other)
         response = self.client.put(
-            self.edit_url(comment), {"message": "Changed"}, format="json"
+            self.edit_url(comment),
+            {"message": "Changed"},
+            content_type="application/json",
         )
         self.assertEqual(response.status_code, 403)
 
@@ -717,7 +738,7 @@ class CommentWriteTests(TestCase):
         comment = self.owned_comment()
         self.client.force_login(self.owner)
         response = self.client.put(
-            self.edit_url(comment), {"message": "   "}, format="json"
+            self.edit_url(comment), {"message": "   "}, content_type="application/json"
         )
         self.assertEqual(response.status_code, 400)
         comment.refresh_from_db()
@@ -730,7 +751,7 @@ class CommentWriteTests(TestCase):
         response = self.client.put(
             self.edit_url(comment),
             {"message": "Changed", "contains_spoiler": "banana"},
-            format="json",
+            content_type="application/json",
         )
         self.assertEqual(response.status_code, 400)
         comment.refresh_from_db()
@@ -743,7 +764,7 @@ class CommentWriteTests(TestCase):
         response = self.client.put(
             self.edit_url(comment),
             {"message": "  Changed  ", "contains_spoiler": True},
-            format="json",
+            content_type="application/json",
         )
         self.assertEqual(response.status_code, 200, payload(response))
         self.assertTrue(payload(response)["edited"])
@@ -759,7 +780,9 @@ class CommentWriteTests(TestCase):
         )
         self.client.force_login(self.owner)
         response = self.client.put(
-            self.edit_url(comment), {"message": "Changed"}, format="json"
+            self.edit_url(comment),
+            {"message": "Changed"},
+            content_type="application/json",
         )
         self.assertEqual(response.status_code, 200, payload(response))
         self.assertEqual(payload(response)["replies"], [])
@@ -782,10 +805,12 @@ class CommentVoteConcurrencyTests(TransactionTestCase):
         url = reverse("api:vote_comment", kwargs={"comment_id": comment.id})
 
         def vote(user: Any) -> Any:
-            client = APIClient()
+            client = Client()
             client.force_login(user)
             try:
-                return client.post(url, {"vote_type": "up"}, format="json")
+                return client.post(
+                    url, {"vote_type": "up"}, content_type="application/json"
+                )
             finally:
                 connection.close()
 
@@ -803,7 +828,7 @@ class CommentVoteConcurrencyTests(TransactionTestCase):
 
 class ProfileCommentsTests(TestCase):
     def setUp(self) -> None:
-        self.client = APIClient()
+        self.client = Client()
         self.novel = make_novel("Profiled", "profiled")
         self.source = make_source(self.novel)
         self.source.source_slug = "site"

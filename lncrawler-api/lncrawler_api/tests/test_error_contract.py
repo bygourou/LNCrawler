@@ -4,9 +4,8 @@ import json
 import uuid
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
-from rest_framework.test import APIClient
 
 from lncrawler_api.models import Chapter, Job
 from lncrawler_api.tests.helpers import make_novel, make_source, payload
@@ -14,7 +13,7 @@ from lncrawler_api.tests.helpers import make_novel, make_source, payload
 
 class DownloaderErrorContractTests(TestCase):
     def setUp(self) -> None:
-        self.client = APIClient()
+        self.client = Client()
 
     def test_job_not_found_is_404_with_code(self) -> None:
         job_id = uuid.uuid4()
@@ -54,7 +53,9 @@ class DownloaderErrorContractTests(TestCase):
 
     def test_short_query_is_400(self) -> None:
         response = self.client.post(
-            reverse("api:start_search"), {"query": "ab"}, format="json"
+            reverse("api:start_search"),
+            {"query": "ab"},
+            content_type="application/json",
         )
         self.assertEqual(response.status_code, 400)
         body = payload(response)
@@ -67,7 +68,7 @@ class DownloaderErrorContractTests(TestCase):
         response = self.client.post(
             reverse("api:start_download", args=[uuid.uuid4()]),
             {"novel_index": "abc"},
-            format="json",
+            content_type="application/json",
         )
         self.assertEqual(response.status_code, 400)
         self.assertIn("novel_index", payload(response)["errors"])
@@ -100,7 +101,7 @@ class DownloaderErrorContractTests(TestCase):
         response = self.client.post(
             reverse("api:start_direct_download"),
             {"novel_url": "not a url"},
-            format="json",
+            content_type="application/json",
         )
         self.assertEqual(response.status_code, 400)
         body = payload(response)
@@ -112,7 +113,9 @@ class DownloaderErrorContractTests(TestCase):
 
     def test_start_search_returns_the_job(self) -> None:
         response = self.client.post(
-            reverse("api:start_search"), {"query": "some query"}, format="json"
+            reverse("api:start_search"),
+            {"query": "some query"},
+            content_type="application/json",
         )
         self.assertEqual(response.status_code, 201, payload(response))
         body = payload(response)
@@ -124,7 +127,7 @@ class DownloaderErrorContractTests(TestCase):
 
 class ChapterErrorContractTests(TestCase):
     def setUp(self) -> None:
-        self.client = APIClient()
+        self.client = Client()
         self.novel = make_novel("Contract", "contract")
         self.source = make_source(self.novel)
         self.source.source_slug = "site"
@@ -172,13 +175,15 @@ class ChapterErrorContractTests(TestCase):
 
 class AuthErrorContractTests(TestCase):
     def setUp(self) -> None:
-        self.client = APIClient()
+        self.client = Client()
         self.user = get_user_model().objects.create_user(  # ty: ignore[missing-attribute] -- AUTH_USER_MODEL manager has create_user; ty resolves the user model as AbstractBaseUser
             username="contract", email="contract@example.com", password="x"
         )
 
     def test_register_field_errors_carry_errors_key(self) -> None:
-        response = self.client.post(reverse("api:register"), {}, format="json")
+        response = self.client.post(
+            reverse("api:register"), {}, content_type="application/json"
+        )
         self.assertEqual(response.status_code, 400)
         body = payload(response)
         self.assertEqual(body["code"], "invalid")
@@ -189,7 +194,7 @@ class AuthErrorContractTests(TestCase):
         response = self.client.post(
             reverse("api:login"),
             {"username": "contract", "password": "wrong"},
-            format="json",
+            content_type="application/json",
         )
         self.assertEqual(response.status_code, 401)
         self.assertEqual(
