@@ -21,14 +21,13 @@ like DRF's ``IsAuthenticated``.
 ``paginate_items``).
 """
 
-import json
 from typing import cast
 from uuid import UUID
 
 from django.http import HttpRequest
 from ninja import Query, Router
 
-from api_project.ninja_api import OptionalAuth, request_user
+from api_project.ninja_api import OptionalAuth, reject_non_object_body, request_user
 from auth_app.models import CustomUser
 from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.models.reviews_models import Review as ReviewModel
@@ -71,34 +70,6 @@ def _user(request: HttpRequest) -> CustomUser:
 def _current_user(request: HttpRequest) -> CustomUser | None:
     """The authenticated user, or None for an anonymous request."""
     return cast("CustomUser | None", request_user(request))
-
-
-def _reject_non_object_body(request: HttpRequest) -> None:
-    """DRF's Serializer ``invalid`` error for a non-object JSON body.
-
-    ``ReviewCreateRequest`` is runtime-optional (the PUT applies it
-    partially), so Ninja silently falls back to the defaults for
-    ``[]``/``"x"``/``123``/``true``; DRF rejected them before saving.
-    A blank body keeps the defaults (DRF parsed it as ``{}``).
-    Malformed JSON never reaches here (Ninja parses it up front), and
-    ``null`` is DRF's separate "No data provided" message.
-    """
-    raw = request.body or b""
-    if not raw.strip():
-        return
-    try:
-        parsed = json.loads(raw)
-    except ValueError:
-        return
-    if isinstance(parsed, dict):
-        return
-    if parsed is None:
-        message = "No data provided"
-    else:
-        message = (
-            f"Invalid data. Expected a dictionary, but got {type(parsed).__name__}."
-        )
-    raise ValidationError({"non_field_errors": [message]}, code="invalid")
 
 
 def _require_present_fields(payload: ReviewCreateRequest) -> None:
@@ -211,7 +182,7 @@ def add_review(
     user = _user(request)
     # DRF order: novel lookup, duplicate guard, then body parsing.
     novel = checked_novel_for_add(user, novel_slug)
-    _reject_non_object_body(request)
+    reject_non_object_body(request)
     _require_present_fields(payload)
     fields = _present_fields(payload)
     review = create_review(
@@ -239,7 +210,7 @@ def update_review_view(
     # DRF order: lookup, ownership, then body parsing; the PUT is a
     # partial update (only the sent fields change).
     review = get_owned_review(user, review_id)
-    _reject_non_object_body(request)
+    reject_non_object_body(request)
     updated = update_review(review, _present_fields(payload))
     return _review(updated, request, user, get_client_ip(request))
 

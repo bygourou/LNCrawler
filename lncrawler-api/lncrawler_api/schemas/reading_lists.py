@@ -59,6 +59,7 @@ __all__ = [
     "ReadingListItem",
     "ReadingListPreviewItem",
     "ReadingListRoleEnum",
+    "ReadingListSearchQuery",
     "ReorderListItemsInputRequest",
     "UpdateCollaboratorInputRequest",
     "UpdateListItemInputRequest",
@@ -169,6 +170,15 @@ def _drf_uuid(value: Any) -> Any:
     except ValueError:
         pass
     raise ValueError("Must be a valid UUID.")
+
+
+class ReadingListSearchQuery(Schema):
+    """The ``search`` query parameter of ``reading-lists/``, as submitted.
+
+    Not trimmed and not character-checked; blank means no search.
+    """
+
+    search: str = ""
 
 
 class ReadingListRoleEnum(str, enum.Enum):

@@ -14,16 +14,14 @@ ownership beyond the job lookup -- any caller who knows a job id can
 read or cancel it.
 """
 
-import json
 from typing import Annotated, Any, cast
 from uuid import UUID
 
 from django.http import HttpRequest
 from ninja import Body, Query, Router
 
-from api_project.ninja_api import OptionalAuth, request_user
+from api_project.ninja_api import OptionalAuth, reject_non_object_body, request_user
 from auth_app.models import CustomUser
-from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.models import Job as JobModel
 from lncrawler_api.pagination import Page, PageQuery, paginate_items
 from lncrawler_api.schemas.core import (
@@ -34,6 +32,7 @@ from lncrawler_api.schemas.core import (
 from lncrawler_api.schemas.downloader import (
     DownloadResults,
     DownloadStatus,
+    JobListQuery,
     JobPage,
     SearchResults,
     SearchStatus,
@@ -45,39 +44,6 @@ from lncrawler_api.services import DownloaderService
 from lncrawler_api.services.downloader_service import JobNotFound
 
 router = Router()
-
-# ``active``/``job_type`` are declared for the schema only: the router parses
-# them from ``request.GET`` itself so repeated params keep the last value and
-# the DRF ChoiceField/BooleanField texts stay verbatim. ``page``/``page_size``
-# come from ``Query[PageQuery]``.
-_LIST_JOB_PARAMETERS = {
-    "parameters": [
-        {
-            "in": "query",
-            "name": "active",
-            "schema": {"type": "boolean", "default": False},
-        },
-        {
-            "in": "query",
-            "name": "job_type",
-            "schema": {
-                "enum": ["search", "download", "epub", "verify"],
-                "type": "string",
-                "minLength": 1,
-            },
-            "description": (
-                "* `search` - Search\n* `download` - Download\n"
-                "* `epub` - EPUB\n* `verify` - Verify"
-            ),
-        },
-    ]
-}
-
-_JOB_TYPE_VALUES = ("search", "download", "epub", "verify")
-# DRF BooleanField's string vocabularies (compared lower-cased); an
-# empty value reads as false, as the old query serializer had it.
-_TRUE_VALUES = {"1", "true", "t", "y", "yes", "on"}
-_FALSE_VALUES = {"0", "false", "f", "n", "no", "off", ""}
 
 
 def _current_user(request: HttpRequest) -> CustomUser | None:
@@ -186,27 +152,6 @@ def _selected_novel(data: Any) -> dict[str, Any] | None:
         if key in data:
             kwargs[key] = _snapshot_int(data[key])
     return kwargs
-
-
-def _reject_non_object_body(request: HttpRequest) -> None:
-    """DRF's Serializer ``invalid`` error for a non-object JSON body.
-
-    start_download's body is optional, so Ninja silently falls back to
-    the defaults for ``[]``/``"x"``/``123``/``null``/``true``; DRF
-    rejected them before any lookup. A blank body keeps the defaults.
-    Malformed JSON never reaches here (Ninja parses it up front).
-    """
-    raw = request.body or b""
-    if not raw.strip():
-        return
-    try:
-        parsed = json.loads(raw)
-    except ValueError:
-        return
-    if isinstance(parsed, dict):
-        return
-    message = f"Invalid data. Expected a dictionary, but got {type(parsed).__name__}."
-    raise ValidationError({"non_field_errors": [message]}, code="invalid")
 
 
 def _job(job: JobModel) -> dict[str, Any]:
@@ -331,7 +276,7 @@ def start_download(
     ],
 ) -> tuple[int, dict[str, Any]]:
     """Start downloading a novel"""
-    _reject_non_object_body(request)
+    reject_non_object_body(request, null_is_no_data=False)
     # Always use JSON format and download all chapters
     job = DownloaderService.start_download(
         job_id,
@@ -420,33 +365,16 @@ def cancel_job(request: HttpRequest, job_id: UUID) -> tuple[int, None]:
     tags=["downloader"],
     auth=OptionalAuth(),
     exclude_unset=True,
-    openapi_extra=_LIST_JOB_PARAMETERS,
 )
-def list_jobs(request: HttpRequest, paging: Query[PageQuery]) -> Page[Job]:
+def list_jobs(
+    request: HttpRequest, params: Query[JobListQuery], paging: Query[PageQuery]
+) -> Page[Job]:
     """List jobs. Pass ?active=1 to only get queued/running jobs, ?job_type=download to only get downloads."""
-    # DRF validated both fields in one pass: report every bad key at once.
-    errors: dict[str, list[str]] = {}
-    job_type = request.GET.get("job_type")
-    if job_type and job_type not in _JOB_TYPE_VALUES:
-        errors["job_type"] = [f'"{job_type}" is not a valid choice.']
-    active_raw = request.GET.get("active")
-    if active_raw is None:
-        active = False
-    elif active_raw.lower() in _TRUE_VALUES:
-        active = True
-    elif active_raw.lower() in _FALSE_VALUES:
-        active = False
-    else:
-        active = False
-        errors["active"] = ["Must be a valid boolean."]
-    if errors:
-        raise ValidationError(errors)
-
     # EPUB builds are polled per book by the frontend, not listed here.
     jobs = JobModel.objects.exclude(job_type=JobModel.JOB_TYPE_EPUB)
-    if job_type:
-        jobs = jobs.filter(job_type=job_type)
-    if active:
+    if params.job_type:
+        jobs = jobs.filter(job_type=params.job_type)
+    if params.active:
         jobs = jobs.filter(
             status__in=[
                 JobModel.STATUS_CREATED,

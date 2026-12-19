@@ -13,7 +13,7 @@ raised here into the field message verbatim (see
 
 import enum
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from ninja import Field, Schema
@@ -22,15 +22,26 @@ from pydantic.json_schema import JsonSchemaValue
 
 from lncrawler_api.pagination import page_schema
 from lncrawler_api.schemas.core import UserCompact
+from lncrawler_api.schemas.query import BLANK_IS_DEFAULT
 
 __all__ = [
     "ActionEnum",
+    "FriendRequestsQuery",
     "Friendship",
     "FriendshipPage",
     "FriendshipStatusEnum",
     "RespondFriendRequestInputRequest",
     "UserCompactPage",
 ]
+
+
+class FriendRequestsQuery(Schema):
+    """The ``type`` query parameter of ``friends/requests/``.
+
+    ``incoming`` (default) or ``outgoing``; a blank value is the default.
+    """
+
+    type: Annotated[Literal["incoming", "outgoing"], BLANK_IS_DEFAULT] = "incoming"
 
 
 class FriendshipStatusEnum(str, enum.Enum):

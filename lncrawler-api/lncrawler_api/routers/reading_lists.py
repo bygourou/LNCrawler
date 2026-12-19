@@ -20,12 +20,9 @@ and every write are protected (the NinjaAPI default), exactly like
 DRF's ``IsAuthenticated`` plus the in-service role checks.
 
 ``page``/``page_size`` are declared as ``Query[PageQuery]`` (see
-``paginate_items``). ``search`` is declared for the schema only: Ninja must
-not validate it, or pydantic would rewrite the texts the old
-``ListAllReadingListsQuerySerializer`` owns.
+``paginate_items``); ``search`` as ``Query[ReadingListSearchQuery]``.
 """
 
-import json
 from typing import Annotated, Any, cast
 from uuid import UUID
 
@@ -33,7 +30,7 @@ from django.http import HttpRequest
 from ninja import Body, Query, Router
 from pydantic import BeforeValidator
 
-from api_project.ninja_api import OptionalAuth, request_user
+from api_project.ninja_api import OptionalAuth, reject_non_object_body, request_user
 from auth_app.models import CustomUser
 from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.models.users_models import (
@@ -60,6 +57,7 @@ from lncrawler_api.schemas.reading_lists import (
     ReadingListItem,
     ReadingListPreviewItem,
     ReadingListRoleEnum,
+    ReadingListSearchQuery,
     ReorderListItemsInputRequest,
     UpdateCollaboratorInputRequest,
     UpdateListItemInputRequest,
@@ -87,12 +85,6 @@ from lncrawler_api.utils.media_utils import absolute_media_url
 
 router = Router()
 
-_LIST_PARAMETERS = {
-    "parameters": [
-        {"in": "query", "name": "search", "schema": {"type": "string", "default": ""}},
-    ]
-}
-
 
 def _user(request: HttpRequest) -> CustomUser:
     # request_user reads Ninja's auth result (request.auth), not
@@ -103,34 +95,6 @@ def _user(request: HttpRequest) -> CustomUser:
 def _current_user(request: HttpRequest) -> CustomUser | None:
     """The authenticated user, or None for an anonymous request."""
     return cast("CustomUser | None", request_user(request))
-
-
-def _reject_non_object_body(request: HttpRequest) -> None:
-    """DRF's Serializer ``invalid`` error for a non-object JSON body.
-
-    The card/add/item payloads are runtime-optional (the PUTs apply
-    them partially), so Ninja silently falls back to the defaults for
-    ``[]``/``"x"``/``123``/``true``; DRF rejected them before saving.
-    A blank body keeps the defaults (DRF parsed it as ``{}``).
-    Malformed JSON never reaches here (Ninja parses it up front), and
-    ``null`` is DRF's separate "No data provided" message.
-    """
-    raw = request.body or b""
-    if not raw.strip():
-        return
-    try:
-        parsed = json.loads(raw)
-    except ValueError:
-        return
-    if isinstance(parsed, dict):
-        return
-    if parsed is None:
-        message = "No data provided"
-    else:
-        message = (
-            f"Invalid data. Expected a dictionary, but got {type(parsed).__name__}."
-        )
-    raise ValidationError({"non_field_errors": [message]}, code="invalid")
 
 
 def _present_fields(payload: Any, fields: tuple[str, ...]) -> dict[str, Any]:
@@ -271,21 +235,19 @@ def _detail(
     url_name="list_all_reading_lists",
     tags=["reading-lists"],
     auth=OptionalAuth(),
-    openapi_extra=_LIST_PARAMETERS,
 )
 def list_all_reading_lists(
-    request: HttpRequest, paging: Query[PageQuery]
+    request: HttpRequest,
+    params: Query[ReadingListSearchQuery],
+    paging: Query[PageQuery],
 ) -> Page[ReadingListCard]:
     """
     List all public reading lists, with optional title/description search.
     """
     viewer = _current_user(request)
-    # The old query serializer: last repeated value wins, blank/absent
-    # means no search, whitespace is kept (trim_whitespace=False).
-    search = request.GET.get("search") or ""
     page = paginate_items(
         request,
-        public_lists_queryset(viewer, search),
+        public_lists_queryset(viewer, params.search),
         paging=paging,
         page_size=20,
         max_page_size=100,
@@ -356,7 +318,7 @@ def create_reading_list_view(
     Create a new reading list.
     """
     user = _user(request)
-    _reject_non_object_body(request)
+    reject_non_object_body(request)
     if "title" not in payload.model_fields_set:
         raise ValidationError({"title": ["This field is required."]})
     fields = _present_fields(payload, ("title", "description", "is_public"))
@@ -391,7 +353,7 @@ def update_reading_list_view(
         ("owner", "editor"),
         "You do not have permission to edit this reading list.",
     )
-    _reject_non_object_body(request)
+    reject_non_object_body(request)
     fields = _present_fields(payload, ("title", "description", "is_public"))
     updated = update_reading_list(user, reading_list, role, fields)
     return _card(updated, user, request)
@@ -426,7 +388,7 @@ def add_novel_to_list_view(
     Add a novel to a reading list. The owner and editors can add items.
     """
     user = _user(request)
-    _reject_non_object_body(request)
+    reject_non_object_body(request)
     if "novel_id" not in payload.model_fields_set:
         raise ValidationError({"novel_id": ["This field is required."]})
     item = add_novel_to_list(user, list_id, cast(UUID, payload.novel_id), payload.note)
@@ -456,7 +418,7 @@ def update_list_item_view(
     The owner and editors can edit items.
     """
     user = _user(request)
-    _reject_non_object_body(request)
+    reject_non_object_body(request)
     fields = _present_fields(payload, ("note", "position"))
     item = update_list_item(user, list_id, item_id, fields)
     return _reading_list_item(item, None)
@@ -551,7 +513,7 @@ def add_collaborator_view(
     """
     List collaborators (any user with read access) or add one (owner only).
     """
-    _reject_non_object_body(request)
+    reject_non_object_body(request)
     collaborator, created = add_collaborator(
         _user(request),
         list_id,
@@ -578,7 +540,7 @@ def update_collaborator_view(
     """
     Change a collaborator's role or remove them. Owner only.
     """
-    _reject_non_object_body(request)
+    reject_non_object_body(request)
     collaborator = update_collaborator(
         _user(request), list_id, collaborator_id, payload.role.value
     )

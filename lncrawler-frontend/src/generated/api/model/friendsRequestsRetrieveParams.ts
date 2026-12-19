@@ -7,6 +7,7 @@
 import type { FriendsRequestsRetrieveType } from './friendsRequestsRetrieveType';
 
 export type FriendsRequestsRetrieveParams = {
+  type?: FriendsRequestsRetrieveType;
   /**
    * 1-based page number.
    * @minimum 1
@@ -17,10 +18,4 @@ export type FriendsRequestsRetrieveParams = {
    * @minimum 1
    */
   page_size?: number;
-  /**
-   * * `incoming` - incoming
-   * * `outgoing` - outgoing
-   * @minLength 1
-   */
-  type?: FriendsRequestsRetrieveType;
 };

@@ -7,6 +7,8 @@
 import type { ListJobsJobType } from './listJobsJobType';
 
 export type ListJobsParams = {
+  job_type?: ListJobsJobType;
+  active?: boolean;
   /**
    * 1-based page number.
    * @minimum 1
@@ -17,13 +19,4 @@ export type ListJobsParams = {
    * @minimum 1
    */
   page_size?: number;
-  active?: boolean;
-  /**
-   * * `search` - Search
-   * * `download` - Download
-   * * `epub` - EPUB
-   * * `verify` - Verify
-   * @minLength 1
-   */
-  job_type?: ListJobsJobType;
 };
