@@ -12,9 +12,9 @@ import type { ReadingHistoryDetail } from './readingHistoryDetail';
  * (last read) merged in. The view prefetches the card-ready novel onto
  * ``history_card_novel`` so a page still loads in bulk.
  *
- * Subclassing ``NovelSerializer`` (card profile plus ``kind``/``at``) is
- * what lets the schema describe the merged payload; the representation
- * itself is still built by hand below, never from the history row.
+ * Built on the card profile of ``NovelPayload`` plus ``kind``/``at``, which
+ * is what lets the schema describe the merged payload; the representation
+ * itself is built by ``ReadingHistoryListItemPayload``, never from the history row.
  */
 export interface ReadingHistoryListItemCard {
   readonly id: string;

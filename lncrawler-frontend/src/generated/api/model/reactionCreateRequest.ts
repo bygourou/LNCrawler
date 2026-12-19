@@ -7,7 +7,7 @@
 import type { ReviewReactionEnum } from './reviewReactionEnum';
 
 /**
- * Serializer for adding reactions to reviews
+ * Input for adding a reaction to a review.
  */
 export interface ReactionCreateRequest {
   reaction: ReviewReactionEnum;

@@ -7,12 +7,12 @@
 import type { UserCompact } from './userCompact';
 
 /**
- * A profile-tab comment, for use through ``paginate``.
+ * A profile-tab comment, for use through ``paginate_items``.
  *
  * The view resolves each page's reply trees and the viewer's votes in bulk
  * and attaches them to the comment objects (``_profile_replies`` /
  * ``_profile_user_vote``) before the paginator hands them over, so the
- * nested serialization stays query-free without a serializer context.
+ * nested serialization stays query-free without a payload context.
  */
 export interface ProfileCommentProfile {
   readonly id: string;

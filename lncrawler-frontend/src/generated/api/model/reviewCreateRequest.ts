@@ -6,7 +6,7 @@
  */
 
 /**
- * Serializer for creating and updating reviews
+ * Input for creating and updating a review.
  */
 export interface ReviewCreateRequest {
   /**

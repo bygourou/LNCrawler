@@ -7,7 +7,7 @@
 import type { ReviewReactionEnum } from './reviewReactionEnum';
 
 /**
- * Simplified serializer for reactions shown in review listings
+ * A reaction as shown in review listings.
  */
 export interface Reaction {
   readonly id: string;

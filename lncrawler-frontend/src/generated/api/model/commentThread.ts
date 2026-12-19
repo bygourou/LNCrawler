@@ -10,7 +10,7 @@ import type { UserCompact } from './userCompact';
  * Serializes a comment through one of several profiles.
  *
  * ``novel`` is the default comment thread; ``chapter`` adds the target
- * labels carried in the serializer context; ``profile`` adds the target a
+ * labels carried in the payload context; ``profile`` adds the target a
  * comment was posted on (for the profile comments tab).
  */
 export interface CommentThread {

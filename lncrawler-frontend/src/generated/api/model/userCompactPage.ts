@@ -7,12 +7,12 @@
 import type { UserCompact } from './userCompact';
 
 /**
- * Envelope serializer base: undeclared mapping keys pass through.
+ * Envelope base: undeclared mapping keys pass through.
  *
- * The dynamic subclasses built by :func:`page_serializer` declare the
- * envelope fields (and the extra serializer's fields, when one is given);
- * anything else present on the instance mapping — already-serialized
- * ``extra`` data — is merged into the representation untouched.
+ * The subclasses built by :func:`page_schema` declare the envelope fields
+ * (and the extra schema's fields, when one is given); anything else present
+ * on the instance mapping — already-serialized ``extra`` data — is merged
+ * into the representation untouched.
  */
 export interface UserCompactPage {
   count: number;
