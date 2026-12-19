@@ -38,6 +38,7 @@ Auth notes, measured against Ninja 1.8.0:
 
 import json
 import re
+from collections.abc import Mapping
 from functools import cache
 from io import BytesIO
 from types import UnionType
@@ -48,7 +49,7 @@ from django.http import Http404, HttpRequest, JsonResponse, QueryDict
 from django.http.multipartparser import MultiPartParser, MultiPartParserError
 from django.middleware.csrf import CsrfViewMiddleware
 from ninja import NinjaAPI
-from ninja.errors import AuthenticationError, HttpError
+from ninja.errors import AuthenticationError, HttpError, ValidationErrorContext
 from ninja.errors import Throttled as NinjaThrottled
 from ninja.errors import ValidationError as NinjaValidationError
 from ninja.parser import Parser
@@ -366,6 +367,52 @@ def _multipart_schema_operations(api: NinjaAPI) -> dict[str, Any]:
     return marked
 
 
+def _remap_loc(
+    loc: tuple[Any, ...], flattened: Mapping[Any, tuple[str, ...]]
+) -> tuple[Any, ...]:
+    """``loc`` with its longest flattened prefix replaced by the parameter's name."""
+    for end in range(len(loc), 0, -1):
+        mapped = flattened.get(loc[:end])
+        if mapped is not None:
+            return mapped + loc[end:]
+    return loc
+
+
+def _normalise_query_parameter(parameter: dict[str, Any]) -> None:
+    """Publish an optional query parameter as its plain type.
+
+    pydantic renders ``X | None`` as ``anyOf: [X, {type: null}]`` plus a title.
+    An absent query value is simply not sent, so the client keeps ``X``.
+    """
+    schema = parameter.get("schema")
+    if not isinstance(schema, dict):
+        return
+    any_of = schema.get("anyOf")
+    if isinstance(any_of, list):
+        present = [member for member in any_of if member != {"type": "null"}]
+        if len(present) == 1 and isinstance(present[0], dict):
+            del schema["anyOf"]
+            schema.update(present[0])
+    schema.pop("title", None)
+    if "default" in schema and schema["default"] is None:
+        del schema["default"]
+    if schema.get("description") == parameter.get("description"):
+        schema.pop("description", None)
+
+
+def _normalise_query_parameters(schema: dict[str, Any]) -> None:
+    """Apply :func:`_normalise_query_parameter` to every published query parameter."""
+    for path_item in (schema.get("paths") or {}).values():
+        if not isinstance(path_item, dict):
+            continue
+        for operation in path_item.values():
+            if not isinstance(operation, dict):
+                continue
+            for parameter in operation.get("parameters") or []:
+                if isinstance(parameter, dict) and parameter.get("in") == "query":
+                    _normalise_query_parameter(parameter)
+
+
 class _MultipartSchemaNinjaAPI(NinjaAPI):
     """``NinjaAPI`` honouring the ``__ninja_multipart_schema__`` view opt-in."""
 
@@ -378,6 +425,7 @@ class _MultipartSchemaNinjaAPI(NinjaAPI):
         schema = super().get_openapi_schema(
             path_prefix=path_prefix, path_params=path_params
         )
+        _normalise_query_parameters(schema)
         marked = _multipart_schema_operations(self)
         if not marked:
             return schema
@@ -415,6 +463,34 @@ class _MultipartSchemaNinjaAPI(NinjaAPI):
             }
         return schema
 
+    def validation_error_from_error_contexts(
+        self, error_contexts: list[ValidationErrorContext[Any]]
+    ) -> NinjaValidationError:
+        """Ninja's loc mapping, with two corrections for ``Query[...]`` schemas.
+
+        Ninja maps a pydantic loc only when it matches exactly, so an error on an
+        item of a list field (``("params", "tag", 1)``) keeps the schema's parameter
+        name (``params.tag.1``). Mapping the longest flattened prefix gives
+        ``tag.1``. Ninja also drops ``input``; it is kept for ``literal_error``,
+        whose message quotes the rejected value.
+        """
+        errors: list[dict[str, Any]] = []
+        for context in error_contexts:
+            model: Any = context.model
+            flattened = getattr(model, "__ninja_flatten_map_reverse__", None) or {}
+            for error in context.pydantic_validation_error.errors(include_url=False):
+                error_dict: dict[str, Any] = dict(error)
+                error_dict["loc"] = (model.__ninja_param_source__,) + _remap_loc(
+                    tuple(error["loc"]), flattened
+                )
+                if error_dict["type"] != "literal_error":
+                    error_dict.pop("input", None)
+                ctx = error_dict.get("ctx")
+                if isinstance(ctx, dict) and isinstance(ctx.get("error"), Exception):
+                    ctx["error"] = str(ctx["error"])
+                errors.append(error_dict)
+        return NinjaValidationError(errors)
+
 
 def _error_response(
     body: dict[str, Any],
@@ -429,6 +505,45 @@ def _error_response(
     for name, value in (headers or {}).items():
         response.headers[name] = value
     return response
+
+
+def json_object_body(
+    request: HttpRequest, *, null_is_no_data: bool = True
+) -> dict[str, Any] | None:
+    """The raw JSON body of an optional-body operation, which must be an object.
+
+    Ninja cannot type a body that may be absent or be any JSON value, so such
+    operations read it here. A blank body gives ``None``. Anything that is not a
+    JSON object is a 400 ``non_field_errors``: ``null`` reads "No data provided"
+    when ``null_is_no_data``, else the invalid-type text. Malformed JSON raises
+    its decode error (the parse-error handler renders it).
+    """
+    raw = request.body or b""
+    if not raw.strip():
+        return None
+    parsed = json.loads(raw)
+    if isinstance(parsed, dict):
+        return parsed
+    if parsed is None and null_is_no_data:
+        message = "No data provided"
+    else:
+        message = (
+            f"Invalid data. Expected a dictionary, but got {type(parsed).__name__}."
+        )
+    raise api_errors.ValidationError({"non_field_errors": [message]}, code="invalid")
+
+
+def reject_non_object_body(
+    request: HttpRequest, *, null_is_no_data: bool = True
+) -> None:
+    """Raise the 400 of :func:`json_object_body` for a non-object body; pass otherwise.
+
+    A malformed body passes: the guard reports the shape, not the syntax.
+    """
+    try:
+        json_object_body(request, null_is_no_data=null_is_no_data)
+    except _JSON_ERRORS:
+        return
 
 
 class _DrfCsrfCheck(CsrfViewMiddleware):
@@ -475,7 +590,14 @@ def _drf_field_message(error: dict[str, Any], field: str) -> str:
             "less_than": ("less than", "lt"),
         }
         words, ctx_key = operators[error_type]
-        return f"Ensure this value is {words} {ctx.get(ctx_key)}."
+        bound = ctx.get(ctx_key)
+        # A float bound (Field(le=5.0)) reads "5", as the DRF min/max texts did.
+        if isinstance(bound, float) and bound.is_integer():
+            bound = int(bound)
+        return f"Ensure this value is {words} {bound}."
+    if error_type == "literal_error":
+        # Ninja keeps ``input`` for this error (see validation_error_from_error_contexts).
+        return f'"{error.get("input")}" is not a valid choice.'
     if error_type == "value_error":
         # Custom field validators raise with DRF-ready text (see the schemas);
         # pydantic prefixes it with "Value error, ".
@@ -759,3 +881,22 @@ def _reraise_handler(request: HttpRequest, exc: Exception) -> JsonResponse:
     MRO order, so only unhandled exception types reach this one.
     """
     raise exc
+
+
+def build_test_api(*, urls_namespace: str, title: str = "Test API") -> NinjaAPI:
+    """A throwaway ``NinjaAPI`` for tests: the production class and exception handlers.
+
+    Its routes go through the same validation mapping and error rendering as the
+    real API, without publishing anything (no docs or OpenAPI route). Mount it in a
+    test URLconf; ``auth`` and ``parser`` stay Ninja's defaults.
+    """
+    api = _MultipartSchemaNinjaAPI(
+        title=title,
+        version="1.0.0",
+        docs_url=None,
+        openapi_url=None,
+        urls_namespace=urls_namespace,
+    )
+    for exc_class, handler in ninja_api._exception_handlers.items():
+        api.add_exception_handler(exc_class, handler)
+    return api

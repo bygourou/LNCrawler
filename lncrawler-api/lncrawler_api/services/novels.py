@@ -54,6 +54,7 @@ from lncrawler_api.models import (
     WeeklySourceView,
 )
 from lncrawler_api.models.reviews_models import Review
+from lncrawler_api.schemas.query import char_error as _char_error
 from lncrawler_api.utils import resolve_novel_slug
 from lncrawler_api.utils.query_helpers import (
     _canonical_tag_names,
@@ -88,16 +89,6 @@ __all__ = [
 ]
 
 _DRF_DECIMAL_RE = re.compile(r"\.0*\s*$")
-
-
-def _char_error(value: str) -> str | None:
-    """DRF CharField's appended validators, in order (null, then surrogates)."""
-    if "\x00" in value:
-        return "Null characters are not allowed."
-    for char in value:
-        if 0xD800 <= ord(char) <= 0xDFFF:
-            return f"Surrogate characters are not allowed: U+{ord(char):X}."
-    return None
 
 
 def _repeated_values(

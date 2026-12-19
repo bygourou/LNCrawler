@@ -20,15 +20,29 @@ from ninja import Schema
 from pydantic import Field, create_model
 
 from lncrawler_api.api_errors import NotFound, ValidationError
+from lncrawler_api.schemas.query import PositiveQueryInt
 
 __all__ = [
     "Page",
     "PageData",
+    "PageQuery",
     "page_of",
     "page_schema",
     "page_size_of",
     "paginate_items",
 ]
+
+
+class PageQuery(Schema):
+    """The ``page``/``page_size`` query parameters, declared as ``Query[PageQuery]``.
+
+    Strictly validated like :func:`paginate_items` (400 on a bad value).
+    """
+
+    page: PositiveQueryInt | None = Field(None, description="1-based page number.")
+    page_size: PositiveQueryInt | None = Field(
+        None, description="Items per page (endpoint max)."
+    )
 
 
 def _parse_positive_int(raw: str, field_name: str) -> int:
