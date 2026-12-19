@@ -7,12 +7,15 @@ note: |
   (+ declared extras), strict page/page_size (400), past-last page 404. A second scheme
   splits the frontend types and the OpenAPI schema. The admin keeps Django's paginator.
 files:
+  - "lncrawler-api/lncrawler_api/routers/**"
+  - "lncrawler-api/lncrawler_api/schemas/**"
   - "lncrawler-api/lncrawler_api/views/**"
-  - "lncrawler-api/lncrawler_api/serializers/**"
   - "lncrawler-api/lncrawler_api/services/**"
   - "lncrawler-api/auth_app/**"
 ignores:
   - "**/tests/**"
+  - "**/lncrawler_api/pagination.py"
+  - "**/admin/_typed.py"
 rule:
   any:
     - pattern: from django.core.paginator import $$$

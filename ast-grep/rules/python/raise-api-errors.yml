@@ -1,13 +1,16 @@
 id: raise-api-errors
 language: Python
 severity: error
-message: "Raise an exception for errors (DRF exception or DomainError); the exception handler renders the response."
+message: "Raise an lncrawler_api.api_errors exception (ValidationError, NotFound, PermissionDenied, ...); the Ninja exception handler renders the response."
 note: |
-  One error shape, rendered in one place: views and services raise, the exception handler builds the body.
-  Services can raise the same errors as views, and a hand-built error Response here would bypass the contract.
+  One error shape, rendered in one place: routers, payloads and services raise, and ninja_api's
+  exception handler builds the body. A hand-built error Response or JsonResponse bypasses that
+  contract. Success statuses are not covered: a Ninja route returns (status, body) or a schema.
 files:
+  - "lncrawler-api/lncrawler_api/routers/**"
+  - "lncrawler-api/lncrawler_api/payloads/**"
+  - "lncrawler-api/lncrawler_api/services/**"
   - "lncrawler-api/lncrawler_api/views/**"
-  - "lncrawler-api/auth_app/views.py"
 rule:
   any:
     - pattern: Response($$$ARGS, status=$STATUS)

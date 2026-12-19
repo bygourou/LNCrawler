@@ -1,5 +1,21 @@
 id: one-pagination
 snapshots:
+  "@router.get(\"/chapters\", response=ChapterPage, operation_id=\"list_chapters\", tags=[\"novels\"], url_name=\"list_chapters\")\ndef list_chapters(request, novel_id: int):\n    paginator = Paginator(chapters, 50)\n    return paginator.get_page(request.GET.get(\"page\"))\n":
+    labels:
+    - source: Paginator(chapters, 50)
+      style: primary
+      start: 179
+      end: 202
+  "@router.get(\"/tags\", response=TagPage, operation_id=\"list_tags\", tags=[\"novels\"], url_name=\"list_tags\")\ndef list_tags(request):\n    return {\"count\": n, \"next\": None, \"previous\": None, \"total_pages\": pages, \"results\": rows}\n":
+    labels:
+    - source: "\"total_pages\": pages"
+      style: primary
+      start: 184
+      end: 204
+    - source: "\"total_pages\""
+      style: secondary
+      start: 184
+      end: 197
   "body = {\"count\": n, \"total_pages\": pages, \"results\": rows}\n":
     labels:
     - source: "\"total_pages\": pages"

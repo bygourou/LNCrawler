@@ -3,10 +3,23 @@ valid:
   - |
     from lncrawler_api.pagination import paginate_items
   - |
+    @router.get("/novels", response=NovelPage, operation_id="list_novels", tags=["novels"], url_name="list_novels")
+    def list_novels(request, filters: Query[NovelFilters]):
+        return paginate_items(request, novels, page_size=24)
+  - |
     page = paginate_items(request, novels, page_size=24)
 invalid:
   - |
     from django.core.paginator import Paginator
+  - |
+    @router.get("/chapters", response=ChapterPage, operation_id="list_chapters", tags=["novels"], url_name="list_chapters")
+    def list_chapters(request, novel_id: int):
+        paginator = Paginator(chapters, 50)
+        return paginator.get_page(request.GET.get("page"))
+  - |
+    @router.get("/tags", response=TagPage, operation_id="list_tags", tags=["novels"], url_name="list_tags")
+    def list_tags(request):
+        return {"count": n, "next": None, "previous": None, "total_pages": pages, "results": rows}
   - |
     paginator = Paginator(chapters, page_size)
   - |

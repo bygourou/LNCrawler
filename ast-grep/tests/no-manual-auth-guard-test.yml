@@ -11,6 +11,16 @@ valid:
     def view(request):
         if not request.user.is_authenticated:
             data["progress"] = 1
+  - |
+    @router.get("/library", response=LibraryOut, auth=OptionalAuth(), operation_id="get_library", tags=["library"], url_name="get_library")
+    def get_library(request):
+        if request.user.is_authenticated:
+            data["progress"] = 1
+  - |
+    @router.get("/library", response=LibraryOut, operation_id="get_library", tags=["library"], url_name="get_library")
+    def get_library(request):
+        if not request.user.is_authenticated:
+            raise AuthenticationFailed("Login required.")
 invalid:
   - |
     def view(request):
@@ -20,3 +30,8 @@ invalid:
     def view(request):
         if not viewer.user.is_authenticated:
             return Response({"error": "login"}, status=401)
+  - |
+    @router.get("/library", response=LibraryOut, operation_id="get_library", tags=["library"], url_name="get_library")
+    def get_library(request):
+        if not request.user.is_authenticated:
+            return 401, {"detail": "Login required."}

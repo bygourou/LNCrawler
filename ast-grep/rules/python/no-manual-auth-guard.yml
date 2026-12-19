@@ -1,13 +1,16 @@
 id: no-manual-auth-guard
 language: Python
 severity: error
-message: "Enforce authentication with a permission class (IsAuthenticated), not an if/return in the view."
+message: "Declare authentication on the Ninja route (auth=) or raise AuthenticationFailed / PermissionDenied from lncrawler_api.api_errors, not an if/return guard in the body."
 note: |
-  Access checks belong in permission classes, where they run before the view body and apply uniformly.
-  An if/return guard is easy to forget on a new endpoint and easy to bypass by reordering code.
+  Access checks belong in the route's auth= (a Ninja auth class, which runs before the body and shows
+  in the OpenAPI schema) or in the service that owns the rule. An if/return guard is easy to forget on
+  a new endpoint and easy to bypass by reordering code.
 files:
+  - "lncrawler-api/lncrawler_api/routers/**"
+  - "lncrawler-api/lncrawler_api/payloads/**"
+  - "lncrawler-api/lncrawler_api/services/**"
   - "lncrawler-api/lncrawler_api/views/**"
-  - "lncrawler-api/auth_app/views.py"
 rule:
   kind: if_statement
   all:

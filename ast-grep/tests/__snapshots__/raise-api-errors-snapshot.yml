@@ -1,5 +1,17 @@
 id: raise-api-errors
 snapshots:
+  "@router.get(\"/novels/{novel_id}\", response=NovelOut, operation_id=\"get_novel\", tags=[\"novels\"], url_name=\"get_novel\")\ndef get_novel(request, novel_id: int):\n    return JsonResponse({\"detail\": \"Novel not found.\"}, status=404)\n":
+    labels:
+    - source: "JsonResponse({\"detail\": \"Novel not found.\"}, status=404)"
+      style: primary
+      start: 168
+      end: 224
+  "@router.post(\"/novels/{novel_id}/reviews\", response={201: ReviewOut}, operation_id=\"create_review\", tags=[\"reviews\"], url_name=\"create_review\")\ndef create_review(request, novel_id: int, payload: ReviewIn):\n    return Response({\"detail\": \"Reviews are closed.\"}, status=HTTPStatus.FORBIDDEN)\n":
+    labels:
+    - source: "Response({\"detail\": \"Reviews are closed.\"}, status=HTTPStatus.FORBIDDEN)"
+      style: primary
+      start: 217
+      end: 289
   "def view(request):\n    return JsonResponse({\"detail\": \"nope\"}, status=HTTPStatus.INTERNAL_SERVER_ERROR)\n":
     labels:
     - source: "JsonResponse({\"detail\": \"nope\"}, status=HTTPStatus.INTERNAL_SERVER_ERROR)"

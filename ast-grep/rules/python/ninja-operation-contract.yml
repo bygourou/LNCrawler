@@ -3,8 +3,7 @@ language: Python
 severity: error
 message: 'Every Ninja operation decorator must pass operation_id=, response=, tags= and url_name= with non-empty literal values.'
 note: |
-  Pinning the four kwargs keeps the merged OpenAPI schema stable across the DRF -> Ninja
-  migration: operation_id and the component names (response=) are what the generated
+  Pinning the four kwargs keeps the merged OpenAPI schema stable: operation_id and the component names (response=) are what the generated
   frontend client is built from, tags reproduce the spectacular grouping, and url_name
   keeps reverse("<namespace>:<name>") sites working. A Ninja default would silently
   rename an operation, invent a component, regroup it or break a reverse() call, so
