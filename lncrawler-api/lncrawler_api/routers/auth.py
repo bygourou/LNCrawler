@@ -14,10 +14,10 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
 from django.http import HttpRequest
 from ninja import Body, Router
-from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from api_project.ninja_api import OptionalAuth, request_user
 from auth_app.models import CustomUser
+from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.schemas.auth import (
     AuthToken,
     AuthTokenUser,
@@ -361,7 +361,5 @@ def user_exists_view(request: HttpRequest) -> UserExists:
         try:
             validate_email(email)
         except DjangoValidationError:
-            raise DrfValidationError(
-                {"email": ["Enter a valid email address."]}
-            ) from None
+            raise ValidationError({"email": ["Enter a valid email address."]}) from None
     return UserExists(**user_exists(username, email))

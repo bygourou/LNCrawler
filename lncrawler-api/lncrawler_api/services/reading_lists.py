@@ -17,10 +17,9 @@ from django.db import IntegrityError, transaction
 from django.db.models import F, Q, QuerySet
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from rest_framework.exceptions import NotFound
-from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from auth_app.models import CustomUser
+from lncrawler_api.api_errors import NotFound, ValidationError
 from lncrawler_api.models.novels_models import Novel
 from lncrawler_api.models.users_models import (
     ReadingList,
@@ -207,7 +206,7 @@ def add_novel_to_list(
         if ReadingListItem.objects.filter(
             reading_list=reading_list, novel_id=novel_id
         ).exists():
-            raise DrfValidationError(DUPLICATE_NOVEL_MESSAGE)
+            raise ValidationError(DUPLICATE_NOVEL_MESSAGE)
 
         # Create the item
         try:
@@ -218,7 +217,7 @@ def add_novel_to_list(
                 note=note,
             )
         except IntegrityError:
-            raise DrfValidationError(DUPLICATE_NOVEL_MESSAGE) from None
+            raise ValidationError(DUPLICATE_NOVEL_MESSAGE) from None
 
         ReadingList.objects.filter(pk=reading_list.pk).update(updated_at=timezone.now())
 
@@ -280,18 +279,18 @@ def reorder_list_items(
         item_id_text = str(item_id)
 
         if item_id_text not in items_by_id or item_id_text in seen_ids:
-            raise DrfValidationError(
+            raise ValidationError(
                 "Every entry must reference a distinct item of this list by a valid id."
             )
         if position in positions:
-            raise DrfValidationError("Positions must be unique non-negative integers.")
+            raise ValidationError("Positions must be unique non-negative integers.")
 
         seen_ids.add(item_id_text)
         positions.add(position)
         plan.append((items_by_id[item_id_text], position))
 
     if len(plan) != len(items_by_id) or positions != set(range(len(items_by_id))):
-        raise DrfValidationError("Positions must be a complete permutation of 0..n-1.")
+        raise ValidationError("Positions must be a complete permutation of 0..n-1.")
 
     # Update positions
     with transaction.atomic():
@@ -342,13 +341,13 @@ def add_collaborator(
     elif username:
         target = CustomUser.objects.filter(username=username).first()
     else:
-        raise DrfValidationError("Provide a user_id or username.")
+        raise ValidationError("Provide a user_id or username.")
 
     if target is None:
         raise NotFound("User not found.")
 
     if target.pk == reading_list.user_id:
-        raise DrfValidationError("The owner already has full access.")
+        raise ValidationError("The owner already has full access.")
 
     return ReadingListCollaborator.objects.update_or_create(
         reading_list=reading_list, user=target, defaults={"role": role}

@@ -33,11 +33,10 @@ from django.http import FileResponse, HttpRequest, HttpResponseBase
 from django.shortcuts import get_object_or_404
 from ninja import Router
 from pydantic import BeforeValidator
-from rest_framework.exceptions import NotFound
-from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from api_project.ninja_api import OptionalAuth, request_user
 from auth_app.models import CustomUser
+from lncrawler_api.api_errors import NotFound, ValidationError
 from lncrawler_api.errors import UnavailableForLegalReasons
 from lncrawler_api.models import Novel, NovelFromSource, WeeklySourceView
 from lncrawler_api.models.source_helpers import resolve_output_path
@@ -242,7 +241,8 @@ def source_detail(
     )
 
     query_serializer = SourceDetailQuerySerializer(data=request.GET)
-    query_serializer.is_valid(raise_exception=True)
+    if not query_serializer.is_valid():
+        raise ValidationError(query_serializer.errors)
     # Embed the novel detail so the source page renders the novel sections
     # (rating, bookmark, similar novels, reading lists, other sources) from
     # this one response instead of a second request. Nested sources use the
@@ -291,7 +291,7 @@ def vote_source(
     client_ip = get_client_ip(request)
 
     if not client_ip:
-        raise DrfValidationError("Could not determine your IP address.")
+        raise ValidationError("Could not determine your IP address.")
 
     upvotes, downvotes, vote_score = cast_source_vote(source, client_ip, vote_type)
     return SourceVoteSummary(
@@ -319,7 +319,8 @@ def novel_chapters_by_source(
     source = get_source_or_404(novel, source_slug)
 
     query_serializer = NovelChaptersBySourceQuerySerializer(data=request.GET)
-    query_serializer.is_valid(raise_exception=True)
+    if not query_serializer.is_valid():
+        raise ValidationError(query_serializer.errors)
     validated = query_serializer.validated_data
     search = validated["search"]
     around = validated.get("around")
@@ -572,7 +573,8 @@ def _epub_request(
         )
 
     query_serializer = SourceEpubQuerySerializer(data=request.GET)
-    query_serializer.is_valid(raise_exception=True)
+    if not query_serializer.is_valid():
+        raise ValidationError(query_serializer.errors)
     volume = query_serializer.validated_data.get("volume")
     if volume is not None and not source.volumes.filter(volume_id=volume).exists():  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
         raise NotFound("Volume not found for this source.")

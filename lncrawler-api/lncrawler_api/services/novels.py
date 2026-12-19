@@ -34,9 +34,9 @@ from django.db.models import (
 from django.db.models.expressions import RawSQL
 from django.db.models.functions import Coalesce
 from django.http import QueryDict
-from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from auth_app.models import CustomUser
+from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.languages import (
     SHARED_CONSTANTS,
     SUPPORTED_LANGUAGES_SET,
@@ -182,7 +182,7 @@ def parse_languages_param(params: QueryDict) -> list[str]:
     errors: dict[str, list[str]] = {}
     languages = _languages_values(params, "languages", errors)
     if errors:
-        raise DrfValidationError(errors)
+        raise ValidationError(errors)
     return languages
 
 
@@ -269,7 +269,7 @@ def parse_search_params(params: QueryDict, viewer: CustomUser | None) -> SearchP
         adult = "show" if adult_allowed(viewer) else "hide"
 
     if errors:
-        raise DrfValidationError(errors)
+        raise ValidationError(errors)
     return SearchParams(
         query=query,
         tags=tags,
@@ -324,7 +324,7 @@ def parse_autocomplete_params(params: QueryDict) -> AutocompleteParams:
         # DRF IntegerField with required=False: blank reads as absent.
         pass
     if errors:
-        raise DrfValidationError(errors)
+        raise ValidationError(errors)
     return AutocompleteParams(search_type=search_type or "", query=query, limit=limit)
 
 
@@ -370,7 +370,7 @@ def rate_novel(
         lookup: dict[str, Any] = {"novel": novel, "user": viewer}
     else:
         if not client_ip:
-            raise DrfValidationError("Could not determine your IP address.")
+            raise ValidationError("Could not determine your IP address.")
         lookup = {"novel": novel, "user": None, "ip_address": client_ip}
 
     # A concurrent first-time rating for the same (novel, user/ip) can win the

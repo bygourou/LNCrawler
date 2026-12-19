@@ -20,10 +20,10 @@ from uuid import UUID
 
 from django.http import HttpRequest
 from ninja import Body, Router
-from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from api_project.ninja_api import OptionalAuth, request_user
 from auth_app.models import CustomUser
+from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.models import Job as JobModel
 from lncrawler_api.pagination import Page, paginate_items
 from lncrawler_api.schemas.core import (
@@ -225,7 +225,7 @@ def _reject_non_object_body(request: HttpRequest) -> None:
     if isinstance(parsed, dict):
         return
     message = f"Invalid data. Expected a dictionary, but got {type(parsed).__name__}."
-    raise DrfValidationError({"non_field_errors": [message]}, code="invalid")
+    raise ValidationError({"non_field_errors": [message]}, code="invalid")
 
 
 def _job(job: JobModel) -> Job:
@@ -456,7 +456,7 @@ def list_jobs(request: HttpRequest) -> Page[Job]:
         active = False
         errors["active"] = ["Must be a valid boolean."]
     if errors:
-        raise DrfValidationError(errors)
+        raise ValidationError(errors)
 
     # EPUB builds are polled per book by the frontend, not listed here.
     jobs = JobModel.objects.exclude(job_type=JobModel.JOB_TYPE_EPUB)

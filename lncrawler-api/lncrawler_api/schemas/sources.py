@@ -28,8 +28,8 @@ from typing import Annotated, Any
 from ninja import Field, Schema
 from pydantic import BeforeValidator, GetJsonSchemaHandler
 from pydantic.json_schema import JsonSchemaValue
-from rest_framework.exceptions import ValidationError as DrfValidationError
 
+from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.pagination import page_schema
 from lncrawler_api.schemas.comments import VoteTypeEnum, _drf_vote_choice
 from lncrawler_api.schemas.core import Job, _wrap_ref_in_allof
@@ -325,7 +325,7 @@ def drf_vote_body_shape(value: Any) -> Any:
         message = (
             f"Invalid data. Expected a dictionary, but got {type(value).__name__}."
         )
-    raise DrfValidationError({"non_field_errors": [message]}, code="invalid")
+    raise ValidationError({"non_field_errors": [message]}, code="invalid")
 
 
 class VoteOnSourceInputRequest(Schema):

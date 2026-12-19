@@ -1,9 +1,9 @@
 from django.contrib.sitemaps.views import index, sitemap
-from django.urls import include, path, re_path
+from django.urls import path, re_path
 from django.views.decorators.cache import cache_page
-from rest_framework.routers import DefaultRouter
 
 from lncrawler_api.views import seo_views
+from lncrawler_api.views.api_root import api_root
 from lncrawler_api.views.csrf import get_csrf_token
 from lncrawler_api.views.sitemap import (
     ChapterListSitemap,
@@ -12,9 +12,6 @@ from lncrawler_api.views.sitemap import (
     SourceSitemap,
     StaticViewSitemap,
 )
-
-# Configure the REST Framework router
-router = DefaultRouter()
 
 # Configure the sitemap
 sitemaps = {
@@ -26,8 +23,9 @@ sitemaps = {
 }
 
 urlpatterns = [
-    # API base routes
-    path("", include(router.urls)),
+    # API root: GET / (also /.json and ?format=json), as DRF's DefaultRouter served it.
+    # Plain view in lncrawler_api/views/api_root.py.
+    re_path(r"^(?:\.(?P<format>[a-z0-9]+)/?)?$", api_root, name="api-root"),
     # Chat lives in lncrawler_api/routers/chat.py (Django Ninja, mounted
     # first in api_project/urls.py). Comments (threaded lists, add, vote,
     # edit) live in lncrawler_api/routers/comments.py the same way.

@@ -1,36 +1,24 @@
 """The API error contract: every error body is detail + code (+ context/errors).
 
-The throwaway views below are registered through a test-local URLconf (this
-module) so each exception type can be driven through the real DRF dispatch,
-headers included.
+The throwaway Ninja operations below are mounted through a test-local URLconf
+(this module) and share the production exception handlers, so each exception
+type is driven through the real Ninja dispatch, headers included.
 """
 
+import json
 from typing import Any
 
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import Http404, HttpRequest, HttpResponse
-from django.test import SimpleTestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.urls import path
-from rest_framework.authentication import TokenAuthentication
-from rest_framework.decorators import (
-    api_view,
-    authentication_classes,
-    permission_classes,
-)
-from rest_framework.exceptions import (
-    NotAuthenticated,
-    NotFound,
-    PermissionDenied,
-    Throttled,
-)
-from rest_framework.exceptions import ValidationError as DRFValidationError
-from rest_framework.permissions import AllowAny
-from rest_framework.request import Request
-from rest_framework.response import Response
+from ninja import NinjaAPI
+from ninja.errors import AuthenticationError
 
 from api_project.error_views import handler404, handler500  # noqa: F401 -- this module is a URLconf in these tests, Django looks both up on it
-from api_project.exception_handler import api_exception_handler
+from api_project.ninja_api import ninja_api
+from lncrawler_api import api_errors
 from lncrawler_api.errors import (
     ConflictError,
     DomainError,
@@ -44,24 +32,35 @@ class LockedError(DomainError):
     status_code = 423
 
 
-@api_view(["GET"])
-def _domain_error(request: Request) -> Response:
+api = NinjaAPI(
+    title="api errors",
+    version="1.0.0",
+    docs_url=None,
+    openapi_url=None,
+    urls_namespace="api_errors_test",
+)
+# Same handlers as production (test-only sharing of the registry dict).
+api._exception_handlers = ninja_api._exception_handlers
+
+
+@api.get("/domain-error/")
+def _domain_error(request: HttpRequest) -> None:
     raise DomainError("Something is wrong.")
 
 
-@api_view(["GET"])
-def _domain_error_context(request: Request) -> Response:
+@api.get("/domain-error-context/")
+def _domain_error_context(request: HttpRequest) -> None:
     raise DomainError("Chapter locked.", context={"unlock_at": "2099-01-01"})
 
 
-@api_view(["GET"])
-def _custom_domain_error(request: Request) -> Response:
+@api.get("/custom-domain-error/")
+def _custom_domain_error(request: HttpRequest) -> None:
     raise LockedError("Chapter locked.", context={"chapter": 12})
 
 
-@api_view(["GET"])
-def _drf_validation_fields(request: Request) -> Response:
-    raise DRFValidationError(
+@api.get("/validation-fields/")
+def _validation_fields(request: HttpRequest) -> None:
+    raise api_errors.ValidationError(
         {
             "title": ["Title is bad."],
             "items": [{"name": ["Bad name."]}, {"name": ["Also bad."]}],
@@ -70,55 +69,53 @@ def _drf_validation_fields(request: Request) -> Response:
     )
 
 
-@api_view(["GET"])
-def _drf_validation_list(request: Request) -> Response:
-    raise DRFValidationError(["First problem.", "Second problem."])
+@api.get("/validation-list/")
+def _validation_list(request: HttpRequest) -> None:
+    raise api_errors.ValidationError(["First problem.", "Second problem."])
 
 
-@api_view(["GET"])
-def _django_validation_message(request: Request) -> Response:
+@api.get("/django-validation-message/")
+def _django_validation_message(request: HttpRequest) -> None:
     raise DjangoValidationError("Plain bad.")
 
 
-@api_view(["GET"])
-def _not_found_default(request: Request) -> Response:
-    raise NotFound()
+@api.get("/not-found-default/")
+def _not_found_default(request: HttpRequest) -> None:
+    raise api_errors.NotFound()
 
 
-@api_view(["GET"])
-def _http404_default(request: Request) -> Response:
+@api.get("/http404-default/")
+def _http404_default(request: HttpRequest) -> None:
     raise Http404()
 
 
-@api_view(["GET"])
-def _http404_custom(request: Request) -> Response:
+@api.get("/http404-custom/")
+def _http404_custom(request: HttpRequest) -> None:
     raise Http404("No such novel.")
 
 
-@api_view(["GET"])
-def _drf_permission_denied(request: Request) -> Response:
-    raise PermissionDenied()
+@api.get("/permission-denied/")
+def _permission_denied(request: HttpRequest) -> None:
+    raise api_errors.PermissionDenied()
 
 
-@api_view(["GET"])
-def _django_permission_denied(request: Request) -> Response:
+@api.get("/django-permission-denied/")
+def _django_permission_denied(request: HttpRequest) -> None:
     raise DjangoPermissionDenied("Django says no.")
 
 
-@api_view(["GET"])
-@authentication_classes([TokenAuthentication])
-@permission_classes([AllowAny])
-def _not_authenticated(request: Request) -> Response:
-    raise NotAuthenticated()
+@api.get("/not-authenticated/")
+def _not_authenticated(request: HttpRequest) -> None:
+    raise AuthenticationError()
 
 
-@api_view(["GET"])
-def _throttled(request: Request) -> Response:
-    raise Throttled(wait=5)
+@api.get("/throttled/")
+def _throttled(request: HttpRequest) -> None:
+    raise api_errors.Throttled(wait=5)
 
 
-@api_view(["GET"])
-def _unknown(request: Request) -> Response:
+@api.get("/unknown/")
+def _unknown(request: HttpRequest) -> None:
     raise RuntimeError("boom")
 
 
@@ -127,20 +124,7 @@ def _boom(request: HttpRequest) -> HttpResponse:
 
 
 urlpatterns: list[Any] = [
-    path("domain-error/", _domain_error),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-    path("domain-error-context/", _domain_error_context),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-    path("custom-domain-error/", _custom_domain_error),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-    path("drf-validation-fields/", _drf_validation_fields),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-    path("drf-validation-list/", _drf_validation_list),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-    path("django-validation-message/", _django_validation_message),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-    path("not-found-default/", _not_found_default),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-    path("http404-default/", _http404_default),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-    path("http404-custom/", _http404_custom),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-    path("drf-permission-denied/", _drf_permission_denied),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-    path("django-permission-denied/", _django_permission_denied),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-    path("not-authenticated/", _not_authenticated),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-    path("throttled/", _throttled),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
-    path("unknown/", _unknown),  # ty: ignore[no-matching-overload] -- typed DRF/Django view callable; ty overload matching rejects it (mypy accepts)
+    path("", api.urls),
     path("boom/", _boom),
     path("admin/boom/", _boom),
     path("seo/boom/", _boom),
@@ -182,8 +166,8 @@ class ExceptionHandlerTests(SimpleTestCase):
             },
         )
 
-    def test_drf_validation_error_with_fields_and_non_field(self) -> None:
-        response = self.client.get("/drf-validation-fields/")
+    def test_validation_error_with_fields_and_non_field(self) -> None:
+        response = self.client.get("/validation-fields/")
         self.assertEqual(response.status_code, 400)
         self.assertEqual(
             response.json(),
@@ -198,8 +182,8 @@ class ExceptionHandlerTests(SimpleTestCase):
             },
         )
 
-    def test_drf_validation_error_list(self) -> None:
-        response = self.client.get("/drf-validation-list/")
+    def test_validation_error_list(self) -> None:
+        response = self.client.get("/validation-list/")
         self.assertEqual(response.status_code, 400)
         self.assertEqual(
             response.json(), {"detail": "First problem.", "code": "invalid"}
@@ -226,8 +210,8 @@ class ExceptionHandlerTests(SimpleTestCase):
             response.json(), {"detail": "No such novel.", "code": "not_found"}
         )
 
-    def test_drf_permission_denied(self) -> None:
-        response = self.client.get("/drf-permission-denied/")
+    def test_permission_denied_default(self) -> None:
+        response = self.client.get("/permission-denied/")
         self.assertEqual(response.status_code, 403)
         self.assertEqual(
             response.json(),
@@ -362,11 +346,13 @@ class DomainErrorTests(SimpleTestCase):
             with self.subTest(code=code):
                 self.assertEqual(exc.code, code)
                 self.assertEqual(exc.status_code, status)
-                response = api_exception_handler(exc, {})
-                self.assertIsNotNone(response)
-                assert response is not None
+                response = ninja_api.on_exception(RequestFactory().get("/"), exc)
                 self.assertEqual(response.status_code, status)
-                self.assertEqual(response.data, {"detail": exc.detail, "code": code})
+                self.assertEqual(
+                    json.loads(response.content),
+                    {"detail": exc.detail, "code": code},
+                )
 
-    def test_unknown_exception_returns_none(self) -> None:
-        self.assertIsNone(api_exception_handler(RuntimeError("boom"), {}))
+    def test_unknown_exception_is_reraised_by_handler(self) -> None:
+        with self.assertRaises(RuntimeError):
+            ninja_api.on_exception(RequestFactory().get("/"), RuntimeError("boom"))

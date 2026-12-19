@@ -1,7 +1,7 @@
 """Django Ninja instance and the framework glue every Ninja operation shares.
 
-Ninja sits behind the same error contract as DRF
-(``api_project.exception_handler``) and the same auth semantics
+Ninja renders the error contract of ``lncrawler_api.api_errors`` (the
+handlers below) and keeps the same auth semantics
 (``TokenAuthentication`` then ``SessionAuthentication``), so a
 domain-by-domain migration needs no frontend-visible change.
 
@@ -12,7 +12,7 @@ Auth notes, measured against Ninja 1.8.0:
   which would turn DRF's 401 for an unauthenticated POST into a 403.
   ``DrfSessionAuth`` therefore replicates DRF's ``SessionAuthentication``
   exactly: no user (or inactive) -> ``None`` with no CSRF check; session user
-  -> run ``CsrfViewMiddleware`` and raise DRF ``PermissionDenied`` with the
+  -> run ``CsrfViewMiddleware`` and raise ``api_errors.PermissionDenied`` with the
   ``"CSRF Failed: <reason>"`` detail DRF produces.
 - DRF's token auth raises ``AuthenticationFailed`` for a present-but-invalid
   ``Token`` header instead of falling through to session auth; ``DrfTokenAuth``
@@ -55,11 +55,7 @@ from ninja.parser import Parser
 from ninja.security import APIKeyHeader, SessionAuth
 from ninja.security.base import AuthBase
 from pydantic import BaseModel
-from rest_framework.exceptions import APIException, AuthenticationFailed, Throttled
-from rest_framework.exceptions import PermissionDenied as DrfPermissionDenied
-from rest_framework.exceptions import ValidationError as DrfValidationError
 
-from api_project.exception_handler import _code_for, _drf_validation_body
 from auth_app.models import ApiToken
 from lncrawler_api import api_errors
 from lncrawler_api.errors import DomainError
@@ -84,17 +80,19 @@ class DrfTokenAuth(APIKeyHeader):
         if not parts or parts[0].lower() != "token":
             return None
         if len(parts) == 1:
-            raise AuthenticationFailed("Invalid token header. No credentials provided.")
+            raise api_errors.AuthenticationFailed(
+                "Invalid token header. No credentials provided."
+            )
         if len(parts) > 2:
-            raise AuthenticationFailed(
+            raise api_errors.AuthenticationFailed(
                 "Invalid token header. Token string should not contain spaces."
             )
         try:
             token = ApiToken.objects.select_related("user").get(key=parts[1])
         except ApiToken.DoesNotExist:
-            raise AuthenticationFailed("Invalid token.") from None
+            raise api_errors.AuthenticationFailed("Invalid token.") from None
         if not token.user.is_active:
-            raise AuthenticationFailed("User inactive or deleted.")
+            raise api_errors.AuthenticationFailed("User inactive or deleted.")
         return token.user
 
 
@@ -122,7 +120,7 @@ class DrfSessionAuth(SessionAuth):
         check.process_request(request)
         reason = check.process_view(request, _no_response, (), {})
         if reason is not None:
-            raise DrfPermissionDenied(f"CSRF Failed: {reason}")
+            raise api_errors.PermissionDenied(f"CSRF Failed: {reason}")
         return user
 
 
@@ -627,16 +625,6 @@ def _ninja_validation_handler(
     return _error_response(body, 400)
 
 
-@ninja_api.exception_handler(DrfValidationError)
-def _drf_validation_handler(
-    request: HttpRequest, exc: DrfValidationError
-) -> JsonResponse:
-    """DRF serializer errors raised inside a Ninja view, formatted by DRF's code."""
-    # Reuses api_project.exception_handler's formatter so a DRF serializer
-    # error raised in a Ninja view renders exactly as it would under DRF.
-    return _error_response(cast(dict[str, Any], _drf_validation_body(exc)), 400)
-
-
 @ninja_api.exception_handler(api_errors.ApiError)
 def _api_error_handler(request: HttpRequest, exc: api_errors.ApiError) -> JsonResponse:
     """In-house API exceptions (``lncrawler_api.api_errors``), DRF's rendering."""
@@ -647,48 +635,12 @@ def _api_error_handler(request: HttpRequest, exc: api_errors.ApiError) -> JsonRe
     )
 
 
-@ninja_api.exception_handler(api_errors.ValidationError)
-def _api_validation_error_handler(
-    request: HttpRequest, exc: api_errors.ValidationError
-) -> JsonResponse:
-    """In-house ``ValidationError``: same body and 400 as ``_drf_validation_handler``."""
-    return _error_response(cast(dict[str, Any], exc.error_body()), 400)
-
-
 @ninja_api.exception_handler(DomainError)
 def _domain_error_handler(request: HttpRequest, exc: DomainError) -> JsonResponse:
     body: dict[str, Any] = {"detail": exc.detail, "code": exc.code}
     if exc.context is not None:
         body["context"] = dict(exc.context)
     return _error_response(body, exc.status_code)
-
-
-@ninja_api.exception_handler(APIException)
-def _api_exception_handler(request: HttpRequest, exc: APIException) -> JsonResponse:
-    """Other DRF exceptions (auth failed, permission denied, throttled, ...).
-
-    Same rendering as ``api_exception_handler``'s generic branch: first code
-    of the exception, ``detail`` as DRF resolved it. ValidationError and
-    DomainError have their own handlers above (MRO lookup picks them first).
-    Headers mirror DRF's ``exception_handler``: ``exc.auth_header`` (set by
-    DRF when an authenticator supplied one; our token auth's canonical
-    value on any 401) becomes ``WWW-Authenticate``, and a throttled
-    exception's ``wait`` becomes ``Retry-After``.
-    """
-    headers: dict[str, str] = {}
-    auth_header = getattr(exc, "auth_header", None) or (
-        _WWW_AUTHENTICATE if exc.status_code == 401 else None
-    )
-    if auth_header:
-        headers["WWW-Authenticate"] = str(auth_header)
-    wait = getattr(exc, "wait", None)
-    if isinstance(exc, Throttled) and wait:
-        headers["Retry-After"] = str(int(wait))
-    return _error_response(
-        {"detail": str(exc.detail), "code": _code_for(exc)},
-        exc.status_code,
-        headers=headers,
-    )
 
 
 @ninja_api.exception_handler(NinjaThrottled)
@@ -700,7 +652,7 @@ def _ninja_throttled_handler(request: HttpRequest, exc: NinjaThrottled) -> JsonR
     DRF's exception reuses the rendering above -- same detail text
     (with the ``wait`` suffix), ``code`` and ``Retry-After`` header.
     """
-    return _api_exception_handler(request, Throttled(wait=exc.wait))
+    return _api_error_handler(request, api_errors.Throttled(wait=exc.wait))
 
 
 @ninja_api.exception_handler(AuthenticationError)

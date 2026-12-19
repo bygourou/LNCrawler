@@ -380,9 +380,7 @@ IMPORT_FOLDER_PATH = os.path.join(BASE_DIR.parent, "imports")
 
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "api_project.schema.AutoSchema",
-    "EXCEPTION_HANDLER": "api_project.exception_handler.api_exception_handler",
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "auth_app.drf_auth.ApiTokenAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [

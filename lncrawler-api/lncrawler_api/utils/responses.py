@@ -1,6 +1,6 @@
 from typing import NoReturn
 
-from rest_framework.exceptions import PermissionDenied
+from lncrawler_api.api_errors import PermissionDenied
 
 
 def forbidden(detail: str) -> NoReturn:

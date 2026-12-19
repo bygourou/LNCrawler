@@ -22,10 +22,10 @@ from typing import Annotated
 
 from django.http import HttpRequest
 from ninja import Body, Router
-from rest_framework.exceptions import Throttled
 
 from api_project.github_issues import fingerprint
 from api_project.redaction import redact
+from lncrawler_api.api_errors import Throttled
 from lncrawler_api.schemas.report_error import ReportErrorInputRequest
 from lncrawler_api.services.rate_limit import hit_fixed_window
 from lncrawler_api.utils import get_client_ip
@@ -132,9 +132,6 @@ def report_error(
     # Fixed (aligned-bucket) window on the shared cache, so the limit holds
     # across workers; best-effort under racing increments (see the helper).
     if hit_fixed_window(f"report-error:{ip}", _RATE_WINDOW) > _RATE_LIMIT:
-        # Still DRF's Throttled for now: the Ninja foundation handler
-        # renders it identically (and would copy a wait to
-        # Retry-After); it is purged with DRF at the end.
         raise Throttled(detail="rate limited")
 
     # Drop the query string: it can carry tokens/emails/IDs into the tracker.

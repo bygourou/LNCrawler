@@ -31,9 +31,9 @@ from django.db.models import (
     When,
 )
 from django.shortcuts import get_object_or_404
-from rest_framework.exceptions import NotFound, ValidationError
 
 from auth_app.models import CustomUser
+from lncrawler_api.api_errors import NotFound, ValidationError
 from lncrawler_api.errors import ConflictError
 from lncrawler_api.languages import SUPPORTED_LANGUAGES_SET, normalize_language
 from lncrawler_api.models.novels_models import Novel, NovelRating, NovelSimilarity

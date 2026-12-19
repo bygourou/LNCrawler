@@ -13,10 +13,10 @@ from uuid import UUID
 from django.http import HttpRequest
 from django.shortcuts import get_object_or_404
 from ninja import Router
-from rest_framework.exceptions import ValidationError as DrfValidationError
 
 from api_project.ninja_api import request_user
 from auth_app.models import CustomUser
+from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.models.users_models import LibraryFolder as LibraryFolderModel
 from lncrawler_api.schemas.library_folders import (
     LibraryFolder,
@@ -50,7 +50,7 @@ def _ensure_name_available(
     if exclude_pk is not None:
         taken = taken.exclude(pk=exclude_pk)
     if taken.exists():
-        raise DrfValidationError({"name": ["A folder with this name already exists."]})
+        raise ValidationError({"name": ["A folder with this name already exists."]})
 
 
 @router.get(
