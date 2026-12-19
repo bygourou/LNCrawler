@@ -27,14 +27,17 @@ runtime-optional so the router can replay DRF's top-level messages
 for a missing ``entries`` field and for non-object bodies.
 """
 
-import json
 from typing import Annotated, Any, cast
 
 from django.core.files.uploadedfile import UploadedFile as DjangoUploadedFile
 from django.http import HttpRequest
-from ninja import File, Router, UploadedFile
+from ninja import File, Form, Router, UploadedFile
 
-from api_project.ninja_api import request_user
+from api_project.ninja_api import (
+    json_object_body,
+    reject_non_object_body,
+    request_user,
+)
 from auth_app.models import CustomUser
 from lncrawler_api.api_errors import UnsupportedMediaType, ValidationError
 from lncrawler_api.models.novels_models import Novel
@@ -79,40 +82,12 @@ class _ViewerRequest:
         return getattr(self._request, name)
 
 
-def _reject_non_object_body(request: HttpRequest) -> None:
-    """DRF's Serializer ``invalid`` error for a non-object JSON body.
-
-    The apply payload schema is runtime-optional, so Ninja falls
-    back to its defaults for ``[]``/``"x"``/``123``/``true``/``null``;
-    DRF rejected them before validating fields. A blank body keeps the
-    defaults (DRF parsed it as ``{}``), malformed JSON never reaches
-    here (Ninja parses it up front), and non-JSON bodies (multipart,
-    form) simply fail to parse as JSON and keep going.
-    """
-    raw = request.body or b""
-    if not raw.strip():
-        return
-    try:
-        parsed = json.loads(raw)
-    except ValueError:
-        return
-    if isinstance(parsed, dict):
-        return
-    if parsed is None:
-        message = "No data provided"
-    else:
-        message = (
-            f"Invalid data. Expected a dictionary, but got {type(parsed).__name__}."
-        )
-    raise ValidationError({"non_field_errors": [message]}, code="invalid")
-
-
 def _file_error(message: str) -> ValidationError:
     return ValidationError({"file": [message]})
 
 
 def _validated_upload(
-    request: HttpRequest, file: UploadedFile | None
+    request: HttpRequest, file: UploadedFile | None, file_text: str | None
 ) -> DjangoUploadedFile[Any]:
     """DRF ``FileField`` + ``validate_file``, with its exact messages.
 
@@ -133,7 +108,7 @@ def _validated_upload(
     if "multipart/form-data" in content_type:
         if file is None:
             # A text part named ``file`` is present but not a file.
-            if "file" in request.POST:
+            if file_text is not None:
                 raise _file_error(
                     "The submitted data was not a file. "
                     "Check the encoding type on the form."
@@ -141,7 +116,7 @@ def _validated_upload(
             raise _file_error("No file was submitted.")
         value = file
     elif "application/x-www-form-urlencoded" in content_type:
-        if "file" in request.POST:
+        if file_text is not None:
             # A text value arrived under ``file`` but no file did.
             raise _file_error(
                 "The submitted data was not a file. "
@@ -161,19 +136,9 @@ def _validated_upload(
             raise _file_error("No file was submitted.")
         raise UnsupportedMediaType("")
     elif content_type == "application/json" or content_type.endswith("+json"):
-        raw = request.body or b""
-        if not raw.strip():
-            raise _file_error("No file was submitted.")
-        parsed = json.loads(raw)
+        parsed = json_object_body(request)
         if parsed is None:
-            raise ValidationError(
-                {"non_field_errors": ["No data provided"]}, code="invalid"
-            )
-        if not isinstance(parsed, dict):
-            message = (
-                f"Invalid data. Expected a dictionary, but got {type(parsed).__name__}."
-            )
-            raise ValidationError({"non_field_errors": [message]}, code="invalid")
+            raise _file_error("No file was submitted.")
         if "file" not in parsed:
             raise _file_error("No file was submitted.")
         if parsed["file"] is None:
@@ -217,9 +182,10 @@ def _novel_card(
 def parse_novelupdates_import(
     request: HttpRequest,
     file: Annotated[UploadedFile | None, File()] = None,  # ty: ignore[not-callable] -- Ninja File() is a FieldInfo factory; ty resolves ninja.File to a generic alias (mypy accepts)
+    file_text: Annotated[str | None, Form(alias="file")] = None,  # ty: ignore[not-callable] -- Ninja Form() is a FieldInfo factory; ty resolves ninja.Form to a generic alias (mypy accepts)
 ) -> tuple[int, NuImportParseOutput]:
     """Parse an uploaded NU export and return entries with match candidates."""
-    upload = _validated_upload(request, file)
+    upload = _validated_upload(request, file, file_text)
     entries = parse_import(upload.read())
 
     user = _user(request)
@@ -281,7 +247,7 @@ def apply_novelupdates_import_view(
     payload: ApplyNovelUpdatesImportInputRequest,
 ) -> tuple[int, NuImportApplyOutput]:
     """Create bookmarks/folders/progress from the user's resolved entries."""
-    _reject_non_object_body(request)
+    reject_non_object_body(request)
     if "entries" not in payload.model_fields_set:
         raise ValidationError({"entries": ["This field is required."]})
     entries = [
