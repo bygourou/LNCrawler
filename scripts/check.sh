@@ -14,8 +14,8 @@
 #   deptry           deptry . ../lncrawler-crawler  (from lncrawler-api/)
 #   django           docker exec: manage.py check, check --deploy,
 #                    makemigrations --check --dry-run
-#   openapi          npm run api:check (host only, no Docker): spectacular
-#                    --validate --fail-on-warn, then committed openapi.yaml +
+#   openapi          npm run api:check (host only, no Docker): export_openapi
+#                    (Ninja routes), then committed openapi.yaml +
 #                    src/generated/api/ must match a fresh regeneration
 #   frontend-lint    npm run lint        (lncrawler-frontend/)
 #   frontend-typecheck npm run typecheck (lncrawler-frontend/)
@@ -259,8 +259,8 @@ fi
 
 # ------------------------------------------------------------- openapi ---
 # Host only, no Docker, no SKIP. `api:check` (scripts/api.mjs check) runs
-# drf-spectacular --validate --fail-on-warn through uv in lncrawler-api/ and
-# Orval into temporary paths, then fails if the committed
+# export_openapi through uv in lncrawler-api/ and Orval into temporary paths,
+# then fails if the committed
 # lncrawler-api/openapi.yaml or src/generated/api/ differ from that fresh
 # regeneration. The commit hook `openapi` regenerates the same files
 # (.pre-commit-config.yaml). Needs uv and the frontend node_modules.

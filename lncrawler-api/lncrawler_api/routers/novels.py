@@ -29,12 +29,6 @@ request, so they get a shim whose ``user`` is the Ninja auth result
 for the schema only (see ``paginate_items`` and ``services.novels``):
 Ninja must not validate them, or pydantic would rewrite the strict
 400 texts the shared paginator and the old query serializers own.
-
-The two ``extend_schema_field`` attachments at the bottom keep the
-spectacular shape of the still-DRF ``NovelDetail`` component (its
-``reading_lists`` nested serializer is defined in a module that
-imports ``novels_serializers``): they moved here from the deleted DRF
-views module, where every serializer module is already loaded.
 """
 
 import json
@@ -42,7 +36,6 @@ from typing import Annotated, Any, cast
 
 from django.contrib.auth.models import AnonymousUser
 from django.http import HttpRequest
-from drf_spectacular.utils import extend_schema_field
 from ninja import Body, Router
 
 from api_project.ninja_api import OptionalAuth, request_user
@@ -64,9 +57,6 @@ from lncrawler_api.schemas.novels import (
 )
 from lncrawler_api.schemas.reading_lists import NovelCard, NovelSourceCard
 from lncrawler_api.serializers.novels_serializers import NovelSerializer
-from lncrawler_api.serializers.reading_lists_serializers import (
-    ReadingListSerializer,
-)
 from lncrawler_api.services.novels import (
     autocomplete_suggestions,
     home_sections,
@@ -503,13 +493,3 @@ def rate_novel_view(
         cast(int, payload.rating),
     )
     return RatingSummary(**summary)
-
-
-# Schema field for a NovelSerializer method field whose serializer
-# imports novels_serializers (reading lists directly): it cannot be
-# referenced from novels_serializers at module load (circular import),
-# so it is attached here, where every serializer module is loaded --
-# the port of the attachment the deleted DRF views module carried.
-NovelSerializer.get_reading_lists = extend_schema_field(  # type: ignore[method-assign]  # reading_lists_serializers imports novels_serializers
-    ReadingListSerializer(many=True)
-)(NovelSerializer.get_reading_lists)

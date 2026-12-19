@@ -103,7 +103,7 @@ class DrfSessionAuth(SessionAuth):
         super().__init__(csrf=True)
         # No scheme-name setting exists: Ninja 1.8 names security schemes
         # after the auth class (``DrfSessionAuth`` here); the OpenAPI merge
-        # renames them to spectacular's ``cookieAuth``/``tokenAuth``.
+        # renames them to ``cookieAuth``/``tokenAuth``.
 
     def __call__(self, request: HttpRequest) -> Any:
         user = getattr(request, "user", None)
@@ -486,7 +486,7 @@ def _drf_field_message(error: dict[str, Any], field: str) -> str:
 ninja_api = _MultipartSchemaNinjaAPI(
     title="LNCrawler API",
     version="1.0.0",
-    # The committed schema is built by the merge step (spectacular + Ninja);
+    # The committed schema is built by export_openapi from these routes;
     # Ninja's own docs/openapi routes must not shadow DRF paths or leak in.
     docs_url=None,
     openapi_url=None,

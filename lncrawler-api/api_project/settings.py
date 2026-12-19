@@ -379,7 +379,6 @@ TAG_CLUSTER_MAX = 12
 IMPORT_FOLDER_PATH = os.path.join(BASE_DIR.parent, "imports")
 
 REST_FRAMEWORK = {
-    "DEFAULT_SCHEMA_CLASS": "api_project.schema.AutoSchema",
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.SessionAuthentication",
     ],
@@ -399,67 +398,6 @@ API_THROTTLE_RATES = {
 # Reverse proxies in front of the API, for the throttle's client IP (see
 # services/rate_limit.py). None: the whole X-Forwarded-For value is the identity.
 NUM_PROXIES = None
-
-# drf-spectacular preprocessing hook: the API is mounted at the site root
-# (no SCHEMA_PATH_PREFIX to select on), so non-API endpoints are dropped
-# here by path -- the admin, the server-rendered SEO pages, the sitemaps and
-# the empty router root (DefaultRouter with no registrations).
-SchemaEndpoint = tuple[str, str, str, Any]
-
-
-def _filter_spectacular_endpoints(
-    endpoints: list[SchemaEndpoint],
-) -> list[SchemaEndpoint]:
-    kept: list[SchemaEndpoint] = []
-    for path, path_regex, method, callback in endpoints:
-        if path in {"", "/"}:
-            continue
-        if path.startswith(("/admin/", "/seo/", "/sitemap")):
-            continue
-        kept.append((path, path_regex, method, callback))
-    return kept
-
-
-SPECTACULAR_SETTINGS: dict[str, Any] = {
-    "TITLE": "LNCrawler API",
-    "VERSION": "1.0.0",
-    "SERVE_INCLUDE_SCHEMA": False,
-    "COMPONENT_SPLIT_REQUEST": True,
-    "PREPROCESSING_HOOKS": ["api_project.settings._filter_spectacular_endpoints"],
-    # Every API operation is on Django Ninja now, so drf-spectacular no
-    # longer emits the auth schemes from DRF's authentication classes;
-    # declare them so the merged schema keeps them (openapi_merge.py).
-    "APPEND_COMPONENTS": {
-        "securitySchemes": {
-            "cookieAuth": {"type": "apiKey", "in": "cookie", "name": "sessionid"},
-            "tokenAuth": {
-                "type": "apiKey",
-                "in": "header",
-                "name": "Authorization",
-                "description": 'Token-based authentication with required prefix "Token"',
-            },
-        }
-    },
-    # One stable component name per choice set, pointed at the choices
-    # constant that defines it (see ENUM_NAME_OVERRIDES in drf-spectacular).
-    "ENUM_NAME_OVERRIDES": {
-        "PrivacyLevelEnum": "auth_app.models.PRIVACY_CHOICES",
-        "NovelStatusEnum": (
-            "lncrawler_api.models.sources_models.NovelFromSource.STATUS_CHOICES"
-        ),
-        "JobStatusEnum": "lncrawler_api.models.downloader_models.Job.STATUS_CHOICES",
-        "FriendshipStatusEnum": (
-            "lncrawler_api.models.users_models.Friendship.STATUS_CHOICES"
-        ),
-        "ReadingListRoleEnum": (
-            "lncrawler_api.models.users_models.ReadingListCollaborator.ROLE_CHOICES"
-        ),
-        "VoteTypeEnum": "lncrawler_api.models.comments_models.CommentVote.VOTE_CHOICES",
-        "ReviewReactionEnum": (
-            "lncrawler_api.models.reviews_models.ReviewReaction.REACTION_CHOICES"
-        ),
-    },
-}
 
 CORS_URLS_REGEX = r"^/.*$"
 
