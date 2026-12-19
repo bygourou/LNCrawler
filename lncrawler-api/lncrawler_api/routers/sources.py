@@ -42,6 +42,7 @@ from lncrawler_api.models import Novel, NovelFromSource, WeeklySourceView
 from lncrawler_api.models.source_helpers import resolve_output_path
 from lncrawler_api.pagination import Page, page_of, page_size_of, paginate_items
 from lncrawler_api.payloads.chapters import ChapterPayload
+from lncrawler_api.payloads.sources import SourceDetailPayload
 from lncrawler_api.routers.downloader import _job
 from lncrawler_api.schemas.novels import NovelDetail
 from lncrawler_api.schemas.reading_lists import ChapterCard, ReadingHistoryDetail
@@ -57,16 +58,15 @@ from lncrawler_api.schemas.sources import (
     VoteOnSourceInputRequest,
     drf_vote_body_shape,
 )
-from lncrawler_api.serializers.sources_serializers import (
-    NovelChaptersBySourceQuerySerializer,
-    SourceDetailQuerySerializer,
-    SourceDetailSerializer,
-    SourceEpubQuerySerializer,
-)
 from lncrawler_api.services.epub_service import (
     cached_epub,
     enqueue_epub_job,
     has_downloadable_chapters,
+)
+from lncrawler_api.services.novels import (
+    parse_chapters_by_source_params,
+    parse_source_detail_languages,
+    parse_source_epub_volume,
 )
 from lncrawler_api.services.sources import (
     ArrayLength,
@@ -240,9 +240,7 @@ def source_detail(
         source_slug=source_slug,
     )
 
-    query_serializer = SourceDetailQuerySerializer(data=request.GET)
-    if not query_serializer.is_valid():
-        raise ValidationError(query_serializer.errors)
+    languages = parse_source_detail_languages(request.GET)
     # Embed the novel detail so the source page renders the novel sections
     # (rating, bookmark, similar novels, reading lists, other sources) from
     # this one response instead of a second request. Nested sources use the
@@ -253,15 +251,14 @@ def source_detail(
         profile="detail",
         ip=get_client_ip(request),
     ).get()
-    serializer = SourceDetailSerializer(
-        source,
+    payload = SourceDetailPayload(
         context={
             "request": _ViewerRequest(request, viewer or AnonymousUser()),
-            "languages": query_serializer.validated_data["languages"],
+            "languages": languages,
             "novel": novel_detail,
         },
-    )
-    return _source_detail(serializer.data)
+    ).build(source)
+    return _source_detail(payload)
 
 
 @router.post(
@@ -318,12 +315,9 @@ def novel_chapters_by_source(
     novel = resolve_novel_slug(novel_slug)
     source = get_source_or_404(novel, source_slug)
 
-    query_serializer = NovelChaptersBySourceQuerySerializer(data=request.GET)
-    if not query_serializer.is_valid():
-        raise ValidationError(query_serializer.errors)
-    validated = query_serializer.validated_data
-    search = validated["search"]
-    around = validated.get("around")
+    query = parse_chapters_by_source_params(request.GET)
+    search = query.search
+    around = query.around
 
     chapters = source.chapters.order_by("chapter_id")  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
     if search:
@@ -572,10 +566,7 @@ def _epub_request(
             "This work is unavailable due to a DMCA takedown request."
         )
 
-    query_serializer = SourceEpubQuerySerializer(data=request.GET)
-    if not query_serializer.is_valid():
-        raise ValidationError(query_serializer.errors)
-    volume = query_serializer.validated_data.get("volume")
+    volume = parse_source_epub_volume(request.GET)
     if volume is not None and not source.volumes.filter(volume_id=volume).exists():  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
         raise NotFound("Volume not found for this source.")
     return source, volume

@@ -71,14 +71,18 @@ from lncrawler_api.utils.search import title_rank
 
 __all__ = [
     "HOME_RANKING_CACHE_SECONDS",
+    "ChaptersBySourceParams",
     "HomeSections",
     "autocomplete_suggestions",
     "home_sections",
     "list_novels_queryset",
     "novel_detail_novel",
     "parse_autocomplete_params",
+    "parse_chapters_by_source_params",
     "parse_languages_param",
     "parse_search_params",
+    "parse_source_detail_languages",
+    "parse_source_epub_volume",
     "rate_novel",
     "search_novels_queryset",
 ]
@@ -184,6 +188,98 @@ def parse_languages_param(params: QueryDict) -> list[str]:
     if errors:
         raise ValidationError(errors)
     return languages
+
+
+# DRF IntegerField.MAX_STRING_LENGTH: longer text is refused before it is parsed.
+_MAX_INTEGER_TEXT = 1000
+# The largest value a signed 64-bit id can hold (the ``around`` chapter number's ceiling).
+_BIGINT_MAX = 2**63 - 1
+
+
+def _integer_value(
+    params: QueryDict,
+    name: str,
+    errors: dict[str, list[str]],
+    *,
+    minimum: int | None = None,
+    maximum: int | None = None,
+) -> int | None:
+    """DRF ``IntegerField`` over a query string (last repeated value wins).
+
+    Absent or blank reads as "no value" (``required=False``). The text is parsed
+    the way DRF did: one trailing ``.0`` is dropped (``"3.0"`` is 3), anything
+    else that is not an integer is refused, and so is text over
+    ``MAX_STRING_LENGTH`` characters.
+    """
+    raw = params.get(name)
+    if raw is None or raw == "":
+        return None
+    if len(raw) > _MAX_INTEGER_TEXT:
+        errors.setdefault(name, []).append("String value too large.")
+        return None
+    try:
+        value = int(_DRF_DECIMAL_RE.sub("", raw))
+    except ValueError:
+        errors.setdefault(name, []).append("A valid integer is required.")
+        return None
+    if minimum is not None and value < minimum:
+        errors.setdefault(name, []).append(
+            f"Ensure this value is greater than or equal to {minimum}."
+        )
+        return None
+    if maximum is not None and value > maximum:
+        errors.setdefault(name, []).append(
+            f"Ensure this value is less than or equal to {maximum}."
+        )
+        return None
+    return value
+
+
+@dataclass(frozen=True)
+class ChaptersBySourceParams:
+    search: str
+    around: int | None
+
+
+def parse_source_detail_languages(params: QueryDict) -> list[str]:
+    """The ``languages`` parameter of the source page (``SourceDetailQuerySerializer``)."""
+    errors: dict[str, list[str]] = {}
+    languages = _languages_values(params, "languages", errors)
+    if errors:
+        raise ValidationError(errors)
+    return languages
+
+
+def parse_chapters_by_source_params(params: QueryDict) -> ChaptersBySourceParams:
+    """Replay ``NovelChaptersBySourceQuerySerializer`` (``search``, ``around``).
+
+    ``search`` is a DRF CharField with ``default=""``: trimmed, blank reads as
+    "". Its NUL/surrogate validators run on the trimmed text. A query string
+    cannot carry a surrogate (Django decodes it with ``errors="replace"``), so the
+    first message ``_char_error`` gives is the only one DRF could raise here.
+    """
+    errors: dict[str, list[str]] = {}
+    search = ""
+    raw_search = params.get("search")
+    if raw_search is not None and raw_search.strip():
+        search = raw_search.strip()
+        message = _char_error(search)
+        if message is not None:
+            errors.setdefault("search", []).append(message)
+            search = ""
+    around = _integer_value(params, "around", errors, minimum=1, maximum=_BIGINT_MAX)
+    if errors:
+        raise ValidationError(errors)
+    return ChaptersBySourceParams(search=search, around=around)
+
+
+def parse_source_epub_volume(params: QueryDict) -> int | None:
+    """The ``volume`` parameter of the EPUB download (``SourceEpubQuerySerializer``)."""
+    errors: dict[str, list[str]] = {}
+    volume = _integer_value(params, "volume", errors)
+    if errors:
+        raise ValidationError(errors)
+    return volume
 
 
 @dataclass(frozen=True)
