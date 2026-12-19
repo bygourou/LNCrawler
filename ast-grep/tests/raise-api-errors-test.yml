@@ -1,32 +1,35 @@
 id: raise-api-errors
 valid:
   - |
-    def view(request):
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+    @router.post("/novels/{novel_id}/reviews", response={201: ReviewOut}, operation_id="create_review", tags=["reviews"], url_name="create_review")
+    def create_review(request, novel_id: int, payload: ReviewIn):
+        return 201, review
   - |
-    def view(request):
-        return Response(status=status.HTTP_204_NO_CONTENT)
+    @router.get("/novels/{novel_id}", response=NovelOut, operation_id="get_novel", tags=["novels"], url_name="get_novel")
+    def get_novel(request, novel_id: int):
+        raise NotFound("Novel not found.")
   - |
-    def view(request):
-        return Response({"status": "pinned"}, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
-  - |
-    def view(request):
+    @router.post("/novels/{novel_id}/rating", response={204: None}, operation_id="rate_novel", tags=["novels"], url_name="rate_novel")
+    def rate_novel(request, novel_id: int, payload: RatingIn):
         raise ValidationError("Nope.")
   - |
     def page(request):
         return HttpResponse("missing", status=404)
   - |
     def view(request):
-        return Response(serializer.data, status=HTTPStatus.OK)
+        return Response({"status": "pinned"}, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
   - |
     def view(request):
-        return Response(serializer.data, status=HTTPStatus.NO_CONTENT)
+        return Response(body, status=HTTPStatus.OK)
   - |
     def view(request):
-        return Response(serializer.data, HTTPStatus.CREATED)
+        return Response(body, status=HTTPStatus.NO_CONTENT)
   - |
     def view(request):
-        return Response(serializer.data, 201)
+        return Response(body, HTTPStatus.CREATED)
+  - |
+    def view(request):
+        return Response(body, 201)
 invalid:
   - |
     def view(request):
@@ -61,3 +64,11 @@ invalid:
   - |
     def view(request):
         return Response({"detail": "nope"}, HTTPStatus.FORBIDDEN)
+  - |
+    @router.get("/novels/{novel_id}", response=NovelOut, operation_id="get_novel", tags=["novels"], url_name="get_novel")
+    def get_novel(request, novel_id: int):
+        return JsonResponse({"detail": "Novel not found."}, status=404)
+  - |
+    @router.post("/novels/{novel_id}/reviews", response={201: ReviewOut}, operation_id="create_review", tags=["reviews"], url_name="create_review")
+    def create_review(request, novel_id: int, payload: ReviewIn):
+        return Response({"detail": "Reviews are closed."}, status=HTTPStatus.FORBIDDEN)

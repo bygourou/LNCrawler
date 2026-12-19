@@ -1,5 +1,25 @@
 id: no-manual-auth-guard
 snapshots:
+  "@router.get(\"/library\", response=LibraryOut, operation_id=\"get_library\", tags=[\"library\"], url_name=\"get_library\")\ndef get_library(request):\n    if not request.user.is_authenticated:\n        return 401, {\"detail\": \"Login required.\"}\n":
+    labels:
+    - source: |-
+        if not request.user.is_authenticated:
+                return 401, {"detail": "Login required."}
+      style: primary
+      start: 145
+      end: 232
+    - source: not request.user.is_authenticated
+      style: secondary
+      start: 148
+      end: 181
+    - source: "return 401, {\"detail\": \"Login required.\"}"
+      style: secondary
+      start: 191
+      end: 232
+    - source: "return 401, {\"detail\": \"Login required.\"}"
+      style: secondary
+      start: 191
+      end: 232
   "def view(request):\n    if not request.user.is_authenticated:\n        return Response({\"error\": \"login\"}, status=401)\n":
     labels:
     - source: |-
