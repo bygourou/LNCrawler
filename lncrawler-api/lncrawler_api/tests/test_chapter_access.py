@@ -19,7 +19,7 @@ from django.test import TestCase
 
 from lncrawler_api.models import Chapter, ExternalSource
 from lncrawler_api.payloads.chapters import ChapterPayload
-from lncrawler_api.serializers import NovelSourceSerializer
+from lncrawler_api.payloads.sources import NovelSourcePayload
 from lncrawler_api.tests.helpers import MergeTestCase, make_novel, make_source
 from lncrawler_api.utils import chapter_access, chapter_utils
 from lncrawler_api.utils.chapter_utils import get_chapter
@@ -217,7 +217,7 @@ class ChapterNumberSerializerTests(TestCase):
         self.source.translation_type = "mtl"
         self.source.save(update_fields=["work_type", "translation_type"])
 
-        data = NovelSourceSerializer(self.source, profile="detail").data
+        data = NovelSourcePayload(profile="detail").build(self.source)
         self.assertEqual(data["genres"], ["Fantasy", "Isekai"])
         # The detail profile splits the flagged tags out: only the plain tag stays in `tags`.
         self.assertEqual(data["tags"], ["Dragons"])
@@ -234,7 +234,7 @@ class ChapterNumberSerializerTests(TestCase):
         # The flagged tag has no genres link; the plain tag does.
         self.source.genres.add(plain)
 
-        data = NovelSourceSerializer(self.source, profile="detail").data
+        data = NovelSourcePayload(profile="detail").build(self.source)
         self.assertEqual(data["genres"], ["Fantasy"])
         self.assertEqual(data["tags"], ["Dragons"])
 
@@ -245,7 +245,7 @@ class ChapterNumberSerializerTests(TestCase):
         dragons = Tag.objects.create(name="Dragons")
         self.source.tags.add(fantasy, dragons)
 
-        data = NovelSourceSerializer(self.source, profile="card").data
+        data = NovelSourcePayload(profile="card").build(self.source)
         self.assertEqual(set(data["tags"]), {"Fantasy", "Dragons"})
 
     def test_a_disabled_source_is_dimmed_like_a_dead_one(self) -> None:
@@ -258,7 +258,7 @@ class ChapterNumberSerializerTests(TestCase):
             rows[status] = make_source(self.novel, external=external)
 
         flags = {
-            status: NovelSourceSerializer(row, profile="summary").data["is_disabled"]
+            status: NovelSourcePayload(profile="summary").build(row)["is_disabled"]
             for status, row in rows.items()
         }
         self.assertEqual(flags, {"alive": False, "dead": True, "disabled": True})

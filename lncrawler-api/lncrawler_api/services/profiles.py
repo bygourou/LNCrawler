@@ -1,7 +1,7 @@
 """Public-profile domain logic shared by the Ninja profiles router.
 
 Everything the former DRF ``views/profile_views.py`` and the public
-profile of ``serializers/users_serializers.UserSerializer`` computed --
+profile of the former ``UserSerializer`` computed --
 the header's friendship state, visibility map, stats, top genres and
 recent reads, the per-tab querysets and the pin limit -- lives here
 framework-free, with the DRF originals' exact queries and texts. The

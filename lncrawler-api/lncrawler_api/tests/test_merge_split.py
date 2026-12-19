@@ -840,7 +840,7 @@ class SameSiteCoexistenceTests(MergeTestCase):
         )
 
     def test_edition_is_exposed_on_the_source_card(self) -> None:
-        from lncrawler_api.serializers import NovelSourceSerializer
+        from lncrawler_api.payloads.sources import NovelSourcePayload
 
         novel = bare_novel("foo-edition", "foo")
         external = ExternalSource.objects.create(source_name="site-edition")
@@ -860,11 +860,9 @@ class SameSiteCoexistenceTests(MergeTestCase):
             source_slug="site-edition-none",
         )
         self.assertEqual(
-            NovelSourceSerializer(ln, profile="card").data["edition"], "Light Novel"
+            NovelSourcePayload(profile="card").build(ln)["edition"], "Light Novel"
         )
-        self.assertIsNone(
-            NovelSourceSerializer(unknown, profile="card").data["edition"]
-        )
+        self.assertIsNone(NovelSourcePayload(profile="card").build(unknown)["edition"])
 
 
 class SplitAdminTests(MergeTestCase):

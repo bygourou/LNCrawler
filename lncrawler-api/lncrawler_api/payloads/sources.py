@@ -2,7 +2,9 @@
 
 ``NovelSourcePayload`` replaces ``NovelSourceSerializer``; ``SourceDetailPayload`` adds the nested
 novel of the source page; ``VolumeSummaryPayload`` is one row of the detail's volume listing. Each
-field keeps the value and Python type its DRF field produced, and the parity tests pin them.
+field keeps the value and Python type its DRF field produced: the parity tests pin each field's key
+order, leaf type and nullability, the list lengths and the query count, and literal values for the
+fields that carry logic.
 """
 
 from typing import Any, ClassVar, cast
@@ -372,7 +374,6 @@ class SourceDetailPayload(NovelSourcePayload):
 
     default_profile = "detail"
     profiles: ClassVar[dict[str, list[str]]] = {
-        **NovelSourcePayload.profiles,
         "detail": [*NovelSourcePayload.profiles["detail"], "novel"],
     }
 

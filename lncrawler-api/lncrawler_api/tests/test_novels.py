@@ -41,9 +41,9 @@ from lncrawler_api.models.users_models import (
     ReadingListCollaborator,
     ReadingListItem,
 )
-from lncrawler_api.serializers.novels_serializers import NovelSerializer
-from lncrawler_api.serializers.reviews_serializers import ReviewSerializer
-from lncrawler_api.serializers.sources_serializers import NovelSourceSerializer
+from lncrawler_api.payloads.novels import NovelPayload
+from lncrawler_api.payloads.reviews import ReviewPayload
+from lncrawler_api.payloads.sources import NovelSourcePayload
 from lncrawler_api.services.novels import (
     home_sections,
     list_novels_queryset,
@@ -52,9 +52,9 @@ from lncrawler_api.services.novels import (
     search_novels_queryset,
 )
 from lncrawler_api.tests.helpers import (
+    api_json,
     assert_same_json,
     bare_novel,
-    drf_json,
     make_novel,
     make_source,
     payload,
@@ -841,13 +841,12 @@ class SearchCharacterizationTests(NovelsCatalogueBase):
 
 
 class NovelPayloadContractTests(NovelsCatalogueBase):
-    """Ninja payloads are byte-identical to DRF's on rich authenticated data.
+    """Ninja payloads match the payload builders on rich authenticated data.
 
     Each response is compared, key order at every nesting level and
-    values included, against the DRF ``NovelSerializer`` output for
-    the same objects (fetched through the same service querysets the
-    routers use) and the same viewer, rendered through DRF's
-    JSONRenderer. The fixture exercises the nested shapes the sparse
+    values included, against the payload builder's output for the same
+    objects (fetched through the same service querysets the routers use)
+    and the same viewer, rendered through Ninja's encoder. The fixture exercises the nested shapes the sparse
     characterization tests leave null or empty: a latest-chapter
     pointer on every source, a finished reading position whose resume
     opens the next chapter, similar novels, a reading list with a
@@ -961,7 +960,7 @@ class NovelPayloadContractTests(NovelsCatalogueBase):
             context["languages"] = languages
         return context
 
-    def test_list_matches_drf_cards(self) -> None:
+    def test_list_matches_payload_cards(self) -> None:
         response = self.client.get("/novels/")
         self.assertEqual(response.status_code, 200, response.content)
         data = payload(response)
@@ -977,13 +976,13 @@ class NovelPayloadContractTests(NovelsCatalogueBase):
             "next": None,
             "previous": None,
             "total_pages": 1,
-            "results": drf_json(
-                NovelSerializer(list(novels), many=True, context=self._context()).data
+            "results": api_json(
+                NovelPayload(context=self._context()).build_many(list(novels))
             ),
         }
         assert_same_json(self, data, expected)
 
-    def test_detail_matches_drf_detail(self) -> None:
+    def test_detail_matches_payload_detail(self) -> None:
         response = self.client.get("/novels/alpha/")
         self.assertEqual(response.status_code, 200, response.content)
         data = payload(response)
@@ -999,12 +998,12 @@ class NovelPayloadContractTests(NovelsCatalogueBase):
         self.assertEqual(listing["first_item"]["novel"]["id"], str(self.alpha.id))
 
         novel = novel_detail_novel("alpha", self.user, "127.0.0.1")
-        expected = drf_json(
-            NovelSerializer(novel, profile="detail", context=self._context()).data
+        expected = api_json(
+            NovelPayload(profile="detail", context=self._context()).build(novel)
         )
         assert_same_json(self, data, expected)
 
-    def test_detail_suggested_source_filtered_by_language_matches_drf(self) -> None:
+    def test_detail_suggested_source_filtered_by_language_matches_payload(self) -> None:
         response = self.client.get("/novels/alpha/?languages=fr")
         self.assertEqual(response.status_code, 200, response.content)
         data = payload(response)
@@ -1015,12 +1014,12 @@ class NovelPayloadContractTests(NovelsCatalogueBase):
         )
 
         novel = novel_detail_novel("alpha", self.user, "127.0.0.1")
-        expected = drf_json(
-            NovelSerializer(novel, profile="detail", context=self._context(["fr"])).data
+        expected = api_json(
+            NovelPayload(profile="detail", context=self._context(["fr"])).build(novel)
         )
         assert_same_json(self, data, expected)
 
-    def test_home_matches_drf_sections(self) -> None:
+    def test_home_matches_payload_sections(self) -> None:
         response = self.client.get("/novels/home/")
         self.assertEqual(response.status_code, 200, response.content)
         data = payload(response)
@@ -1034,49 +1033,37 @@ class NovelPayloadContractTests(NovelsCatalogueBase):
         context = self._context()
         sections = home_sections(self.user, [])
         expected = {
-            "top_novels": drf_json(
-                NovelSerializer(sections.top_novels, many=True, context=context).data
+            "top_novels": api_json(
+                NovelPayload(context=context).build_many(sections.top_novels)
             ),
-            "trending_novels": drf_json(
-                NovelSerializer(
-                    sections.trending_novels, many=True, context=context
-                ).data
+            "trending_novels": api_json(
+                NovelPayload(context=context).build_many(sections.trending_novels)
             ),
-            "top_rated_novels": drf_json(
-                NovelSerializer(
-                    sections.top_rated_novels, many=True, context=context
-                ).data
+            "top_rated_novels": api_json(
+                NovelPayload(context=context).build_many(sections.top_rated_novels)
             ),
-            "recently_added": drf_json(
-                NovelSerializer(
-                    sections.recently_added, many=True, context=context
-                ).data
+            "recently_added": api_json(
+                NovelPayload(context=context).build_many(sections.recently_added)
             ),
-            "recently_updated": drf_json(
-                NovelSourceSerializer(
-                    sections.recently_updated,
-                    many=True,
-                    context=context,
-                    profile="card",
-                ).data
+            "recently_updated": api_json(
+                NovelSourcePayload(profile="card", context=context).build_many(
+                    sections.recently_updated
+                )
             ),
-            "recent_reviews": drf_json(
-                ReviewSerializer(
-                    sections.recent_reviews,
-                    many=True,
-                    context=context,
-                    profile="card",
-                ).data
+            "recent_reviews": api_json(
+                ReviewPayload(profile="card", context=context).build_many(
+                    sections.recent_reviews
+                )
             ),
-            "recommended_novels": drf_json(
-                NovelSerializer(
-                    list(sections.recommended_novels), many=True, context=context
-                ).data
+            "recommended_novels": api_json(
+                NovelPayload(context=context).build_many(
+                    list(sections.recommended_novels)
+                )
             ),
         }
         assert_same_json(self, data, expected)
 
-    def test_search_matches_drf_cards_filtered_by_language(self) -> None:
+    def test_search_matches_payload_cards_filtered_by_language(self) -> None:
         response = self.client.get("/novels/search/?languages=fr")
         self.assertEqual(response.status_code, 200, response.content)
         data = payload(response)
@@ -1100,12 +1087,10 @@ class NovelPayloadContractTests(NovelsCatalogueBase):
             "next": None,
             "previous": None,
             "total_pages": 1,
-            "results": drf_json(
-                NovelSerializer(
-                    list(novels),
-                    many=True,
-                    context=self._context(params.languages),
-                ).data
+            "results": api_json(
+                NovelPayload(context=self._context(params.languages)).build_many(
+                    list(novels)
+                )
             ),
         }
         assert_same_json(self, data, expected)

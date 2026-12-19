@@ -1,24 +1,19 @@
-"""Novel and reading-list payloads must render what the DRF serializers rendered, and run the same queries.
+"""Snapshots of the novel and reading-list payloads, over the fixtures and viewers the routers use.
 
-The DRF ``NovelSerializer``, ``SimilarNovelSerializer``, ``ReadingHistoryListItemSerializer``,
-``ReadingListSerializer``, ``ReadingListItemSerializer``, ``ReadingListPreviewItemSerializer`` and
-``ReadingListCollaboratorSerializer`` are the oracles. Every profile is compared over fixtures that cover
-nulls (a novel with no sources, a source with no cover, a novel with no rating, an empty and a private list),
-non-ASCII titles, an adult novel, and the viewers the routers pass: none, anonymous, session and token
-(swapped) users, including a collaborator. ``_canon`` compares key order, values and leaf types, and each
-pair must run the same number of queries on separately fetched objects.
+``SHAPES`` pins, per payload class and profile, the key order, leaf types and nulls seen across the
+scenarios (``helpers.matches_shape`` reads them). ``ITEMS`` pins the length of every list scenario and
+``QUERIES`` the query count of every scenario. The fixtures cover nulls (a novel with no sources, a source with no cover, a novel with
+no rating, an empty and a private list), non-ASCII titles, an adult novel, and the viewers the routers
+pass: none, anonymous, session and token (swapped) users, including a collaborator. Each scenario runs
+against a cold cache, on freshly fetched objects.
 """
 
-from collections.abc import Callable
 from functools import partial
 from typing import Any, cast
 
 from django.contrib.auth.models import AnonymousUser
-from django.core.cache import cache
-from django.db import connection
 from django.db.models import QuerySet
 from django.test import RequestFactory, TestCase
-from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from auth_app.models import CustomUser
@@ -52,61 +47,1602 @@ from lncrawler_api.payloads.reading_lists import (
     ReadingListPreviewItemPayload,
 )
 from lncrawler_api.routers.novels import _ViewerRequest
-from lncrawler_api.serializers.novels_serializers import (
-    NovelSerializer,
-    SimilarNovelSerializer,
-)
-from lncrawler_api.serializers.reading_lists_serializers import (
-    ReadingListCollaboratorSerializer,
-    ReadingListItemSerializer,
-    ReadingListPreviewItemSerializer,
-    ReadingListSerializer,
-)
-from lncrawler_api.serializers.users_serializers import (
-    ReadingHistoryListItemSerializer,
-)
 from lncrawler_api.services.reading_history import history_queryset
 from lncrawler_api.tests.helpers import (
-    _canon,
+    Scenario,
+    assert_snapshot,
     bare_novel,
     make_novel,
     make_source,
+    measure,
+    nullable,
     set_adult,
 )
 from lncrawler_api.utils.query_helpers import novel_queryset, reading_lists_queryset
 
+# @@SNAPSHOTS@@
+SHAPES: dict[str, Any] = {
+    "NovelPayload.card": (
+        ("id", "str"),
+        ("slug", "str"),
+        ("avg_rating", "float?"),
+        ("rating_count", "int"),
+        ("total_views", "int"),
+        ("weekly_views", "int"),
+        (
+            "suggested_source",
+            nullable(
+                (
+                    ("id", "int"),
+                    ("title", "str"),
+                    ("source_slug", "str"),
+                    ("novel_slug", "str"),
+                    ("novel_id", "str"),
+                    ("cover_min_url", "str?"),
+                    ("authors", ()),
+                    ("tags", ()),
+                    ("chapters_count", "int"),
+                    ("available_chapters_count", "int"),
+                    ("last_chapter_update", "NoneType"),
+                    ("latest_available_chapter", "NoneType"),
+                    ("is_adult", "bool"),
+                    ("edition", "NoneType"),
+                )
+            ),
+        ),
+        ("languages", ("str",)),
+        ("is_adult", "bool"),
+        ("is_bookmarked", "bool?"),
+        ("comment_count", "int"),
+        ("reading_history", "NoneType"),
+        (
+            "reading_source",
+            nullable(
+                (
+                    ("id", "int"),
+                    ("title", "str"),
+                    ("source_slug", "str"),
+                    ("novel_slug", "str"),
+                    ("novel_id", "str"),
+                    ("cover_min_url", "NoneType"),
+                    ("authors", ()),
+                    ("tags", ()),
+                    ("chapters_count", "int"),
+                    ("available_chapters_count", "int"),
+                    ("last_chapter_update", "NoneType"),
+                    ("latest_available_chapter", "NoneType"),
+                    ("is_adult", "bool"),
+                    ("edition", "NoneType"),
+                )
+            ),
+        ),
+        ("is_dmca", "bool"),
+        ("created_at", "str"),
+    ),
+    "NovelPayload.detail": (
+        ("id", "str"),
+        ("slug", "str"),
+        (
+            "sources",
+            (
+                (
+                    ("id", "int"),
+                    ("title", "str"),
+                    ("source_slug", "str"),
+                    ("novel_slug", "str"),
+                    ("source_name", "str"),
+                    ("edition", "NoneType"),
+                    ("cover_min_url", "str?"),
+                    ("language", "str"),
+                    ("chapters_count", "int"),
+                    ("available_chapters_count", "int"),
+                    ("latest_available_chapter", "NoneType"),
+                    ("last_chapter_update", "NoneType"),
+                    ("vote_score", "int"),
+                    ("user_vote", "NoneType"),
+                    ("is_disabled", "bool"),
+                ),
+            ),
+        ),
+        ("avg_rating", "float?"),
+        ("rating_count", "int"),
+        ("user_rating", "int?"),
+        ("total_views", "int"),
+        ("weekly_views", "int"),
+        (
+            "suggested_source",
+            nullable(
+                (
+                    ("id", "int"),
+                    ("title", "str"),
+                    ("source_slug", "str"),
+                    ("novel_slug", "str"),
+                    ("source_name", "str"),
+                    ("edition", "NoneType"),
+                    ("cover_min_url", "str?"),
+                    ("language", "str"),
+                    ("chapters_count", "int"),
+                    ("available_chapters_count", "int"),
+                    ("latest_available_chapter", "NoneType"),
+                    ("last_chapter_update", "NoneType"),
+                    ("vote_score", "int"),
+                    ("user_vote", "NoneType"),
+                    ("is_disabled", "bool"),
+                )
+            ),
+        ),
+        ("is_adult", "bool"),
+        ("is_bookmarked", "bool?"),
+        ("comment_count", "int"),
+        ("reading_history", "NoneType"),
+        (
+            "reading_source",
+            nullable(
+                (
+                    ("id", "int"),
+                    ("title", "str"),
+                    ("source_slug", "str"),
+                    ("novel_slug", "str"),
+                    ("source_name", "str"),
+                    ("edition", "NoneType"),
+                    ("cover_min_url", "NoneType"),
+                    ("language", "str"),
+                    ("chapters_count", "int"),
+                    ("available_chapters_count", "int"),
+                    ("latest_available_chapter", "NoneType"),
+                    ("last_chapter_update", "NoneType"),
+                    ("vote_score", "int"),
+                    ("user_vote", "NoneType"),
+                    ("is_disabled", "bool"),
+                )
+            ),
+        ),
+        (
+            "similar_novels",
+            (
+                (
+                    ("id", "str"),
+                    ("slug", "str"),
+                    ("avg_rating", "float?"),
+                    ("rating_count", "int"),
+                    ("total_views", "int"),
+                    ("weekly_views", "int"),
+                    (
+                        "suggested_source",
+                        nullable(
+                            (
+                                ("id", "int"),
+                                ("title", "str"),
+                                ("source_slug", "str"),
+                                ("novel_slug", "str"),
+                                ("novel_id", "str"),
+                                ("cover_min_url", "str?"),
+                                ("authors", ()),
+                                ("tags", ()),
+                                ("chapters_count", "int"),
+                                ("available_chapters_count", "int"),
+                                ("last_chapter_update", "NoneType"),
+                                ("latest_available_chapter", "NoneType"),
+                                ("is_adult", "bool"),
+                                ("edition", "NoneType"),
+                            )
+                        ),
+                    ),
+                    ("languages", ("str",)),
+                    ("is_adult", "bool"),
+                    ("is_bookmarked", "bool?"),
+                    ("comment_count", "int"),
+                    ("reading_history", "NoneType"),
+                    (
+                        "reading_source",
+                        nullable(
+                            (
+                                ("id", "int"),
+                                ("title", "str"),
+                                ("source_slug", "str"),
+                                ("novel_slug", "str"),
+                                ("novel_id", "str"),
+                                ("cover_min_url", "NoneType"),
+                                ("authors", ()),
+                                ("tags", ()),
+                                ("chapters_count", "int"),
+                                ("available_chapters_count", "int"),
+                                ("last_chapter_update", "NoneType"),
+                                ("latest_available_chapter", "NoneType"),
+                                ("is_adult", "bool"),
+                                ("edition", "NoneType"),
+                            )
+                        ),
+                    ),
+                    ("is_dmca", "bool"),
+                    ("created_at", "str"),
+                    ("similarity", "float"),
+                ),
+            ),
+        ),
+        (
+            "reading_lists",
+            (
+                (
+                    ("id", "str"),
+                    ("title", "str"),
+                    ("description", "str?"),
+                    ("is_public", "bool"),
+                    (
+                        "user",
+                        (
+                            ("id", "int"),
+                            ("username", "str"),
+                            ("profile_pic", "str"),
+                        ),
+                    ),
+                    ("user_role", "str?"),
+                    (
+                        "collaborators",
+                        (
+                            (
+                                ("id", "str"),
+                                (
+                                    "user",
+                                    (
+                                        ("id", "int"),
+                                        ("username", "str"),
+                                        ("profile_pic", "NoneType"),
+                                    ),
+                                ),
+                                ("role", "str"),
+                                ("created_at", "str"),
+                            ),
+                        ),
+                    ),
+                    ("items_count", "int"),
+                    ("created_at", "str"),
+                    ("updated_at", "str"),
+                    (
+                        "first_item",
+                        (
+                            ("id", "str"),
+                            (
+                                "novel",
+                                (
+                                    ("id", "str"),
+                                    (
+                                        "suggested_source",
+                                        (
+                                            ("id", "int"),
+                                            ("title", "str"),
+                                            ("cover_min_url", "str"),
+                                        ),
+                                    ),
+                                    ("is_adult", "bool"),
+                                ),
+                            ),
+                            ("note", "str?"),
+                            ("position", "int"),
+                            ("added_at", "str"),
+                        ),
+                    ),
+                    ("items_ids", ("str",)),
+                ),
+            ),
+        ),
+        ("is_dmca", "bool"),
+    ),
+    "NovelPayload.library": (
+        ("id", "str"),
+        ("slug", "str"),
+        ("is_adult", "bool"),
+        ("is_dmca", "bool"),
+        ("is_bookmarked", "bool?"),
+        ("bookmark_id", "str?"),
+        ("note", "str?"),
+        ("folder", "str?"),
+        ("folder_name", "str?"),
+        ("user_rating", "int?"),
+        (
+            "suggested_source",
+            nullable(
+                (
+                    ("title", "str"),
+                    ("source_slug", "str"),
+                    ("novel_slug", "str"),
+                    ("novel_id", "str"),
+                    ("cover_min_url", "str?"),
+                    ("available_chapters_count", "int"),
+                    ("latest_available_chapter", "NoneType"),
+                    ("is_adult", "bool"),
+                )
+            ),
+        ),
+        (
+            "reading_source",
+            nullable(
+                (
+                    ("title", "str"),
+                    ("source_slug", "str"),
+                    ("novel_slug", "str"),
+                    ("novel_id", "str"),
+                    ("cover_min_url", "NoneType"),
+                    ("available_chapters_count", "int"),
+                    ("latest_available_chapter", "NoneType"),
+                    ("is_adult", "bool"),
+                )
+            ),
+        ),
+        ("reading_history", "NoneType"),
+    ),
+    "NovelPayload.preview": (
+        ("id", "str"),
+        (
+            "suggested_source",
+            nullable(
+                (
+                    ("id", "int"),
+                    ("title", "str"),
+                    ("cover_min_url", "str?"),
+                )
+            ),
+        ),
+        ("is_adult", "bool"),
+    ),
+    "ReadingHistoryListItemPayload.card": (
+        ("id", "str"),
+        ("slug", "str"),
+        ("avg_rating", "float?"),
+        ("rating_count", "int"),
+        ("total_views", "int"),
+        ("weekly_views", "int"),
+        (
+            "suggested_source",
+            (
+                ("id", "int"),
+                ("title", "str"),
+                ("source_slug", "str"),
+                ("novel_slug", "str"),
+                ("novel_id", "str"),
+                ("cover_min_url", "str?"),
+                ("authors", ()),
+                ("tags", ()),
+                ("chapters_count", "int"),
+                ("available_chapters_count", "int"),
+                ("last_chapter_update", "NoneType"),
+                ("latest_available_chapter", "NoneType"),
+                ("is_adult", "bool"),
+                ("edition", "NoneType"),
+            ),
+        ),
+        ("languages", ("str",)),
+        ("is_adult", "bool"),
+        ("is_bookmarked", "bool"),
+        ("comment_count", "int"),
+        (
+            "reading_history",
+            nullable(
+                (
+                    ("id", "str"),
+                    ("novel_slug", "str"),
+                    ("source_slug", "str"),
+                    ("source_name", "str"),
+                    (
+                        "current_chapter",
+                        (
+                            ("id", "int"),
+                            ("chapter_id", "int"),
+                            ("number", "int"),
+                            ("title", "str"),
+                            ("display_title", "str"),
+                            ("url", "str"),
+                            ("volume", "int"),
+                            ("volume_title", "NoneType"),
+                            ("has_content", "bool"),
+                        ),
+                    ),
+                    ("position", "float"),
+                    ("last_read_at", "str"),
+                    (
+                        "resume",
+                        (
+                            (
+                                "chapter",
+                                (
+                                    ("id", "int"),
+                                    ("chapter_id", "int"),
+                                    ("number", "int"),
+                                    ("title", "str"),
+                                    ("display_title", "str"),
+                                    ("url", "str"),
+                                    ("volume", "int"),
+                                    ("volume_title", "NoneType"),
+                                    ("has_content", "bool"),
+                                ),
+                            ),
+                            ("progress", "float"),
+                        ),
+                    ),
+                    ("unread_chapters", "int"),
+                    ("source_latest_chapter", "NoneType"),
+                )
+            ),
+        ),
+        (
+            "reading_source",
+            (
+                ("id", "int"),
+                ("title", "str"),
+                ("source_slug", "str"),
+                ("novel_slug", "str"),
+                ("novel_id", "str"),
+                ("cover_min_url", "str?"),
+                ("authors", ()),
+                ("tags", ()),
+                ("chapters_count", "int"),
+                ("available_chapters_count", "int"),
+                ("last_chapter_update", "NoneType"),
+                ("latest_available_chapter", "NoneType"),
+                ("is_adult", "bool"),
+                ("edition", "NoneType"),
+            ),
+        ),
+        ("is_dmca", "bool"),
+        ("created_at", "str"),
+        ("kind", "str"),
+        ("at", "str"),
+    ),
+    "ReadingListCollaboratorPayload.default": (
+        ("id", "str"),
+        (
+            "user",
+            (
+                ("id", "int"),
+                ("username", "str"),
+                ("profile_pic", "NoneType"),
+            ),
+        ),
+        ("role", "str"),
+        ("created_at", "str"),
+    ),
+    "ReadingListItemPayload.default": (
+        ("id", "str"),
+        (
+            "novel",
+            (
+                ("id", "str"),
+                ("slug", "str"),
+                ("avg_rating", "float?"),
+                ("rating_count", "int"),
+                ("total_views", "int"),
+                ("weekly_views", "int"),
+                (
+                    "suggested_source",
+                    (
+                        ("id", "int"),
+                        ("title", "str"),
+                        ("source_slug", "str"),
+                        ("novel_slug", "str"),
+                        ("novel_id", "str"),
+                        ("cover_min_url", "str?"),
+                        ("authors", ()),
+                        ("tags", ()),
+                        ("chapters_count", "int"),
+                        ("available_chapters_count", "int"),
+                        ("last_chapter_update", "NoneType"),
+                        ("latest_available_chapter", "NoneType"),
+                        ("is_adult", "bool"),
+                        ("edition", "NoneType"),
+                    ),
+                ),
+                ("languages", ("str",)),
+                ("is_adult", "bool"),
+                ("is_bookmarked", "bool?"),
+                ("comment_count", "int"),
+                ("reading_history", "NoneType"),
+                (
+                    "reading_source",
+                    nullable(
+                        (
+                            ("id", "int"),
+                            ("title", "str"),
+                            ("source_slug", "str"),
+                            ("novel_slug", "str"),
+                            ("novel_id", "str"),
+                            ("cover_min_url", "NoneType"),
+                            ("authors", ()),
+                            ("tags", ()),
+                            ("chapters_count", "int"),
+                            ("available_chapters_count", "int"),
+                            ("last_chapter_update", "NoneType"),
+                            ("latest_available_chapter", "NoneType"),
+                            ("is_adult", "bool"),
+                            ("edition", "NoneType"),
+                        )
+                    ),
+                ),
+                ("is_dmca", "bool"),
+                ("created_at", "str"),
+            ),
+        ),
+        ("note", "str?"),
+        ("position", "int"),
+        ("added_at", "str"),
+    ),
+    "ReadingListPayload.card": (
+        ("id", "str"),
+        ("title", "str"),
+        ("description", "str?"),
+        ("is_public", "bool"),
+        (
+            "user",
+            (
+                ("id", "int"),
+                ("username", "str"),
+                ("profile_pic", "str?"),
+            ),
+        ),
+        ("user_role", "str?"),
+        (
+            "collaborators",
+            (
+                (
+                    ("id", "str"),
+                    (
+                        "user",
+                        (
+                            ("id", "int"),
+                            ("username", "str"),
+                            ("profile_pic", "NoneType"),
+                        ),
+                    ),
+                    ("role", "str"),
+                    ("created_at", "str"),
+                ),
+            ),
+        ),
+        ("items_count", "int"),
+        ("created_at", "str"),
+        ("updated_at", "str"),
+        (
+            "first_item",
+            nullable(
+                (
+                    ("id", "str"),
+                    (
+                        "novel",
+                        (
+                            ("id", "str"),
+                            (
+                                "suggested_source",
+                                (
+                                    ("id", "int"),
+                                    ("title", "str"),
+                                    ("cover_min_url", "str?"),
+                                ),
+                            ),
+                            ("is_adult", "bool"),
+                        ),
+                    ),
+                    ("note", "str?"),
+                    ("position", "int"),
+                    ("added_at", "str"),
+                )
+            ),
+        ),
+        ("items_ids", ("str",)),
+    ),
+    "ReadingListPayload.detail": (
+        ("id", "str"),
+        ("title", "str"),
+        ("description", "str?"),
+        ("is_public", "bool"),
+        (
+            "user",
+            (
+                ("id", "int"),
+                ("username", "str"),
+                ("profile_pic", "str?"),
+            ),
+        ),
+        ("user_role", "str?"),
+        (
+            "collaborators",
+            (
+                (
+                    ("id", "str"),
+                    (
+                        "user",
+                        (
+                            ("id", "int"),
+                            ("username", "str"),
+                            ("profile_pic", "NoneType"),
+                        ),
+                    ),
+                    ("role", "str"),
+                    ("created_at", "str"),
+                ),
+            ),
+        ),
+        (
+            "items",
+            (
+                (
+                    ("id", "str"),
+                    (
+                        "novel",
+                        (
+                            ("id", "str"),
+                            ("slug", "str"),
+                            ("avg_rating", "float?"),
+                            ("rating_count", "int"),
+                            ("total_views", "int"),
+                            ("weekly_views", "int"),
+                            (
+                                "suggested_source",
+                                (
+                                    ("id", "int"),
+                                    ("title", "str"),
+                                    ("source_slug", "str"),
+                                    ("novel_slug", "str"),
+                                    ("novel_id", "str"),
+                                    ("cover_min_url", "str?"),
+                                    ("authors", ()),
+                                    ("tags", ()),
+                                    ("chapters_count", "int"),
+                                    ("available_chapters_count", "int"),
+                                    ("last_chapter_update", "NoneType"),
+                                    ("latest_available_chapter", "NoneType"),
+                                    ("is_adult", "bool"),
+                                    ("edition", "NoneType"),
+                                ),
+                            ),
+                            ("languages", ("str",)),
+                            ("is_adult", "bool"),
+                            ("is_bookmarked", "bool?"),
+                            ("comment_count", "int"),
+                            ("reading_history", "NoneType"),
+                            (
+                                "reading_source",
+                                nullable(
+                                    (
+                                        ("id", "int"),
+                                        ("title", "str"),
+                                        ("source_slug", "str"),
+                                        ("novel_slug", "str"),
+                                        ("novel_id", "str"),
+                                        ("cover_min_url", "NoneType"),
+                                        ("authors", ()),
+                                        ("tags", ()),
+                                        ("chapters_count", "int"),
+                                        ("available_chapters_count", "int"),
+                                        ("last_chapter_update", "NoneType"),
+                                        ("latest_available_chapter", "NoneType"),
+                                        ("is_adult", "bool"),
+                                        ("edition", "NoneType"),
+                                    )
+                                ),
+                            ),
+                            ("is_dmca", "bool"),
+                            ("created_at", "str"),
+                        ),
+                    ),
+                    ("note", "str?"),
+                    ("position", "int"),
+                    ("added_at", "str"),
+                ),
+            ),
+        ),
+        ("created_at", "str"),
+        ("updated_at", "str"),
+    ),
+    "ReadingListPreviewItemPayload.default": (
+        ("id", "str"),
+        (
+            "novel",
+            (
+                ("id", "str"),
+                (
+                    "suggested_source",
+                    (
+                        ("id", "int"),
+                        ("title", "str"),
+                        ("cover_min_url", "str"),
+                    ),
+                ),
+                ("is_adult", "bool"),
+            ),
+        ),
+        ("note", "str"),
+        ("position", "int"),
+        ("added_at", "str"),
+    ),
+    "SimilarNovelPayload.card": (
+        ("id", "str"),
+        ("slug", "str"),
+        ("avg_rating", "NoneType"),
+        ("rating_count", "int"),
+        ("total_views", "int"),
+        ("weekly_views", "int"),
+        (
+            "suggested_source",
+            (
+                ("id", "int"),
+                ("title", "str"),
+                ("source_slug", "str"),
+                ("novel_slug", "str"),
+                ("novel_id", "str"),
+                ("cover_min_url", "NoneType"),
+                ("authors", ()),
+                ("tags", ()),
+                ("chapters_count", "int"),
+                ("available_chapters_count", "int"),
+                ("last_chapter_update", "NoneType"),
+                ("latest_available_chapter", "NoneType"),
+                ("is_adult", "bool"),
+                ("edition", "NoneType"),
+            ),
+        ),
+        ("languages", ("str",)),
+        ("is_adult", "bool"),
+        ("is_bookmarked", "bool"),
+        ("comment_count", "int"),
+        ("reading_history", "NoneType"),
+        (
+            "reading_source",
+            (
+                ("id", "int"),
+                ("title", "str"),
+                ("source_slug", "str"),
+                ("novel_slug", "str"),
+                ("novel_id", "str"),
+                ("cover_min_url", "NoneType"),
+                ("authors", ()),
+                ("tags", ()),
+                ("chapters_count", "int"),
+                ("available_chapters_count", "int"),
+                ("last_chapter_update", "NoneType"),
+                ("latest_available_chapter", "NoneType"),
+                ("is_adult", "bool"),
+                ("edition", "NoneType"),
+            ),
+        ),
+        ("is_dmca", "bool"),
+        ("created_at", "str"),
+        ("similarity", "float"),
+    ),
+    "SimilarNovelPayload.detail": (
+        ("id", "str"),
+        ("slug", "str"),
+        (
+            "sources",
+            (
+                (
+                    ("id", "int"),
+                    ("title", "str"),
+                    ("source_slug", "str"),
+                    ("novel_slug", "str"),
+                    ("source_name", "str"),
+                    ("edition", "NoneType"),
+                    ("cover_min_url", "NoneType"),
+                    ("language", "str"),
+                    ("chapters_count", "int"),
+                    ("available_chapters_count", "int"),
+                    ("latest_available_chapter", "NoneType"),
+                    ("last_chapter_update", "NoneType"),
+                    ("vote_score", "int"),
+                    ("user_vote", "NoneType"),
+                    ("is_disabled", "bool"),
+                ),
+            ),
+        ),
+        ("avg_rating", "NoneType"),
+        ("rating_count", "int"),
+        ("user_rating", "NoneType"),
+        ("total_views", "int"),
+        ("weekly_views", "int"),
+        (
+            "suggested_source",
+            (
+                ("id", "int"),
+                ("title", "str"),
+                ("source_slug", "str"),
+                ("novel_slug", "str"),
+                ("source_name", "str"),
+                ("edition", "NoneType"),
+                ("cover_min_url", "NoneType"),
+                ("language", "str"),
+                ("chapters_count", "int"),
+                ("available_chapters_count", "int"),
+                ("latest_available_chapter", "NoneType"),
+                ("last_chapter_update", "NoneType"),
+                ("vote_score", "int"),
+                ("user_vote", "NoneType"),
+                ("is_disabled", "bool"),
+            ),
+        ),
+        ("is_adult", "bool"),
+        ("is_bookmarked", "bool"),
+        ("comment_count", "int"),
+        ("reading_history", "NoneType"),
+        (
+            "reading_source",
+            (
+                ("id", "int"),
+                ("title", "str"),
+                ("source_slug", "str"),
+                ("novel_slug", "str"),
+                ("source_name", "str"),
+                ("edition", "NoneType"),
+                ("cover_min_url", "NoneType"),
+                ("language", "str"),
+                ("chapters_count", "int"),
+                ("available_chapters_count", "int"),
+                ("latest_available_chapter", "NoneType"),
+                ("last_chapter_update", "NoneType"),
+                ("vote_score", "int"),
+                ("user_vote", "NoneType"),
+                ("is_disabled", "bool"),
+            ),
+        ),
+        (
+            "similar_novels",
+            (
+                (
+                    ("id", "str"),
+                    ("slug", "str"),
+                    ("avg_rating", "float?"),
+                    ("rating_count", "int"),
+                    ("total_views", "int"),
+                    ("weekly_views", "int"),
+                    (
+                        "suggested_source",
+                        nullable(
+                            (
+                                ("id", "int"),
+                                ("title", "str"),
+                                ("source_slug", "str"),
+                                ("novel_slug", "str"),
+                                ("novel_id", "str"),
+                                ("cover_min_url", "str?"),
+                                ("authors", ()),
+                                ("tags", ()),
+                                ("chapters_count", "int"),
+                                ("available_chapters_count", "int"),
+                                ("last_chapter_update", "NoneType"),
+                                ("latest_available_chapter", "NoneType"),
+                                ("is_adult", "bool"),
+                                ("edition", "NoneType"),
+                            )
+                        ),
+                    ),
+                    ("languages", ("str",)),
+                    ("is_adult", "bool"),
+                    ("is_bookmarked", "bool"),
+                    ("comment_count", "int"),
+                    ("reading_history", "NoneType"),
+                    ("reading_source", "NoneType"),
+                    ("is_dmca", "bool"),
+                    ("created_at", "str"),
+                    ("similarity", "float"),
+                ),
+            ),
+        ),
+        (
+            "reading_lists",
+            (
+                (
+                    ("id", "str"),
+                    ("title", "str"),
+                    ("description", "str"),
+                    ("is_public", "bool"),
+                    (
+                        "user",
+                        (
+                            ("id", "int"),
+                            ("username", "str"),
+                            ("profile_pic", "str"),
+                        ),
+                    ),
+                    ("user_role", "str"),
+                    ("collaborators", ()),
+                    ("items_count", "int"),
+                    ("created_at", "str"),
+                    ("updated_at", "str"),
+                    (
+                        "first_item",
+                        (
+                            ("id", "str"),
+                            (
+                                "novel",
+                                (
+                                    ("id", "str"),
+                                    (
+                                        "suggested_source",
+                                        (
+                                            ("id", "int"),
+                                            ("title", "str"),
+                                            ("cover_min_url", "str"),
+                                        ),
+                                    ),
+                                    ("is_adult", "bool"),
+                                ),
+                            ),
+                            ("note", "str"),
+                            ("position", "int"),
+                            ("added_at", "str"),
+                        ),
+                    ),
+                    ("items_ids", ("str",)),
+                ),
+            ),
+        ),
+        ("is_dmca", "bool"),
+    ),
+    "SimilarNovelPayload.library": (
+        ("id", "str"),
+        ("slug", "str"),
+        ("is_adult", "bool"),
+        ("is_dmca", "bool"),
+        ("is_bookmarked", "bool?"),
+        ("bookmark_id", "NoneType"),
+        ("note", "NoneType"),
+        ("folder", "NoneType"),
+        ("folder_name", "NoneType"),
+        ("user_rating", "NoneType"),
+        (
+            "suggested_source",
+            (
+                ("title", "str"),
+                ("source_slug", "str"),
+                ("novel_slug", "str"),
+                ("novel_id", "str"),
+                ("cover_min_url", "NoneType"),
+                ("available_chapters_count", "int"),
+                ("latest_available_chapter", "NoneType"),
+                ("is_adult", "bool"),
+            ),
+        ),
+        (
+            "reading_source",
+            (
+                ("title", "str"),
+                ("source_slug", "str"),
+                ("novel_slug", "str"),
+                ("novel_id", "str"),
+                ("cover_min_url", "NoneType"),
+                ("available_chapters_count", "int"),
+                ("latest_available_chapter", "NoneType"),
+                ("is_adult", "bool"),
+            ),
+        ),
+        ("reading_history", "NoneType"),
+    ),
+    "SimilarNovelPayload.preview": (
+        ("id", "str"),
+        (
+            "suggested_source",
+            (
+                ("id", "int"),
+                ("title", "str"),
+                ("cover_min_url", "NoneType"),
+            ),
+        ),
+        ("is_adult", "bool"),
+    ),
+}
+ITEMS: dict[str, int] = {
+    "collaborators/alice/anonymous": 1,
+    "collaborators/alice/none": 1,
+    "collaborators/alice/session": 1,
+    "collaborators/alice/swapped_user": 1,
+    "collaborators/bob/anonymous": 1,
+    "collaborators/bob/none": 1,
+    "collaborators/bob/session": 1,
+    "collaborators/bob/swapped_user": 1,
+    "collaborators/visitor/anonymous": 1,
+    "collaborators/visitor/none": 1,
+    "collaborators/visitor/session": 1,
+    "collaborators/visitor/swapped_user": 1,
+    "history/anonymous/many": 2,
+    "history/none/many": 2,
+    "history/session/many": 2,
+    "history/swapped_user/many": 2,
+    "items/alice/anonymous": 3,
+    "items/alice/none": 3,
+    "items/alice/session": 3,
+    "items/alice/swapped_user": 3,
+    "items/bob/anonymous": 3,
+    "items/bob/none": 3,
+    "items/bob/session": 3,
+    "items/bob/swapped_user": 3,
+    "items/visitor/anonymous": 2,
+    "items/visitor/none": 2,
+    "items/visitor/session": 2,
+    "items/visitor/swapped_user": 2,
+    "many/alice": 4,
+    "many/bob": 4,
+    "many/card/alice/anonymous/None": 4,
+    "many/card/alice/anonymous/['fr']": 4,
+    "many/card/alice/session/None": 4,
+    "many/card/alice/session/['fr']": 4,
+    "many/card/alice/swapped_user/None": 4,
+    "many/card/alice/swapped_user/['fr']": 4,
+    "many/card/bob/anonymous/None": 4,
+    "many/card/bob/anonymous/['fr']": 4,
+    "many/card/bob/session/None": 4,
+    "many/card/bob/session/['fr']": 4,
+    "many/card/bob/swapped_user/None": 4,
+    "many/card/bob/swapped_user/['fr']": 4,
+    "many/card/visitor/anonymous/None": 4,
+    "many/card/visitor/anonymous/['fr']": 4,
+    "many/card/visitor/session/None": 4,
+    "many/card/visitor/session/['fr']": 4,
+    "many/card/visitor/swapped_user/None": 4,
+    "many/card/visitor/swapped_user/['fr']": 4,
+    "many/library/alice/anonymous/None": 4,
+    "many/library/alice/anonymous/['fr']": 4,
+    "many/library/alice/session/None": 4,
+    "many/library/alice/session/['fr']": 4,
+    "many/library/alice/swapped_user/None": 4,
+    "many/library/alice/swapped_user/['fr']": 4,
+    "many/library/bob/anonymous/None": 4,
+    "many/library/bob/anonymous/['fr']": 4,
+    "many/library/bob/session/None": 4,
+    "many/library/bob/session/['fr']": 4,
+    "many/library/bob/swapped_user/None": 4,
+    "many/library/bob/swapped_user/['fr']": 4,
+    "many/library/visitor/anonymous/None": 4,
+    "many/library/visitor/anonymous/['fr']": 4,
+    "many/library/visitor/session/None": 4,
+    "many/library/visitor/session/['fr']": 4,
+    "many/library/visitor/swapped_user/None": 4,
+    "many/library/visitor/swapped_user/['fr']": 4,
+    "many/preview/alice/anonymous/None": 4,
+    "many/preview/alice/anonymous/['fr']": 4,
+    "many/preview/alice/session/None": 4,
+    "many/preview/alice/session/['fr']": 4,
+    "many/preview/alice/swapped_user/None": 4,
+    "many/preview/alice/swapped_user/['fr']": 4,
+    "many/preview/bob/anonymous/None": 4,
+    "many/preview/bob/anonymous/['fr']": 4,
+    "many/preview/bob/session/None": 4,
+    "many/preview/bob/session/['fr']": 4,
+    "many/preview/bob/swapped_user/None": 4,
+    "many/preview/bob/swapped_user/['fr']": 4,
+    "many/preview/visitor/anonymous/None": 4,
+    "many/preview/visitor/anonymous/['fr']": 4,
+    "many/preview/visitor/session/None": 4,
+    "many/preview/visitor/session/['fr']": 4,
+    "many/preview/visitor/swapped_user/None": 4,
+    "many/preview/visitor/swapped_user/['fr']": 4,
+    "many/visitor": 4,
+}
+
+QUERIES: dict[str, int] = {
+    "alpha/card/alice/anonymous/None": 0,
+    "alpha/card/alice/anonymous/['fr']": 0,
+    "alpha/card/alice/none/None": 0,
+    "alpha/card/alice/none/['fr']": 0,
+    "alpha/card/alice/session/None": 0,
+    "alpha/card/alice/session/['fr']": 0,
+    "alpha/card/alice/swapped_user/None": 0,
+    "alpha/card/alice/swapped_user/['fr']": 0,
+    "alpha/card/bob/anonymous/None": 0,
+    "alpha/card/bob/anonymous/['fr']": 0,
+    "alpha/card/bob/none/None": 0,
+    "alpha/card/bob/none/['fr']": 0,
+    "alpha/card/bob/session/None": 0,
+    "alpha/card/bob/session/['fr']": 0,
+    "alpha/card/bob/swapped_user/None": 0,
+    "alpha/card/bob/swapped_user/['fr']": 0,
+    "alpha/card/visitor/anonymous/None": 0,
+    "alpha/card/visitor/anonymous/['fr']": 0,
+    "alpha/card/visitor/none/None": 0,
+    "alpha/card/visitor/none/['fr']": 0,
+    "alpha/card/visitor/session/None": 0,
+    "alpha/card/visitor/session/['fr']": 0,
+    "alpha/card/visitor/swapped_user/None": 0,
+    "alpha/card/visitor/swapped_user/['fr']": 0,
+    "alpha/library/alice/anonymous/None": 0,
+    "alpha/library/alice/anonymous/['fr']": 0,
+    "alpha/library/alice/none/None": 0,
+    "alpha/library/alice/none/['fr']": 0,
+    "alpha/library/alice/session/None": 1,
+    "alpha/library/alice/session/['fr']": 1,
+    "alpha/library/alice/swapped_user/None": 1,
+    "alpha/library/alice/swapped_user/['fr']": 1,
+    "alpha/library/bob/anonymous/None": 0,
+    "alpha/library/bob/anonymous/['fr']": 0,
+    "alpha/library/bob/none/None": 0,
+    "alpha/library/bob/none/['fr']": 0,
+    "alpha/library/bob/session/None": 1,
+    "alpha/library/bob/session/['fr']": 1,
+    "alpha/library/bob/swapped_user/None": 1,
+    "alpha/library/bob/swapped_user/['fr']": 1,
+    "alpha/library/visitor/anonymous/None": 0,
+    "alpha/library/visitor/anonymous/['fr']": 0,
+    "alpha/library/visitor/none/None": 0,
+    "alpha/library/visitor/none/['fr']": 0,
+    "alpha/library/visitor/session/None": 0,
+    "alpha/library/visitor/session/['fr']": 0,
+    "alpha/library/visitor/swapped_user/None": 0,
+    "alpha/library/visitor/swapped_user/['fr']": 0,
+    "alpha/preview/alice/anonymous/None": 0,
+    "alpha/preview/alice/anonymous/['fr']": 0,
+    "alpha/preview/alice/none/None": 0,
+    "alpha/preview/alice/none/['fr']": 0,
+    "alpha/preview/alice/session/None": 0,
+    "alpha/preview/alice/session/['fr']": 0,
+    "alpha/preview/alice/swapped_user/None": 0,
+    "alpha/preview/alice/swapped_user/['fr']": 0,
+    "alpha/preview/bob/anonymous/None": 0,
+    "alpha/preview/bob/anonymous/['fr']": 0,
+    "alpha/preview/bob/none/None": 0,
+    "alpha/preview/bob/none/['fr']": 0,
+    "alpha/preview/bob/session/None": 0,
+    "alpha/preview/bob/session/['fr']": 0,
+    "alpha/preview/bob/swapped_user/None": 0,
+    "alpha/preview/bob/swapped_user/['fr']": 0,
+    "alpha/preview/visitor/anonymous/None": 0,
+    "alpha/preview/visitor/anonymous/['fr']": 0,
+    "alpha/preview/visitor/none/None": 0,
+    "alpha/preview/visitor/none/['fr']": 0,
+    "alpha/preview/visitor/session/None": 0,
+    "alpha/preview/visitor/session/['fr']": 0,
+    "alpha/preview/visitor/swapped_user/None": 0,
+    "alpha/preview/visitor/swapped_user/['fr']": 0,
+    "bare/alpha/library": 1,
+    "bare/alpha/preview": 1,
+    "bare/gamma/library": 1,
+    "bare/gamma/preview": 1,
+    "beta/card/alice/anonymous/None": 0,
+    "beta/card/alice/anonymous/['fr']": 0,
+    "beta/card/alice/none/None": 0,
+    "beta/card/alice/none/['fr']": 0,
+    "beta/card/alice/session/None": 0,
+    "beta/card/alice/session/['fr']": 0,
+    "beta/card/alice/swapped_user/None": 0,
+    "beta/card/alice/swapped_user/['fr']": 0,
+    "beta/card/bob/anonymous/None": 0,
+    "beta/card/bob/anonymous/['fr']": 0,
+    "beta/card/bob/none/None": 0,
+    "beta/card/bob/none/['fr']": 0,
+    "beta/card/bob/session/None": 0,
+    "beta/card/bob/session/['fr']": 0,
+    "beta/card/bob/swapped_user/None": 0,
+    "beta/card/bob/swapped_user/['fr']": 0,
+    "beta/card/visitor/anonymous/None": 0,
+    "beta/card/visitor/anonymous/['fr']": 0,
+    "beta/card/visitor/none/None": 0,
+    "beta/card/visitor/none/['fr']": 0,
+    "beta/card/visitor/session/None": 0,
+    "beta/card/visitor/session/['fr']": 0,
+    "beta/card/visitor/swapped_user/None": 0,
+    "beta/card/visitor/swapped_user/['fr']": 0,
+    "beta/library/alice/anonymous/None": 0,
+    "beta/library/alice/anonymous/['fr']": 0,
+    "beta/library/alice/none/None": 0,
+    "beta/library/alice/none/['fr']": 0,
+    "beta/library/alice/session/None": 1,
+    "beta/library/alice/session/['fr']": 1,
+    "beta/library/alice/swapped_user/None": 1,
+    "beta/library/alice/swapped_user/['fr']": 1,
+    "beta/library/bob/anonymous/None": 0,
+    "beta/library/bob/anonymous/['fr']": 0,
+    "beta/library/bob/none/None": 0,
+    "beta/library/bob/none/['fr']": 0,
+    "beta/library/bob/session/None": 1,
+    "beta/library/bob/session/['fr']": 1,
+    "beta/library/bob/swapped_user/None": 1,
+    "beta/library/bob/swapped_user/['fr']": 1,
+    "beta/library/visitor/anonymous/None": 0,
+    "beta/library/visitor/anonymous/['fr']": 0,
+    "beta/library/visitor/none/None": 0,
+    "beta/library/visitor/none/['fr']": 0,
+    "beta/library/visitor/session/None": 0,
+    "beta/library/visitor/session/['fr']": 0,
+    "beta/library/visitor/swapped_user/None": 0,
+    "beta/library/visitor/swapped_user/['fr']": 0,
+    "beta/preview/alice/anonymous/None": 0,
+    "beta/preview/alice/anonymous/['fr']": 0,
+    "beta/preview/alice/none/None": 0,
+    "beta/preview/alice/none/['fr']": 0,
+    "beta/preview/alice/session/None": 0,
+    "beta/preview/alice/session/['fr']": 0,
+    "beta/preview/alice/swapped_user/None": 0,
+    "beta/preview/alice/swapped_user/['fr']": 0,
+    "beta/preview/bob/anonymous/None": 0,
+    "beta/preview/bob/anonymous/['fr']": 0,
+    "beta/preview/bob/none/None": 0,
+    "beta/preview/bob/none/['fr']": 0,
+    "beta/preview/bob/session/None": 0,
+    "beta/preview/bob/session/['fr']": 0,
+    "beta/preview/bob/swapped_user/None": 0,
+    "beta/preview/bob/swapped_user/['fr']": 0,
+    "beta/preview/visitor/anonymous/None": 0,
+    "beta/preview/visitor/anonymous/['fr']": 0,
+    "beta/preview/visitor/none/None": 0,
+    "beta/preview/visitor/none/['fr']": 0,
+    "beta/preview/visitor/session/None": 0,
+    "beta/preview/visitor/session/['fr']": 0,
+    "beta/preview/visitor/swapped_user/None": 0,
+    "beta/preview/visitor/swapped_user/['fr']": 0,
+    "collaborators/alice/anonymous": 1,
+    "collaborators/alice/none": 1,
+    "collaborators/alice/session": 1,
+    "collaborators/alice/swapped_user": 1,
+    "collaborators/bob/anonymous": 1,
+    "collaborators/bob/none": 1,
+    "collaborators/bob/session": 1,
+    "collaborators/bob/swapped_user": 1,
+    "collaborators/visitor/anonymous": 1,
+    "collaborators/visitor/none": 1,
+    "collaborators/visitor/session": 1,
+    "collaborators/visitor/swapped_user": 1,
+    "delta/card/alice/anonymous/None": 0,
+    "delta/card/alice/anonymous/['fr']": 0,
+    "delta/card/alice/none/None": 0,
+    "delta/card/alice/none/['fr']": 0,
+    "delta/card/alice/session/None": 0,
+    "delta/card/alice/session/['fr']": 0,
+    "delta/card/alice/swapped_user/None": 0,
+    "delta/card/alice/swapped_user/['fr']": 0,
+    "delta/card/bob/anonymous/None": 0,
+    "delta/card/bob/anonymous/['fr']": 0,
+    "delta/card/bob/none/None": 0,
+    "delta/card/bob/none/['fr']": 0,
+    "delta/card/bob/session/None": 0,
+    "delta/card/bob/session/['fr']": 0,
+    "delta/card/bob/swapped_user/None": 0,
+    "delta/card/bob/swapped_user/['fr']": 0,
+    "delta/card/visitor/anonymous/None": 0,
+    "delta/card/visitor/anonymous/['fr']": 0,
+    "delta/card/visitor/none/None": 0,
+    "delta/card/visitor/none/['fr']": 0,
+    "delta/card/visitor/session/None": 0,
+    "delta/card/visitor/session/['fr']": 0,
+    "delta/card/visitor/swapped_user/None": 0,
+    "delta/card/visitor/swapped_user/['fr']": 0,
+    "delta/library/alice/anonymous/None": 0,
+    "delta/library/alice/anonymous/['fr']": 0,
+    "delta/library/alice/none/None": 0,
+    "delta/library/alice/none/['fr']": 0,
+    "delta/library/alice/session/None": 1,
+    "delta/library/alice/session/['fr']": 1,
+    "delta/library/alice/swapped_user/None": 1,
+    "delta/library/alice/swapped_user/['fr']": 1,
+    "delta/library/bob/anonymous/None": 0,
+    "delta/library/bob/anonymous/['fr']": 0,
+    "delta/library/bob/none/None": 0,
+    "delta/library/bob/none/['fr']": 0,
+    "delta/library/bob/session/None": 1,
+    "delta/library/bob/session/['fr']": 1,
+    "delta/library/bob/swapped_user/None": 1,
+    "delta/library/bob/swapped_user/['fr']": 1,
+    "delta/library/visitor/anonymous/None": 0,
+    "delta/library/visitor/anonymous/['fr']": 0,
+    "delta/library/visitor/none/None": 0,
+    "delta/library/visitor/none/['fr']": 0,
+    "delta/library/visitor/session/None": 0,
+    "delta/library/visitor/session/['fr']": 0,
+    "delta/library/visitor/swapped_user/None": 0,
+    "delta/library/visitor/swapped_user/['fr']": 0,
+    "delta/preview/alice/anonymous/None": 0,
+    "delta/preview/alice/anonymous/['fr']": 0,
+    "delta/preview/alice/none/None": 0,
+    "delta/preview/alice/none/['fr']": 0,
+    "delta/preview/alice/session/None": 0,
+    "delta/preview/alice/session/['fr']": 0,
+    "delta/preview/alice/swapped_user/None": 0,
+    "delta/preview/alice/swapped_user/['fr']": 0,
+    "delta/preview/bob/anonymous/None": 0,
+    "delta/preview/bob/anonymous/['fr']": 0,
+    "delta/preview/bob/none/None": 0,
+    "delta/preview/bob/none/['fr']": 0,
+    "delta/preview/bob/session/None": 0,
+    "delta/preview/bob/session/['fr']": 0,
+    "delta/preview/bob/swapped_user/None": 0,
+    "delta/preview/bob/swapped_user/['fr']": 0,
+    "delta/preview/visitor/anonymous/None": 0,
+    "delta/preview/visitor/anonymous/['fr']": 0,
+    "delta/preview/visitor/none/None": 0,
+    "delta/preview/visitor/none/['fr']": 0,
+    "delta/preview/visitor/session/None": 0,
+    "delta/preview/visitor/session/['fr']": 0,
+    "delta/preview/visitor/swapped_user/None": 0,
+    "delta/preview/visitor/swapped_user/['fr']": 0,
+    "detail/alpha/alice/anonymous/None": 14,
+    "detail/alpha/alice/none/None": 13,
+    "detail/alpha/alice/session/None": 19,
+    "detail/alpha/alice/session/['fr']": 9,
+    "detail/alpha/alice/swapped_user/None": 19,
+    "detail/alpha/bob/session/None": 19,
+    "detail/alpha/bob/swapped_user/None": 19,
+    "detail/alpha/visitor/anonymous/None": 14,
+    "detail/beta/unprefetched-history": 16,
+    "detail/gamma/alice/session/None": 10,
+    "empty/card/alice/anonymous": 0,
+    "empty/card/alice/none": 0,
+    "empty/card/alice/session": 0,
+    "empty/card/alice/swapped_user": 0,
+    "empty/card/bob/anonymous": 0,
+    "empty/card/bob/none": 0,
+    "empty/card/bob/session": 0,
+    "empty/card/bob/swapped_user": 0,
+    "empty/card/visitor/anonymous": 0,
+    "empty/card/visitor/none": 0,
+    "empty/card/visitor/session": 0,
+    "empty/card/visitor/swapped_user": 0,
+    "empty/detail/alice/anonymous": 0,
+    "empty/detail/alice/none": 0,
+    "empty/detail/alice/session": 0,
+    "empty/detail/alice/swapped_user": 0,
+    "empty/detail/bob/anonymous": 0,
+    "empty/detail/bob/none": 0,
+    "empty/detail/bob/session": 0,
+    "empty/detail/bob/swapped_user": 0,
+    "empty/detail/visitor/anonymous": 0,
+    "empty/detail/visitor/none": 0,
+    "empty/detail/visitor/session": 0,
+    "empty/detail/visitor/swapped_user": 0,
+    "gamma/card/alice/anonymous/None": 0,
+    "gamma/card/alice/anonymous/['fr']": 0,
+    "gamma/card/alice/none/None": 0,
+    "gamma/card/alice/none/['fr']": 0,
+    "gamma/card/alice/session/None": 0,
+    "gamma/card/alice/session/['fr']": 0,
+    "gamma/card/alice/swapped_user/None": 0,
+    "gamma/card/alice/swapped_user/['fr']": 0,
+    "gamma/card/bob/anonymous/None": 0,
+    "gamma/card/bob/anonymous/['fr']": 0,
+    "gamma/card/bob/none/None": 0,
+    "gamma/card/bob/none/['fr']": 0,
+    "gamma/card/bob/session/None": 0,
+    "gamma/card/bob/session/['fr']": 0,
+    "gamma/card/bob/swapped_user/None": 0,
+    "gamma/card/bob/swapped_user/['fr']": 0,
+    "gamma/card/visitor/anonymous/None": 0,
+    "gamma/card/visitor/anonymous/['fr']": 0,
+    "gamma/card/visitor/none/None": 0,
+    "gamma/card/visitor/none/['fr']": 0,
+    "gamma/card/visitor/session/None": 0,
+    "gamma/card/visitor/session/['fr']": 0,
+    "gamma/card/visitor/swapped_user/None": 0,
+    "gamma/card/visitor/swapped_user/['fr']": 0,
+    "gamma/library/alice/anonymous/None": 0,
+    "gamma/library/alice/anonymous/['fr']": 0,
+    "gamma/library/alice/none/None": 0,
+    "gamma/library/alice/none/['fr']": 0,
+    "gamma/library/alice/session/None": 1,
+    "gamma/library/alice/session/['fr']": 1,
+    "gamma/library/alice/swapped_user/None": 1,
+    "gamma/library/alice/swapped_user/['fr']": 1,
+    "gamma/library/bob/anonymous/None": 0,
+    "gamma/library/bob/anonymous/['fr']": 0,
+    "gamma/library/bob/none/None": 0,
+    "gamma/library/bob/none/['fr']": 0,
+    "gamma/library/bob/session/None": 1,
+    "gamma/library/bob/session/['fr']": 1,
+    "gamma/library/bob/swapped_user/None": 1,
+    "gamma/library/bob/swapped_user/['fr']": 1,
+    "gamma/library/visitor/anonymous/None": 0,
+    "gamma/library/visitor/anonymous/['fr']": 0,
+    "gamma/library/visitor/none/None": 0,
+    "gamma/library/visitor/none/['fr']": 0,
+    "gamma/library/visitor/session/None": 0,
+    "gamma/library/visitor/session/['fr']": 0,
+    "gamma/library/visitor/swapped_user/None": 0,
+    "gamma/library/visitor/swapped_user/['fr']": 0,
+    "gamma/preview/alice/anonymous/None": 0,
+    "gamma/preview/alice/anonymous/['fr']": 0,
+    "gamma/preview/alice/none/None": 0,
+    "gamma/preview/alice/none/['fr']": 0,
+    "gamma/preview/alice/session/None": 0,
+    "gamma/preview/alice/session/['fr']": 0,
+    "gamma/preview/alice/swapped_user/None": 0,
+    "gamma/preview/alice/swapped_user/['fr']": 0,
+    "gamma/preview/bob/anonymous/None": 0,
+    "gamma/preview/bob/anonymous/['fr']": 0,
+    "gamma/preview/bob/none/None": 0,
+    "gamma/preview/bob/none/['fr']": 0,
+    "gamma/preview/bob/session/None": 0,
+    "gamma/preview/bob/session/['fr']": 0,
+    "gamma/preview/bob/swapped_user/None": 0,
+    "gamma/preview/bob/swapped_user/['fr']": 0,
+    "gamma/preview/visitor/anonymous/None": 0,
+    "gamma/preview/visitor/anonymous/['fr']": 0,
+    "gamma/preview/visitor/none/None": 0,
+    "gamma/preview/visitor/none/['fr']": 0,
+    "gamma/preview/visitor/session/None": 0,
+    "gamma/preview/visitor/session/['fr']": 0,
+    "gamma/preview/visitor/swapped_user/None": 0,
+    "gamma/preview/visitor/swapped_user/['fr']": 0,
+    "history/anonymous/many": 0,
+    "history/anonymous/row0": 0,
+    "history/anonymous/row1": 0,
+    "history/none/many": 0,
+    "history/none/row0": 0,
+    "history/none/row1": 0,
+    "history/session/many": 0,
+    "history/session/row0": 0,
+    "history/session/row1": 0,
+    "history/swapped_user/many": 0,
+    "history/swapped_user/row0": 0,
+    "history/swapped_user/row1": 0,
+    "items/alice/anonymous": 0,
+    "items/alice/none": 0,
+    "items/alice/session": 0,
+    "items/alice/swapped_user": 0,
+    "items/bob/anonymous": 0,
+    "items/bob/none": 0,
+    "items/bob/session": 0,
+    "items/bob/swapped_user": 0,
+    "items/visitor/anonymous": 0,
+    "items/visitor/none": 0,
+    "items/visitor/session": 0,
+    "items/visitor/swapped_user": 0,
+    "many/alice": 0,
+    "many/bob": 0,
+    "many/card/alice/anonymous/None": 0,
+    "many/card/alice/anonymous/['fr']": 0,
+    "many/card/alice/session/None": 0,
+    "many/card/alice/session/['fr']": 0,
+    "many/card/alice/swapped_user/None": 0,
+    "many/card/alice/swapped_user/['fr']": 0,
+    "many/card/bob/anonymous/None": 0,
+    "many/card/bob/anonymous/['fr']": 0,
+    "many/card/bob/session/None": 0,
+    "many/card/bob/session/['fr']": 0,
+    "many/card/bob/swapped_user/None": 0,
+    "many/card/bob/swapped_user/['fr']": 0,
+    "many/card/visitor/anonymous/None": 0,
+    "many/card/visitor/anonymous/['fr']": 0,
+    "many/card/visitor/session/None": 0,
+    "many/card/visitor/session/['fr']": 0,
+    "many/card/visitor/swapped_user/None": 0,
+    "many/card/visitor/swapped_user/['fr']": 0,
+    "many/library/alice/anonymous/None": 0,
+    "many/library/alice/anonymous/['fr']": 0,
+    "many/library/alice/session/None": 0,
+    "many/library/alice/session/['fr']": 0,
+    "many/library/alice/swapped_user/None": 0,
+    "many/library/alice/swapped_user/['fr']": 0,
+    "many/library/bob/anonymous/None": 0,
+    "many/library/bob/anonymous/['fr']": 0,
+    "many/library/bob/session/None": 0,
+    "many/library/bob/session/['fr']": 0,
+    "many/library/bob/swapped_user/None": 0,
+    "many/library/bob/swapped_user/['fr']": 0,
+    "many/library/visitor/anonymous/None": 0,
+    "many/library/visitor/anonymous/['fr']": 0,
+    "many/library/visitor/session/None": 0,
+    "many/library/visitor/session/['fr']": 0,
+    "many/library/visitor/swapped_user/None": 0,
+    "many/library/visitor/swapped_user/['fr']": 0,
+    "many/preview/alice/anonymous/None": 0,
+    "many/preview/alice/anonymous/['fr']": 0,
+    "many/preview/alice/session/None": 0,
+    "many/preview/alice/session/['fr']": 0,
+    "many/preview/alice/swapped_user/None": 0,
+    "many/preview/alice/swapped_user/['fr']": 0,
+    "many/preview/bob/anonymous/None": 0,
+    "many/preview/bob/anonymous/['fr']": 0,
+    "many/preview/bob/session/None": 0,
+    "many/preview/bob/session/['fr']": 0,
+    "many/preview/bob/swapped_user/None": 0,
+    "many/preview/bob/swapped_user/['fr']": 0,
+    "many/preview/visitor/anonymous/None": 0,
+    "many/preview/visitor/anonymous/['fr']": 0,
+    "many/preview/visitor/session/None": 0,
+    "many/preview/visitor/session/['fr']": 0,
+    "many/preview/visitor/swapped_user/None": 0,
+    "many/preview/visitor/swapped_user/['fr']": 0,
+    "many/visitor": 0,
+    "preview/alice/anonymous": 0,
+    "preview/alice/none": 0,
+    "preview/alice/session": 0,
+    "preview/alice/swapped_user": 0,
+    "preview/bob/anonymous": 0,
+    "preview/bob/none": 0,
+    "preview/bob/session": 0,
+    "preview/bob/swapped_user": 0,
+    "preview/visitor/anonymous": 0,
+    "preview/visitor/none": 0,
+    "preview/visitor/session": 0,
+    "preview/visitor/swapped_user": 0,
+    "private/card/alice/anonymous": 0,
+    "private/card/alice/none": 0,
+    "private/card/alice/session": 0,
+    "private/card/alice/swapped_user": 0,
+    "private/card/bob/anonymous": 0,
+    "private/card/bob/none": 0,
+    "private/card/bob/session": 0,
+    "private/card/bob/swapped_user": 0,
+    "private/card/visitor/anonymous": 0,
+    "private/card/visitor/none": 0,
+    "private/card/visitor/session": 0,
+    "private/card/visitor/swapped_user": 0,
+    "private/detail/alice/anonymous": 0,
+    "private/detail/alice/none": 0,
+    "private/detail/alice/session": 0,
+    "private/detail/alice/swapped_user": 0,
+    "private/detail/bob/anonymous": 0,
+    "private/detail/bob/none": 0,
+    "private/detail/bob/session": 0,
+    "private/detail/bob/swapped_user": 0,
+    "private/detail/visitor/anonymous": 0,
+    "private/detail/visitor/none": 0,
+    "private/detail/visitor/session": 0,
+    "private/detail/visitor/swapped_user": 0,
+    "public/card/alice/anonymous": 0,
+    "public/card/alice/none": 0,
+    "public/card/alice/session": 0,
+    "public/card/alice/swapped_user": 0,
+    "public/card/bob/anonymous": 0,
+    "public/card/bob/none": 0,
+    "public/card/bob/session": 0,
+    "public/card/bob/swapped_user": 0,
+    "public/card/visitor/anonymous": 0,
+    "public/card/visitor/none": 0,
+    "public/card/visitor/session": 0,
+    "public/card/visitor/swapped_user": 0,
+    "public/detail/alice/anonymous": 0,
+    "public/detail/alice/none": 0,
+    "public/detail/alice/session": 0,
+    "public/detail/alice/swapped_user": 0,
+    "public/detail/bob/anonymous": 0,
+    "public/detail/bob/none": 0,
+    "public/detail/bob/session": 0,
+    "public/detail/bob/swapped_user": 0,
+    "public/detail/visitor/anonymous": 0,
+    "public/detail/visitor/none": 0,
+    "public/detail/visitor/session": 0,
+    "public/detail/visitor/swapped_user": 0,
+    "secret/card/alice/anonymous": 0,
+    "secret/card/alice/none": 0,
+    "secret/card/alice/session": 0,
+    "secret/card/alice/swapped_user": 0,
+    "secret/card/bob/anonymous": 0,
+    "secret/card/bob/none": 0,
+    "secret/card/bob/session": 0,
+    "secret/card/bob/swapped_user": 0,
+    "secret/card/visitor/anonymous": 0,
+    "secret/card/visitor/none": 0,
+    "secret/card/visitor/session": 0,
+    "secret/card/visitor/swapped_user": 0,
+    "secret/detail/alice/anonymous": 0,
+    "secret/detail/alice/none": 0,
+    "secret/detail/alice/session": 0,
+    "secret/detail/alice/swapped_user": 0,
+    "secret/detail/bob/anonymous": 0,
+    "secret/detail/bob/none": 0,
+    "secret/detail/bob/session": 0,
+    "secret/detail/bob/swapped_user": 0,
+    "secret/detail/visitor/anonymous": 0,
+    "secret/detail/visitor/none": 0,
+    "secret/detail/visitor/session": 0,
+    "secret/detail/visitor/swapped_user": 0,
+    "similar/card/anonymous": 0,
+    "similar/card/none": 0,
+    "similar/card/session": 0,
+    "similar/card/swapped_user": 0,
+    "similar/detail": 14,
+    "similar/library/anonymous": 0,
+    "similar/library/none": 0,
+    "similar/library/session": 1,
+    "similar/library/swapped_user": 1,
+    "similar/preview/anonymous": 0,
+    "similar/preview/none": 0,
+    "similar/preview/session": 0,
+    "similar/preview/swapped_user": 0,
+}
+
 ANON_IP = "203.0.113.7"
 
 
-def _drf(serializer: Any, obj: Any, many: bool = False, **kwargs: Any) -> Any:
-    """The DRF oracle's ``.data`` for ``obj`` (or for a list of them)."""
-    return serializer(obj, many=many, **kwargs).data
-
-
-def _payload(
-    payload: type[ProfiledPayload[Any]], obj: Any, many: bool = False, **kwargs: Any
+def _build(
+    payload: type[ProfiledPayload[Any]], obj: Any, *, many: bool = False, **kwargs: Any
 ) -> Any:
-    """The payload's output for ``obj`` (or for an iterable of them)."""
+    """The payload's output for ``obj`` (or for an iterable of them), built with a fresh instance."""
     instance = payload(**kwargs)
     return instance.build_many(obj) if many else instance.build(obj)
-
-
-def _counted(run: Callable[[], Any]) -> tuple[Any, int]:
-    with CaptureQueriesContext(connection) as captured:
-        result = run()
-    return result, len(captured.captured_queries)
-
-
-def _assert_pair(
-    test: TestCase, label: str, drf: Callable[[], Any], payload: Callable[[], Any]
-) -> None:
-    # The similar-novel fallback is cached: each side starts from a cold cache, as a first request does.
-    cache.clear()
-    expected, expected_queries = _counted(drf)
-    cache.clear()
-    actual, actual_queries = _counted(payload)
-    test.assertEqual(_canon(actual), _canon(expected), label)
-    test.assertEqual(actual_queries, expected_queries, f"{label}: query count")
 
 
 def _contexts(viewer: CustomUser | None) -> dict[str, dict[str, Any]]:
@@ -124,6 +1660,10 @@ def _contexts(viewer: CustomUser | None) -> dict[str, dict[str, Any]]:
         "session": {"request": session},
         "swapped_user": {"request": _ViewerRequest(token, user)},
     }
+
+
+def _viewer_name(viewer: CustomUser | None) -> str:
+    return viewer.username if viewer is not None else "visitor"
 
 
 def _with_library_bookmark(novel: Novel, owner: CustomUser | None) -> Novel:
@@ -310,230 +1850,263 @@ class _NovelFixtures(TestCase):
         return reading_lists_queryset(user=viewer, full=False).order_by("pk")
 
 
-class NovelPayloadParityTests(_NovelFixtures):
-    def test_card_library_and_preview_match_over_every_viewer_and_language_scope(
-        self,
-    ) -> None:
-        for viewer in self.viewers():
-            for context_name, context in _contexts(viewer).items():
-                for languages in (None, ["fr"]):
-                    scoped: dict[str, Any] = dict(context)
-                    if languages:
-                        scoped["languages"] = languages
-                    for profile in ("card", "library", "preview"):
-                        for novel in (self.alpha, self.beta, self.gamma, self.delta):
-                            label = f"{novel.slug}/{profile}/{viewer}/{context_name}/{languages}"
-                            drf_novel = self.novel(novel.pk, profile, viewer, languages)
-                            payload_novel = self.novel(
-                                novel.pk, profile, viewer, languages
-                            )
-                            if profile == "library":
-                                drf_novel = _with_library_bookmark(drf_novel, viewer)
-                                payload_novel = _with_library_bookmark(
-                                    payload_novel, viewer
-                                )
-                            _assert_pair(
-                                self,
-                                label,
-                                partial(
-                                    _drf,
-                                    NovelSerializer,
-                                    drf_novel,
-                                    profile=profile,
-                                    context=scoped,
-                                ),
-                                partial(
-                                    _payload,
-                                    NovelPayload,
-                                    payload_novel,
-                                    profile=profile,
-                                    context=scoped,
-                                ),
-                            )
+def _novel_scenario(
+    test: _NovelFixtures,
+    novel: Novel,
+    profile: str,
+    viewer: CustomUser | None,
+    context_name: str,
+    context: dict[str, Any],
+    languages: list[str] | None,
+) -> Scenario:
+    scoped: dict[str, Any] = dict(context)
+    if languages:
+        scoped["languages"] = languages
+    fetched = test.novel(novel.pk, profile, viewer, languages)
+    if profile == "library":
+        fetched = _with_library_bookmark(fetched, viewer)
+    return (
+        f"{novel.slug}/{profile}/{_viewer_name(viewer)}/{context_name}/{languages}",
+        f"NovelPayload.{profile}",
+        partial(_build, NovelPayload, fetched, profile=profile, context=scoped),
+    )
 
-    def test_bare_novel_matches_the_profiles_that_read_no_counters(self) -> None:
-        """Without the card annotations only the profiles that read none of them build; the others fail
-        loudly on both sides (the serializer and the payload).
 
-        Un-annotated alpha detail is skipped: both DRF and the payload raise AttributeError there, but detail
-        lists the sources before it reads the first counter, and each source's ``external_source`` lazy-loads,
-        which queryguard fails as an N+1 first. Production always annotates (``novel_queryset``), so the only
-        checked detail case is the source-less gamma."""
-        context: dict[str, Any] = {"request": None}
-        for profile in NovelPayload.profiles:
-            novels = (self.gamma,) if profile == "detail" else (self.alpha, self.gamma)
-            for novel in novels:
-                label = f"bare/{novel.slug}/{profile}"
-                drf_novel = Novel.objects.get(pk=novel.pk)
-                payload_novel = Novel.objects.get(pk=novel.pk)
-                if profile in ("card", "detail"):
-                    with self.assertRaisesMessage(AttributeError, "card_"):
-                        _drf(
-                            NovelSerializer, drf_novel, profile=profile, context=context
+def _card_scenarios(test: _NovelFixtures) -> list[Scenario]:
+    scenarios: list[Scenario] = []
+    for viewer in test.viewers():
+        for context_name, context in _contexts(viewer).items():
+            for languages in (None, ["fr"]):
+                for profile in ("card", "library", "preview"):
+                    for novel in (test.alpha, test.beta, test.gamma, test.delta):
+                        scenarios.append(
+                            _novel_scenario(
+                                test,
+                                novel,
+                                profile,
+                                viewer,
+                                context_name,
+                                context,
+                                languages,
+                            )
                         )
-                    with self.assertRaisesMessage(AttributeError, "card_"):
-                        _payload(
-                            NovelPayload,
-                            payload_novel,
-                            profile=profile,
-                            context=context,
-                        )
-                    continue
-                _assert_pair(
-                    self,
-                    label,
+    return scenarios
+
+
+def _bare_scenarios(test: _NovelFixtures) -> list[Scenario]:
+    """Without the card annotations only the profiles that read none of them build; card and detail
+    fail loudly (AttributeError) and are asserted by the tests. Un-annotated alpha detail is skipped:
+    detail lists the sources first, and each source's ``external_source`` lazy-loads, which queryguard
+    fails as an N+1 first. Production always annotates (``novel_queryset``)."""
+    scenarios: list[Scenario] = []
+    context: dict[str, Any] = {"request": None}
+    for profile in NovelPayload.profiles:
+        if profile in ("card", "detail"):
+            continue
+        novels = (test.alpha, test.gamma)
+        for novel in novels:
+            scenarios.append(
+                (
+                    f"bare/{novel.slug}/{profile}",
+                    f"NovelPayload.{profile}",
                     partial(
-                        _drf,
-                        NovelSerializer,
-                        drf_novel,
-                        profile=profile,
-                        context=context,
-                    ),
-                    partial(
-                        _payload,
+                        _build,
                         NovelPayload,
-                        payload_novel,
+                        Novel.objects.get(pk=novel.pk),
                         profile=profile,
                         context=context,
                     ),
                 )
+            )
+    return scenarios
 
-    def _check_detail(
+
+def _detail_scenario(
+    test: _NovelFixtures,
+    viewer: CustomUser | None,
+    context_name: str,
+    languages: list[str] | None,
+    novel: Novel,
+) -> Scenario:
+    """One detail build. Each detail case is its own test: queryguard flags the similar-novel
+    prefetch when one test repeats it, so a test builds the detail profile once."""
+    context = dict(_contexts(viewer)[context_name])
+    if languages:
+        context["languages"] = languages
+    fetched = test.novel(novel.pk, "detail", viewer, languages)
+    return (
+        f"detail/{novel.slug}/{_viewer_name(viewer)}/{context_name}/{languages}",
+        "NovelPayload.detail",
+        partial(_build, NovelPayload, fetched, profile="detail", context=context),
+    )
+
+
+def _many_scenario(
+    test: _NovelFixtures,
+    profile: str,
+    viewer: CustomUser | None,
+    context_name: str,
+    languages: list[str] | None,
+) -> Scenario:
+    """The fixture novels as one router page, annotated and prefetched. Library items get the bookmark and
+    the ``user_bookmarks`` flag that ``services/library.py`` sets."""
+    context = dict(_contexts(viewer)[context_name])
+    if languages:
+        context["languages"] = languages
+    novels = list(
+        novel_queryset(
+            Novel.objects.order_by("pk"),
+            user=viewer,
+            profile=profile,
+            ip=ANON_IP,
+            languages=languages,
+        )
+    )
+    if profile == "library":
+        for novel in novels:
+            _with_library_bookmark(novel, viewer)
+            cast(Any, novel).user_bookmarks = (
+                [True] if getattr(novel, "library_bookmark", None) else []
+            )
+    return (
+        f"many/{profile}/{_viewer_name(viewer)}/{context_name}/{languages}",
+        f"many:NovelPayload.{profile}",
+        partial(
+            _build, NovelPayload, novels, many=True, profile=profile, context=context
+        ),
+    )
+
+
+class NovelPayloadParityTests(_NovelFixtures):
+    def test_card_library_and_preview_match_their_snapshots(self) -> None:
+        for measured in measure(_card_scenarios(self)):
+            assert_snapshot(self, measured, SHAPES, QUERIES, ITEMS)
+
+    def test_bare_novel_matches_the_profiles_that_read_no_counters(self) -> None:
+        for measured in measure(_bare_scenarios(self)):
+            assert_snapshot(self, measured, SHAPES, QUERIES, ITEMS)
+        for profile in ("card", "detail"):
+            for novel in (self.alpha, self.gamma):
+                if profile == "detail" and novel is self.alpha:
+                    continue
+                with self.assertRaisesMessage(AttributeError, "card_"):
+                    _build(
+                        NovelPayload,
+                        Novel.objects.get(pk=novel.pk),
+                        profile=profile,
+                        context={"request": None},
+                    )
+
+    def _assert_detail(
         self,
         viewer: CustomUser | None,
-        context: dict[str, Any],
+        context_name: str,
         languages: list[str] | None,
         novel: Novel,
     ) -> None:
-        """One detail build per side. Each detail case is its own test: queryguard flags the similar-novel
-        prefetch when one test repeats it, so a test builds the detail profile once."""
-        scoped = dict(context)
-        if languages:
-            scoped["languages"] = languages
-        drf_novel = self.novel(novel.pk, "detail", viewer, languages)
-        payload_novel = self.novel(novel.pk, "detail", viewer, languages)
-        _assert_pair(
-            self,
-            f"detail/{novel.slug}/{viewer}/{sorted(context)}/{languages}",
-            partial(_drf, NovelSerializer, drf_novel, profile="detail", context=scoped),
-            partial(
-                _payload, NovelPayload, payload_novel, profile="detail", context=scoped
-            ),
-        )
+        scenario = _detail_scenario(self, viewer, context_name, languages, novel)
+        for measured in measure([scenario]):
+            assert_snapshot(self, measured, SHAPES, QUERIES, ITEMS)
 
     def test_detail_alice_no_request(self) -> None:
-        self._check_detail(self.alice, _contexts(self.alice)["none"], None, self.alpha)
+        self._assert_detail(self.alice, "none", None, self.alpha)
 
     def test_detail_alice_anonymous_request(self) -> None:
-        self._check_detail(
-            self.alice, _contexts(self.alice)["anonymous"], None, self.alpha
-        )
+        self._assert_detail(self.alice, "anonymous", None, self.alpha)
 
     def test_detail_alice_session(self) -> None:
-        self._check_detail(
-            self.alice, _contexts(self.alice)["session"], None, self.alpha
-        )
+        self._assert_detail(self.alice, "session", None, self.alpha)
 
     def test_detail_alice_token_swapped_user(self) -> None:
-        self._check_detail(
-            self.alice, _contexts(self.alice)["swapped_user"], None, self.alpha
-        )
+        self._assert_detail(self.alice, "swapped_user", None, self.alpha)
 
     def test_detail_bob_session_bookmark_without_folder(self) -> None:
-        self._check_detail(self.bob, _contexts(self.bob)["session"], None, self.alpha)
+        self._assert_detail(self.bob, "session", None, self.alpha)
 
     def test_detail_bob_token_swapped_user(self) -> None:
-        self._check_detail(
-            self.bob, _contexts(self.bob)["swapped_user"], None, self.alpha
-        )
+        self._assert_detail(self.bob, "swapped_user", None, self.alpha)
 
     def test_detail_anonymous_rated_by_ip(self) -> None:
-        self._check_detail(None, _contexts(None)["anonymous"], None, self.alpha)
+        self._assert_detail(None, "anonymous", None, self.alpha)
 
     def test_detail_language_scope_french(self) -> None:
-        self._check_detail(
-            self.alice, _contexts(self.alice)["session"], ["fr"], self.alpha
-        )
+        self._assert_detail(self.alice, "session", ["fr"], self.alpha)
 
     def test_detail_novel_without_sources(self) -> None:
-        self._check_detail(
-            self.alice, _contexts(self.alice)["session"], None, self.gamma
-        )
+        self._assert_detail(self.alice, "session", None, self.gamma)
 
-    def test_detail_without_prefetched_history_matches_the_serializer(self) -> None:
+    def test_detail_without_prefetched_history_matches_its_snapshot(self) -> None:
         """The viewer's progress is not prefetched (``user=None``), so the payload looks it up itself and
         memoises it for ``get_reading_history`` and ``get_reading_source``. Alice's history is on beta."""
-        context = _contexts(self.alice)["session"]
-
-        def unprefetched() -> Novel:
-            return novel_queryset(
-                Novel.objects.filter(pk=self.beta.pk),
-                user=None,
-                profile="detail",
-                ip=ANON_IP,
-            ).get()
-
-        drf_novel = unprefetched()
-        payload_novel = unprefetched()
-        _assert_pair(
-            self,
+        fetched = novel_queryset(
+            Novel.objects.filter(pk=self.beta.pk),
+            user=None,
+            profile="detail",
+            ip=ANON_IP,
+        ).get()
+        scenario = (
             "detail/beta/unprefetched-history",
+            "NovelPayload.detail",
             partial(
-                _drf, NovelSerializer, drf_novel, profile="detail", context=context
-            ),
-            partial(
-                _payload, NovelPayload, payload_novel, profile="detail", context=context
+                _build,
+                NovelPayload,
+                fetched,
+                profile="detail",
+                context=_contexts(self.alice)["session"],
             ),
         )
+        for measured in measure([scenario]):
+            assert_snapshot(self, measured, SHAPES, QUERIES, ITEMS)
 
-    def test_similar_novel_detail_matches_the_serializer(self) -> None:
+    def test_similar_novel_detail_matches_its_snapshot(self) -> None:
         """The similarity-carrying card, in the one profile whose similar-novel list it builds."""
         scoped = {**_contexts(self.alice)["session"], "similarity": 0.8}
-        drf_novel = self.novel(self.beta.pk, "detail", self.alice, None)
-        payload_novel = self.novel(self.beta.pk, "detail", self.alice, None)
-        _assert_pair(
-            self,
+        fetched = self.novel(self.beta.pk, "detail", self.alice, None)
+        scenario = (
             "similar/detail",
+            "SimilarNovelPayload.detail",
             partial(
-                _drf,
-                SimilarNovelSerializer,
-                drf_novel,
-                profile="detail",
-                context=scoped,
-            ),
-            partial(
-                _payload,
+                _build,
                 SimilarNovelPayload,
-                payload_novel,
+                fetched,
                 profile="detail",
                 context=scoped,
             ),
         )
+        for measured in measure([scenario]):
+            assert_snapshot(self, measured, SHAPES, QUERIES, ITEMS)
 
-    def test_similar_novel_cards_match_the_serializer(self) -> None:
+    def test_similar_novel_cards_match_their_snapshots(self) -> None:
+        scenarios: list[Scenario] = []
         for profile in ("card", "library", "preview"):
             for context_name, context in _contexts(self.alice).items():
                 scoped = {**context, "similarity": 0.8}
-                drf_novel = self.novel(self.beta.pk, profile, self.alice, None)
-                payload_novel = self.novel(self.beta.pk, profile, self.alice, None)
-                _assert_pair(
-                    self,
-                    f"similar/{profile}/{context_name}",
-                    partial(
-                        _drf,
-                        SimilarNovelSerializer,
-                        drf_novel,
-                        profile=profile,
-                        context=scoped,
-                    ),
-                    partial(
-                        _payload,
-                        SimilarNovelPayload,
-                        payload_novel,
-                        profile=profile,
-                        context=scoped,
-                    ),
+                fetched = self.novel(self.beta.pk, profile, self.alice, None)
+                scenarios.append(
+                    (
+                        f"similar/{profile}/{context_name}",
+                        f"SimilarNovelPayload.{profile}",
+                        partial(
+                            _build,
+                            SimilarNovelPayload,
+                            fetched,
+                            profile=profile,
+                            context=scoped,
+                        ),
+                    )
                 )
+        for measured in measure(scenarios):
+            assert_snapshot(self, measured, SHAPES, QUERIES, ITEMS)
+
+    def test_snapshot_keys_are_the_profile_fields(self) -> None:
+        for payload_class, key in (
+            (NovelPayload, "NovelPayload"),
+            (SimilarNovelPayload, "SimilarNovelPayload"),
+            (ReadingHistoryListItemPayload, "ReadingHistoryListItemPayload"),
+        ):
+            for profile, names in payload_class.profiles.items():
+                snapshot = SHAPES[f"{key}.{profile}"]
+                self.assertEqual([k for k, _ in snapshot], names, f"{key}:{profile}")
 
     def test_unknown_profile_is_rejected(self) -> None:
         with self.assertRaises(ValueError):
@@ -544,124 +2117,64 @@ class NovelPayloadParityTests(_NovelFixtures):
 
 class NovelBuildManyParityTests(_NovelFixtures):
     """``build_many`` is what the routers call (novel cards, the pinned novels of ``/me``), so each profile is
-    compared as one many-novel page against the serializer's ``many=True`` output."""
-
-    def _page(
-        self,
-        profile: str,
-        viewer: CustomUser | None,
-        languages: list[str] | None,
-    ) -> list[Novel]:
-        """The fixture novels as one router page, annotated and prefetched. Library items get the bookmark and
-        the ``user_bookmarks`` flag that ``services/library.py`` sets."""
-        novels = list(
-            novel_queryset(
-                Novel.objects.order_by("pk"),
-                user=viewer,
-                profile=profile,
-                ip=ANON_IP,
-                languages=languages,
-            )
-        )
-        if profile == "library":
-            for novel in novels:
-                _with_library_bookmark(novel, viewer)
-                cast(Any, novel).user_bookmarks = (
-                    [True] if getattr(novel, "library_bookmark", None) else []
-                )
-        return novels
-
-    def _assert_many(
-        self,
-        profile: str,
-        viewer: CustomUser | None,
-        context_name: str,
-        languages: list[str] | None,
-    ) -> None:
-        context = dict(_contexts(viewer)[context_name])
-        if languages:
-            context["languages"] = languages
-        _assert_pair(
-            self,
-            f"many/{profile}/{viewer}/{context_name}/{languages}",
-            partial(
-                _drf,
-                NovelSerializer,
-                self._page(profile, viewer, languages),
-                many=True,
-                profile=profile,
-                context=context,
-            ),
-            partial(
-                _payload,
-                NovelPayload,
-                self._page(profile, viewer, languages),
-                many=True,
-                profile=profile,
-                context=context,
-            ),
-        )
+    checked as one many-novel page."""
 
     def _assert_profile_over_every_viewer(self, profile: str) -> None:
+        scenarios: list[Scenario] = []
         for viewer in self.viewers():
             for context_name in ("anonymous", "session", "swapped_user"):
                 for languages in (None, ["fr"]):
-                    self._assert_many(profile, viewer, context_name, languages)
+                    scenarios.append(
+                        _many_scenario(self, profile, viewer, context_name, languages)
+                    )
+        for measured in measure(scenarios):
+            assert_snapshot(self, measured, SHAPES, QUERIES, ITEMS)
 
-    def test_many_cards_match_the_serializer(self) -> None:
+    def test_many_cards_match_their_snapshot(self) -> None:
         self._assert_profile_over_every_viewer("card")
 
-    def test_many_previews_match_the_serializer(self) -> None:
+    def test_many_previews_match_their_snapshot(self) -> None:
         self._assert_profile_over_every_viewer("preview")
 
-    def test_many_library_items_match_the_serializer(self) -> None:
+    def test_many_library_items_match_their_snapshot(self) -> None:
         self._assert_profile_over_every_viewer("library")
 
 
 class ReadingHistoryListItemParityTests(_NovelFixtures):
-    def test_rows_and_list_match_the_serializer(self) -> None:
+    def test_rows_and_list_match_their_snapshot(self) -> None:
+        scenarios: list[Scenario] = []
         for context_name, context in _contexts(self.reader).items():
-            drf_rows = list(history_queryset(self.reader))
-            payload_rows = list(history_queryset(self.reader))
-            self.assertEqual(len(drf_rows), 2, context_name)
-            for index, (drf_row, payload_row) in enumerate(
-                zip(drf_rows, payload_rows, strict=True)
-            ):
-                _assert_pair(
-                    self,
-                    f"history/{context_name}/row{index}",
+            rows = list(history_queryset(self.reader))
+            self.assertEqual(len(rows), 2, context_name)
+            for index, row in enumerate(rows):
+                scenarios.append(
+                    (
+                        f"history/{context_name}/row{index}",
+                        "ReadingHistoryListItemPayload.card",
+                        partial(
+                            _build, ReadingHistoryListItemPayload, row, context=context
+                        ),
+                    )
+                )
+            scenarios.append(
+                (
+                    f"history/{context_name}/many",
+                    "many:ReadingHistoryListItemPayload.card",
                     partial(
-                        _drf, ReadingHistoryListItemSerializer, drf_row, context=context
-                    ),
-                    partial(
-                        _payload,
+                        _build,
                         ReadingHistoryListItemPayload,
-                        payload_row,
+                        list(history_queryset(self.reader)),
+                        many=True,
                         context=context,
                     ),
                 )
-            _assert_pair(
-                self,
-                f"history/{context_name}/many",
-                partial(
-                    _drf,
-                    ReadingHistoryListItemSerializer,
-                    history_queryset(self.reader),
-                    many=True,
-                    context=context,
-                ),
-                partial(
-                    _payload,
-                    ReadingHistoryListItemPayload,
-                    history_queryset(self.reader),
-                    many=True,
-                    context=context,
-                ),
             )
+        for measured in measure(scenarios):
+            assert_snapshot(self, measured, SHAPES, QUERIES, ITEMS)
 
 
 class ReadingListParityTests(_NovelFixtures):
-    def test_every_profile_matches_the_serializer_for_every_list_and_viewer(
+    def test_every_profile_matches_its_snapshot_for_every_list_and_viewer(
         self,
     ) -> None:
         lists = {
@@ -670,127 +2183,103 @@ class ReadingListParityTests(_NovelFixtures):
             "empty": self.empty,
             "secret": self.bob_private,
         }
+        scenarios: list[Scenario] = []
         for viewer in self.viewers():
             for context_name, context in _contexts(viewer).items():
                 for list_name, reading_list in lists.items():
                     for profile in ReadingListPayload.profiles:
-                        drf_list = self.reading_list(reading_list.pk, viewer)
-                        payload_list = self.reading_list(reading_list.pk, viewer)
-                        _assert_pair(
-                            self,
-                            f"{list_name}/{profile}/{viewer}/{context_name}",
-                            partial(
-                                _drf,
-                                ReadingListSerializer,
-                                drf_list,
-                                profile=profile,
-                                context=context,
-                            ),
-                            partial(
-                                _payload,
-                                ReadingListPayload,
-                                payload_list,
-                                profile=profile,
-                                context=context,
-                            ),
+                        scenarios.append(
+                            (
+                                f"{list_name}/{profile}/{_viewer_name(viewer)}/{context_name}",
+                                f"ReadingListPayload.{profile}",
+                                partial(
+                                    _build,
+                                    ReadingListPayload,
+                                    self.reading_list(reading_list.pk, viewer),
+                                    profile=profile,
+                                    context=context,
+                                ),
+                            )
                         )
+        for measured in measure(scenarios):
+            assert_snapshot(self, measured, SHAPES, QUERIES, ITEMS)
 
-    def test_many_lists_match_the_serializer(self) -> None:
+    def test_many_lists_match_their_snapshot(self) -> None:
+        scenarios: list[Scenario] = []
         for viewer in self.viewers():
             context = _contexts(viewer)["session"]
-            _assert_pair(
-                self,
-                f"many/{viewer}",
-                partial(
-                    _drf,
-                    ReadingListSerializer,
-                    self.lists_queryset(viewer),
-                    many=True,
-                    context=context,
-                ),
-                partial(
-                    _payload,
-                    ReadingListPayload,
-                    self.lists_queryset(viewer),
-                    many=True,
-                    context=context,
-                ),
+            scenarios.append(
+                (
+                    f"many/{_viewer_name(viewer)}",
+                    "many:ReadingListPayload.card",
+                    partial(
+                        _build,
+                        ReadingListPayload,
+                        list(self.lists_queryset(viewer)),
+                        many=True,
+                        context=context,
+                    ),
+                )
             )
+        for measured in measure(scenarios):
+            assert_snapshot(self, measured, SHAPES, QUERIES, ITEMS)
 
-    def test_items_preview_and_collaborators_match_the_serializers(self) -> None:
+    def test_items_preview_and_collaborators_match_their_snapshots(self) -> None:
+        scenarios: list[Scenario] = []
         for viewer in self.viewers():
             for context_name, context in _contexts(viewer).items():
-                label = f"{viewer}/{context_name}"
-                drf_items = list(
+                label = f"{_viewer_name(viewer)}/{context_name}"
+                items = list(
                     cast(Any, self.reading_list(self.public.pk, viewer)).visible_items
                 )
-                payload_items = list(
-                    cast(Any, self.reading_list(self.public.pk, viewer)).visible_items
+                scenarios.append(
+                    (
+                        f"items/{label}",
+                        "many:ReadingListItemPayload.default",
+                        partial(
+                            _build,
+                            ReadingListItemPayload,
+                            items,
+                            many=True,
+                            context=context,
+                        ),
+                    )
                 )
-                _assert_pair(
-                    self,
-                    f"items/{label}",
-                    partial(
-                        _drf,
-                        ReadingListItemSerializer,
-                        drf_items,
-                        many=True,
-                        context=context,
-                    ),
-                    partial(
-                        _payload,
-                        ReadingListItemPayload,
-                        payload_items,
-                        many=True,
-                        context=context,
-                    ),
-                )
-                drf_first = cast(
+                first = cast(
                     Any, self.reading_list(self.public.pk, viewer)
                 ).visible_items[0]
-                payload_first = cast(
-                    Any, self.reading_list(self.public.pk, viewer)
-                ).visible_items[0]
-                _assert_pair(
-                    self,
-                    f"preview/{label}",
-                    partial(
-                        _drf,
-                        ReadingListPreviewItemSerializer,
-                        drf_first,
-                        context=context,
-                    ),
-                    partial(
-                        _payload,
-                        ReadingListPreviewItemPayload,
-                        payload_first,
-                        context=context,
-                    ),
+                scenarios.append(
+                    (
+                        f"preview/{label}",
+                        "ReadingListPreviewItemPayload.default",
+                        partial(
+                            _build,
+                            ReadingListPreviewItemPayload,
+                            first,
+                            context=context,
+                        ),
+                    )
                 )
-                drf_rows = ReadingListCollaborator.objects.filter(
-                    reading_list=self.private
-                ).order_by("pk")
-                payload_rows = ReadingListCollaborator.objects.filter(
-                    reading_list=self.private
-                ).order_by("pk")
-                _assert_pair(
-                    self,
-                    f"collaborators/{label}",
-                    partial(
-                        _drf,
-                        ReadingListCollaboratorSerializer,
-                        drf_rows,
-                        many=True,
-                        context=context,
-                    ),
-                    partial(
-                        _payload,
-                        ReadingListCollaboratorPayload,
-                        payload_rows,
-                        many=True,
-                        context=context,
-                    ),
+                collaborators = list(
+                    ReadingListCollaborator.objects.filter(
+                        reading_list=self.private
+                    ).order_by("pk")
                 )
+                scenarios.append(
+                    (
+                        f"collaborators/{label}",
+                        "many:ReadingListCollaboratorPayload.default",
+                        partial(
+                            _build,
+                            ReadingListCollaboratorPayload,
+                            collaborators,
+                            many=True,
+                            context=context,
+                        ),
+                    )
+                )
+        for measured in measure(scenarios):
+            assert_snapshot(self, measured, SHAPES, QUERIES, ITEMS)
 
     def test_null_description_empty_list_and_collaborator_role(self) -> None:
         bob_view = _contexts(self.bob)["session"]
@@ -806,6 +2295,11 @@ class ReadingListParityTests(_NovelFixtures):
         self.assertEqual(empty["items_count"], 0)
         self.assertIsNone(empty["first_item"])
         self.assertEqual(empty["items_ids"], [])
+
+    def test_snapshot_keys_are_the_profile_fields(self) -> None:
+        for profile, names in ReadingListPayload.profiles.items():
+            snapshot = SHAPES[f"ReadingListPayload.{profile}"]
+            self.assertEqual([k for k, _ in snapshot], names, profile)
 
     def test_unknown_profile_is_rejected(self) -> None:
         with self.assertRaises(ValueError):

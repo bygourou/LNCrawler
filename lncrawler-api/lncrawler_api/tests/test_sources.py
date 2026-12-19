@@ -1,4 +1,4 @@
-"""Sources/chapters endpoints: characterization shared by the DRF and Ninja stacks.
+"""Sources/chapters endpoints: characterization of the Ninja routes.
 
 Literal URLs (no ``reverse``) so the same tests pin both implementations:
 source detail (languages query, viewer-aware nested novel), chapter content
@@ -44,15 +44,15 @@ from lncrawler_api.models.users_models import (
     ReadingList,
     ReadingListItem,
 )
-from lncrawler_api.serializers.chapter_serializers import ChapterSerializer
-from lncrawler_api.serializers.sources_serializers import SourceDetailSerializer
+from lncrawler_api.payloads.chapters import ChapterPayload
+from lncrawler_api.payloads.sources import SourceDetailPayload
 from lncrawler_api.services.chapter_stats import refresh_chapter_stats
 from lncrawler_api.services.sources import cast_source_vote
 from lncrawler_api.tests.helpers import (
     MergeTestCase,
+    api_json,
     assert_same_json,
     bare_novel,
-    drf_json,
     make_novel,
     payload,
     set_adult,
@@ -301,17 +301,16 @@ class SourceEndpointsTests(MergeTestCase):
         self.assertTrue(data["novel"]["is_bookmarked"])
         self.assertIsNotNone(data["reading_history"])
 
-    def _drf_request(self, user: CustomUser) -> Any:
+    def _viewer_request(self, user: CustomUser) -> Any:
         request = RequestFactory().get(f"{self.base}/", REMOTE_ADDR="127.0.0.1")
         request.user = user
         return request
 
-    def _drf_source_detail(self, user: CustomUser, languages: list[str]) -> Any:
-        """The DRF payload for the source detail, rendered with DRF's JSONRenderer.
+    def _expected_source_detail(self, user: CustomUser, languages: list[str]) -> Any:
+        """The source detail payload the Ninja router builds, rendered with Ninja's encoder.
 
-        Mirrors the serializer call the Ninja router makes (same querysets,
-        same viewer request, same languages context), so the only difference
-        left to compare is Ninja's own rendering of the payload.
+        Mirrors the call the router makes (same querysets, same viewer request, same languages
+        context), so the only difference left to compare is Ninja's own rendering of the payload.
         """
         source = get_object_or_404(
             sources_queryset("detail", ip="127.0.0.1", user=user).filter(
@@ -325,23 +324,22 @@ class SourceEndpointsTests(MergeTestCase):
             profile="detail",
             ip="127.0.0.1",
         ).get()
-        serializer = SourceDetailSerializer(
-            source,
-            context={
-                "request": self._drf_request(user),
-                "languages": languages,
-                "novel": novel_detail,
-            },
+        return api_json(
+            SourceDetailPayload(
+                context={
+                    "request": self._viewer_request(user),
+                    "languages": languages,
+                    "novel": novel_detail,
+                }
+            ).build(source)
         )
-        return drf_json(serializer.data)
 
-    def _drf_chapter_content(self) -> Any:
+    def _expected_chapter_content(self) -> Any:
         source = get_source_or_404(self.novel, "site")
         source.novel = self.novel
         chapter = Chapter.objects.get(novel_from_source=source, chapter_id=1)
         chapter.novel_from_source = source
-        serializer = ChapterSerializer(chapter, profile="content")
-        return drf_json(serializer.data)
+        return api_json(ChapterPayload(profile="content").build(chapter))
 
     def _rich_viewer_fixture(self) -> tuple[CustomUser, Novel, Novel, Novel]:
         """Viewer-rated/bookmarked/history state plus nested payload material.
@@ -422,7 +420,7 @@ class SourceEndpointsTests(MergeTestCase):
         )
         return user, similar_en, similar_adult, similar_fr
 
-    def test_detail_and_chapter_match_drf_payload_recursively(self) -> None:
+    def test_detail_and_chapter_match_their_payloads_recursively(self) -> None:
         user, similar_en, similar_adult, similar_fr = self._rich_viewer_fixture()
         self.client.force_login(user)
         scenarios: list[tuple[list[str], str]] = [
@@ -472,11 +470,11 @@ class SourceEndpointsTests(MergeTestCase):
                 if languages == ["fr"]:
                     self.assertIn(similar_fr.slug, similar_slugs)
                     self.assertNotIn(similar_en.slug, similar_slugs)
-                drf_payload = self._drf_source_detail(user, languages)
-                assert_same_json(self, ninja_payload, drf_payload)
+                expected = self._expected_source_detail(user, languages)
+                assert_same_json(self, ninja_payload, expected)
         response = self.client.get(f"{self.base}/chapter/1/")
         self.assertEqual(response.status_code, 200, payload(response))
-        assert_same_json(self, payload(response), self._drf_chapter_content())
+        assert_same_json(self, payload(response), self._expected_chapter_content())
 
     # -- chapter content ----------------------------------------------------
 

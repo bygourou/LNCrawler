@@ -184,14 +184,11 @@ class SerializerProfileTests(TestCase):
         for profile, expected in self.SOURCE_FIELDS.items():
             self.assertEqual(NovelSourcePayload.profiles[profile], expected, profile)
 
-    def test_other_serializer_profiles_match_expected_field_sets(self) -> None:
-        """Every merged serializer exposes the same fields its split classes
-        used to, through a named profile."""
-        from lncrawler_api.payloads._base import ProfiledPayload
+    def test_other_payload_profiles_match_expected_field_sets(self) -> None:
+        """Each remaining payload exposes its pinned field set through a named profile."""
         from lncrawler_api.payloads.reading_lists import ReadingListPayload
         from lncrawler_api.payloads.reviews import ReviewPayload
         from lncrawler_api.payloads.users import UserPayload
-        from lncrawler_api.serializers import UserSerializer
 
         cases: dict[Any, dict[str, list[str]]] = {
             ReadingListPayload: {
@@ -248,47 +245,21 @@ class SerializerProfileTests(TestCase):
                     "current_user_reaction",
                 ],
             },
-            UserSerializer: {
-                "me": [
-                    "id",
-                    "username",
-                    "email",
-                    "profile_pic",
-                    "banner",
-                    "bio",
-                    "social_links",
-                    "privacy_settings",
-                    "date_joined",
-                    "last_login",
-                    "chapters_read_count",
-                    "chapters_not_read_yet_count",
-                    "preferred_ui_language",
-                    "preferred_languages",
-                    "language_filter_enabled",
-                    "discoverable",
-                    "show_r18",
-                    "pinned_novels",
-                ],
-            },
             UserPayload: {
                 "compact": ["id", "username", "profile_pic"],
             },
         }
 
-        for serializer_class, profiles in cases.items():
+        for payload_class, profiles in cases.items():
             for profile, expected in profiles.items():
-                if issubclass(serializer_class, ProfiledPayload):
-                    actual = list(serializer_class.profiles[profile])
-                else:
-                    actual = list(serializer_class(profile=profile).fields)
                 self.assertEqual(
-                    actual,
+                    list(payload_class.profiles[profile]),
                     expected,
-                    f"{serializer_class.__name__}:{profile}",
+                    f"{payload_class.__name__}:{profile}",
                 )
 
     def test_chapter_and_history_payload_profiles(self) -> None:
-        """The chapter and reading-history payloads send the field sets their DRF serializers sent."""
+        """The chapter and reading-history payloads send the field sets pinned in their snapshots."""
         from lncrawler_api.payloads.chapters import ChapterPayload
         from lncrawler_api.payloads.reading_history import ReadingHistoryPayload
 

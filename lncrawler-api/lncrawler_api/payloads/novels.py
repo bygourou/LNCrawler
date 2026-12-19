@@ -4,7 +4,9 @@
 recommendation carries; ``ReadingHistoryListItemPayload`` is one row of the reading-history list (the
 card plus ``kind`` and ``at``). The aggregates every novel payload reads (the card counters, the suggested
 and reading source, the viewer's progress) live in ``NovelAggregatesPayload``, the base of all three.
-Each field keeps the value and Python type its DRF field produced, and the parity tests pin them.
+Each field keeps the value and Python type its DRF field produced: the parity tests pin each field's key
+order, leaf type and nullability, the list lengths and the query count, and literal values for the
+fields that carry logic.
 """
 
 from typing import Any, ClassVar, cast
