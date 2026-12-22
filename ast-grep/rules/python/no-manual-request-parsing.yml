@@ -1,16 +1,20 @@
 id: no-manual-request-parsing
 language: Python
 severity: error
-message: 'Validate request input with a serializer: pass request.data / request.query_params as data=, then read validated_data.'
+message: 'Declare request input as Ninja parameters (a Query[...] schema, Form, File or a body Schema) instead of reading request.GET/POST/FILES/COOKIES/body by hand.'
 note: |
-  Hand-parsing request.data / request.GET / request.query_params scatters validation, silently
-  defaults bad input and produces ad-hoc error bodies. An input serializer
-  (<Action>InputSerializer / <View>QuerySerializer in serializers/<domain>_serializers.py) with
-  is_valid(raise_exception=True) validates in one place and the exception handler renders the
-  400 in the error contract. Invalid query params are a 400 too, never a silent default.
+  Ninja validates query strings, forms, uploads and bodies from the view signature: one place
+  for validation, DRF-shaped 400s from the shared handler, and OpenAPI docs generated from the
+  same schema. Reusable query types: lncrawler_api/schemas/query.py; pagination: PageQuery.
+  Raw-body guards (non-object JSON) live next to the parser in api_project/ninja_api.py.
 files:
+  - "lncrawler-api/lncrawler_api/routers/**"
+  - "lncrawler-api/lncrawler_api/services/**"
+  - "lncrawler-api/lncrawler_api/schemas/**"
   - "lncrawler-api/lncrawler_api/views/**"
-  - "lncrawler-api/auth_app/views.py"
+  - "lncrawler-api/lncrawler_api/utils/**"
+  - "lncrawler-api/lncrawler_api/pagination.py"
+  - "lncrawler-api/auth_app/**"
 ignores:
   - "**/tests/**"
 rule:
@@ -21,10 +25,4 @@ rule:
         regex: '^(self\.)?request$'
     - has:
         field: attribute
-        regex: '^(data|GET|POST|query_params)$'
-  not:
-    inside:
-      kind: keyword_argument
-      has:
-        field: name
-        regex: '^data$'
+        regex: '^(GET|POST|FILES|COOKIES|body|data|query_params)$'
