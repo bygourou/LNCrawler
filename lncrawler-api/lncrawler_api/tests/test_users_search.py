@@ -1,6 +1,6 @@
 """Characterization tests for GET /users/search/ (``users_search_list``).
 
-Written against the DRF implementation and kept unchanged for the Ninja
+Pins the published behaviour, unchanged through the Ninja
 port: exact status, body (including error texts and key order) and
 headers for every input shape the frontend can produce. Both frontend
 callers (``FriendsTab``, ``ReadingListDetail``) send a trimmed debounced
@@ -101,7 +101,7 @@ class UserSearchTests(TestCase):
         # discoverable=False never appears, even on an exact match.
         response = self.client.get(SEARCH, {"q": "searchhidden"})
         self.assertEqual(payload(response), [])
-        # "sear" matches searchable / searchidle (inactive: DRF does not
+        # "sear" matches searchable / searchidle (inactive: the published API does not
         # filter on is_active) / searchpic, in username order.
         self.assertEqual(
             self._usernames(self.client.get(SEARCH, {"q": "sear"})),

@@ -1,6 +1,6 @@
 """Characterization tests for the public-profiles domain (8 operations).
 
-Written against the DRF implementation first, then kept green through the
+Pinned to the published API first, then kept green through the
 Django Ninja port: every assertion pins the exact status, body and key
 order the frontend sees (privacy matrix, pagination edges, pinning).
 
@@ -904,7 +904,7 @@ class PinnedNovelTests(ProfileSetup):
 
     def test_pin_create_duplicate_and_body_ignored(self) -> None:
         self.client.force_login(self.owner)
-        # The frontend sends no body; DRF never reads one, so even a
+        # The frontend sends no body; the published API never read one, so even a
         # malformed body is ignored.
         created = self.client.post(
             self.url(self.novel.id),
@@ -985,7 +985,7 @@ class PinnedNovelTests(ProfileSetup):
 
 
 class NestedKeyOrderTests(ProfileSetup):
-    """Nested payload key order matches the DRF serializer field order."""
+    """Nested payload key order matches the published field order."""
 
     def test_nested_key_orders(self) -> None:
         self.set_privacy(
@@ -1410,8 +1410,8 @@ def build_rich_profile_fixture() -> dict[str, Any]:
     Every id a payload can carry is pinned and every timestamp a
     payload can carry is overwritten with a fixed value after
     creation, so the payloads are byte-stable across runs and can be
-    compared, key order included, against the frozen DRF payloads in
-    ``RICH_EXPECTED`` (captured from the DRF implementation at
+    compared, key order included, against the frozen published payloads in
+    ``RICH_EXPECTED`` (captured from the published API at
     ``c36645f3^``). The data exercises the nested shapes the sparse
     characterization tests leave null or empty: a suggested source
     with authors, tags and a latest chapter, both histories (the
@@ -1659,8 +1659,8 @@ def build_rich_profile_fixture() -> dict[str, Any]:
 
 # --- RICH FIXTURE END ---
 
-# Frozen DRF payloads for the rich fixture above, captured from the
-# DRF implementation (c36645f3^) for the anonymous and the
+# Frozen published payloads for the rich fixture above, captured from the
+# implementation before the port (c36645f3^) for the anonymous and the
 # authenticated (friend) viewer, keyed by operation. Pinned ids and
 # timestamps in the fixture make them byte-stable across runs (the
 # capture was run twice and the two files were identical).
@@ -2790,7 +2790,7 @@ _RICH_OPS: dict[str, tuple[str, dict[str, Any]]] = {
 
 
 class FrozenRichPayloadTests(TestCase):
-    """Depth>=2 key order and values against the frozen DRF payloads.
+    """Depth>=2 key order and values against the frozen published payloads.
 
     ``assert_same_json`` recurses into every nested object, so a key
     reordering or a dropped/added key at any level (header stats,

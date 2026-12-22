@@ -4,8 +4,8 @@ Pins the exact status-code + body behaviour of every reading-lists
 operation (success payloads incl. key order, validation texts, auth
 and role matrix, pagination edges) plus replays of the exact payload
 shapes the frontend sends (blank description/note strings, omitted
-optional fields, the top-level reorder array). Written against DRF
-first; the Django Ninja port must keep them green.
+optional fields, the top-level reorder array). Pinned to the published API;
+the Django Ninja port must keep them green.
 """
 
 import json
@@ -246,7 +246,7 @@ class ReadingListEndpointTests(TestCase):
         self.assertEqual(payload(response)["count"], 0)
 
     def test_list_all_search_rejects_a_null_character(self) -> None:
-        # The DRF CharField validators refuse NUL, as on every other text parameter.
+        # The published API refuses NUL here, as on every other text parameter.
         response = self._get("/reading-lists/?search=a%00b")
         self.assertEqual(response.status_code, 400)
         message = "Null characters are not allowed."
@@ -689,7 +689,7 @@ class ReadingListEndpointTests(TestCase):
         self.assertEqual(payload(response)["note"], "")
         self.assertEqual(payload(response)["position"], 1)
 
-        # Empty list starts at 0, and note is trimmed as DRF CharField does.
+        # Empty list starts at 0, and note is trimmed as the published API always did.
         empty = ReadingList.objects.create(title="Empty", user=self.owner)
         response = self._post(
             self._action_url(empty.id, "add-novel"),
@@ -903,7 +903,7 @@ class ReadingListEndpointTests(TestCase):
                 response = self._post(self._reorder_url(), body, self.owner)
                 self.assertEqual(response.status_code, 400, body)
                 self.assertEqual(payload(response), _err(detail), body)
-        # An empty body parses as {} in DRF's JSON parser.
+        # An empty body parses as {} (what clients already get).
         response = self._raw_post(self._reorder_url(), b"", self.owner)
         self.assertEqual(response.status_code, 400)
         self.assertEqual(

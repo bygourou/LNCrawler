@@ -1,6 +1,6 @@
-"""GET / is the last DRF route: the DefaultRouter root, authenticated by ``ApiTokenAuthentication``.
+"""GET / (the API root), authenticated by ``ApiTokenAuthentication``.
 
-A bad ``Token`` header is a 401 with the bytes DRF always sent and ``WWW-Authenticate: Token``.
+A bad ``Token`` header is a 401 with the bytes the published API always sent and ``WWW-Authenticate: Token``.
 A valid ``ApiToken`` and no header are both a 200 with an empty object.
 """
 

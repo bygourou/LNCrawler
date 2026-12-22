@@ -1,4 +1,4 @@
-"""Tests for serializer profiles and query counts."""
+"""Tests for payload profiles and query counts."""
 
 from collections.abc import Iterable
 from typing import Any, ClassVar, cast
@@ -23,8 +23,8 @@ from lncrawler_api.tests.helpers import make_novel, payload
 
 
 class SerializerProfileTests(TestCase):
-    """One serializer per model, several profiles: each profile must emit the
-    same fields the old per-view classes did, and excluded fields (and their
+    """One payload builder per model, several profiles: each profile must emit the
+    same fields as the published payloads, and excluded fields (and their
     queries) must never run."""
 
     NOVEL_FIELDS: ClassVar[dict[str, list[str]]] = {
@@ -478,7 +478,7 @@ class SerializerProfileTests(TestCase):
         self.assertIsNone(hidden.get_user_rating(novel))
 
     def test_library_progress_fails_closed_without_a_prefetch(self) -> None:
-        """Without the view's progress prefetch a library item shows no progress, and its serializer never
+        """Without the view's progress prefetch a library item shows no progress, and its payload never
         queries the request user's history (a per-row query that would leak or cost)."""
         from types import SimpleNamespace
 

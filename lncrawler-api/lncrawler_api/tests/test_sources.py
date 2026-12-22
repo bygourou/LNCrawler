@@ -635,7 +635,7 @@ class SourceEndpointsTests(MergeTestCase):
                     payload(response)["errors"]["around"],
                     ["A valid integer is required."],
                 )
-        # Past Python's int-string digit cap, DRF reports the oversize string.
+        # Past Python's int-string digit cap, the published API reports the oversize string.
         response = self.client.get(
             f"{self.base}/chapters/?page_size=2&around={'9' * 5000}"
         )
@@ -804,7 +804,7 @@ class SourceEndpointsTests(MergeTestCase):
                 self.assertEqual(
                     payload(response), {"detail": message, "code": "invalid"}
                 )
-        # A blank body parses as {} under DRF.
+        # A blank body parses as {} (what clients already get).
         response = self.post_vote_raw(b"")
         self.assertEqual(response.status_code, 400)
         self.assertEqual(

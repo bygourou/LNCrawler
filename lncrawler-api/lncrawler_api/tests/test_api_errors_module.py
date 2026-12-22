@@ -2,14 +2,14 @@
 
 Each case builds our exception and renders it through ``ninja_api.on_exception``, the handler
 callers hit. The status, the exact body bytes and the headers are pinned literally: they were
-captured from the DRF exceptions the classes replaced, rendered the same way.
+captured from the published exceptions these classes replaced, rendered the same way.
 
 The byte layout (key order, ``, `` and ``: `` separators, ``\\u`` escapes) is
 Ninja's JSON layout, unchanged for clients vs dev. ``CASES`` pins those exact
 bytes and headers, so a renderer change fails here.
 
-Throttled text is translated before it is formatted (Django idiom); DRF formats
-first. There is no runtime difference with LANGUAGE_CODE en-us and no
+Throttled text is translated before it is formatted (Django idiom); the published
+renderer formatted it first. There is no runtime difference with LANGUAGE_CODE en-us and no
 LocaleMiddleware.
 """
 
@@ -27,14 +27,14 @@ from lncrawler_api import api_errors as ours
 # (name, builds our exception, expected status, exact content bytes, extra headers)
 Case = tuple[str, Callable[[], Exception], int, bytes, dict[str, str]]
 
-# Nested detail: a DRF-style mix of messages, per-item dicts and non-str leaves.
+# Nested detail: a mix of messages, per-item dicts and non-str leaves.
 NESTED: Any = {
     "non_field_errors": ["Global."],
     "items": [{"name": ["x"]}, {}, {"tags": [["a", "b"]]}],
     "count": [1, None],
 }
 
-# Bytes captured by rendering the DRF exception with the same arguments through
+# Bytes captured by rendering the published exception with the same arguments through
 # ninja_api.on_exception; the rows the former GOLDEN table pinned were captured on dev (010a2144).
 CASES: list[Case] = [
     (
@@ -385,7 +385,7 @@ JSON_HEADERS = {"Content-Type": "application/json"}
 
 
 class ErrorDetailEqualityTests(SimpleTestCase):
-    """``ErrorDetail`` compares and hashes like DRF's ``ErrorDetail``, pinned literally.
+    """``ErrorDetail`` compares and hashes like the published one, pinned literally.
 
     Two details are equal only when their codes match too; a plain str compares on its text alone.
     Hashing follows the text, so equal details hash alike.

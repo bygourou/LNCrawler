@@ -1,6 +1,6 @@
 """Characterization of the library / reading-history / reader-settings domain.
 
-Written against DRF first: every operation's exact status and body for
+Pinned to the published API: every operation's exact status and body for
 success, validation errors, query params and auth, plus replays of the
 exact payload shapes the frontend sends (``buildLibraryParams`` blank
 omissions, PATCH ``{"folder": null}`` / ``{"note": ""}``, the top-level
@@ -158,7 +158,7 @@ class LibraryQueryContractTests(LibraryContractBase):
         )
 
     def test_blank_folder_and_sort_fall_back_to_defaults(self) -> None:
-        # DRF's serializer treats a blank optional value as absent.
+        # The published API treats a blank optional value as absent.
         self._bookmark()
         blank_folder = self.client.get(LIBRARY_URL + "?folder=")
         self.assertEqual(blank_folder.status_code, 200, payload(blank_folder))
@@ -475,8 +475,8 @@ class ReorderContractTests(LibraryContractBase):
         self.assertEqual(as_null.status_code, 400, payload(as_null))
         self.assertEqual(payload(as_null)["detail"], "No data provided")
 
-        # An empty JSON body parses as {} (DRF's JSON parser result);
-        # an absent multipart body took DRF's form parser to [] (204)
+        # An empty JSON body parses as {} (what clients already get);
+        # an absent multipart body was read as [] (204)
         # but is a JSON parse error under Ninja -- pinned difference.
         absent = self.client.post(REORDER_URL)
         self.assertEqual(absent.status_code, 400, payload(absent))

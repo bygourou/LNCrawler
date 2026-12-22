@@ -441,12 +441,12 @@ class PageSchemaTests(SimpleTestCase):
     def test_explicit_name_and_chat_message_page(self) -> None:
         named = page_schema(Widget, name="CustomPage")
         self.assertEqual(named.__name__, "CustomPage")
-        # The pilot consumer: spectacular's exact component for chat.
+        # The pilot consumer: the published component for chat.
         self.assertEqual(ChatMessagePage.__name__, "ChatMessagePage")
         self.assertIs(ChatMessagePage, page_schema(ChatMessage))
         schema = ChatMessagePage.model_json_schema()
         self.assertIn("ChatMessage", schema["$defs"])
-        # spectacular froze user as allOf+readOnly (no nullable) while
+        # The published schema has user as allOf+readOnly (no nullable) while
         # parent is nullable -- both shapes are pinned here.
         chat = schema["$defs"]["ChatMessage"]
         user_prop = chat["properties"]["user"]

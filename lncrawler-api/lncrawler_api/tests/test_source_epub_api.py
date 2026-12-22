@@ -1,9 +1,9 @@
 """Source EPUB download/prepare: the HTTP contract of the two Ninja operations.
 
-Pins what the DRF views answered -- status, body, the headers a client reads,
+Pins what the published views answered -- status, body, the headers a client reads,
 the validation/404/451 texts, anonymous vs token vs session callers and job
-ownership. The literal texts were frozen from the DRF responses before the
-port; the pending job body is compared key by key with DRF's field order.
+ownership. The literal texts were frozen from the published responses before the
+port; the pending job body is compared key by key in the published field order.
 """
 
 import os
@@ -66,7 +66,7 @@ def _streamed(response: object) -> bytes:
 
 
 def _pending_body(job: Job) -> dict[str, Any]:
-    """The 202 body for a fresh build job, as DRF rendered it."""
+    """The 202 body for a fresh build job, as the published API rendered it."""
     return {
         "state": "pending",
         "job": {
@@ -353,7 +353,7 @@ class SourceEpubApiTests(MergeTestCase):
         post = Client().post(DOWNLOAD)
         get = Client().get(PREPARE)
         head = Client().head(DOWNLOAD)
-        # NEW behaviour, not DRF's: DRF answered OPTIONS with the view's metadata (200).
+        # New behaviour: the published API answered OPTIONS with the view's metadata (200).
         options = Client().options(DOWNLOAD)
         self.assertEqual(options.status_code, 405)
 

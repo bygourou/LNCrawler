@@ -1,6 +1,6 @@
 """Contract tests for POST /report-error/ (the browser error reporter).
 
-Characterized against the DRF implementation first (same status codes,
+Characterized against the published API first (same status codes,
 parsed bodies, log records and rate-limit behaviour), then ported to
 Django Ninja unchanged except where a test says otherwise: Ninja parses
 the JSON body before the view runs, so malformed JSON is a client
@@ -141,7 +141,7 @@ class ReportErrorContractTests(TestCase):
         self.assertEqual(cm.records[-1].getMessage(), "Frontend error: second")
 
     def test_wrong_type_values_are_stringified(self) -> None:
-        # The DRF view did str(payload.get(...)) on whatever JSON value
+        # The published view did str(payload.get(...)) on whatever JSON value
         # arrived; a misshapen beacon still files a (stringified) report.
         cases = [
             (123, "123"),
@@ -183,7 +183,7 @@ class ReportErrorContractTests(TestCase):
         self.assertEqual(cache.get(ip_key()), 1)
 
     def test_malformed_json(self) -> None:
-        # DRF: the raw-body parse failure was swallowed to {} (generic
+        # Published API: the raw-body parse failure was swallowed to {} (generic
         # log, counted). Ninja: the body parser rejects it up front.
         response = self.post_raw("{not json")
         self.assertEqual(response.status_code, 400, response.content)
@@ -198,7 +198,7 @@ class ReportErrorContractTests(TestCase):
         self.assertEqual(cache.get(ip_key()), None)
 
     def test_non_object_body(self) -> None:
-        # DRF: payload.get on a list/str/int/... raised AttributeError
+        # Published API: payload.get on a list/str/int/... raised AttributeError
         # -> 500 (the malformed-JSON fallback to {} never got there).
         # Ninja's Schema (from_attributes) reads a non-mapping body as
         # all-defaults, so it now falls back to the generic report --
@@ -231,7 +231,7 @@ class ReportErrorContractTests(TestCase):
                 )
 
     def test_form_encoded_body(self) -> None:
-        # DRF: the urlencoded string is not JSON, so it fell back to the
+        # Published API: the urlencoded string is not JSON, so it fell back to the
         # generic error. Ninja: the body is not parseable JSON -> 400.
         response = self.client.post(URL, data={"message": "formboom"})
         self.assertEqual(response.status_code, 400, response.content)
@@ -249,7 +249,7 @@ class ReportErrorContractTests(TestCase):
         token = ApiToken.objects.create(user=user)
 
         # A garbage or foreign-scheme Authorization header is ignored:
-        # the DRF view ran with authentication_classes([]).
+        # the published view never authenticated the caller.
         for header in (f"Token {token.key}", "Token deadbeef", "Bearer xyz", "Token"):
             with self.subTest(header=header):
                 cache.clear()
@@ -295,7 +295,7 @@ class ReportErrorContractTests(TestCase):
         self.assertEqual(cache.get(ip_key()), None)
 
     def test_options_method(self) -> None:
-        # DRF answered OPTIONS with its metadata document (200). Ninja
+        # The published API answered OPTIONS with its metadata document (200). Ninja
         # (like the library-folders port) answers the JSON 405.
         response = self.client.options(URL)
         self.assertEqual(response.status_code, 405, response.content)
@@ -324,7 +324,7 @@ class ReportErrorContractTests(TestCase):
         self.assertEqual(
             body(throttled), {"detail": "rate limited", "code": "throttled"}
         )
-        # DRF raised Throttled(detail="rate limited") with no wait, so
+        # The published API raised a rate-limit error ("rate limited") with no wait, so
         # it sent no Retry-After; that is preserved exactly.
         self.assertNotIn("Retry-After", throttled.headers)
         # Further real reports keep throttling (and keep counting).

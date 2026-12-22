@@ -976,8 +976,8 @@ class ProfileCommentsTests(TestCase):
         self.assertEqual(len(payload(sized)["results"]), 10)
 
 
-# --- Characterization: exact DRF bodies, pinned before the Ninja port ------
-# Every assertion below was green against DRF first; the Ninja port must
+# --- Characterization: exact published bodies, pinned before the Ninja port ------
+# Every assertion below was green against the published API first; the Ninja port must
 # keep status + parsed body identical (accepted differences are updated
 # here with a note when they become unavoidable).
 
@@ -1646,7 +1646,7 @@ class CommentAddCharacterizationTests(TestCase):
         self.assertEqual(empty.status_code, 400, empty.content)
         self.assertEqual(empty.json(), _invalid("message", "This field is required."))
         # Ported characterization (accepted difference, same as chat and
-        # the downloader's required-field operations): DRF detailed
+        # the downloader's required-field operations): the published API detailed
         # "Invalid data. Expected a dictionary, but got list." (and
         # "No data provided" for null); Ninja reports the missing
         # required field instead and cannot reconstruct the received
@@ -1663,7 +1663,7 @@ class CommentAddCharacterizationTests(TestCase):
 
     def test_form_body_rejected_and_text_plain_json_accepted(self) -> None:
         # Ported characterization (accepted difference, same as chat and
-        # downloader): DRF's parsers accepted form/multipart bodies;
+        # downloader): the published API accepted form/multipart bodies;
         # Ninja parses the body as JSON regardless of content type and
         # has no form parser, so a form body is now a 400 parse error
         # and text/plain JSON is accepted. The frontend sends JSON.
@@ -1811,7 +1811,7 @@ class CommentVoteCharacterizationTests(TestCase):
         self.assertEqual(empty.json(), _invalid("vote_type", "This field is required."))
         # Ported characterization (accepted difference, as in
         # CommentAddCharacterizationTests): a non-object body reports
-        # the missing required field, not DRF's "Invalid data..." text.
+        # the missing required field, not the published "Invalid data..." text.
         for raw in ("[1]", '"x"', "123", "null", "true"):
             with self.subTest(raw=raw):
                 response = self._post_raw(raw)
@@ -2021,8 +2021,8 @@ class CommentEditCharacterizationTests(TestCase):
 
     def test_validation_precedes_existence_and_ownership(self) -> None:
         # Ported characterization (accepted difference, same as chat):
-        # DRF loaded the comment and checked ownership before the input
-        # serializer ran (403/404 below); Ninja validates the payload
+        # The published API loaded the comment and checked ownership before the
+        # input was validated (403/404 below); Ninja validates the payload
         # before the view runs, so an invalid body is a 400 that leaks
         # nothing.
         expected = _invalid("message", "This field is required.")
@@ -2047,7 +2047,7 @@ class CommentEditCharacterizationTests(TestCase):
         self.assertEqual(nonobject.status_code, 400, nonobject.content)
         # Ported characterization (accepted difference, as in the add
         # tests): Ninja reports the missing required field instead of
-        # DRF's "Invalid data. Expected a dictionary, but got list.".
+        # the published "Invalid data. Expected a dictionary, but got list.".
         self.assertEqual(
             nonobject.json(), _invalid("message", "This field is required.")
         )

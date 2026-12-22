@@ -1,9 +1,9 @@
-"""``GET /`` (the API root) answers exactly as DRF's DefaultRouter root did.
+"""``GET /`` (the API root) answers exactly as the published root did.
 
-Every expected body and header below was recorded from dev's DRF root (the
+Every expected body and header below was recorded from dev's published root (the
 oracle run of step E2). ``Vary`` shows whether the session was read: anonymous
 and session requests carry ``Cookie``; a Token header, a 406 and a 404 do not,
-because DRF negotiated and authenticated before the session was touched.
+because the published root negotiated and authenticated before the session was touched.
 """
 
 from typing import Any
@@ -153,7 +153,7 @@ class ApiRootTests(TestCase):
         )
 
     def test_text_html_is_answered_with_json(self) -> None:
-        # Known difference: dev answered this with DRF's browsable HTML page
+        # Known difference: dev answered this with the browsable HTML page
         # (text/html, 9875 bytes). Accepted the same way (no 406), JSON body.
         self.assertRoot(
             self.client.get("/", HTTP_ACCEPT="text/html"), 200, OK, SESSION_VARY

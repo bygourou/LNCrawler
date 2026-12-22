@@ -172,7 +172,7 @@ class Convert31To30Tests(SimpleTestCase):
 
 
 class OptionalAuthSecurityTests(SimpleTestCase):
-    """OptionalAuth expands to the committed AllowAny security shape."""
+    """OptionalAuth expands to the committed open (anonymous) security shape."""
 
     def test_optional_auth_expands_and_adds_no_scheme(self) -> None:
         op = _op("chat_retrieve")
@@ -351,7 +351,7 @@ class ExportedDocumentTests(SimpleTestCase):
         )
         merged, _report = build_openapi(ninja_schema)
         # Chat security is exactly what the committed document carries:
-        # AllowAny shape for list/add, protected shape for edit.
+        # Open (anonymous) shape for list/add, protected shape for edit.
         allow_any: list[dict[str, Any]] = [{"tokenAuth": []}, {"cookieAuth": []}, {}]
         protected: list[dict[str, Any]] = [{"tokenAuth": []}, {"cookieAuth": []}]
         self.assertEqual(merged["paths"]["/chat/"]["get"]["security"], allow_any)
@@ -378,7 +378,7 @@ class ExportedDocumentTests(SimpleTestCase):
 
 
 class DumperTests(SimpleTestCase):
-    """The committed YAML conventions (drf-spectacular's renderer options)."""
+    """The committed YAML conventions (the renderer options the spec was generated with)."""
 
     def test_libyaml_dumper_is_in_use(self) -> None:
         # The pure-Python dumper folds emoji lines differently: no fallback.

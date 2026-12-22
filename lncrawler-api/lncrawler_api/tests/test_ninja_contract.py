@@ -1,6 +1,6 @@
 """Contract tests for the Django Ninja foundation and the library-folders port.
 
-Every assertion here was true of the DRF implementation first (same status
+Every assertion here was true of the published API first (same status
 codes, same parsed bodies, same headers) and must stay true of the Ninja
 one: the frontend renders ``detail``/``errors`` from ``api_project``'s
 exception-handler contract, so the migration is invisible to it.
@@ -145,7 +145,7 @@ class LibraryFoldersContractTests(TestCase):
         self.assertEqual(body(duplicate), DUPLICATE)
 
     def test_numeric_name_is_coerced_like_drf_charfield(self) -> None:
-        # DRF CharField converts int/float to str; documented parity quirk.
+        # The published API converts int/float to str for text fields; a documented quirk.
         created = post_json(self.client, {"name": 123})
         self.assertEqual(created.status_code, 201, body(created))
         self.assertEqual(body(created)["name"], "123")
@@ -198,7 +198,7 @@ class LibraryFoldersContractTests(TestCase):
         self.assertEqual(body(again)["code"], "not_found")
 
     def test_empty_body_is_the_drf_required_shape(self) -> None:
-        # DRF parsed an empty body as {} and reported every required
+        # The published API parsed an empty body as {} and reported every required
         # field; Ninja reports the whole payload missing, and the
         # handler expands it back to the per-field errors.
         folder_id = self._create("Favorites")["id"]
@@ -213,7 +213,7 @@ class LibraryFoldersContractTests(TestCase):
 
     def test_malformed_uuid_is_a_json_404(self) -> None:
         # The {uuid:folder_id} converter keeps malformed ids out of the
-        # route entirely, so they 404 like they did under DRF's <uuid:>.
+        # route entirely, so they 404 as they always did.
         for response in (
             self.client.put(
                 f"{FOLDERS}not-a-uuid/",
@@ -316,7 +316,7 @@ class LibraryFoldersContractTests(TestCase):
         self.assertEqual(body(bearer), NOT_AUTHENTICATED)
 
     def test_csrf_cookie_not_set_reason(self) -> None:
-        # No csrftoken cookie fetched first: DRF's reason is the cookie one.
+        # No csrftoken cookie fetched first: the published reason is the cookie one.
         csrf_client = Client(enforce_csrf_checks=True)
         csrf_client.force_login(self.user)
         response = post_json(csrf_client, {"name": "A"})
@@ -333,7 +333,7 @@ class LibraryFoldersContractTests(TestCase):
         csrf_client = Client(enforce_csrf_checks=True)
         csrf_client.force_login(self.user)
         # Like the frontend (api.ts), fetch the csrftoken cookie first: without
-        # it DRF's CSRF reason is "CSRF cookie not set.", with it, "missing".
+        # it, the reason is "CSRF cookie not set."; with it, "missing".
         csrf_client.get("/csrf-token/")
         cookie = csrf_client.cookies["csrftoken"].value
 
@@ -390,7 +390,7 @@ class LibraryFoldersContractTests(TestCase):
         self.assertEqual(body(malformed_post)["code"], "parse_error")
 
         # Characterization (accepted, pinned): a non-object body is
-        # 400/invalid in both frameworks, but DRF details "Invalid data.
+        # 400/invalid either way, but the published API details "Invalid data.
         # Expected a dictionary, but got list." while Ninja reports the
         # missing inner field. Ninja strips the offending input from its
         # errors, so the received type cannot be reconstructed here.
@@ -402,7 +402,7 @@ class LibraryFoldersContractTests(TestCase):
 
     def test_text_plain_json_is_accepted_characterization(self) -> None:
         # Characterization (accepted, pinned): Ninja parses the body as
-        # JSON regardless of content type; DRF rejected this with 415.
+        # JSON regardless of content type; the published API rejected this with 415.
         created = self.client.post(
             FOLDERS, data=json.dumps({"name": "Plain"}), content_type="text/plain"
         )
@@ -633,7 +633,7 @@ class AuthMatrixTests(TestCase):
         self.assertEqual(body(token)["username"], "contractowner")
 
         # A present-but-invalid token 401s even with a valid session cookie:
-        # token auth runs first and does not fall through (DRF semantics).
+        # token auth runs first and does not fall through.
         invalid = self._get(
             self.session_client, "/whoami/", HTTP_AUTHORIZATION="Token deadbeef"
         )

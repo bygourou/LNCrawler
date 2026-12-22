@@ -1,6 +1,6 @@
 """Characterization tests for the auth domain (login, register, profile, ...).
 
-Written against the DRF implementation first, then kept green through the
+Pinned to the published API first, then kept green through the
 Django Ninja port: every assertion pins the exact status and body the
 frontend sees today (throttling, password validators, multipart profile
 images included). URL names resolve through the ``api:`` namespace once
@@ -515,7 +515,7 @@ class LoginTests(AuthClientMixin, TestCase):
         self.assertNotIn("sessionid", self.client.cookies)
 
     def test_login_media_urls_use_site_api_url_without_request_context(self) -> None:
-        # The DRF login view serialized the user with no serializer
+        # The published login view built the user payload with no request
         # context, so media URLs fell back to SITE_API_URL instead of
         # the request host (the profile endpoint uses the request).
         from django.conf import settings
@@ -769,7 +769,7 @@ class ProfileGetTests(AuthClientMixin, TestCase):
         self.assertEqual([n["slug"] for n in data["pinned_novels"]], ["pinned-one"])
 
     def test_login_pinned_novels_serialized_as_anonymous(self) -> None:
-        # Login serialized with no context: pinned novels see an
+        # Login renders the user with no request context: pinned novels see an
         # anonymous viewer (``is_bookmarked`` stays null), unlike the
         # profile endpoint where the viewer is the owner.
         novel = make_novel(title="PinMode", slug="pin-mode", novel_path="pin-mode")
@@ -1122,7 +1122,7 @@ class ProfileUpdateJsonTests(AuthClientMixin, TestCase):
         )
 
     def test_preferred_ui_language_blank_clears_to_follow_browser(self) -> None:
-        # DRF's ``validate_preferred_ui_language`` returned "" for blank
+        # The published API returned "" for a blank ``preferred_ui_language``
         # input ("automatic" in the settings page); null stayed an
         # error because the model field has no ``allow_null``.
         self.user.preferred_ui_language = "fr"
@@ -1134,7 +1134,7 @@ class ProfileUpdateJsonTests(AuthClientMixin, TestCase):
         self.assertEqual(body(response)["preferred_ui_language"], "")
         self.user.refresh_from_db()
         self.assertEqual(self.user.preferred_ui_language, "")
-        # Whitespace-only trims to blank in a CharField, so it clears too.
+        # Whitespace-only trims to blank in a text field, so it clears too.
         self.user.preferred_ui_language = "fr"
         self.user.save()
         response = self.patch_json(
@@ -1215,7 +1215,7 @@ class ProfileUpdateJsonTests(AuthClientMixin, TestCase):
         self.assertIsNone(body(response)["banner"])
 
     def test_email_invalid_type_message(self) -> None:
-        # DRF's EmailField overrides the CharField invalid message.
+        # The published email error replaces the generic text-field invalid message.
         values: list[Any] = [True, [], {}]
         for value in values:
             response = self.patch_json("user_profile", {"email": value}, **self.hdr)
@@ -1226,7 +1226,7 @@ class ProfileUpdateJsonTests(AuthClientMixin, TestCase):
             )
 
     def test_char_prohibit_validators(self) -> None:
-        # DRF CharFields reject NUL and lone surrogates; accepting them
+        # Text fields reject NUL and lone surrogates; accepting them
         # used to reach Postgres and fail with a 500.
         self.preset()
         response = self.patch_json("user_profile", {"bio": "bad\x00bio"}, **self.hdr)
@@ -1344,7 +1344,7 @@ class ProfileMultipartTests(AuthClientMixin, TestCase):
 
     def test_frontend_style_patch_with_picture(self) -> None:
         # The SettingsPage sends object values as JSON strings in the
-        # multipart body; DRF's nested serializer ignores the plain
+        # multipart body; the published API ignores the plain
         # ``social_links`` key (only dotted keys are parsed), so the
         # stored social links survive a picture upload untouched.
         self.user.social_links = {"mal": "preset"}
@@ -1448,8 +1448,8 @@ class ProfileMultipartTests(AuthClientMixin, TestCase):
         self.assertIsNone(body(response)["profile_pic"])
 
     def test_html_blank_choice_and_boolean_fields_are_skipped(self) -> None:
-        # DRF's HTML ``get_value`` turns a blank choice/boolean field
-        # into the empty sentinel: the field is skipped (retained),
+        # A blank choice/boolean field in a form body is read as an empty value
+        # and skipped: the field is kept (retained),
         # unlike an absent boolean on a full HTML update, which
         # reads as False (see the PUT test below).
         self.user.privacy_settings = {"library": "public"}
@@ -1532,7 +1532,7 @@ class ProfileMultipartTests(AuthClientMixin, TestCase):
         self.assertEqual(body(response)["preferred_languages"], ["en", "fr"])
 
     def test_repeated_plain_keys_keep_last_value(self) -> None:
-        # DRF handed serializers a QueryDict, whose .get returns the
+        # The published API read a repeated plain key from a QueryDict, whose .get returns the
         # last repeated value; only list fields collect every value.
         response = self.multipart(
             "PATCH",
@@ -1548,7 +1548,7 @@ class ProfileMultipartTests(AuthClientMixin, TestCase):
         self.assertEqual(body(response)["bio"], "second")
 
     def test_multipart_body_is_streamed_and_large_files_spill_to_disk(self) -> None:
-        # The parser must consume the request stream (like DRF's),
+        # The parser must consume the request stream,
         # never materializing request.body, and oversized uploads
         # must land in TemporaryFileUploadHandler's hands.
         from django.core.files.uploadedfile import TemporaryUploadedFile
@@ -2026,7 +2026,7 @@ def _throttle_rate(scope: str, value: str) -> Generator[None]:
 
     Mutates the shared dict rather than using ``override_settings``: the
     throttle reads it per request, so both would work, but the in-place
-    edit is what the DRF-era tests relied on and keeps this helper's
+    edit is what the earlier tests relied on and keeps this helper's
     behaviour unchanged.
     """
     from django.conf import settings
@@ -2218,8 +2218,8 @@ class MethodAndShapeTests(AuthClientMixin, TestCase):
         self.assertEqual(response.status_code, 405)
 
     def test_malformed_multipart_is_parse_error(self) -> None:
-        # DRF's MultiPartParser wrapped Django's MultiPartParserError as
-        # ParseError("Multipart form parse error - ...").
+        # The published API wrapped Django's MultiPartParserError as a
+        # parse error ("Multipart form parse error - ...").
         response = self.client.generic(
             "POST", url("login"), data=b"garbage", content_type="multipart/form-data"
         )
@@ -2234,7 +2234,7 @@ class MethodAndShapeTests(AuthClientMixin, TestCase):
 
     def test_non_object_body_is_invalid(self) -> None:
         # Characterization (accepted, pinned): a non-object body is
-        # 400/invalid in both frameworks, but DRF detailed "Invalid data.
+        # 400/invalid either way, but the published API detailed "Invalid data.
         # Expected a dictionary, but got list." while Ninja reports the
         # missing inner fields (the foundation's library-folders
         # precedent; the received type cannot be reconstructed there).
