@@ -59,6 +59,8 @@ export * from './jobStatusEnum';
 export * from './jobTypeEnum';
 export * from './libraryFolder';
 export * from './libraryFolderInputRequest';
+export * from './libraryQuery';
+export * from './libraryQuerySort';
 export * from './listJobsJobType';
 export * from './listJobsParams';
 export * from './listNovelsParams';

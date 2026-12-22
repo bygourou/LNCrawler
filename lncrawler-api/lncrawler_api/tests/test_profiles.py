@@ -494,17 +494,33 @@ class ProfileLibraryTabTests(ProfileSetup):
 
     def test_library_query_validation_errors(self) -> None:
         url = "/users/profile/profowner/library/"
-        cases: list[tuple[dict[str, str], dict[str, list[str]]]] = [
+        cases: list[tuple[dict[str, str | list[str]], dict[str, list[str]]]] = [
             (
                 {"sort": "bogus"},
                 {"sort": ['"bogus" is not a valid choice.']},
             ),
             (
+                # Only an empty sort is absent; a blank-looking one is not a choice (as on dev).
+                {"sort": " "},
+                {"sort": ['" " is not a valid choice.']},
+            ),
+            (
                 {"folder": "bogus"},
                 {"folder": ["folder must be 'all', 'unfiled' or a folder id."]},
             ),
+            (
+                # Folder keywords are lower-case only: "ALL" is not a folder id.
+                {"folder": "ALL"},
+                {"folder": ["folder must be 'all', 'unfiled' or a folder id."]},
+            ),
             ({"folder": " "}, {"folder": ["This field may not be blank."]}),
+            ({"search": "a\x00b"}, {"search": ["Null characters are not allowed."]}),
             ({"languages": "zz"}, {"languages": ["Unsupported language: zz."]}),
+            (
+                # First error wins across repeated values: the NUL comes before "xx".
+                {"languages": ["\x00", "xx"]},
+                {"languages": ["Null characters are not allowed."]},
+            ),
             ({"page": "abc"}, {"page": ["Must be a positive integer."]}),
             ({"page": "0"}, {"page": ["Must be a positive integer."]}),
             ({"page_size": "101"}, {"page_size": ["Must be at most 100."]}),
@@ -514,10 +530,39 @@ class ProfileLibraryTabTests(ProfileSetup):
             with self.subTest(params=params):
                 response = self.client.get(url, params)
                 self.assertEqual(response.status_code, 400, payload(response))
-                body = payload(response)
-                self.assertEqual(body["code"], "invalid")
-                self.assertEqual(body["errors"], errors)
-                self.assertEqual(body["detail"], next(iter(errors.values()))[0])
+                self.assertEqual(
+                    payload(response),
+                    {
+                        "detail": next(iter(errors.values()))[0],
+                        "code": "invalid",
+                        "errors": errors,
+                    },
+                )
+
+    def test_library_padded_folder_succeeds_like_unfiled(self) -> None:
+        url = "/users/profile/profowner/library/"
+        # The folder is stripped before matching: " unfiled " is "unfiled".
+        padded = self.client.get(url, {"folder": " unfiled "})
+        self.assertEqual(padded.status_code, 200, payload(padded))
+        self.assertEqual(payload(padded)["count"], 2)
+        self.assertEqual(
+            payload(padded), payload(self.client.get(url, {"folder": "unfiled"}))
+        )
+
+    def test_library_query_is_validated_before_the_owner_lookup(self) -> None:
+        # Query validation runs before the view: a bad sort on a missing user is a 400.
+        response = self.client.get(
+            "/users/profile/nobody-here/library/", {"sort": "bogus"}
+        )
+        self.assertEqual(response.status_code, 400, payload(response))
+        self.assertEqual(
+            payload(response),
+            {
+                "detail": '"bogus" is not a valid choice.',
+                "code": "invalid",
+                "errors": {"sort": ['"bogus" is not a valid choice.']},
+            },
+        )
 
     def test_library_search_folder_and_languages(self) -> None:
         url = "/users/profile/profowner/library/"

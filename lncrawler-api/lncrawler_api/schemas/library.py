@@ -43,14 +43,21 @@ import enum
 import math
 import re
 from datetime import datetime
-from typing import Annotated, Any, cast
+from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 
 from ninja import Field, Schema
-from pydantic import BeforeValidator, GetJsonSchemaHandler
+from pydantic import (
+    AfterValidator,
+    BeforeValidator,
+    GetJsonSchemaHandler,
+    WithJsonSchema,
+)
 from pydantic.json_schema import JsonSchemaValue
+from pydantic_core import PydanticUseDefault
 
 from lncrawler_api.api_errors import ValidationError
+from lncrawler_api.languages import SUPPORTED_LANGUAGES_SET, normalize_language
 from lncrawler_api.pagination import page_schema
 from lncrawler_api.schemas._drf_compat import DRF_INT_MAX, _without_maximum
 from lncrawler_api.schemas.auth import (
@@ -65,9 +72,16 @@ from lncrawler_api.schemas.auth import (
 )
 from lncrawler_api.schemas.core import _force_required, _wrap_ref_in_allof
 from lncrawler_api.schemas.library_folders import LibraryFolder
+from lncrawler_api.schemas.query import (
+    BLANK_IS_DEFAULT,
+    TrimmedText,
+    char_error,
+)
 
 __all__ = [
     "LibraryExtras",
+    "LibraryQuery",
+    "LibrarySort",
     "NovelBookmark",
     "NovelLibrary",
     "NovelLibraryPage",
@@ -744,3 +758,66 @@ class SaveReadingPositionInputRequest(Schema):
         cls, core_schema: Any, handler: GetJsonSchemaHandler
     ) -> JsonSchemaValue:
         return _force_required(handler(core_schema), ["progress"])
+
+
+# --- Library list query (``Query[LibraryQuery]``) ---------------------
+
+LibrarySort = Literal["custom", "title", "date_added", "rating"]
+
+
+def _library_folder(value: Any) -> Any:
+    """The ``folder`` parameter: ``all``, ``unfiled`` or a folder id (a UUID)."""
+    if value == "":
+        raise PydanticUseDefault()
+    if not isinstance(value, str):
+        return value
+    trimmed = value.strip()
+    if not trimmed:
+        raise ValueError("This field may not be blank.")
+    message = char_error(trimmed)
+    if message is not None:
+        raise ValueError(message)
+    if trimmed in ("all", "unfiled"):
+        return trimmed
+    try:
+        return UUID(trimmed)
+    except ValueError:
+        raise ValueError("folder must be 'all', 'unfiled' or a folder id.") from None
+
+
+def _library_languages(values: list[str]) -> list[str]:
+    """Comma-split, normalized, de-duplicated supported codes; the first error wins.
+
+    Not ``query._normalize_languages``: that one runs on ``TrimmedText`` items, so
+    NUL errors come per item; here the list is checked as raw values and the first
+    error (NUL on the normalized code, then unsupported) raised ends the whole list.
+    """
+    languages: list[str] = []
+    for value in values:
+        for part in value.split(","):
+            code = normalize_language(part)
+            if not code:
+                continue
+            message = char_error(code)
+            if message is not None:
+                raise ValueError(message)
+            if code not in SUPPORTED_LANGUAGES_SET:
+                raise ValueError(f"Unsupported language: {code}.")
+            if code not in languages:
+                languages.append(code)
+    return languages
+
+
+class LibraryQuery(Schema):
+    """Query parameters of the library lists (the owner's and the public profile's)."""
+
+    search: TrimmedText = ""
+    folder: Annotated[
+        str | UUID,
+        BeforeValidator(_library_folder),
+        WithJsonSchema({"type": "string"}),
+    ] = "all"
+    sort: Annotated[LibrarySort, BLANK_IS_DEFAULT] = "custom"
+    languages: Annotated[list[str], AfterValidator(_library_languages)] = Field(
+        default_factory=list
+    )

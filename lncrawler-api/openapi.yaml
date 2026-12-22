@@ -2159,6 +2159,32 @@ paths:
         order, notes and the user's own ratings.
       parameters:
       - in: query
+        name: search
+        schema:
+          type: string
+          default: ''
+      - in: query
+        name: folder
+        schema:
+          type: string
+          default: all
+      - in: query
+        name: sort
+        schema:
+          type: string
+          enum:
+          - custom
+          - title
+          - date_added
+          - rating
+          default: custom
+      - in: query
+        name: languages
+        schema:
+          type: array
+          items:
+            type: string
+      - in: query
         name: page
         schema:
           type: integer
@@ -2170,39 +2196,6 @@ paths:
           type: integer
           minimum: 1
         description: Items per page (endpoint max).
-      - in: query
-        name: folder
-        schema:
-          type: string
-          minLength: 1
-          default: all
-      - in: query
-        name: languages
-        schema:
-          type: array
-          items:
-            type: string
-      - in: query
-        name: search
-        schema:
-          type: string
-          default: ''
-      - in: query
-        name: sort
-        schema:
-          type: string
-          enum:
-          - custom
-          - title
-          - date_added
-          - rating
-          minLength: 1
-          default: custom
-        description: |-
-          * `custom` - custom
-          * `title` - title
-          * `date_added` - date_added
-          * `rating` - rating
       tags:
       - users
       security:
@@ -2529,6 +2522,32 @@ paths:
           type: string
         required: true
       - in: query
+        name: search
+        schema:
+          type: string
+          default: ''
+      - in: query
+        name: folder
+        schema:
+          type: string
+          default: all
+      - in: query
+        name: sort
+        schema:
+          type: string
+          enum:
+          - custom
+          - title
+          - date_added
+          - rating
+          default: custom
+      - in: query
+        name: languages
+        schema:
+          type: array
+          items:
+            type: string
+      - in: query
         name: page
         schema:
           type: integer
@@ -2540,39 +2559,6 @@ paths:
           type: integer
           minimum: 1
         description: Items per page (endpoint max).
-      - in: query
-        name: folder
-        schema:
-          type: string
-          minLength: 1
-          default: all
-      - in: query
-        name: languages
-        schema:
-          type: array
-          items:
-            type: string
-      - in: query
-        name: search
-        schema:
-          type: string
-          default: ''
-      - in: query
-        name: sort
-        schema:
-          type: string
-          enum:
-          - custom
-          - title
-          - date_added
-          - rating
-          minLength: 1
-          default: custom
-        description: |-
-          * `custom` - custom
-          * `title` - title
-          * `date_added` - date_added
-          * `rating` - rating
       tags:
       - users
       security:
@@ -4302,6 +4288,29 @@ components:
           maxLength: 255
       required:
       - name
+    LibraryQuery:
+      type: object
+      description: Query parameters of the library lists (the owner's and the public
+        profile's).
+      properties:
+        search:
+          type: string
+          default: ''
+        folder:
+          type: string
+          default: all
+        sort:
+          type: string
+          enum:
+          - custom
+          - title
+          - date_added
+          - rating
+          default: custom
+        languages:
+          type: array
+          items:
+            type: string
     LoginRequest:
       type: object
       properties:

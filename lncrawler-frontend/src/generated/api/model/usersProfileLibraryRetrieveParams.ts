@@ -7,6 +7,10 @@
 import type { UsersProfileLibraryRetrieveSort } from './usersProfileLibraryRetrieveSort';
 
 export type UsersProfileLibraryRetrieveParams = {
+  search?: string;
+  folder?: string;
+  sort?: UsersProfileLibraryRetrieveSort;
+  languages?: string[];
   /**
    * 1-based page number.
    * @minimum 1
@@ -17,16 +21,4 @@ export type UsersProfileLibraryRetrieveParams = {
    * @minimum 1
    */
   page_size?: number;
-  /** @minLength 1 */
-  folder?: string;
-  languages?: string[];
-  search?: string;
-  /**
-   * * `custom` - custom
-   * * `title` - title
-   * * `date_added` - date_added
-   * * `rating` - rating
-   * @minLength 1
-   */
-  sort?: UsersProfileLibraryRetrieveSort;
 };

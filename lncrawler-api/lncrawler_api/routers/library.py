@@ -12,13 +12,10 @@ the novel payloads in the library and history lists come from
 ``lncrawler_api.payloads.novels`` (library/card profiles), carried by the
 pass-through stubs in ``schemas.library``.
 
-``page``/``page_size`` are declared as ``Query[PageQuery]`` (see
-``paginate_items``). The ``LibraryQuery`` params are declared for the
-schema only: Ninja must not validate them, or pydantic would rewrite the
-400 texts the old ``LibraryQuerySerializer`` owns.
+Query parameters are Ninja ``Query[...]`` schemas: ``LibraryQuery`` for the
+library filters and ``PageQuery`` (see ``paginate_items``) for the page.
 """
 
-import json
 from typing import Annotated, Any, cast
 from uuid import UUID
 
@@ -26,7 +23,7 @@ from django.http import HttpRequest
 from ninja import Body, Query, Router
 from pydantic import BeforeValidator
 
-from api_project.ninja_api import request_user
+from api_project.ninja_api import reject_non_object_body, request_user
 from auth_app.models import CustomUser
 from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.models.users_models import NovelBookmark as NovelBookmarkModel
@@ -38,6 +35,7 @@ from lncrawler_api.payloads.novels import NovelPayload, ReadingHistoryListItemPa
 from lncrawler_api.payloads.reading_history import ReadingHistoryPayload
 from lncrawler_api.schemas.auth import NovelCard, ReadingHistoryDetail
 from lncrawler_api.schemas.library import (
+    LibraryQuery,
     NovelBookmark,
     NovelLibrary,
     NovelLibraryPage,
@@ -60,7 +58,6 @@ from lncrawler_api.services.library import (
     get_reader_settings_slot,
     library_page_data,
     list_reader_slots,
-    parse_library_query,
     remove_bookmark,
     reorder_library,
     save_reader_settings,
@@ -76,72 +73,11 @@ from lncrawler_api.services.reading_history import (
 
 router = Router()
 
-# The old LibraryQuerySerializer parameters, exactly as spectacular
-# published them (folder/search/sort defaults, languages as an array).
-_LIBRARY_PARAMETERS = {
-    "parameters": [
-        {
-            "in": "query",
-            "name": "folder",
-            "schema": {"type": "string", "minLength": 1, "default": "all"},
-        },
-        {
-            "in": "query",
-            "name": "languages",
-            "schema": {"type": "array", "items": {"type": "string"}},
-        },
-        {
-            "in": "query",
-            "name": "search",
-            "schema": {"type": "string", "default": ""},
-        },
-        {
-            "in": "query",
-            "name": "sort",
-            "schema": {
-                "enum": ["custom", "title", "date_added", "rating"],
-                "type": "string",
-                "default": "custom",
-                "minLength": 1,
-            },
-            "description": "* `custom` - custom\n* `title` - title\n* `date_added` - date_added\n* `rating` - rating",
-        },
-    ]
-}
-
 
 def _user(request: HttpRequest) -> CustomUser:
     # request_user reads Ninja's auth result (request.auth), not
     # request.user: with token auth, request.user stays anonymous.
     return cast(CustomUser, request_user(request))
-
-
-def _reject_non_object_body(request: HttpRequest) -> None:
-    """DRF's Serializer ``invalid`` error for a non-object JSON body.
-
-    The item-update, reader-settings and position payloads are
-    runtime-lenient, so Ninja silently falls back to the defaults for
-    ``[]``/``"x"``/``123``/``true``; DRF rejected them before saving.
-    A blank body keeps the defaults (DRF parsed it as ``{}``).
-    Malformed JSON never reaches here (Ninja parses it up front), and
-    ``null`` is DRF's separate "No data provided" message.
-    """
-    raw = request.body or b""
-    if not raw.strip():
-        return
-    try:
-        parsed = json.loads(raw)
-    except ValueError:
-        return
-    if isinstance(parsed, dict):
-        return
-    if parsed is None:
-        message = "No data provided"
-    else:
-        message = (
-            f"Invalid data. Expected a dictionary, but got {type(parsed).__name__}."
-        )
-    raise ValidationError({"non_field_errors": [message]}, code="invalid")
 
 
 def _present_fields(payload: Any, fields: tuple[str, ...]) -> dict[str, Any]:
@@ -178,21 +114,19 @@ def _folder(folder: Any) -> dict[str, Any]:
     operation_id="users_bookmarks_novels_retrieve",
     url_name="list_bookmarked_novels",
     tags=["users"],
-    openapi_extra=_LIBRARY_PARAMETERS,
 )
 def list_bookmarked_novels(
-    request: HttpRequest, paging: Query[PageQuery]
+    request: HttpRequest, params: Query[LibraryQuery], paging: Query[PageQuery]
 ) -> Page[NovelLibrary]:
     """
     List the authenticated user's library (bookmarks) with folders, custom
     order, notes and the user's own ratings.
     """
     user = _user(request)
-    query = parse_library_query(request.GET)
     data = library_page_data(
         user,
         user,
-        query,
+        params,
         show_ratings=True,
         with_progress=True,
         include_recommendations=True,
@@ -275,7 +209,7 @@ def _update_library_item(
     user = _user(request)
     # DRF order: the bookmark lookup (404) precedes body parsing.
     bookmark = get_owned_bookmark(user, bookmark_id)
-    _reject_non_object_body(request)
+    reject_non_object_body(request)
     fields = validate_library_item_body(_present_fields(payload, ("note", "folder")))
     updated = update_library_item(user, bookmark, fields)
     return _bookmark(updated)
@@ -428,7 +362,7 @@ def update_reader_settings_slot_view(
     user = _user(request)
     # DRF order: the unknown-device-type 404 precedes body parsing.
     check_reader_slot(slot)
-    _reject_non_object_body(request)
+    reject_non_object_body(request)
     data, schema_version, base_revision = validate_reader_settings_body(
         _present_fields(payload, ("data", "schema_version", "base_revision"))
     )
@@ -510,7 +444,7 @@ def save_reading_position_view(
     This can move back, so a reader may return to an earlier chapter.
     A chapter without content is 409.
     """
-    _reject_non_object_body(request)
+    reject_non_object_body(request)
     if "progress" not in payload.model_fields_set:
         raise ValidationError({"progress": ["This field is required."]})
     history = save_reading_position(

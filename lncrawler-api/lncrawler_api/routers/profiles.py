@@ -22,10 +22,8 @@ present-but-invalid token still 401s); each tab then applies
 views did. Pinning is protected (the NinjaAPI default), exactly like
 DRF's ``IsAuthenticated``.
 
-``page``/``page_size`` are declared as ``Query[PageQuery]`` (see
-``paginate_items``). The library query params are declared for the schema
-only: Ninja must not validate them, or pydantic would rewrite the 400 texts
-``services.library.parse_library_query`` owns.
+Query parameters are Ninja ``Query[...]`` schemas: ``LibraryQuery`` for the
+library filters and ``PageQuery`` (see ``paginate_items``) for the page.
 """
 
 from typing import Any, cast
@@ -46,7 +44,7 @@ from lncrawler_api.routers.reviews import _review as _review_detail
 from lncrawler_api.schemas.auth import NovelCard, SocialLinks
 from lncrawler_api.schemas.core import UserCompact
 from lncrawler_api.schemas.friends import UserCompactPage
-from lncrawler_api.schemas.library import NovelLibrary
+from lncrawler_api.schemas.library import LibraryQuery, NovelLibrary
 from lncrawler_api.schemas.profiles import (
     CurrentlyReading,
     NovelLibraryLibraryExtrasPage,
@@ -61,7 +59,7 @@ from lncrawler_api.schemas.reading_lists import ReadingListCardPage
 from lncrawler_api.schemas.reviews import ReviewDetailPage
 from lncrawler_api.services.auth import pinned_novel_list
 from lncrawler_api.services.friends import friend_user_queryset
-from lncrawler_api.services.library import library_page_data, parse_library_query
+from lncrawler_api.services.library import library_page_data
 from lncrawler_api.services.profiles import (
     ProfileCommentRoots,
     friend_count,
@@ -84,39 +82,6 @@ from lncrawler_api.utils.media_utils import absolute_media_url
 from lncrawler_api.utils.responses import forbidden
 
 router = Router()
-
-# The old LibraryQuerySerializer parameters, exactly as spectacular
-# published them (folder/search/sort defaults, languages as an array).
-_LIBRARY_PARAMETERS = {
-    "parameters": [
-        {
-            "in": "query",
-            "name": "folder",
-            "schema": {"type": "string", "minLength": 1, "default": "all"},
-        },
-        {
-            "in": "query",
-            "name": "languages",
-            "schema": {"type": "array", "items": {"type": "string"}},
-        },
-        {
-            "in": "query",
-            "name": "search",
-            "schema": {"type": "string", "default": ""},
-        },
-        {
-            "in": "query",
-            "name": "sort",
-            "schema": {
-                "enum": ["custom", "title", "date_added", "rating"],
-                "type": "string",
-                "default": "custom",
-                "minLength": 1,
-            },
-            "description": "* `custom` - custom\n* `title` - title\n* `date_added` - date_added\n* `rating` - rating",
-        },
-    ]
-}
 
 
 def _user(request: HttpRequest) -> CustomUser:
@@ -257,21 +222,22 @@ def _folder(folder: Any) -> dict[str, Any]:
     tags=["users"],
     auth=OptionalAuth(),
     exclude_unset=True,
-    openapi_extra=_LIBRARY_PARAMETERS,
 )
 def user_library(
-    request: HttpRequest, username: str, paging: Query[PageQuery]
+    request: HttpRequest,
+    username: str,
+    params: Query[LibraryQuery],
+    paging: Query[PageQuery],
 ) -> Page[NovelLibrary]:
     owner = get_owner(username)
     viewer = _current_user(request)
     if not can_view(viewer, owner, "library"):
         forbidden("This user's library is private.")
-    query = parse_library_query(request.GET)
     # The public mirror never carries reading progress, not even for its owner.
     data = library_page_data(
         owner,
         viewer,
-        query,
+        params,
         show_ratings=can_view(viewer, owner, "library_ratings"),
         with_progress=False,
     )

@@ -35,7 +35,6 @@ from django.shortcuts import get_object_or_404
 from auth_app.models import CustomUser
 from lncrawler_api.api_errors import NotFound, ValidationError
 from lncrawler_api.errors import ConflictError
-from lncrawler_api.languages import SUPPORTED_LANGUAGES_SET, normalize_language
 from lncrawler_api.models.novels_models import Novel, NovelRating, NovelSimilarity
 from lncrawler_api.models.sources_models import NovelFromSource
 from lncrawler_api.models.users_models import (
@@ -45,6 +44,8 @@ from lncrawler_api.models.users_models import (
     ReadingHistory,
 )
 from lncrawler_api.schemas._drf_compat import DRF_INT_MAX
+from lncrawler_api.schemas.library import LibraryQuery
+from lncrawler_api.schemas.query import char_error
 from lncrawler_api.utils import resolve_novel_slug
 from lncrawler_api.utils.query_helpers import (
     adult_allowed,
@@ -52,8 +53,6 @@ from lncrawler_api.utils.query_helpers import (
     most_viewed_novel_ids,
     novel_queryset,
 )
-
-LIBRARY_SORTS: list[str] = ["custom", "title", "date_added", "rating"]
 
 
 def folder_count_annotation(allow_adult: bool) -> Count:
@@ -71,113 +70,10 @@ def folder_count_annotation(allow_adult: bool) -> Count:
 
 
 def _check_char_validators(value: str) -> str:
-    # DRF CharField appends ProhibitNullCharactersValidator then
-    # ProhibitSurrogateCharactersValidator (in that order).
-    if "\x00" in value:
-        raise ValueError("Null characters are not allowed.")
-    for char in value:
-        if 0xD800 <= ord(char) <= 0xDFFF:
-            raise ValueError(f"Surrogate characters are not allowed: U+{ord(char):X}.")
+    message = char_error(value)
+    if message is not None:
+        raise ValueError(message)
     return value
-
-
-@dataclass(frozen=True)
-class LibraryQuery:
-    """Validated ``LibraryQuerySerializer`` data (without page/page_size)."""
-
-    search: str
-    folder: str | UUID
-    sort: str
-    languages: list[str]
-
-
-def parse_library_query(params: Mapping[str, Any]) -> LibraryQuery:
-    """Replay ``LibraryQuerySerializer`` against the query params.
-
-    ``params`` is a ``QueryDict`` (Django ``request.GET`` / DRF
-    ``query_params``): the last repeated value wins, and ``languages``
-    reads every repeated occurrence. An exactly-blank optional value
-    falls back to the field default, as DRF's empty-value handling did;
-    a whitespace-only folder is the CharField blank error (see the
-    contract tests). All field errors are collected, in declared
-    field order, like the serializer did.
-    """
-    errors: dict[str, list[str]] = {}
-
-    def _last(name: str) -> str | None:
-        value = params.get(name)
-        return None if value is None else str(value)
-
-    raw_search = _last("search")
-    if raw_search is None:
-        search = ""
-    else:
-        search = raw_search.strip()
-        try:
-            _check_char_validators(search)
-        except ValueError as exc:
-            errors["search"] = [str(exc)]
-
-    raw_folder = _last("folder")
-    folder: str | UUID = "all"
-    if raw_folder not in (None, ""):
-        trimmed_folder = raw_folder.strip()
-        if not trimmed_folder:
-            errors["folder"] = ["This field may not be blank."]
-        else:
-            try:
-                _check_char_validators(trimmed_folder)
-            except ValueError as exc:
-                errors["folder"] = [str(exc)]
-            else:
-                if trimmed_folder in ("all", "unfiled"):
-                    folder = trimmed_folder
-                else:
-                    try:
-                        folder = UUID(trimmed_folder)
-                    except ValueError:
-                        errors["folder"] = [
-                            "folder must be 'all', 'unfiled' or a folder id."
-                        ]
-
-    raw_sort = _last("sort")
-    sort = "custom"
-    if raw_sort not in (None, ""):
-        if raw_sort in LIBRARY_SORTS:
-            sort = raw_sort
-        else:
-            errors["sort"] = [f'"{raw_sort}" is not a valid choice.']
-
-    languages: list[str] = []
-    getlist = getattr(params, "getlist", None)
-    raw_languages: list[Any] = (
-        list(getlist("languages"))
-        if getlist is not None and "languages" in params
-        else ([params["languages"]] if "languages" in params else [])
-    )
-    for value in raw_languages:
-        for part in str(value).split(","):
-            code = normalize_language(part)
-            if not code:
-                continue
-            try:
-                _check_char_validators(code)
-            except ValueError as exc:
-                errors.setdefault("languages", []).append(str(exc))
-                break
-            if code not in SUPPORTED_LANGUAGES_SET:
-                errors.setdefault("languages", []).append(
-                    f"Unsupported language: {code}."
-                )
-                break
-            if code not in languages:
-                languages.append(code)
-        if "languages" in errors:
-            break
-
-    if errors:
-        raise ValidationError(errors)
-    return LibraryQuery(search=search, folder=folder, sort=sort, languages=languages)
 
 
 class LibraryNovels(Sequence[Novel]):
