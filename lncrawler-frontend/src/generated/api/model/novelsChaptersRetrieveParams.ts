@@ -6,6 +6,12 @@
  */
 
 export type NovelsChaptersRetrieveParams = {
+  search?: string;
+  /**
+   * @minimum 1
+   * @maximum 9223372036854776000
+   */
+  around?: number;
   /**
    * 1-based page number.
    * @minimum 1
@@ -16,10 +22,4 @@ export type NovelsChaptersRetrieveParams = {
    * @minimum 1
    */
   page_size?: number;
-  /**
-   * @minimum 1
-   * @maximum 9223372036854776000
-   */
-  around?: number;
-  search?: string;
 };

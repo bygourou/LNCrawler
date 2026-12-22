@@ -1065,6 +1065,17 @@ paths:
           type: string
         required: true
       - in: query
+        name: search
+        schema:
+          type: string
+          default: ''
+      - in: query
+        name: around
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 9223372036854775807
+      - in: query
         name: page
         schema:
           type: integer
@@ -1076,18 +1087,6 @@ paths:
           type: integer
           minimum: 1
         description: Items per page (endpoint max).
-      - in: query
-        name: around
-        schema:
-          type: integer
-          format: int64
-          minimum: 1
-          maximum: 9223372036854775807
-      - in: query
-        name: search
-        schema:
-          type: string
-          default: ''
       tags:
       - novels
       security:
@@ -3339,6 +3338,21 @@ components:
       - id
       - message
       - vote_score
+    ChaptersQuery:
+      type: object
+      description: |-
+        The ``search`` and ``around`` filters of a source's chapter list.
+
+        ``search`` is trimmed (blank reads as no search); ``around`` is the chapter
+        number the page should hold.
+      properties:
+        search:
+          type: string
+          default: ''
+        around:
+          type: integer
+          minimum: 1
+          maximum: 9223372036854775807
     ChatMessage:
       type: object
       description: Serializes a chat message, with a short preview of the message
@@ -3869,6 +3883,13 @@ components:
           nullable: true
       required:
       - state
+    EpubQuery:
+      type: object
+      description: 'The ``volume`` of the EPUB download and prepare routes (blank:
+        the whole novel).'
+      properties:
+        volume:
+          type: integer
     ForgotPasswordRequest:
       type: object
       properties:

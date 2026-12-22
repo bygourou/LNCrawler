@@ -33,13 +33,16 @@ from lncrawler_api.pagination import page_schema
 from lncrawler_api.schemas.comments import VoteTypeEnum, _drf_vote_choice
 from lncrawler_api.schemas.core import Job, _wrap_ref_in_allof
 from lncrawler_api.schemas.novels import NovelDetail
+from lncrawler_api.schemas.query import DRF_INTEGER, TrimmedText
 from lncrawler_api.schemas.reading_lists import ChapterCard, ReadingHistoryDetail
 
 __all__ = [
     "ChapterCardSourceChaptersExtrasPage",
     "ChapterContent",
     "ChapterTopComment",
+    "ChaptersQuery",
     "EpubPrepare",
+    "EpubQuery",
     "GalleryImage",
     "GalleryImageSourceGalleryExtrasPage",
     "NovelStatusEnum",
@@ -374,3 +377,28 @@ ChapterCardSourceChaptersExtrasPage = page_schema(
 GalleryImageSourceGalleryExtrasPage = page_schema(
     GalleryImage, extras=SourceGalleryExtras
 )
+
+
+# Query parameters of the sources operations: declared as ``Query[...]`` on the
+# routes, so Ninja validates them and publishes them (see schemas.query).
+# The largest value a signed 64-bit id can hold (the ``around`` chapter number's ceiling).
+_BIGINT_MAX = 2**63 - 1
+
+
+class ChaptersQuery(Schema):
+    """The ``search`` and ``around`` filters of a source's chapter list.
+
+    ``search`` is trimmed (blank reads as no search); ``around`` is the chapter
+    number the page should hold.
+    """
+
+    search: TrimmedText = ""
+    around: Annotated[
+        Annotated[int, Field(ge=1, le=_BIGINT_MAX)] | None, DRF_INTEGER
+    ] = None
+
+
+class EpubQuery(Schema):
+    """The ``volume`` of the EPUB download and prepare routes (blank: the whole novel)."""
+
+    volume: Annotated[int | None, DRF_INTEGER] = None

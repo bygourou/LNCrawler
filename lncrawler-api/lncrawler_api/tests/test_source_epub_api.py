@@ -272,20 +272,30 @@ class SourceEpubApiTests(MergeTestCase):
                 self.assertEqual(post.status_code, 404)
                 self.assertEqual(post.json(), expected)
 
-    def test_an_unknown_novel_wins_over_an_invalid_volume(self) -> None:
+    def test_an_invalid_volume_is_400_before_the_novel_lookup(self) -> None:
         response = Client().get("/novels/nope/book/download/?volume=abc")
 
-        self.assertEqual(response.status_code, 404)
-        self.assertEqual(
-            response.json(),
-            {"detail": "No novel found matching 'nope'.", "code": "not_found"},
-        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), VOLUME_400)
 
-    def test_dmca_is_451_before_the_volume_is_checked(self) -> None:
+    def test_an_invalid_volume_is_400_on_a_dmca_novel_and_no_job(self) -> None:
         self.novel.is_dmca = True
         self.novel.save(update_fields=["is_dmca"])
 
         get = Client().get(DOWNLOAD + "?volume=abc")
+        post = Client().post(PREPARE + "?volume=abc")
+
+        self.assertEqual(get.status_code, 400)
+        self.assertEqual(get.json(), VOLUME_400)
+        self.assertEqual(post.status_code, 400)
+        self.assertEqual(post.json(), VOLUME_400)
+        self.assertEqual(Job.objects.count(), 0)
+
+    def test_dmca_is_451_for_a_valid_request(self) -> None:
+        self.novel.is_dmca = True
+        self.novel.save(update_fields=["is_dmca"])
+
+        get = Client().get(DOWNLOAD)
         post = Client().post(PREPARE)
 
         self.assertEqual(get.status_code, 451)
@@ -433,7 +443,12 @@ class SourceEpubOpenApiTests(SimpleTestCase):
             {"$ref": "#/components/schemas/EpubPrepare"},
         )
         self.assertIn(
-            {"in": "query", "name": "volume", "schema": {"type": "integer"}},
+            {
+                "in": "query",
+                "name": "volume",
+                "required": False,
+                "schema": {"type": "integer"},
+            },
             operation["parameters"],
         )
 

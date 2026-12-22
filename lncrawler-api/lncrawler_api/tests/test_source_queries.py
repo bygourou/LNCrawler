@@ -1,29 +1,21 @@
-"""The source query parsers (``services/novels``): every case's outcome, pinned literally.
+"""The source query parameters, pinned literally and checked over HTTP.
 
-Each case is a query string with its outcome. Valid input gives the parsed value. Invalid input gives
-our ``ValidationError`` rendered by ``ninja_api.on_exception``, the handler the router's errors go
-through: the status, the Content-Type and the exact body bytes. The outcomes were captured from the DRF
-query serializers that the parsers replaced, and each one is pinned here.
+Each case is a query string with its outcome, captured before the ``Query[...]`` schemas replaced
+the hand-written parsers. An invalid query must answer 400 with the exact status, Content-Type
+and body bytes. A valid one must give the view exactly the pinned value: the validated parameters are
+spied on as Ninja hands them to the view. The novel of these requests does not exist, so the view
+answers 404 and reads no file on disk.
 """
 
-import json
-from collections.abc import Callable
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
+from unittest import mock
 from urllib.parse import urlencode
 
-from django.http import HttpResponse, QueryDict
-from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.test import TestCase
 from django.urls import reverse
-
-from api_project.ninja_api import ninja_api
-from lncrawler_api import api_errors
-from lncrawler_api.models import NovelFromSource
-from lncrawler_api.services.novels import (
-    parse_chapters_by_source_params,
-    parse_source_detail_languages,
-    parse_source_epub_volume,
-)
-from lncrawler_api.tests.helpers import make_novel
+from ninja.operation import Operation
 
 Pairs = list[tuple[str, str]]
 Outcome = tuple[Any, ...]
@@ -226,155 +218,72 @@ EPUB_CASES: list[tuple[Pairs, Outcome]] = [
 ]
 
 
-def _query(pairs: Pairs) -> QueryDict:
-    return QueryDict(urlencode(pairs))
+@contextmanager
+def _captured_params() -> Iterator[dict[str, Any]]:
+    """The validated ``Query[...]`` values a route's view receives.
+
+    Ninja resolves every parameter in ``Operation._get_values`` before the view runs (and before the
+    novel lookup), so the spy records that result and hands it back unchanged.
+    """
+    captured: dict[str, Any] = {}
+    original = Operation._get_values
+
+    def spy(self: Operation, *args: Any, **kwargs: Any) -> Any:
+        values = original(self, *args, **kwargs)
+        captured.update(values)
+        return values
+
+    with mock.patch.object(Operation, "_get_values", spy):
+        yield captured
 
 
-def _render(exc: Exception) -> HttpResponse:
-    return ninja_api.on_exception(RequestFactory().get("/"), exc)
+def _received(route: str, captured: dict[str, Any]) -> Any:
+    """The parsed value a case table pins, read from the parameters the view received."""
+    params = captured["params"]
+    if route == "api:novel_chapters_by_source":
+        return [params.search, params.around]
+    if route == "api:source_detail":
+        return params.languages
+    return params.volume
 
 
-def _pinned(cases: list[tuple[Pairs, Outcome]], pairs: Pairs) -> Outcome:
-    """The pinned outcome of ``pairs`` in a case table."""
-    for case_pairs, outcome in cases:
-        if case_pairs == pairs:
-            return outcome
-    raise KeyError(pairs)
-
-
-def _outcome(
-    parse: Callable[[QueryDict], Any], pairs: Pairs, chapters: bool
-) -> Outcome:
-    """The outcome of one query string, in the shape the case tables pin."""
-    try:
-        parsed = parse(_query(pairs))
-    except api_errors.ValidationError as exc:
-        response = _render(exc)
-        return (
-            "invalid",
-            response.status_code,
-            response["Content-Type"],
-            response.content.decode("utf-8"),
+class SourceQueryOutcomeTests(TestCase):
+    def _get(self, route: str, pairs: Pairs) -> Any:
+        url = reverse(
+            route,
+            kwargs={"novel_slug": "no-such-novel", "source_slug": "no-such-source"},
         )
-    if chapters:
-        return ("valid", [parsed.search, parsed.around])
-    return ("valid", parsed)
+        query = urlencode(pairs)
+        return self.client.get(f"{url}?{query}" if query else url)
 
-
-class ChapterQueryTests(SimpleTestCase):
-    def test_every_case_has_its_pinned_outcome(self) -> None:
-        for pairs, expected in CHAPTER_CASES:
-            with self.subTest(pairs=pairs):
+    def _check(self, route: str, cases: list[tuple[Pairs, Outcome]]) -> None:
+        for pairs, expected in cases:
+            with self.subTest(route=route, pairs=pairs):
+                with _captured_params() as captured:
+                    response = self._get(route, pairs)
+                if expected[0] == "valid":
+                    self.assertEqual(response.status_code, 404)
+                    self.assertEqual(_received(route, captured), expected[1])
+                    continue
+                _, status, content_type, body = expected
                 self.assertEqual(
-                    _outcome(parse_chapters_by_source_params, pairs, chapters=True),
-                    expected,
+                    (
+                        response.status_code,
+                        response["Content-Type"],
+                        response.content.decode("utf-8"),
+                    ),
+                    (status, content_type, body),
                 )
 
-    def test_invalid_around_pins_the_body(self) -> None:
-        with self.assertRaises(api_errors.ValidationError) as caught:
-            parse_chapters_by_source_params(_query([("around", "zz")]))
-        response = _render(caught.exception)
+    def test_every_chapter_case_has_its_pinned_outcome(self) -> None:
+        self._check("api:novel_chapters_by_source", CHAPTER_CASES)
+
+    def test_every_source_detail_case_has_its_pinned_outcome(self) -> None:
+        self._check("api:source_detail", SOURCE_DETAIL_CASES)
+
+    def test_every_epub_case_has_its_pinned_outcome(self) -> None:
+        self._check("api:download_source_epub", EPUB_CASES)
+
+    def test_an_invalid_volume_is_400_before_the_novel_lookup(self) -> None:
+        response = self._get("api:download_source_epub", [("volume", "abc")])
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(
-            json.loads(response.content),
-            {
-                "detail": "A valid integer is required.",
-                "code": "invalid",
-                "errors": {"around": ["A valid integer is required."]},
-            },
-        )
-
-    def test_errors_keep_the_field_order_of_the_serializer(self) -> None:
-        with self.assertRaises(api_errors.ValidationError) as caught:
-            parse_chapters_by_source_params(
-                _query([("around", "0"), ("search", "a\x00")])
-            )
-        body = caught.exception.error_body()
-        self.assertEqual(list(body.get("errors", {})), ["search", "around"])
-
-    def test_too_large_around_pins_the_bound_message(self) -> None:
-        with self.assertRaises(api_errors.ValidationError) as caught:
-            parse_chapters_by_source_params(_query([("around", "9223372036854775808")]))
-        message = "Ensure this value is less than or equal to 9223372036854775807."
-        self.assertEqual(
-            json.loads(_render(caught.exception).content),
-            {"detail": message, "code": "invalid", "errors": {"around": [message]}},
-        )
-
-
-class SourceDetailQueryTests(SimpleTestCase):
-    def test_every_case_has_its_pinned_outcome(self) -> None:
-        for pairs, expected in SOURCE_DETAIL_CASES:
-            with self.subTest(pairs=pairs):
-                self.assertEqual(
-                    _outcome(parse_source_detail_languages, pairs, chapters=False),
-                    expected,
-                )
-
-
-class EpubQueryTests(SimpleTestCase):
-    def test_every_case_has_its_pinned_outcome(self) -> None:
-        for pairs, expected in EPUB_CASES:
-            with self.subTest(pairs=pairs):
-                self.assertEqual(
-                    _outcome(parse_source_epub_volume, pairs, chapters=False),
-                    expected,
-                )
-
-
-class SourceQueryEndpointTests(TestCase):
-    """The three routes answer an invalid query with the body pinned in the case tables."""
-
-    def setUp(self) -> None:
-        self.novel = make_novel("Query Errors", "query-errors")
-        self.source = NovelFromSource.objects.get(novel=self.novel)
-        self.source.source_slug = "query-src"
-        self.source.save(update_fields=["source_slug"])
-
-    def _assert_pinned(
-        self, response: Any, pairs: Pairs, cases: list[tuple[Pairs, Outcome]]
-    ) -> None:
-        # Byte for byte: the client contract includes the key order of the error body.
-        expected = _pinned(cases, pairs)
-        self.assertEqual(
-            (
-                "invalid",
-                response.status_code,
-                response["Content-Type"],
-                response.content.decode("utf-8"),
-            ),
-            expected,
-        )
-
-    def test_source_detail_rejects_an_unsupported_language(self) -> None:
-        url = reverse(
-            "api:source_detail",
-            kwargs={
-                "novel_slug": self.novel.slug,
-                "source_slug": self.source.source_slug,
-            },
-        )
-        response = self.client.get(url, {"languages": "zz"})
-        self._assert_pinned(response, [("languages", "zz")], SOURCE_DETAIL_CASES)
-
-    def test_chapters_by_source_rejects_a_bad_around(self) -> None:
-        url = reverse(
-            "api:novel_chapters_by_source",
-            kwargs={
-                "novel_slug": self.novel.slug,
-                "source_slug": self.source.source_slug,
-            },
-        )
-        response = self.client.get(url, {"around": "0"})
-        self._assert_pinned(response, [("around", "0")], CHAPTER_CASES)
-
-    def test_epub_rejects_a_bad_volume(self) -> None:
-        url = reverse(
-            "api:download_source_epub",
-            kwargs={
-                "novel_slug": self.novel.slug,
-                "source_slug": self.source.source_slug,
-            },
-        )
-        response = self.client.get(url, {"volume": "abc"})
-        self._assert_pinned(response, [("volume", "abc")], EPUB_CASES)

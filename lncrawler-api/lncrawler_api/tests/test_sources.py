@@ -234,9 +234,13 @@ class SourceEndpointsTests(MergeTestCase):
         response = self.client.get("/novels/book/nope/")
         self.assertEqual(response.status_code, 404)
         self.assertEqual(payload(response)["code"], "not_found")
-        # The novel/source lookup runs before the languages validation.
+        # The query is validated before the novel/source lookup (400 before 404).
         response = self.client.get("/novels/nope/site/?languages=xx")
-        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            payload(response)["errors"],
+            {"languages": ["Unsupported language: xx."]},
+        )
 
     def test_source_detail_follows_novel_alias_slug(self) -> None:
         NovelAlias.objects.create(slug="old-book", novel=self.novel)
