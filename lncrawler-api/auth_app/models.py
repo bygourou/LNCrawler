@@ -88,9 +88,9 @@ class PasswordResetToken(models.Model):
 class ApiToken(models.Model):
     """Key for the ``Authorization: Token <key>`` header.
 
-    Points at the ``authtoken_token`` table left by the removed
-    ``rest_framework.authtoken`` app, so existing keys keep working. Migration
-    0014_apitoken adopts that table: it neither creates nor copies it.
+    Points at the ``authtoken_token`` table that holds existing keys, so they
+    keep working. Migration 0014_apitoken adopts that table: it neither creates
+    nor copies it.
     """
 
     key = models.CharField(_("Key"), max_length=40, primary_key=True)
@@ -113,8 +113,7 @@ class ApiToken(models.Model):
     def save(self, *args: Any, **kwargs: Any) -> None:
         """Generate the key on first save; force INSERT for new tokens.
 
-        Same behaviour as DRF's ``authtoken.Token.save``: a new instance can
-        never overwrite an existing key.
+        A new instance can never overwrite an existing key.
         """
         if not self.key:
             self.key = self.generate_key()

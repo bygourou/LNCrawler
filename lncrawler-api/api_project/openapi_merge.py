@@ -2,8 +2,8 @@
 
 ``lncrawler-api/openapi.yaml`` is OpenAPI 3.0 and Ninja emits 3.1, so the
 Ninja schema is converted down before it is merged onto ``BASE_DOCUMENT``.
-``BASE_DOCUMENT`` is the skeleton drf-spectacular emitted once every
-operation had moved to Ninja: info, the two security schemes, no paths.
+``BASE_DOCUMENT`` is the fixed skeleton: info, the two security schemes,
+no paths.
 
 The 3.1 -> 3.0 conversion:
 
@@ -46,8 +46,7 @@ SECURITY_SCHEME_RENAMES = {"DrfTokenAuth": "tokenAuth", "DrfSessionAuth": "cooki
 _OPTIONAL_AUTH_SCHEME = "OptionalAuth"
 
 
-# The skeleton of the committed file (drf-spectacular's output before the last
-# DRF route moved to Ninja). Key order is the committed order; the merge
+# The skeleton of the committed file. Key order is the committed order; the merge
 # deep-copies it, so this constant is never mutated.
 BASE_DOCUMENT: dict[str, Any] = {
     "openapi": "3.0.3",

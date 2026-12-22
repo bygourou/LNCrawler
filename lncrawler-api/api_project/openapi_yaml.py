@@ -1,11 +1,10 @@
 """YAML rendering of the committed ``openapi.yaml``.
 
-The options and representers are those of drf-spectacular's
-``OpenApiYamlRenderer``, which rendered the committed file until the last
-DRF route moved to Ninja. Copied here so the file stays byte-identical
-without the package. The one representer left out is drf-spectacular's
-``ErrorDetail`` (a DRF type): no generated schema contains one, and keeping
-it would keep ``rest_framework`` imported by the schema build.
+The options and representers are those the committed file is written with.
+Copied here so the file stays byte-identical without the package. The one
+representer left out is the one for the old error-detail type: no generated
+schema contains one, and keeping it would keep that package imported by the
+schema build.
 """
 
 from collections import OrderedDict

@@ -1,8 +1,7 @@
 """Reading-list payloads: the list (card and detail), its items, the first-item preview and the collaborators.
 
-``ReadingListPayload`` replaces ``ReadingListSerializer``; ``ReadingListItemPayload``,
-``ReadingListPreviewItemPayload`` and ``ReadingListCollaboratorPayload`` replace the three nested
-serializers. A list's items carry novel cards, and a novel's detail lists its public lists (see
+``ReadingListPayload`` is the list; ``ReadingListItemPayload``,
+``ReadingListPreviewItemPayload`` and ``ReadingListCollaboratorPayload`` are its nested pieces. A list's items carry novel cards, and a novel's detail lists its public lists (see
 ``payloads.novels``), so the two families import each other: the novel side does it lazily.
 """
 

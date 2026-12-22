@@ -69,7 +69,7 @@ def _page_number(paging: PageQuery, page_override: int | None) -> int:
 
 
 def _replace_query_param(url: str, param: str, value: Any) -> str:
-    """DRF ``replace_query_param``: set one param, others sorted by key."""
+    """Set one query param; the others are sorted by key."""
     scheme, netloc, path, query, fragment = urlsplit(url)
     query_dict = parse_qs(query, keep_blank_values=True)
     query_dict[param] = [str(value)]
@@ -85,7 +85,7 @@ def _replace_query_param(url: str, param: str, value: Any) -> str:
 
 
 def _remove_query_param(url: str, param: str) -> str:
-    """DRF ``remove_query_param``: drop one param, others sorted by key."""
+    """Drop one query param; the others are sorted by key."""
     scheme, netloc, path, query, fragment = urlsplit(url)
     query_dict = parse_qs(query, keep_blank_values=True)
     query_dict.pop(param, None)
@@ -239,7 +239,7 @@ def paginate_items[ItemT](
     """Pagination for Ninja routers: the one page-number scheme of the API.
 
     ``paging`` is the route's ``Query[PageQuery]``, already validated by Ninja
-    (the 400 texts of the former DRF paginator). This function owns the two
+    (the 400 texts the API has always returned). This function owns the two
     checks that depend on the route: ``page_size`` against ``max_page_size``,
     and the 404 for a page past the end. ``page``, when given, overrides
     ``paging.page``. It returns the page slice plus the absolute
@@ -309,7 +309,7 @@ def page_schema(
     no name segment, so pass ``name=`` to keep the component name
     distinct. Envelope fields win definition collisions. Without
     extras the class is named ``<Item>Page`` (``ChatMessage`` ->
-    ``ChatMessagePage``, exactly as spectacular named it); ``name``
+    ``ChatMessagePage``, the name the published schema has always used); ``name``
     always wins when given. Profiles are already in the item
     schema's name (``NovelCard``, ``UserCompact``), so no profile
     segment is derived here. Build instances with

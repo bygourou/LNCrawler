@@ -23,7 +23,7 @@ sitemaps = {
 }
 
 urlpatterns = [
-    # API root: GET / (also /.json and ?format=json), as DRF's DefaultRouter served it.
+    # API root: GET / (also /.json and ?format=json).
     # Plain view in lncrawler_api/views/api_root.py.
     re_path(r"^(?:\.(?P<format>[a-z0-9]+)/?)?$", api_root, name="api-root"),
     # Chat lives in lncrawler_api/routers/chat.py (Django Ninja, mounted

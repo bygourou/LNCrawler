@@ -1,1 +1,1 @@
-"""Plain-Python payloads that replace the DRF serializers' ``.data`` (see ``_base.ProfiledPayload``)."""
+"""Plain-Python payloads (see ``_base.ProfiledPayload``)."""

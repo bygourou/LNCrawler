@@ -1,4 +1,4 @@
-"""User payloads (replacing the DRF ``UserSerializer``). Only the ``compact`` profile is ported: it is
+"""User payloads. Only the ``compact`` profile is implemented: it is
 the identity that review and reading-list payloads nest; ``me`` has no production caller."""
 
 from typing import ClassVar
@@ -22,6 +22,6 @@ class UserPayload(ProfiledPayload[CustomUser]):
         return str(obj.username)
 
     def get_profile_pic(self, obj: CustomUser) -> str | None:
-        # DRF: the ImageField URL (context request), then UserSerializer's absolute_media_url.
+        # The image file's URL (built against the request), then made absolute.
         url = image_url(obj.profile_pic, self.context.get("request"))
         return absolute_media_url(url, self.context)
