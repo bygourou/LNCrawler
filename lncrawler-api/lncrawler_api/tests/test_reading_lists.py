@@ -245,6 +245,16 @@ class ReadingListEndpointTests(TestCase):
         response = self._get("/reading-lists/?search=public&search=nomatch")
         self.assertEqual(payload(response)["count"], 0)
 
+    def test_list_all_search_rejects_a_null_character(self) -> None:
+        # The DRF CharField validators refuse NUL, as on every other text parameter.
+        response = self._get("/reading-lists/?search=a%00b")
+        self.assertEqual(response.status_code, 400)
+        message = "Null characters are not allowed."
+        self.assertEqual(
+            payload(response),
+            _err(message, errors={"search": [message]}),
+        )
+
     def test_list_all_pagination_validation(self) -> None:
         cases = [
             (

@@ -799,17 +799,18 @@ class StartDownloadTests(TestCase):
 
     def test_non_object_body(self) -> None:
         # DRF's Serializer invalid error, with type(data).__name__ per
-        # form; validation runs before the job lookup/service call, so
+        # form; null is the shared "No data provided" (as on the other
+        # routes). Validation runs before the job lookup/service call, so
         # no job is started or changed. Empty bodies keep the defaults
         # (see test_defaults_from_empty_object_and_empty_body).
         cases = [
-            ("[]", "list"),
-            ('"x"', "str"),
-            ("123", "int"),
-            ("null", "NoneType"),
-            ("true", "bool"),
+            ("[]", "Invalid data. Expected a dictionary, but got list."),
+            ('"x"', "Invalid data. Expected a dictionary, but got str."),
+            ("123", "Invalid data. Expected a dictionary, but got int."),
+            ("null", "No data provided"),
+            ("true", "Invalid data. Expected a dictionary, but got bool."),
         ]
-        for raw, datatype in cases:
+        for raw, detail in cases:
             with self.subTest(raw=raw):
                 response = self.client.post(
                     self.url, data=raw, content_type="application/json"
@@ -817,12 +818,7 @@ class StartDownloadTests(TestCase):
                 self.assertEqual(response.status_code, 400, payload(response))
                 self.assertEqual(
                     payload(response),
-                    {
-                        "detail": (
-                            f"Invalid data. Expected a dictionary, but got {datatype}."
-                        ),
-                        "code": "invalid",
-                    },
+                    {"detail": detail, "code": "invalid"},
                 )
         self.assertEqual(Job.objects.count(), 1)
         self.job.refresh_from_db()

@@ -507,16 +507,14 @@ def _error_response(
     return response
 
 
-def json_object_body(
-    request: HttpRequest, *, null_is_no_data: bool = True
-) -> dict[str, Any] | None:
+def json_object_body(request: HttpRequest) -> dict[str, Any] | None:
     """The raw JSON body of an optional-body operation, which must be an object.
 
     Ninja cannot type a body that may be absent or be any JSON value, so such
     operations read it here. A blank body gives ``None``. Anything that is not a
-    JSON object is a 400 ``non_field_errors``: ``null`` reads "No data provided"
-    when ``null_is_no_data``, else the invalid-type text. Malformed JSON raises
-    its decode error (the parse-error handler renders it).
+    JSON object is a 400 ``non_field_errors``: ``null`` reads "No data provided",
+    other values the invalid-type text. Malformed JSON raises its decode error
+    (the parse-error handler renders it).
     """
     raw = request.body or b""
     if not raw.strip():
@@ -524,7 +522,7 @@ def json_object_body(
     parsed = json.loads(raw)
     if isinstance(parsed, dict):
         return parsed
-    if parsed is None and null_is_no_data:
+    if parsed is None:
         message = "No data provided"
     else:
         message = (
@@ -533,15 +531,13 @@ def json_object_body(
     raise api_errors.ValidationError({"non_field_errors": [message]}, code="invalid")
 
 
-def reject_non_object_body(
-    request: HttpRequest, *, null_is_no_data: bool = True
-) -> None:
+def reject_non_object_body(request: HttpRequest) -> None:
     """Raise the 400 of :func:`json_object_body` for a non-object body; pass otherwise.
 
     A malformed body passes: the guard reports the shape, not the syntax.
     """
     try:
-        json_object_body(request, null_is_no_data=null_is_no_data)
+        json_object_body(request)
     except _JSON_ERRORS:
         return
 

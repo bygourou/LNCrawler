@@ -57,20 +57,9 @@ def _body(request: HttpRequest) -> dict[str, Any]:
     return {"parsed": json_object_body(request)}
 
 
-@_probe_api.post("/body-null-kept/")
-def _body_null_kept(request: HttpRequest) -> dict[str, Any]:
-    return {"parsed": json_object_body(request, null_is_no_data=False)}
-
-
 @_probe_api.post("/body-reject/")
 def _body_reject(request: HttpRequest) -> dict[str, Any]:
     reject_non_object_body(request)
-    return {"ok": True}
-
-
-@_probe_api.post("/body-reject-null-kept/")
-def _body_reject_null_kept(request: HttpRequest) -> dict[str, Any]:
-    reject_non_object_body(request, null_is_no_data=False)
     return {"ok": True}
 
 
@@ -323,18 +312,10 @@ class JsonObjectBodyTests(SimpleTestCase):
         response = self._post("/body/", b'{"a": 1}')
         self.assertEqual(response.json(), {"parsed": {"a": 1}})
 
-    def test_null_is_no_data_by_default(self) -> None:
+    def test_null_is_no_data(self) -> None:
         response = self._post("/body/", b"null")
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json(), _non_field_body("No data provided"))
-
-    def test_null_can_be_refused_as_the_wrong_type(self) -> None:
-        response = self._post("/body-null-kept/", b"null")
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(
-            response.json(),
-            _non_field_body("Invalid data. Expected a dictionary, but got NoneType."),
-        )
 
     def test_non_object_json_is_refused(self) -> None:
         response = self._post("/body/", b"[]")
@@ -355,17 +336,6 @@ class JsonObjectBodyTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"ok": True})
 
-    def test_reject_guard_null_variants(self) -> None:
-        response = self._post("/body-reject/", b"null")
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.json(), _non_field_body("No data provided"))
-        response = self._post("/body-reject-null-kept/", b"null")
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(
-            response.json(),
-            _non_field_body("Invalid data. Expected a dictionary, but got NoneType."),
-        )
-
     def test_reject_guard_passes_blank_and_objects(self) -> None:
         self.assertEqual(self._post("/body-reject/", b"").json(), {"ok": True})
         self.assertEqual(self._post("/body-reject/", b"{}").json(), {"ok": True})
@@ -375,7 +345,7 @@ class JsonObjectBodyTests(SimpleTestCase):
             "/x/", data=b"null", content_type="application/json"
         )
         with self.assertRaises(api_errors.ValidationError):
-            json_object_body(request, null_is_no_data=True)
+            json_object_body(request)
 
     def test_direct_call_returns_none_for_a_blank_body(self) -> None:
         request = RequestFactory().post(
