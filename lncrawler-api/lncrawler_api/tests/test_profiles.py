@@ -2804,7 +2804,7 @@ class FrozenRichPayloadTests(TestCase):
         fixture = build_rich_profile_fixture()
         self.friend: CustomUser = fixture["friend"]
 
-    def test_rich_payloads_match_frozen_drf(self) -> None:
+    def test_rich_payloads_match_frozen_snapshot(self) -> None:
         viewers: list[tuple[str, CustomUser | None]] = [
             ("anonymous", None),
             ("authenticated", self.friend),

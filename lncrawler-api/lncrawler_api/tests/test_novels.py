@@ -583,7 +583,7 @@ class AutocompleteCharacterizationTests(TestCase):
             },
         )
 
-    def test_limit_text_over_the_cap_is_refused_like_drf(self) -> None:
+    def test_limit_text_over_the_cap_is_refused(self) -> None:
         # Integer parameters refuse text over 1000 characters before parsing it.
         response = self.client.get(
             "/novels/autocomplete/?type=tag&query=a&limit=" + "1" * 1001

@@ -38,8 +38,8 @@ from lncrawler_api.schemas.auth import (
 from lncrawler_api.schemas.core import UserCompact, _force_required
 from lncrawler_api.schemas.query import (
     BLANK_IS_DEFAULT,
-    DRF_FLOAT,
-    DRF_INTEGER,
+    FLOAT_TEXT,
+    INTEGER_TEXT,
     CheckedText,
     Languages,
     TrimmedText,
@@ -73,10 +73,10 @@ __all__ = [
     "SimilarNovelCard",
 ]
 
-_DRF_DECIMAL_RE = re.compile(r"\.0*\s*$")
+_ZERO_FRACTION_RE = re.compile(r"\.0*\s*$")
 
 
-def _drf_int(value: Any) -> Any:
+def _coerce_int(value: Any) -> Any:
     """``int()`` on the string, with one trailing ".0" stripped."""
     if value is None:
         raise ValueError("This field may not be null.")
@@ -84,7 +84,7 @@ def _drf_int(value: Any) -> Any:
         # A sentinel string: pydantic's int error maps to the "invalid integer" text.
         return "invalid integer"
     try:
-        return int(_DRF_DECIMAL_RE.sub("", str(value)))
+        return int(_ZERO_FRACTION_RE.sub("", str(value)))
     except ValueError, TypeError, OverflowError:
         return "invalid integer"
 
@@ -93,7 +93,7 @@ def _drf_int(value: Any) -> Any:
 # shapes no domain schema has typed yet (see module docstring).
 # ``$ref`` targets use the ``#/$defs/`` spelling the hook below rewrites
 # to the refs pydantic registers for the stub classes.
-_SPECTACULAR_DEFS: dict[str, Any] = {
+_COMPONENT_DEFS: dict[str, Any] = {
     "NovelDetail": {
         "type": "object",
         "description": "Serializes a novel through one of three profiles.\n"
@@ -346,7 +346,7 @@ _SPECTACULAR_DEFS: dict[str, Any] = {
 }
 
 
-def _spectacular_def(name: str) -> Any:
+def _component_def(name: str) -> Any:
     def hook(
         cls: Any, core_schema: Any, handler: GetJsonSchemaHandler
     ) -> JsonSchemaValue:
@@ -354,7 +354,7 @@ def _spectacular_def(name: str) -> Any:
         refs = _registered_refs(cls, generated)
         return cast(
             "dict[str, Any]",
-            _rewrite_refs(copy.deepcopy(_SPECTACULAR_DEFS[name]), refs),
+            _rewrite_refs(copy.deepcopy(_COMPONENT_DEFS[name]), refs),
         )
 
     return classmethod(hook)
@@ -377,7 +377,7 @@ class NovelSourceSummary(_NovelCardStub):
     user_vote: Any
     is_disabled: Any
 
-    __get_pydantic_json_schema__ = _spectacular_def("NovelSourceSummary")
+    __get_pydantic_json_schema__ = _component_def("NovelSourceSummary")
 
 
 class SimilarNovelCard(_NovelCardStub):
@@ -398,7 +398,7 @@ class SimilarNovelCard(_NovelCardStub):
     created_at: Any
     similarity: Any
 
-    __get_pydantic_json_schema__ = _spectacular_def("SimilarNovelCard")
+    __get_pydantic_json_schema__ = _component_def("SimilarNovelCard")
 
 
 class NovelDetail(_NovelCardStub):
@@ -420,7 +420,7 @@ class NovelDetail(_NovelCardStub):
     reading_lists: list[ReadingListCard]
     is_dmca: Any
 
-    __get_pydantic_json_schema__ = _spectacular_def("NovelDetail")
+    __get_pydantic_json_schema__ = _component_def("NovelDetail")
 
 
 class ReviewCard(_NovelCardStub):
@@ -433,7 +433,7 @@ class ReviewCard(_NovelCardStub):
     rating: RatingEnum
     created_at: Any
 
-    __get_pydantic_json_schema__ = _spectacular_def("ReviewCard")
+    __get_pydantic_json_schema__ = _component_def("ReviewCard")
 
 
 class RateNovelInputRequest(Schema):
@@ -441,7 +441,7 @@ class RateNovelInputRequest(Schema):
     # non-object-body errors itself (see ``routers.novels``); the
     # published schema still marks ``rating`` required and
     # non-nullable.
-    rating: Annotated[int | None, BeforeValidator(_drf_int)] = Field(
+    rating: Annotated[int | None, BeforeValidator(_coerce_int)] = Field(
         default_factory=lambda: None, ge=1, le=5
     )
 
@@ -559,7 +559,7 @@ class SearchNovelsQuery(Schema):
     languages: Languages = Field(default_factory=list)
     # Legacy single-language parameter, merged into ``languages``.
     language: Languages = Field(default_factory=list)
-    min_rating: Annotated[Annotated[float, Field(ge=0, le=5)] | None, DRF_FLOAT] = None
+    min_rating: Annotated[Annotated[float, Field(ge=0, le=5)] | None, FLOAT_TEXT] = None
     sort_by: Annotated[NovelSort, BLANK_IS_DEFAULT] = "popularity"
     sort_order: Annotated[Literal["asc", "desc"] | None, BLANK_IS_DEFAULT] = None
     adult: Annotated[Literal["hide", "show", "only"] | None, BLANK_IS_DEFAULT] = None
@@ -570,4 +570,4 @@ class AutocompleteQuery(Schema):
 
     type: Literal["tag", "genre", "author"]
     query: TrimmedText = ""
-    limit: Annotated[Annotated[int, Field(ge=1, le=50)], DRF_INTEGER] = 10
+    limit: Annotated[Annotated[int, Field(ge=1, le=50)], INTEGER_TEXT] = 10

@@ -18,7 +18,7 @@ Two shapes need manual replay instead of pydantic constraints:
   the create endpoints reject missing required fields themselves).
   The published schema still marks the required fields required, as
   the contract states.
-- The reorder body is a top-level array: ``_drf_reorder_body``
+- The reorder body is a top-level array: ``validate_reorder_body``
   checks the list the way the API always has (non-list
   body, per-item errors keyed by index) and raises the
   ``ValidationError`` so the shared handler renders the exact texts.
@@ -36,8 +36,8 @@ from pydantic.json_schema import JsonSchemaValue
 
 from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.pagination import page_schema
-from lncrawler_api.schemas._drf_compat import DRF_INT_MAX, _without_maximum
-from lncrawler_api.schemas.auth import _NovelCardStub, _spectacular_def
+from lncrawler_api.schemas._int_bounds import INT4_MAX, _without_maximum
+from lncrawler_api.schemas.auth import _component_def, _NovelCardStub
 from lncrawler_api.schemas.core import (
     UserCompact,
     _force_required,
@@ -63,10 +63,10 @@ __all__ = [
     "ReorderListItemsInputRequest",
     "UpdateCollaboratorInputRequest",
     "UpdateListItemInputRequest",
-    "drf_reorder_body",
+    "validate_reorder_body",
 ]
 
-_DRF_DECIMAL_RE = re.compile(r"\.0*\s*$")
+_ZERO_FRACTION_RE = re.compile(r"\.0*\s*$")
 _TRUE_VALUES = {"1", "true", "t", "y", "yes", "on"}
 _FALSE_VALUES = {"0", "false", "f", "n", "no", "off"}
 
@@ -81,7 +81,7 @@ def _check_char_validators(value: str) -> str:
     return value
 
 
-def _drf_title(value: Any) -> Any:
+def _title_text(value: Any) -> Any:
     """Trimmed, non-blank text for the list title."""
     if value is None:
         raise ValueError("This field may not be null.")
@@ -97,7 +97,7 @@ def _drf_title(value: Any) -> Any:
     return _check_char_validators(value)
 
 
-def _drf_allow_blank_nullable(value: Any) -> Any:
+def _nullable_text(value: Any) -> Any:
     """Trimmed text; blank and null allowed (description, note)."""
     if value is None:
         return None
@@ -110,7 +110,7 @@ def _drf_allow_blank_nullable(value: Any) -> Any:
     return _check_char_validators(value.strip())
 
 
-def _drf_username(value: Any) -> Any:
+def _username_text(value: Any) -> Any:
     """Untrimmed text, blank refused: collaborator usernames."""
     if value is None:
         raise ValueError("This field may not be null.")
@@ -125,7 +125,7 @@ def _drf_username(value: Any) -> Any:
     return _check_char_validators(value)
 
 
-def _drf_int(value: Any) -> Any:
+def _coerce_int(value: Any) -> Any:
     """``int()`` on the string, with one trailing ".0" stripped."""
     if value is None:
         raise ValueError("This field may not be null.")
@@ -133,12 +133,12 @@ def _drf_int(value: Any) -> Any:
         # A sentinel string: pydantic's int error maps to the "invalid integer" text.
         return "invalid integer"
     try:
-        return int(_DRF_DECIMAL_RE.sub("", str(value)))
+        return int(_ZERO_FRACTION_RE.sub("", str(value)))
     except ValueError, TypeError, OverflowError:
         return "invalid integer"
 
 
-def _drf_bool(value: Any) -> Any:
+def _bool_words(value: Any) -> Any:
     """Boolean string vocabularies, compared lower-cased."""
     if value is None:
         raise ValueError("This field may not be null.")
@@ -155,7 +155,7 @@ def _drf_bool(value: Any) -> Any:
     return value  # pydantic rejects it: "Must be a valid boolean."
 
 
-def _drf_uuid(value: Any) -> Any:
+def _uuid_input(value: Any) -> Any:
     """UUID, int (bool included) or hex string."""
     if value is None:
         raise ValueError("This field may not be null.")
@@ -189,7 +189,7 @@ class ReadingListRoleEnum(str, enum.Enum):
     READER = "reader"
 
 
-def _drf_role(value: Any) -> Any:
+def _role_choice(value: Any) -> Any:
     """Input handling for ``role``."""
     if value is None:
         raise ValueError("This field may not be null.")
@@ -200,7 +200,7 @@ def _drf_role(value: Any) -> Any:
     raise ValueError(f'"{value}" is not a valid choice.')
 
 
-def _parse_drf_uuid(value: Any) -> UUID | None:
+def _parse_uuid(value: Any) -> UUID | None:
     """The UUID the API accepts for this value, or None when it does not."""
     if isinstance(value, UUID):
         return value
@@ -214,17 +214,17 @@ def _parse_drf_uuid(value: Any) -> UUID | None:
     return None
 
 
-def _parse_drf_int(value: Any) -> int | None:
+def _parse_int(value: Any) -> int | None:
     """The int the API accepts for this value, or None when it does not."""
     if isinstance(value, bool) or not isinstance(value, (int, float, str)):
         return None
     try:
-        return int(_DRF_DECIMAL_RE.sub("", str(value)))
+        return int(_ZERO_FRACTION_RE.sub("", str(value)))
     except ValueError, TypeError, OverflowError:
         return None
 
 
-def drf_reorder_body(value: Any) -> Any:
+def validate_reorder_body(value: Any) -> Any:
     """Validate the reorder body: a list, each item checked on its own.
 
     Raises the ``ValidationError`` itself (non-list body, null body,
@@ -255,7 +255,7 @@ def drf_reorder_body(value: Any) -> Any:
         elif item["id"] is None:
             item_errors["id"] = ["This field may not be null."]
         else:
-            parsed_id = _parse_drf_uuid(item["id"])
+            parsed_id = _parse_uuid(item["id"])
             if parsed_id is None:
                 item_errors["id"] = ["Must be a valid UUID."]
         parsed_position: int | None = None
@@ -264,16 +264,16 @@ def drf_reorder_body(value: Any) -> Any:
         elif item["position"] is None:
             item_errors["position"] = ["This field may not be null."]
         else:
-            parsed_position = _parse_drf_int(item["position"])
+            parsed_position = _parse_int(item["position"])
             if parsed_position is None:
                 item_errors["position"] = ["A valid integer is required."]
             elif parsed_position < 0:
                 item_errors["position"] = [
                     "Ensure this value is greater than or equal to 0."
                 ]
-            elif parsed_position > DRF_INT_MAX:
+            elif parsed_position > INT4_MAX:
                 item_errors["position"] = [
-                    f"Ensure this value is less than or equal to {DRF_INT_MAX}."
+                    f"Ensure this value is less than or equal to {INT4_MAX}."
                 ]
         if item_errors:
             errors[index] = item_errors
@@ -292,13 +292,13 @@ class ReadingListCardRequest(Schema):
     items_ids) for the full ``items`` payload.
     """
 
-    title: Annotated[str | None, BeforeValidator(_drf_title)] = Field(
+    title: Annotated[str | None, BeforeValidator(_title_text)] = Field(
         default_factory=lambda: None, min_length=1, max_length=255
     )
-    description: Annotated[str | None, BeforeValidator(_drf_allow_blank_nullable)] = (
-        Field(default_factory=lambda: None)
+    description: Annotated[str | None, BeforeValidator(_nullable_text)] = Field(
+        default_factory=lambda: None
     )
-    is_public: Annotated[bool | None, BeforeValidator(_drf_bool)] = Field(
+    is_public: Annotated[bool | None, BeforeValidator(_bool_words)] = Field(
         default_factory=lambda: None
     )
 
@@ -316,10 +316,10 @@ class ReadingListCardRequest(Schema):
 class AddNovelToListInputRequest(Schema):
     # Runtime-optional novel_id (see module docstring): the router
     # replies the required-field error itself after the shape check.
-    novel_id: Annotated[UUID | None, BeforeValidator(_drf_uuid)] = Field(
+    novel_id: Annotated[UUID | None, BeforeValidator(_uuid_input)] = Field(
         default_factory=lambda: None
     )
-    note: Annotated[str | None, BeforeValidator(_drf_allow_blank_nullable)] = Field(
+    note: Annotated[str | None, BeforeValidator(_nullable_text)] = Field(
         default_factory=lambda: None
     )
 
@@ -331,11 +331,11 @@ class AddNovelToListInputRequest(Schema):
 
 
 class UpdateListItemInputRequest(Schema):
-    note: Annotated[str | None, BeforeValidator(_drf_allow_blank_nullable)] = Field(
+    note: Annotated[str | None, BeforeValidator(_nullable_text)] = Field(
         default_factory=lambda: None
     )
-    position: Annotated[int | None, BeforeValidator(_drf_int)] = Field(
-        default_factory=lambda: None, ge=0, le=DRF_INT_MAX
+    position: Annotated[int | None, BeforeValidator(_coerce_int)] = Field(
+        default_factory=lambda: None, ge=0, le=INT4_MAX
     )
 
     @classmethod
@@ -348,8 +348,8 @@ class UpdateListItemInputRequest(Schema):
 
 
 class ReorderListItemsInputRequest(Schema):
-    id: Annotated[UUID, BeforeValidator(_drf_uuid)]
-    position: Annotated[int, BeforeValidator(_drf_int)] = Field(ge=0, le=DRF_INT_MAX)
+    id: Annotated[UUID, BeforeValidator(_uuid_input)]
+    position: Annotated[int, BeforeValidator(_coerce_int)] = Field(ge=0, le=INT4_MAX)
 
     @classmethod
     def __get_pydantic_json_schema__(
@@ -359,17 +359,17 @@ class ReorderListItemsInputRequest(Schema):
 
 
 class AddCollaboratorInputRequest(Schema):
-    user_id: Annotated[int | None, BeforeValidator(_drf_int)] = Field(
-        default_factory=lambda: None, le=DRF_INT_MAX
+    user_id: Annotated[int | None, BeforeValidator(_coerce_int)] = Field(
+        default_factory=lambda: None, le=INT4_MAX
     )
-    username: Annotated[str | None, BeforeValidator(_drf_username)] = Field(
+    username: Annotated[str | None, BeforeValidator(_username_text)] = Field(
         default_factory=lambda: None, min_length=1
     )
-    role: Annotated[ReadingListRoleEnum, BeforeValidator(_drf_role)] = (
+    role: Annotated[ReadingListRoleEnum, BeforeValidator(_role_choice)] = (
         ReadingListRoleEnum.EDITOR
     )
 
-    # Spectacular published user_id/username non-nullable (their fields
+    # The published schema has user_id/username non-nullable (their fields
     # never allowed null) and the role under allOf with its default.
     @classmethod
     def __get_pydantic_json_schema__(
@@ -381,7 +381,7 @@ class AddCollaboratorInputRequest(Schema):
 
 
 class UpdateCollaboratorInputRequest(Schema):
-    role: Annotated[ReadingListRoleEnum, BeforeValidator(_drf_role)]
+    role: Annotated[ReadingListRoleEnum, BeforeValidator(_role_choice)]
 
 
 class NovelSourcePreview(Schema):
@@ -438,7 +438,7 @@ class ReadingListCollaborator(Schema):
     def __get_pydantic_json_schema__(
         cls, core_schema: Any, handler: GetJsonSchemaHandler
     ) -> JsonSchemaValue:
-        # Spectacular published the bare enum ``$ref`` for role (no
+        # The published schema has the bare enum ``$ref`` for role (no
         # allOf); pydantic wraps the default_factory enum in allOf.
         schema = _wrap_ref_in_allof(handler(core_schema), "user")
         properties = schema.get("properties")
@@ -471,7 +471,7 @@ class ChapterCard(_NovelCardStub):
     volume_title: Any
     has_content: Any
 
-    __get_pydantic_json_schema__ = _spectacular_def("ChapterCard")
+    __get_pydantic_json_schema__ = _component_def("ChapterCard")
 
 
 class NovelSourceCard(_NovelCardStub):
@@ -490,14 +490,14 @@ class NovelSourceCard(_NovelCardStub):
     is_adult: Any
     edition: Any
 
-    __get_pydantic_json_schema__ = _spectacular_def("NovelSourceCard")
+    __get_pydantic_json_schema__ = _component_def("NovelSourceCard")
 
 
 class ReadingResume(_NovelCardStub):
     chapter: ChapterCard
     progress: Any
 
-    __get_pydantic_json_schema__ = _spectacular_def("ReadingResume")
+    __get_pydantic_json_schema__ = _component_def("ReadingResume")
 
 
 class ReadingHistoryDetail(_NovelCardStub):
@@ -512,7 +512,7 @@ class ReadingHistoryDetail(_NovelCardStub):
     unread_chapters: Any
     source_latest_chapter: ChapterCard | None
 
-    __get_pydantic_json_schema__ = _spectacular_def("ReadingHistoryDetail")
+    __get_pydantic_json_schema__ = _component_def("ReadingHistoryDetail")
 
 
 class NovelCard(_NovelCardStub):
@@ -532,7 +532,7 @@ class NovelCard(_NovelCardStub):
     is_dmca: Any
     created_at: Any
 
-    __get_pydantic_json_schema__ = _spectacular_def("NovelCard")
+    __get_pydantic_json_schema__ = _component_def("NovelCard")
 
 
 class ReadingListItem(Schema):
@@ -540,7 +540,7 @@ class ReadingListItem(Schema):
     novel: NovelCard = Field(..., json_schema_extra={"readOnly": True})
     # Not required in the published schema: both model fields carry defaults.
     note: str | None = Field(default_factory=lambda: None)
-    position: int = Field(default_factory=lambda: 0, ge=0, le=DRF_INT_MAX)
+    position: int = Field(default_factory=lambda: 0, ge=0, le=INT4_MAX)
     added_at: datetime = Field(..., json_schema_extra={"readOnly": True})
 
     @classmethod

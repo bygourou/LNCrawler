@@ -42,7 +42,7 @@ __all__ = [
 ]
 
 
-def _drf_string(value: Any) -> Any:
+def _untrimmed_text(value: Any) -> Any:
     """Text field without trimming: numbers become strings."""
     if value is None:
         raise ValueError("This field may not be null.")
@@ -63,9 +63,9 @@ def _drf_string(value: Any) -> Any:
     return value
 
 
-def _drf_query(value: Any) -> Any:
+def _search_query(value: Any) -> Any:
     """Start-search ``query``: blank is exact-empty; the >=3 check strips."""
-    value = _drf_string(value)
+    value = _untrimmed_text(value)
     if isinstance(value, str):
         if value == "":
             raise ValueError("This field may not be blank.")
@@ -74,9 +74,9 @@ def _drf_query(value: Any) -> Any:
     return value
 
 
-def _drf_novel_url(value: Any) -> Any:
+def _start_url(value: Any) -> Any:
     """Start-direct ``novel_url``: must start with ``http`` (untrimmed)."""
-    value = _drf_string(value)
+    value = _untrimmed_text(value)
     if isinstance(value, str):
         if value == "":
             raise ValueError("This field may not be blank.")
@@ -85,10 +85,10 @@ def _drf_novel_url(value: Any) -> Any:
     return value
 
 
-_DRF_DECIMAL_RE = re.compile(r"\.0*\s*$")
+_ZERO_FRACTION_RE = re.compile(r"\.0*\s*$")
 
 
-def _drf_int(value: Any) -> Any:
+def _coerce_int(value: Any) -> Any:
     """Integer field: ``int()`` on the string with trailing ".0" stripped."""
     if value is None:
         raise ValueError("This field may not be null.")
@@ -96,7 +96,7 @@ def _drf_int(value: Any) -> Any:
         # A sentinel string: pydantic's int error maps to the API's text.
         return "invalid integer"
     try:
-        return int(_DRF_DECIMAL_RE.sub("", str(value)))
+        return int(_ZERO_FRACTION_RE.sub("", str(value)))
     except ValueError, TypeError, OverflowError:
         return "invalid integer"
 
@@ -114,22 +114,22 @@ class JobListQuery(Schema):
 
 
 class StartSearchInputRequest(Schema):
-    query: Annotated[str, BeforeValidator(_drf_query)] = Field(..., min_length=1)
+    query: Annotated[str, BeforeValidator(_search_query)] = Field(..., min_length=1)
 
 
 class StartDownloadInputRequest(Schema):
-    novel_index: Annotated[int, BeforeValidator(_drf_int)] = 0
-    source_index: Annotated[int, BeforeValidator(_drf_int)] = 0
+    novel_index: Annotated[int, BeforeValidator(_coerce_int)] = 0
+    source_index: Annotated[int, BeforeValidator(_coerce_int)] = 0
     # Blank is allowed (means "use the indices"); the length check lives
     # in the service. ``default_factory=str`` keeps the published schema
     # free of a default the published schema never had.
-    novel_url: Annotated[str, BeforeValidator(_drf_string)] = Field(default_factory=str)
+    novel_url: Annotated[str, BeforeValidator(_untrimmed_text)] = Field(
+        default_factory=str
+    )
 
 
 class StartDirectDownloadInputRequest(Schema):
-    novel_url: Annotated[str, BeforeValidator(_drf_novel_url)] = Field(
-        ..., min_length=1
-    )
+    novel_url: Annotated[str, BeforeValidator(_start_url)] = Field(..., min_length=1)
 
 
 class SearchStatus(Schema):

@@ -218,7 +218,7 @@ class OptionalAuthSecurityTests(SimpleTestCase):
 
     def test_protected_schemes_still_rename(self) -> None:
         op = _op("chat_edit_update")
-        op["security"] = [{"DrfTokenAuth": []}, {"DrfSessionAuth": []}]
+        op["security"] = [{"ApiTokenAuth": []}, {"SessionCookieAuth": []}]
         merged, _report = merge_openapi(
             _base({}, {}), _ninja({"/chat/x/": {"put": op}}, {})
         )

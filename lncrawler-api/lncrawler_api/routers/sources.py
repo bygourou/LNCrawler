@@ -55,7 +55,7 @@ from lncrawler_api.schemas.sources import (
     SourceVoteSummary,
     VolumeSummary,
     VoteOnSourceInputRequest,
-    drf_vote_body_shape,
+    require_object_body,
 )
 from lncrawler_api.services.epub_service import (
     cached_epub,
@@ -226,7 +226,7 @@ def vote_source(
     source_slug: str,
     payload: Annotated[
         VoteOnSourceInputRequest,
-        BeforeValidator(drf_vote_body_shape),
+        BeforeValidator(require_object_body),
     ],
 ) -> SourceVoteSummary:
     """Upvote or downvote a specific novel source"""

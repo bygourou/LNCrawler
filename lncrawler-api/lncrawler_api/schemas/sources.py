@@ -14,7 +14,7 @@ Bomb-proof key order: stub fields are declared in the payloads' profile
 order and nested dicts pass through untouched, so the JSON stays
 byte-identical.
 
-``VoteOnSourceInputRequest`` is guarded by ``drf_vote_body_shape``
+``VoteOnSourceInputRequest`` is guarded by ``require_object_body``
 rejecting a non-object body before the novel/source lookup, as the API
 always has (Ninja's own body parsing still does the same first).
 """
@@ -29,10 +29,10 @@ from pydantic.json_schema import JsonSchemaValue
 
 from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.pagination import page_schema
-from lncrawler_api.schemas.comments import VoteTypeEnum, _drf_vote_choice
+from lncrawler_api.schemas.comments import VoteTypeEnum, _vote_choice
 from lncrawler_api.schemas.core import Job, _wrap_ref_in_allof
 from lncrawler_api.schemas.novels import NovelDetail
-from lncrawler_api.schemas.query import DRF_INTEGER, TrimmedText
+from lncrawler_api.schemas.query import INTEGER_TEXT, TrimmedText
 from lncrawler_api.schemas.reading_lists import ChapterCard, ReadingHistoryDetail
 
 __all__ = [
@@ -53,7 +53,7 @@ __all__ = [
     "VolumeSummary",
     "VoteOnSourceInputRequest",
     "WorkTypeEnum",
-    "drf_vote_body_shape",
+    "require_object_body",
 ]
 
 
@@ -179,7 +179,7 @@ class SourceDetail(Schema):
         cls, core_schema: Any, handler: GetJsonSchemaHandler
     ) -> JsonSchemaValue:
         schema = _wrap_ref_in_allof(handler(core_schema), "novel")
-        # Spectacular published the three defaulted enum fields as bare
+        # The published schema has the three defaulted enum fields as bare
         # $refs; pydantic wraps a defaulted ref in a single-item allOf.
         properties = schema.get("properties")
         if isinstance(properties, dict):
@@ -194,7 +194,7 @@ class SourceDetail(Schema):
                     properties[field_name] = {"$ref": prop["allOf"][0]["$ref"]}
         properties = schema.get("properties")
         if isinstance(properties, dict):
-            # Spectacular published the URLField's blank-string arm
+            # The published schema has the URLField's blank-string arm
             # beside the uri arm under oneOf; restore it verbatim.
             properties["novelupdates_url"] = {
                 "nullable": True,
@@ -267,7 +267,7 @@ class ChapterContent(Schema):
     def __get_pydantic_json_schema__(
         cls, core_schema: Any, handler: GetJsonSchemaHandler
     ) -> JsonSchemaValue:
-        # Spectacular published the display numbers as a oneOf of the
+        # The published schema has the display numbers as a oneOf of the
         # integer and double arms; pydantic emits anyOf without the
         # double format. Restore the published shapes verbatim.
         schema = handler(core_schema)
@@ -309,7 +309,7 @@ class SourceVoteSummary(Schema):
     user_vote: str = Field(..., json_schema_extra={"readOnly": True})
 
 
-def drf_vote_body_shape(value: Any) -> Any:
+def require_object_body(value: Any) -> Any:
     """The ``invalid`` error for a non-object JSON body.
 
     Applied as a ``BeforeValidator`` on the vote operation's payload (the
@@ -330,7 +330,7 @@ def drf_vote_body_shape(value: Any) -> Any:
 
 
 class VoteOnSourceInputRequest(Schema):
-    vote_type: Annotated[VoteTypeEnum, BeforeValidator(_drf_vote_choice)] = Field(...)
+    vote_type: Annotated[VoteTypeEnum, BeforeValidator(_vote_choice)] = Field(...)
 
 
 class EpubPrepare(Schema):
@@ -393,11 +393,11 @@ class ChaptersQuery(Schema):
 
     search: TrimmedText = ""
     around: Annotated[
-        Annotated[int, Field(ge=1, le=_BIGINT_MAX)] | None, DRF_INTEGER
+        Annotated[int, Field(ge=1, le=_BIGINT_MAX)] | None, INTEGER_TEXT
     ] = None
 
 
 class EpubQuery(Schema):
     """The ``volume`` of the EPUB download and prepare routes (blank: the whole novel)."""
 
-    volume: Annotated[int | None, DRF_INTEGER] = None
+    volume: Annotated[int | None, INTEGER_TEXT] = None

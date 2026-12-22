@@ -13,7 +13,7 @@ from ninja import Field, Schema
 from pydantic import BeforeValidator
 
 
-def _drf_char_field(value: Any) -> Any:
+def _name_text(value: Any) -> Any:
     """Text input handling: numeric -> str, strings trimmed.
 
     ``None`` becomes the field's custom null message (the Ninja
@@ -36,7 +36,7 @@ class LibraryFolderInputRequest(Schema):
     folder to exclude) come through the context, so the duplicate-name check
     lives here next to the other field validation."""
 
-    name: Annotated[str, BeforeValidator(_drf_char_field)] = Field(
+    name: Annotated[str, BeforeValidator(_name_text)] = Field(
         ..., min_length=1, max_length=255
     )
 

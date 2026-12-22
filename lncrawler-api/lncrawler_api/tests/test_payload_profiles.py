@@ -22,7 +22,7 @@ from lncrawler_api.services.novel_naming import refresh_naming
 from lncrawler_api.tests.helpers import make_novel, payload
 
 
-class SerializerProfileTests(TestCase):
+class PayloadProfileTests(TestCase):
     """One payload builder per model, several profiles: each profile must emit the
     same fields as the published payloads, and excluded fields (and their
     queries) must never run."""

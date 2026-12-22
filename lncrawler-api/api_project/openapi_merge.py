@@ -39,7 +39,10 @@ from typing import Any
 
 from api_project.ninja_api import ninja_api
 
-SECURITY_SCHEME_RENAMES = {"DrfTokenAuth": "tokenAuth", "DrfSessionAuth": "cookieAuth"}
+SECURITY_SCHEME_RENAMES = {
+    "ApiTokenAuth": "tokenAuth",
+    "SessionCookieAuth": "cookieAuth",
+}
 
 # Ninja's OptionalAuth (api_project.ninja_api) is one composite scheme;
 # The committed file lists the same AllowAny operations as three requirements.

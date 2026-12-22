@@ -19,8 +19,8 @@ from lncrawler_api.languages import SUPPORTED_LANGUAGES_SET, normalize_language
 
 __all__ = [
     "BLANK_IS_DEFAULT",
-    "DRF_FLOAT",
-    "DRF_INTEGER",
+    "FLOAT_TEXT",
+    "INTEGER_TEXT",
     "CheckedText",
     "Languages",
     "PositiveQueryInt",
@@ -32,7 +32,7 @@ __all__ = [
 # Numeric text longer than this is refused before it is parsed.
 _MAX_NUMBER_TEXT = 1000
 # One trailing ".0" (and spaces) is dropped, so "3.0" is 3.
-_DRF_DECIMAL_RE = re.compile(r"\.0*\s*$")
+_ZERO_FRACTION_RE = re.compile(r"\.0*\s*$")
 
 
 def char_error(value: str) -> str | None:
@@ -77,7 +77,7 @@ def _normalize_languages(values: list[str]) -> list[str]:
     return result
 
 
-def _drf_integer(value: Any) -> Any:
+def _integer_text(value: Any) -> Any:
     """Integer over query text: blank is absent, one ``.0`` is dropped."""
     if not isinstance(value, str):
         return value
@@ -86,12 +86,12 @@ def _drf_integer(value: Any) -> Any:
     if len(value) > _MAX_NUMBER_TEXT:
         raise ValueError("String value too large.")
     try:
-        return int(_DRF_DECIMAL_RE.sub("", value))
+        return int(_ZERO_FRACTION_RE.sub("", value))
     except ValueError:
         raise ValueError("A valid integer is required.") from None
 
 
-def _drf_float(value: Any) -> Any:
+def _float_text(value: Any) -> Any:
     """Float over query text: blank is absent, non-finite is refused."""
     if not isinstance(value, str):
         return value
@@ -132,9 +132,8 @@ TrimmedText = Annotated[str, BeforeValidator(_strip), AfterValidator(_check_char
 StrippedText = Annotated[str, BeforeValidator(_strip)]
 # A repeated parameter (or comma list): per-item errors are keyed "name.N".
 Languages = Annotated[list[TrimmedText], AfterValidator(_normalize_languages)]
-# Integer / float over text. Place inside Optional types: the
-# Field constraints must sit inside the ``| None``, see the plan's fact 6.
-DRF_INTEGER = BeforeValidator(_drf_integer)
-DRF_FLOAT = BeforeValidator(_drf_float)
+# Integer / float over text, for query parameters.
+INTEGER_TEXT = BeforeValidator(_integer_text)
+FLOAT_TEXT = BeforeValidator(_float_text)
 # A strictly positive integer; ``ge=1`` only publishes ``minimum: 1``.
 PositiveQueryInt = Annotated[int, Field(ge=1), BeforeValidator(_positive_int)]

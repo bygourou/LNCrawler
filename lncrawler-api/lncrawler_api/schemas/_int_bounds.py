@@ -8,9 +8,9 @@ from the published JSON schema by :func:`_without_maximum`.
 
 from typing import Any
 
-__all__ = ["DRF_INT_MAX", "_without_maximum"]
+__all__ = ["INT4_MAX", "_without_maximum"]
 
-DRF_INT_MAX = 2147483647
+INT4_MAX = 2147483647
 
 
 def _without_maximum(schema: dict[str, Any], fields: list[str]) -> dict[str, Any]:

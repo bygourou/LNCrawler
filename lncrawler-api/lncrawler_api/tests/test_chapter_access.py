@@ -177,7 +177,7 @@ class ChapterBodyReadTests(MergeTestCase):
         )
 
 
-class ChapterNumberSerializerTests(TestCase):
+class ChapterNumberPayloadTests(TestCase):
     """The payloads that carry the new fields (the frontend only reads what it knows)."""
 
     def setUp(self) -> None:

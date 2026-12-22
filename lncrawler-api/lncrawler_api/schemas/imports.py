@@ -35,7 +35,7 @@ from ninja import Field, Schema
 from pydantic import BeforeValidator, GetJsonSchemaHandler, ValidationError
 from pydantic.json_schema import JsonSchemaValue
 
-from lncrawler_api.schemas._drf_compat import DRF_INT_MAX
+from lncrawler_api.schemas._int_bounds import INT4_MAX
 from lncrawler_api.schemas.auth import NovelCard
 from lncrawler_api.schemas.core import _force_required
 
@@ -49,7 +49,7 @@ __all__ = [
 ]
 
 
-def _drf_uuid(value: Any) -> Any:
+def _uuid_input(value: Any) -> Any:
     """UUID field: ints become ``UUID(int=...)``, strings are stripped."""
     if value is None:
         raise ValueError("This field may not be null.")
@@ -68,7 +68,7 @@ def _drf_uuid(value: Any) -> Any:
     raise ValueError("Must be a valid UUID.")
 
 
-def _drf_folder(value: Any) -> Any:
+def _folder_text(value: Any) -> Any:
     """Text field (trim, blank allowed): numbers become strings."""
     if value is None:
         raise ValueError("This field may not be null.")
@@ -89,10 +89,10 @@ def _drf_folder(value: Any) -> Any:
     return value
 
 
-_DRF_DECIMAL_RE = re.compile(r"\.0*\s*$")
+_ZERO_FRACTION_RE = re.compile(r"\.0*\s*$")
 
 
-def _drf_int(value: Any) -> Any:
+def _coerce_int(value: Any) -> Any:
     """Integer field: ``int()`` on the string with trailing ".0" stripped."""
     if value is None:
         raise ValueError("This field may not be null.")
@@ -100,12 +100,12 @@ def _drf_int(value: Any) -> Any:
         # A sentinel string: pydantic's int error maps to the API's text.
         return "invalid integer"
     try:
-        return int(_DRF_DECIMAL_RE.sub("", str(value)))
+        return int(_ZERO_FRACTION_RE.sub("", str(value)))
     except ValueError, TypeError, OverflowError:
         return "invalid integer"
 
 
-def _drf_entry(value: Any) -> Any:
+def _entry_object(value: Any) -> Any:
     """Error shape for one ``entries`` item.
 
     A non-object item nested under ``non_field_errors`` (as the list field
@@ -132,7 +132,7 @@ def _drf_entry(value: Any) -> Any:
     return value
 
 
-def _drf_entries(value: Any) -> Any:
+def _entry_list(value: Any) -> Any:
     """List field: ``None`` is the null message, non-lists name their type."""
     if value is None:
         raise ValueError("This field may not be null.")
@@ -165,15 +165,15 @@ class ParseNovelUpdatesImportInputRequest(Schema):
 
 
 class ApplyNovelUpdatesImportEntryRequest(Schema):
-    novel_id: Annotated[UUID, BeforeValidator(_drf_uuid)]
-    folder: Annotated[str, BeforeValidator(_drf_folder)] = Field(
+    novel_id: Annotated[UUID, BeforeValidator(_uuid_input)]
+    folder: Annotated[str, BeforeValidator(_folder_text)] = Field(
         default="", max_length=255
     )
-    volume: Annotated[int, BeforeValidator(_drf_int)] = Field(
-        default=0, ge=0, le=DRF_INT_MAX
+    volume: Annotated[int, BeforeValidator(_coerce_int)] = Field(
+        default=0, ge=0, le=INT4_MAX
     )
-    chapter: Annotated[int, BeforeValidator(_drf_int)] = Field(
-        default=0, ge=0, le=DRF_INT_MAX
+    chapter: Annotated[int, BeforeValidator(_coerce_int)] = Field(
+        default=0, ge=0, le=INT4_MAX
     )
 
 
@@ -184,10 +184,12 @@ class ApplyNovelUpdatesImportInputRequest(Schema):
     # ``entries`` required and non-nullable, as it always was.
     entries: Annotated[
         list[
-            Annotated[ApplyNovelUpdatesImportEntryRequest, BeforeValidator(_drf_entry)]
+            Annotated[
+                ApplyNovelUpdatesImportEntryRequest, BeforeValidator(_entry_object)
+            ]
         ]
         | None,
-        BeforeValidator(_drf_entries),
+        BeforeValidator(_entry_list),
     ] = Field(default_factory=lambda: None)
 
     @classmethod

@@ -3,7 +3,7 @@
 The responses are fixed byte for byte by the cases pinned in
 ``lncrawler_api/tests/test_api_root.py``. The order is kept: content
 negotiation (the ``.json`` suffix or ``?format=``, then ``Accept``), then
-authentication (the Ninja ``DrfTokenAuth`` and ``DrfSessionAuth`` callbacks: the
+authentication (the Ninja ``ApiTokenAuth`` and ``SessionCookieAuth`` callbacks: the
 same lookups, messages and CSRF check as the Ninja operations), then the method.
 
 Not reproduced: the browsable HTML page. ``Accept: text/html`` and the ``.api``
@@ -19,7 +19,7 @@ from django.http import HttpRequest, HttpResponse
 from django.utils.http import parse_header_parameters
 from django.views.decorators.csrf import csrf_exempt
 
-from api_project.ninja_api import DrfSessionAuth, DrfTokenAuth
+from api_project.ninja_api import ApiTokenAuth, SessionCookieAuth
 from lncrawler_api import api_errors
 
 ALLOW = "GET, HEAD, OPTIONS"
@@ -45,8 +45,8 @@ _MAX_ACCEPT_LENGTH = 8192
 _MAX_ACCEPT_TOKENS = 64
 _MAX_MEDIA_TYPE_LENGTH = 256
 
-_token_auth = DrfTokenAuth()
-_session_auth = DrfSessionAuth()
+_token_auth = ApiTokenAuth()
+_session_auth = SessionCookieAuth()
 
 
 @dataclass(frozen=True)

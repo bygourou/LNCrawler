@@ -21,9 +21,9 @@ from ninja import NinjaAPI, Schema
 from ninja.errors import ValidationError as NinjaValidationError
 
 from api_project.ninja_api import (
-    DrfSessionAuth,
-    DrfTokenAuth,
+    ApiTokenAuth,
     OptionalAuth,
+    SessionCookieAuth,
     ninja_api,
     request_user,
 )
@@ -144,7 +144,7 @@ class LibraryFoldersContractTests(TestCase):
         self.assertEqual(duplicate.status_code, 400, body(duplicate))
         self.assertEqual(body(duplicate), DUPLICATE)
 
-    def test_numeric_name_is_coerced_like_drf_charfield(self) -> None:
+    def test_numeric_name_is_coerced_to_text(self) -> None:
         # The published API converts int/float to str for text fields; a documented quirk.
         created = post_json(self.client, {"name": 123})
         self.assertEqual(created.status_code, 201, body(created))
@@ -197,7 +197,7 @@ class LibraryFoldersContractTests(TestCase):
         self.assertEqual(again.status_code, 404, body(again))
         self.assertEqual(body(again)["code"], "not_found")
 
-    def test_empty_body_is_the_drf_required_shape(self) -> None:
+    def test_empty_body_is_the_required_shape(self) -> None:
         # The published API parsed an empty body as {} and reported every required
         # field; Ninja reports the whole payload missing, and the
         # handler expands it back to the per-field errors.
@@ -539,7 +539,7 @@ _auth_test_api = NinjaAPI(
     docs_url=None,
     openapi_url=None,
     urls_namespace="ninja_contract_test",
-    auth=[DrfTokenAuth(), DrfSessionAuth()],
+    auth=[ApiTokenAuth(), SessionCookieAuth()],
 )
 # Same handlers as production (test-only sharing of the registry dict).
 _auth_test_api._exception_handlers = ninja_api._exception_handlers

@@ -863,7 +863,7 @@ class NovelUpdatesImportTests(TestCase):
         )
         self.assertFalse(NovelBookmark.objects.exists())
 
-    def test_apply_accepts_drf_coercions_and_extra_keys(self) -> None:
+    def test_apply_accepts_text_coercions_and_extra_keys(self) -> None:
         # The published API coerced these instead of rejecting: numeric folder, string/
         # floaty integers, int novel_id, unknown keys ignored.
         response = self._apply_raw(

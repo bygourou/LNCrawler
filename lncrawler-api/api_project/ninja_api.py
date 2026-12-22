@@ -9,12 +9,12 @@ Auth notes, measured against Ninja 1.8.0:
 - ``SessionAuth`` CSRF-checks even anonymous unsafe requests (its
   ``APIKeyCookie._get_key`` runs ``check_csrf`` before looking at the user),
   which would turn the 401 for an unauthenticated POST into a 403.
-  ``DrfSessionAuth`` therefore checks the session exactly as the API always
+  ``SessionCookieAuth`` therefore checks the session exactly as the API always
   has: no user (or inactive) -> ``None`` with no CSRF check; session user
   -> run ``CsrfViewMiddleware`` and raise ``api_errors.PermissionDenied`` with the
   ``"CSRF Failed: <reason>"`` detail the API has always returned.
 - A present-but-invalid ``Token`` header raises ``AuthenticationFailed``
-  instead of falling through to session auth; ``DrfTokenAuth``
+  instead of falling through to session auth; ``ApiTokenAuth``
   does the same so an expired token cannot silently ride on a stale cookie.
 - Ninja views are ``csrf_exempt`` at the Django middleware level,
   so the CSRF check above is the only one, and token-authenticated unsafe
@@ -24,7 +24,7 @@ Auth notes, measured against Ninja 1.8.0:
   anonymous (Django's AuthenticationMiddleware only knows the session).
   Read it through :func:`request_user`, which also unwraps optional auth.
 - Three auth modes per operation: the protected default (API-level
-  ``auth=[DrfTokenAuth(), DrfSessionAuth()]``; anonymous -> 401), public
+  ``auth=[ApiTokenAuth(), SessionCookieAuth()]``; anonymous -> 401), public
   (``auth=None``) and viewer-aware (``auth=OptionalAuth()``: anonymous
   proceeds with ``request_user(request) is None``, a present-but-invalid
   token still 401s, session CSRF still applies on unsafe methods).
@@ -68,7 +68,7 @@ _SOURCES = {"payload", "query", "path", "header", "cookie", "form", "files", "bo
 _JSON_ERRORS = (json.JSONDecodeError, UnicodeDecodeError)
 
 
-class DrfTokenAuth(APIKeyHeader):
+class ApiTokenAuth(APIKeyHeader):
     """``Token`` header auth as a Ninja auth callback (scheme ``Token``)."""
 
     param_name = "Authorization"
@@ -96,13 +96,13 @@ class DrfTokenAuth(APIKeyHeader):
         return token.user
 
 
-class DrfSessionAuth(SessionAuth):
+class SessionCookieAuth(SessionAuth):
     """Session user plus CSRF check, see module docstring."""
 
     def __init__(self) -> None:
         super().__init__(csrf=True)
         # No scheme-name setting exists: Ninja 1.8 names security schemes
-        # after the auth class (``DrfSessionAuth`` here); the OpenAPI merge
+        # after the auth class (``SessionCookieAuth`` here); the OpenAPI merge
         # renames them to ``cookieAuth``/``tokenAuth``.
 
     def __call__(self, request: HttpRequest) -> Any:
@@ -116,7 +116,7 @@ class DrfSessionAuth(SessionAuth):
         # The CSRF check the API has always run: the middleware with a
         # subclass whose _reject returns the plain reason string (Django's
         # default _reject renders the HTML failure page instead).
-        check = _DrfCsrfCheck(_no_response)
+        check = _CsrfCheck(_no_response)
         check.process_request(request)
         reason = check.process_view(request, _no_response, (), {})
         if reason is not None:
@@ -176,8 +176,8 @@ class OptionalAuth(AuthBase):
 
     def __init__(self) -> None:
         super().__init__()
-        self._token_auth = DrfTokenAuth()
-        self._session_auth = DrfSessionAuth()
+        self._token_auth = ApiTokenAuth()
+        self._session_auth = SessionCookieAuth()
 
     def __call__(self, request: HttpRequest) -> OptionalAuthResult:
         user = self._token_auth(request)
@@ -540,14 +540,14 @@ def reject_non_object_body(request: HttpRequest) -> None:
         return
 
 
-class _DrfCsrfCheck(CsrfViewMiddleware):
+class _CsrfCheck(CsrfViewMiddleware):
     """CSRF check that gives the plain reason string, not Django's failure page."""
 
     def _reject(self, request: HttpRequest, reason: str) -> str:
         return reason
 
 
-def _drf_field_message(error: dict[str, Any], field: str) -> str:
+def _field_error_message(error: dict[str, Any], field: str) -> str:
     """Translate one pydantic error to the message the API has always returned."""
     error_type = str(error.get("type", ""))
     ctx: dict[str, Any] = error.get("ctx") or {}
@@ -607,7 +607,7 @@ ninja_api = _MultipartSchemaNinjaAPI(
     docs_url=None,
     openapi_url=None,
     urls_namespace="api",
-    auth=[DrfTokenAuth(), DrfSessionAuth()],
+    auth=[ApiTokenAuth(), SessionCookieAuth()],
     parser=_HtmlAwareParser(),
 )
 
@@ -707,7 +707,7 @@ def _ninja_validation_handler(
             and str(error.get("type", "")) == "missing"
         ):
             for field_name in shape[1]:
-                message = _drf_field_message(
+                message = _field_error_message(
                     {"type": "missing", "msg": "Field required"}, field_name
                 )
                 errors.setdefault(field_name, []).append(message)
@@ -724,7 +724,7 @@ def _ninja_validation_handler(
         ):
             loc = loc[1:]
         field = ".".join(str(part) for part in loc)
-        message = _drf_field_message(error, field)
+        message = _field_error_message(error, field)
         if field:
             errors.setdefault(field, []).append(message)
         else:
