@@ -276,7 +276,7 @@ def start_download(
     ],
 ) -> tuple[int, dict[str, Any]]:
     """Start downloading a novel"""
-    reject_non_object_body(request, null_is_no_data=False)
+    reject_non_object_body(request)
     # Always use JSON format and download all chapters
     job = DownloaderService.start_download(
         job_id,
