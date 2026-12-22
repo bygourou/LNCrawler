@@ -1,15 +1,13 @@
 """Pydantic schema for the browser error reporter (Django Ninja).
 
-Reproduces the shape drf-spectacular generated for the schema-only
-``ReportErrorInputSerializer`` it replaces: four optional strings, none
+Publishes the shape of the report body: four optional strings, none
 required. ``default_factory=str`` gives the runtime default without
 emitting a ``default`` in the JSON schema, so the generated component
 stays byte-identical.
 
-The old view stringified whatever JSON value arrived for each field
-(``str(payload.get(...))`` -- it never ran the serializer, because a
-field named ``context`` shadowed ``Serializer.context``), so a
-misshapen beacon still filed a stringified report instead of being
+The API has always stringified whatever JSON value arrived for each
+field (``str(payload.get(...))``, with no validation pass), so a
+misshapen beacon still files a stringified report instead of being
 rejected. ``_stringified`` keeps that sink behaviour; truncation to
 the old limits happens in the router, not as a validation error.
 """

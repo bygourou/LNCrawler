@@ -1,14 +1,14 @@
 """Pydantic schemas for the public-profiles endpoints (Django Ninja).
 
-Plain ``Schema`` classes reproducing the drf-spectacular components
-``UserPublic`` (the public profile the former ``UserSerializer`` built), its nested
+Plain ``Schema`` classes for the published components
+``UserPublic`` (the public profile, built from the user), its nested
 ``SocialLinks`` (reused from ``schemas.auth``), ``CurrentlyReading``,
 ``RecentRead`` and ``TopGenre``, ``ProfileCommentProfile`` and its page,
 ``ProfilePinnedNovel`` and the public-mirror library page
 ``NovelLibraryLibraryExtrasPage`` exactly (names, required sets,
 nullability, ``readOnly``), so the generated frontend client is unchanged.
 
-Two published shapes freeze runtime nulls spectacular never modelled:
+Two published shapes freeze runtime nulls the contract never declared:
 ``currently_reading``/``top_genres``/``recent_reads`` are published
 non-nullable although privacy gating serializes them as null, and the
 public library page's ``recommendations`` is published required although
@@ -212,8 +212,8 @@ def _force_recommendations_required(
 # owner's library page (same component name, hence the explicit ``name``),
 # but ``recommendations`` is runtime-optional -- the mirror never sends
 # it, and the operation's ``exclude_unset`` omits the key. The hook keeps
-# the published component required, exactly as spectacular froze it. The
-# docstring is the envelope base's, which spectacular published.
+# the published component required, as the contract states it. The
+# docstring is the envelope base's, published as-is.
 _PublicLibraryPage = page_schema(
     NovelLibrary,
     extras=_PublicLibraryExtras,
