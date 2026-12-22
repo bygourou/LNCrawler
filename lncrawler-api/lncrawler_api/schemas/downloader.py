@@ -1,15 +1,15 @@
 """Pydantic schemas for the downloader/jobs endpoints (Django Ninja).
 
-Plain ``Schema`` classes reproducing the drf-spectacular components
+Plain ``Schema`` classes publishing the components
 ``StartSearchInputRequest``, ``StartDownloadInputRequest``,
 ``StartDirectDownloadInputRequest``, ``SearchStatus``, ``DownloadStatus``,
 ``SearchResults``, ``DownloadResults`` and ``JobPage`` exactly, so the
 generated frontend client is unchanged. The shared ``Job`` shape lives in
 ``schemas.core`` (the EPUB prepare domain reuses it). Input coercion
-mirrors DRF's ``CharField``/``IntegerField`` (no trimming here:
-``trim_whitespace=False``) including its error texts -- the Ninja
-validation handler turns a ``ValueError`` raised here into the field
-message verbatim (see ``api_project.ninja_api``).
+follows the API's text and integer rules (no trimming here: whitespace is
+kept), including its error texts -- the Ninja validation handler turns a
+``ValueError`` raised here into the field message verbatim (see
+``api_project.ninja_api``).
 """
 
 import re
@@ -43,16 +43,16 @@ __all__ = [
 
 
 def _drf_string(value: Any) -> Any:
-    """DRF ``CharField`` (``trim_whitespace=False``): numbers become strings."""
+    """Text field without trimming: numbers become strings."""
     if value is None:
         raise ValueError("This field may not be null.")
     if isinstance(value, bool):
-        return value  # pydantic rejects it: DRF's "Not a valid string."
+        return value  # pydantic rejects it with the "Not a valid string." text.
     if isinstance(value, (int, float)):
         value = str(value)
     if isinstance(value, str):
-        # DRF CharField appends ProhibitNullCharactersValidator then
-        # ProhibitSurrogateCharactersValidator (in that order).
+        # Null characters are rejected first, then surrogate characters
+        # (in that order).
         if "\x00" in value:
             raise ValueError("Null characters are not allowed.")
         for char in value:
@@ -89,11 +89,11 @@ _DRF_DECIMAL_RE = re.compile(r"\.0*\s*$")
 
 
 def _drf_int(value: Any) -> Any:
-    """DRF ``IntegerField``: ``int()`` on the string with trailing ".0" stripped."""
+    """Integer field: ``int()`` on the string with trailing ".0" stripped."""
     if value is None:
         raise ValueError("This field may not be null.")
     if isinstance(value, bool) or not isinstance(value, (int, float, str)):
-        # A sentinel string: pydantic's int error maps to DRF's text.
+        # A sentinel string: pydantic's int error maps to the API's text.
         return "invalid integer"
     try:
         return int(_DRF_DECIMAL_RE.sub("", str(value)))
@@ -122,7 +122,7 @@ class StartDownloadInputRequest(Schema):
     source_index: Annotated[int, BeforeValidator(_drf_int)] = 0
     # Blank is allowed (means "use the indices"); the length check lives
     # in the service. ``default_factory=str`` keeps the published schema
-    # free of a default spectacular never emitted.
+    # free of a default the published schema never had.
     novel_url: Annotated[str, BeforeValidator(_drf_string)] = Field(default_factory=str)
 
 

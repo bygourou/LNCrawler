@@ -2,9 +2,8 @@
 
 Components that more than one domain's operations reference (e.g. the
 compact user shape, the ``me`` payload) live here so every domain shares
-one component definition in the merged OpenAPI schema -- just as the DRF
-serializers were shared. Domain-specific schemas stay in
-``lncrawler_api.schemas.<domain>``.
+one component definition in the merged OpenAPI schema. Domain-specific
+schemas stay in ``lncrawler_api.schemas.<domain>``.
 """
 
 from datetime import datetime
@@ -45,7 +44,7 @@ class UserCompact(Schema):
         max_length=150,
     )
     # default_factory (not "= None") keeps pydantic from emitting a
-    # "default": null the spectacular original never had.
+    # "default": null the original API never had.
     profile_pic: str | None = Field(
         default_factory=lambda: None, json_schema_extra={"format": "uri"}
     )
@@ -55,8 +54,8 @@ def _strip_null(schema: dict[str, Any], fields: list[str]) -> dict[str, Any]:
     """Publish ``fields`` as non-nullable without making them required.
 
     The optional snapshot keys (``info``, ``folder``, ``novel_url``) are
-    ``| None`` at runtime because DRF emitted ``null`` for a stored
-    ``None`` value; spectacular typed them plain ``string``/``boolean``
+    ``| None`` at runtime because the API always emitted ``null`` for a stored
+    ``None`` value; the published schema types them plain ``string``/``boolean``
     and not required, so the published shape keeps exactly that.
     """
     properties = schema.get("properties")
@@ -94,7 +93,7 @@ def _force_required(schema: dict[str, Any], fields: list[str]) -> dict[str, Any]
     """Publish ``fields`` as required/non-nullable while staying omittable at runtime.
 
     The stored crawler snapshots (``selected_novel``, ``search_results``
-    groups) are partial dicts: DRF omitted absent keys but spectacular
+    groups) are partial dicts: the API omitted absent keys but the published
     still marked the read-only fields required. Pydantic fields here are
     therefore ``| None`` with defaults (absent -> omitted via the
     operation's ``exclude_unset``), and this hook restores the frozen
@@ -110,7 +109,7 @@ def _force_required(schema: dict[str, Any], fields: list[str]) -> dict[str, Any]
 
 
 def _wrap_ref_in_allof(schema: dict[str, Any], field: str) -> dict[str, Any]:
-    """Spectacular wraps a referenced field in ``allOf`` when siblings
+    """The published schema wraps a referenced field in ``allOf`` when siblings
     (``readOnly``) sit beside it; pydantic emits a bare ``$ref``."""
     properties = schema.get("properties")
     if isinstance(properties, dict):

@@ -1,25 +1,25 @@
 """Pydantic schemas for the auth endpoints (login, register, profile, ...).
 
-Response schemas are plain typed ``Schema`` classes reproducing the
-drf-spectacular components (``UserMe``, ``AuthTokenUser``, ...) exactly.
-Request schemas are deliberately lenient at runtime -- every field
-accepts ``Any`` (numbers coerced to strings like DRF's ``CharField``) --
-because the DRF serializers collected *all* validator messages per
-field (a 151-character username with a bad character reports the regex
-message *and* the max-length one) and several fields are validated by
-object-level hooks whose texts differ per input shape. The service in
-``lncrawler_api.services.auth`` replays that pipeline and raises DRF
-``ValidationError`` bodies verbatim; pydantic's own constraint errors
-could not. The published OpenAPI shapes are restored by
-``__get_pydantic_json_schema__`` hooks that inject the exact property
-schemas spectacular emitted (the ``Friendship`` precedent), including
-the nested ``SocialLinksRequest``/``PrivacySettingsRequest`` and enum
-components, which exist only as injected definitions.
+Response schemas are plain typed ``Schema`` classes whose published shapes
+match the existing OpenAPI components (``UserMe``, ``AuthTokenUser``, ...)
+exactly. Request schemas are deliberately lenient at runtime -- every field
+accepts ``Any`` (numbers coerced to strings, as the API has always done) --
+because the validation collects *all* validator messages per field (a
+151-character username with a bad character reports the regex message *and*
+the max-length one) and several fields are validated by object-level hooks
+whose texts differ per input shape. The service in
+``lncrawler_api.services.auth`` replays that pipeline and raises the
+field-error bodies verbatim; pydantic's own constraint errors could not.
+The published OpenAPI shapes are restored by ``__get_pydantic_json_schema__``
+hooks that inject the exact property schemas the contract has always carried
+(the ``Friendship`` precedent), including the nested
+``SocialLinksRequest``/``PrivacySettingsRequest`` and enum components, which
+exist only as injected definitions.
 
 Every request schema carries ``__ninja_html_body__``: the parser in
 ``api_project.ninja_api`` uses it to accept form/multipart bodies (the
 frontend uploads profile pictures that way) for these operations only,
-rebuilding the dict DRF's HTML parsers produced.
+rebuilding the dict the form parser has always produced.
 """
 
 import copy
@@ -132,7 +132,7 @@ class _RawValueSchema(Schema):
 
     The field validator stores the raw JSON value untouched (see
     ``_raw_wrapper``); the service unwraps and validates it with the
-    DRF pipeline. The class exists so the nested component is a real
+    validation pipeline. The class exists so the nested component is a real
     pydantic definition the published schema can reference.
     """
 
@@ -151,13 +151,13 @@ def _raw_wrapper(stub_cls: type[_RawValueSchema]) -> Any:
 
 
 def _show_r18_choice(value: Any) -> Any:
-    """DRF ``ChoiceField`` for ``show_r18``, with its exact message."""
+    """Choice check for ``show_r18``, with its exact message."""
     if value is None:
         raise ValueError("This field may not be null.")
     if isinstance(value, str) and value == "":
         # Let "" through (the ``str`` union arm): JSON "" is rechecked
         # as an invalid choice in the service, while an HTML blank is
-        # skipped there exactly as DRF's HTML ``get_value`` skipped it.
+        # skipped there exactly as the form parser always skipped it.
         return value
     text = str(value)
     if text in ("yes", "no", "blur"):
@@ -224,7 +224,7 @@ class PrivacySettings(Schema):
     reading_history: PrivacyLevelEnum | None = Field(default_factory=lambda: None)
     friends: PrivacyLevelEnum | None = Field(default_factory=lambda: None)
 
-    # Spectacular emitted bare ``$ref`` properties although the runtime
+    # The published schema has bare ``$ref`` properties although the runtime
     # type is Optional (absent sections are omitted from the payload,
     # never serialized as null). Keep the published shape identical.
     @classmethod
@@ -251,7 +251,7 @@ class PrivacySettings(Schema):
 
 
 def _coerce_char(value: Any) -> Any:
-    """DRF ``CharField`` coercion: numbers to str, strings trimmed."""
+    """Text coercion: numbers to str, strings trimmed."""
     if isinstance(value, bool):
         return value
     if isinstance(value, (int, float)):
@@ -261,13 +261,13 @@ def _coerce_char(value: Any) -> Any:
     return value
 
 
-# Runtime-lenient text field: the service collects DRF's validator
+# Runtime-lenient text field: the service collects the validator
 # messages (regex/max-length/unique/format) itself.
 CharField = Annotated[Any, BeforeValidator(_coerce_char)]
 
 
 def _unwrap_single_allof(prop: Any) -> Any:
-    """Spectacular emitted a bare ``$ref`` for ``show_r18``; Ninja wraps
+    """The published schema has a bare ``$ref`` for ``show_r18``; Ninja wraps
     refs of defaulted fields in a single-item ``allOf``."""
     if isinstance(prop, dict) and "allOf" in prop and len(prop["allOf"]) == 1:
         return prop["allOf"][0]
@@ -289,7 +289,7 @@ def _inject(
             if isinstance(prop, dict) and "anyOf" in prop:
                 # The runtime annotation also admits the blank string
                 # (HTML empty-skip handling); the published property
-                # stays spectacular's bare enum ``$ref``.
+                # stays the bare enum ``$ref`` of the published schema.
                 ref = next(
                     (
                         branch
@@ -815,7 +815,7 @@ class _NovelCardStub(BaseModel):
 
     Plain ``BaseModel``, not Ninja ``Schema``: Ninja's wrap validator
     routes validation through its DjangoGetter, which drops undeclared
-    keys -- these stubs exist to carry the DRF-built payloads through
+    keys -- these stubs exist to carry the service-built payloads through
     unchanged, extras included.
     """
 
@@ -884,7 +884,7 @@ def _spectacular_def(name: str) -> Any:
         # are registered for ref resolution (traversing the model
         # schema itself would just return its own ``$ref``), rewrite
         # the published definition's refs to the registered strings,
-        # then publish the exact spectacular definition.
+        # then publish the exact definition.
         generated = handler(core_schema["schema"])
         refs = _registered_refs(cls, generated)
         return cast(
@@ -900,7 +900,7 @@ class ChapterCard(_NovelCardStub):
 
 
 class NovelSourceCard(_NovelCardStub):
-    # Every card-profile field in DRF order: pydantic emits declared
+    # Every card-profile field in published order: pydantic emits declared
     # fields first, so declaring only the nested ones put
     # ``latest_available_chapter`` ahead of ``title`` in the JSON.
     id: Any
@@ -929,7 +929,7 @@ class ReadingResume(_NovelCardStub):
 
 
 class ReadingHistoryDetail(_NovelCardStub):
-    # Every detail-profile field, in DRF order (see NovelSourceCard).
+    # Every detail-profile field, in published order (see NovelSourceCard).
     id: Any
     novel_slug: Any
     source_slug: Any
@@ -945,7 +945,7 @@ class ReadingHistoryDetail(_NovelCardStub):
 
 
 class NovelCard(_NovelCardStub):
-    # Every card-profile field, in DRF order (see NovelSourceCard).
+    # Every card-profile field, in published order (see NovelSourceCard).
     id: Any
     slug: Any
     avg_rating: Any
@@ -994,7 +994,7 @@ class UserMe(Schema):
     privacy_settings: PrivacySettings | None = Field(default_factory=lambda: None)
     date_joined: datetime = Field(..., json_schema_extra={"readOnly": True})
     # Required in the published schema although never-logged-in users
-    # serialize null here (spectacular froze it non-nullable); the
+    # serialize null here (the published schema has it non-nullable); the
     # runtime type stays Optional.
     last_login: datetime | None = Field(..., json_schema_extra={"readOnly": True})
     chapters_read_count: int = Field(..., json_schema_extra={"readOnly": True})

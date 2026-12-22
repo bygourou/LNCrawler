@@ -1,16 +1,15 @@
 """Pydantic schemas for the comments endpoints (Django Ninja).
 
-Plain ``Schema`` classes reproducing the drf-spectacular components
+Plain ``Schema`` classes publishing the components
 ``AddCommentInputRequest``, ``EditCommentInputRequest``,
 ``VoteOnCommentInputRequest``, ``VoteTypeEnum``, ``CommentVoteSummary``,
 the polymorphic ``Comment`` (``CommentNovel`` | ``CommentChapter``,
 discriminated on ``type``), the recursive ``CommentThread`` and
 ``CommentThreadPage`` exactly (names, required sets, nullability,
 ``readOnly``), so the generated frontend client is unchanged. Input
-coercion mirrors DRF's ``CharField`` / ``BooleanField`` / ``UUIDField``
-/ ``ChoiceField`` including its error texts: the Ninja validation
-handler turns a ``ValueError`` raised here into the field message
-verbatim (see ``api_project.ninja_api``).
+coercion follows the API's text, boolean, UUID and choice rules, including
+its error texts: the Ninja validation handler turns a ``ValueError`` raised
+here into the field message verbatim (see ``api_project.ninja_api``).
 """
 
 import copy
@@ -42,11 +41,11 @@ __all__ = [
 
 
 def _drf_message(value: Any) -> Any:
-    """DRF ``CharField`` (trim, max_length checked by pydantic) for message."""
+    """Text field for message (trimmed; max_length checked by pydantic)."""
     if value is None:
         raise ValueError("This field may not be null.")
     if isinstance(value, bool):
-        return value  # pydantic rejects it: DRF's "Not a valid string."
+        return value  # pydantic rejects it with the "Not a valid string." text.
     if isinstance(value, (int, float)):
         return str(value)
     if isinstance(value, str):
@@ -58,7 +57,7 @@ def _drf_message(value: Any) -> Any:
 
 
 def _drf_author_name(value: Any) -> Any:
-    """DRF ``CharField`` for author_name: nullable, blank allowed here.
+    """Text field for author_name: nullable, blank allowed here.
 
     Blank is not an error at field level: author resolution treats it
     as missing (autofill for members, a 400 for anonymous requests).
@@ -81,7 +80,7 @@ def _drf_bool(value: Any) -> Any:
 
 
 def _drf_uuid(value: Any) -> Any:
-    """DRF ``UUIDField``: UUID, int (bool included) or hex string."""
+    """UUID field: UUID, int (bool included) or hex string."""
     if value is None:
         return None
     if isinstance(value, UUID):
@@ -97,11 +96,11 @@ def _drf_uuid(value: Any) -> Any:
 
 
 def _drf_vote_choice(value: Any) -> Any:
-    """DRF ``ChoiceField`` input handling for ``vote_type``.
+    """Choice input handling for ``vote_type``.
 
-    Anything that is not one of the choices is stringified the way
-    DRF's ``ChoiceField`` does (``str(data)``) and rejected with its
-    ``"<value>" is not a valid choice.`` message; ``None`` keeps the
+    Anything that is not one of the choices is stringified (``str(data)``)
+    and rejected with the ``"<value>" is not a valid choice.`` message;
+    ``None`` keeps the
     field's own null message.
     """
     if value is None:
@@ -131,7 +130,7 @@ class AddCommentInputRequest(Schema):
     message: MessageField = Field(..., min_length=1, max_length=MAX_MESSAGE_LENGTH)
     contains_spoiler: Annotated[bool, BeforeValidator(_drf_bool)] = False
     # default_factory keeps the JSON schema free of a "default": null
-    # spectacular never emitted for these nullable-optional fields.
+    # the published schema has no default for these nullable-optional fields.
     author_name: Annotated[str | None, BeforeValidator(_drf_author_name)] = Field(
         default_factory=lambda: None
     )
@@ -143,7 +142,7 @@ class AddCommentInputRequest(Schema):
 class EditCommentInputRequest(Schema):
     message: MessageField = Field(..., min_length=1, max_length=MAX_MESSAGE_LENGTH)
     # Optional at runtime (absent keeps the comment's current value), but
-    # spectacular published it as a plain non-nullable boolean.
+    # the published schema has it as a plain non-nullable boolean.
     contains_spoiler: Annotated[bool | None, BeforeValidator(_drf_bool)] = Field(
         default_factory=lambda: None
     )
@@ -198,7 +197,7 @@ class CommentNovel(Schema):
     author_name: str = Field(..., max_length=100)
     message: str
     # default_factory (not "= False") keeps the published shape free of
-    # a "default" spectacular never emitted, and the field out of
+    # a "default" the published shape never had, and the field out of
     # "required", matching the model field's own default.
     contains_spoiler: bool = Field(default_factory=lambda: False)
     created_at: datetime = Field(..., json_schema_extra={"readOnly": True})
@@ -329,9 +328,8 @@ def _rewrite_refs(node: Any, refs: dict[str, str]) -> Any:
     return node
 
 
-# The exact spectacular shape of the PolymorphicProxySerializer the DRF
-# views declared: oneOf CommentNovel | CommentChapter, discriminated on
-# the ``type`` field.
+# The published shape of the polymorphic comment: oneOf CommentNovel |
+# CommentChapter, discriminated on the ``type`` field.
 _PUBLISHED_COMMENT_DEF: dict[str, Any] = {
     "oneOf": [
         {"$ref": "#/$defs/CommentNovel"},
@@ -354,7 +352,7 @@ def _comment_def(
     # registered for ref resolution (traversing the model schema itself
     # would just return its own ``$ref``), rewrite the published
     # definition's refs to the registered strings, then publish the
-    # exact spectacular definition.
+    # exact published definition.
     generated = handler(core_schema["schema"])
     refs = _registered_refs(cls, generated)
     return cast(

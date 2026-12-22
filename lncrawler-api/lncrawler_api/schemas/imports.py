@@ -1,17 +1,16 @@
 """Pydantic schemas for the NovelUpdates import endpoints (Django Ninja).
 
-Plain ``Schema`` classes reproducing the drf-spectacular components
+Plain ``Schema`` classes publishing the components
 ``ParseNovelUpdatesImportInputRequest``,
 ``ApplyNovelUpdatesImportEntryRequest``,
 ``ApplyNovelUpdatesImportInputRequest``, ``NuImportEntryOutput``,
 ``NuImportParseOutput`` and ``NuImportApplyOutput`` exactly, so the
-generated frontend client is unchanged. Input coercion mirrors DRF's
-``FileField`` / ``UUIDField`` / ``CharField`` / ``IntegerField`` /
-``ListField`` including its error texts: the Ninja validation handler
-turns a ``ValueError`` raised here into the field message verbatim
-(see ``api_project.ninja_api``), and the router replays the
-``FileField`` pipeline itself where pydantic cannot (missing file,
-not-a-file, empty and oversized uploads).
+generated frontend client is unchanged. Input coercion follows the API's
+file, UUID, text, integer and list rules, including its error texts: the
+Ninja validation handler turns a ``ValueError`` raised here into the field
+message verbatim (see ``api_project.ninja_api``), and the router replays the
+upload checks itself where pydantic cannot (missing file, not-a-file, empty
+and oversized uploads).
 
 The parse operation takes a native Ninja ``File`` parameter (so the
 upload streams through Django's upload handlers instead of being
@@ -20,11 +19,11 @@ read into memory by Ninja's body check, which would trip
 request body is the named ``ParseNovelUpdatesImportInputRequest``
 component below, multipart-only, via the view-function marker
 ``__ninja_multipart_schema__`` honoured in ``api_project.ninja_api``.
-The router replays DRF's other parsers (form, JSON) by hand.
+The router replays the other body parsers (form, JSON) by hand.
 
 ``NuImportEntryOutput.novel``/``candidates`` reuse the ``NovelCard``
 pass-through stub from ``schemas.auth``: the payloads are built by
-``NovelPayload`` (which the catalogue domains share), and its spectacular
+``NovelPayload`` (which the catalogue domains share), and its published
 component is injected verbatim there, so the JSON stays byte-identical.
 """
 
@@ -51,7 +50,7 @@ __all__ = [
 
 
 def _drf_uuid(value: Any) -> Any:
-    """DRF ``UUIDField``: ints become ``UUID(int=...)``, strings are stripped."""
+    """UUID field: ints become ``UUID(int=...)``, strings are stripped."""
     if value is None:
         raise ValueError("This field may not be null.")
     if isinstance(value, UUID):
@@ -70,18 +69,18 @@ def _drf_uuid(value: Any) -> Any:
 
 
 def _drf_folder(value: Any) -> Any:
-    """DRF ``CharField`` (trim, blank allowed): numbers become strings."""
+    """Text field (trim, blank allowed): numbers become strings."""
     if value is None:
         raise ValueError("This field may not be null.")
     if isinstance(value, bool):
-        return value  # pydantic rejects it: DRF's "Not a valid string."
+        return value  # pydantic rejects it with the "Not a valid string." text.
     if isinstance(value, (int, float)):
         value = str(value)
     if not isinstance(value, str):
-        return value  # pydantic rejects it: DRF's "Not a valid string."
+        return value  # pydantic rejects it with the "Not a valid string." text.
     value = value.strip()
-    # DRF CharField appends ProhibitNullCharactersValidator then
-    # ProhibitSurrogateCharactersValidator (in that order).
+    # Null characters are rejected first, then surrogate characters
+    # (in that order).
     if "\x00" in value:
         raise ValueError("Null characters are not allowed.")
     for char in value:
@@ -94,11 +93,11 @@ _DRF_DECIMAL_RE = re.compile(r"\.0*\s*$")
 
 
 def _drf_int(value: Any) -> Any:
-    """DRF ``IntegerField``: ``int()`` on the string with trailing ".0" stripped."""
+    """Integer field: ``int()`` on the string with trailing ".0" stripped."""
     if value is None:
         raise ValueError("This field may not be null.")
     if isinstance(value, bool) or not isinstance(value, (int, float, str)):
-        # A sentinel string: pydantic's int error maps to DRF's text.
+        # A sentinel string: pydantic's int error maps to the API's text.
         return "invalid integer"
     try:
         return int(_DRF_DECIMAL_RE.sub("", str(value)))
@@ -107,10 +106,10 @@ def _drf_int(value: Any) -> Any:
 
 
 def _drf_entry(value: Any) -> Any:
-    """DRF child-serializer errors for one ``entries`` item.
+    """Error shape for one ``entries`` item.
 
-    A non-object item nested under ``non_field_errors`` (as DRF's
-    ``ListField`` flattened it); ``None`` keeps the field's own null
+    A non-object item nested under ``non_field_errors`` (as the list field
+    always flattened it); ``None`` keeps the field's own null
     message at the item itself.
     """
     if value is None:
@@ -134,11 +133,11 @@ def _drf_entry(value: Any) -> Any:
 
 
 def _drf_entries(value: Any) -> Any:
-    """DRF ``ListField``: ``None`` is the null message, non-lists name their type."""
+    """List field: ``None`` is the null message, non-lists name their type."""
     if value is None:
         raise ValueError("This field may not be null.")
     if not isinstance(value, list):
-        raise ValueError(  # noqa: TRY004 -- pydantic only maps ValueError here to the DRF field-error text
+        raise ValueError(  # noqa: TRY004 -- the field-error text is part of the contract
             f'Expected a list of items but got type "{type(value).__name__}".'
         )
     return value
@@ -147,8 +146,8 @@ def _drf_entries(value: Any) -> Any:
 class ParseNovelUpdatesImportInputRequest(Schema):
     # The published component only: the runtime upload arrives via
     # the operation's ``File`` parameter and is validated by the
-    # router (DRF's FileField messages). The field is published
-    # required binary, exactly as spectacular did.
+    # router (the upload's messages). The field is published
+    # required binary, as the published schema always had it.
     file: Any = Field(default_factory=lambda: None)
 
     @classmethod
@@ -179,10 +178,10 @@ class ApplyNovelUpdatesImportEntryRequest(Schema):
 
 
 class ApplyNovelUpdatesImportInputRequest(Schema):
-    # Runtime-optional so the router can replay DRF's top-level
+    # Runtime-optional so the router can replay the top-level
     # messages for a missing field and for non-object bodies (see
     # ``routers/imports.py``); the published schema still marks
-    # ``entries`` required and non-nullable, as spectacular did.
+    # ``entries`` required and non-nullable, as it always was.
     entries: Annotated[
         list[
             Annotated[ApplyNovelUpdatesImportEntryRequest, BeforeValidator(_drf_entry)]

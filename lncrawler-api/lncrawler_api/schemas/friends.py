@@ -1,11 +1,11 @@
 """Pydantic schemas for the friends endpoints (Django Ninja).
 
-Plain ``Schema`` classes reproducing the drf-spectacular components
+Plain ``Schema`` classes publishing the components
 ``Friendship``, ``FriendshipPage``, ``UserCompactPage``,
 ``FriendshipStatusEnum``, ``ActionEnum`` and
 ``RespondFriendRequestInputRequest`` exactly (names, required sets,
 nullability, ``readOnly``), so the generated frontend client is
-unchanged. Input coercion mirrors DRF's ``ChoiceField`` including its
+unchanged. Input coercion follows the API's choice rules, including its
 error texts: the Ninja validation handler turns a ``ValueError``
 raised here into the field message verbatim (see
 ``api_project.ninja_api``).
@@ -63,11 +63,11 @@ class ActionEnum(str, enum.Enum):
 
 
 def _drf_choice(value: Any) -> Any:
-    """DRF ``ChoiceField`` input handling for ``action``.
+    """Choice input handling for ``action``.
 
-    Anything that is not one of the choices is stringified the way
-    DRF's ``ChoiceField`` does (``str(data)``) and rejected with its
-    ``"<value>" is not a valid choice.`` message; ``None`` keeps the
+    Anything that is not one of the choices is stringified (``str(data)``)
+    and rejected with the ``"<value>" is not a valid choice.`` message;
+    ``None`` keeps the
     field's own null message.
     """
     if value is None:
@@ -92,8 +92,8 @@ class Friendship(Schema):
     status: FriendshipStatusEnum = Field(..., json_schema_extra={"readOnly": True})
     created_at: datetime = Field(..., json_schema_extra={"readOnly": True})
 
-    # spectacular froze the nested references under ``allOf`` (a
-    # serializer field with readOnly), while pydantic emits a bare
+    # The published schema has the nested references under ``allOf`` (a
+    # read-only field), while pydantic emits a bare
     # ``$ref`` with a ``readOnly`` sibling. Keep the published shape
     # byte-identical for the generated schema.
     @classmethod

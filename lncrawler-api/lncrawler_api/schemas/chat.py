@@ -1,13 +1,13 @@
 """Pydantic schemas for the chat endpoints (Django Ninja).
 
-Plain ``Schema`` classes reproducing the drf-spectacular components
-``ChatMessage``, ``ChatParentPreview``, ``AddChatMessageInputRequest``,
+Plain ``Schema`` classes publishing the components ``ChatMessage``,
+``ChatParentPreview``, ``AddChatMessageInputRequest``,
 ``EditChatMessageInputRequest`` and ``ChatMessagePage`` exactly (names,
 required sets, nullability, ``readOnly``), so the generated frontend
-client is unchanged. Input coercion mirrors DRF's ``CharField`` /
-``BooleanField`` / ``UUIDField`` including its error texts: the Ninja
-validation handler turns a ``ValueError`` raised here into the field
-message verbatim (see ``api_project.ninja_api``).
+client is unchanged. Input coercion follows the API's text, boolean and
+UUID rules, including its error texts: the Ninja validation handler turns
+a ``ValueError`` raised here into the field message verbatim (see
+``api_project.ninja_api``).
 """
 
 from datetime import datetime
@@ -32,11 +32,11 @@ __all__ = [
 
 
 def _drf_message(value: Any) -> Any:
-    """DRF ``CharField`` (trim, max_length checked by pydantic) for message."""
+    """Text field for message (trimmed; max_length checked by pydantic)."""
     if value is None:
         raise ValueError("This field may not be null.")
     if isinstance(value, bool):
-        return value  # pydantic rejects it: DRF's "Not a valid string."
+        return value  # pydantic rejects it with the "Not a valid string." text.
     if isinstance(value, (int, float)):
         return str(value)
     if isinstance(value, str):
@@ -48,7 +48,7 @@ def _drf_message(value: Any) -> Any:
 
 
 def _drf_author_name(value: Any) -> Any:
-    """DRF ``CharField`` for author_name: nullable, blank allowed here.
+    """Text field for author_name: nullable, blank allowed here.
 
     Blank is not an error at field level: author resolution treats it
     as missing (autofill for members, a 400 for anonymous requests).
@@ -71,7 +71,7 @@ def _drf_bool(value: Any) -> Any:
 
 
 def _drf_uuid(value: Any) -> Any:
-    """DRF ``UUIDField``: UUID, int (bool included) or hex string."""
+    """UUID field: UUID, int (bool included) or hex string."""
     if value is None:
         return None
     if isinstance(value, UUID):
@@ -103,7 +103,7 @@ class AddChatMessageInputRequest(Schema):
 
     message: MessageField = Field(..., min_length=1, max_length=MAX_MESSAGE_LENGTH)
     # default_factory keeps the JSON schema free of a "default": null
-    # spectacular never emitted for these nullable-optional fields.
+    # the published schema has no default for these nullable-optional fields.
     author_name: Annotated[str | None, BeforeValidator(_drf_author_name)] = Field(
         default_factory=lambda: None
     )
@@ -137,8 +137,8 @@ class ChatMessage(Schema):
     user: UserCompact | None = Field(..., json_schema_extra={"readOnly": True})
     parent: ChatParentPreview | None = Field(..., json_schema_extra={"readOnly": True})
 
-    # spectacular froze ``user`` as non-nullable (a nested serializer
-    # without allow_null) although anonymous messages serialize it as
+    # The published schema has ``user`` as non-nullable (a nested object
+    # without null allowed) although anonymous messages serialize it as
     # null. Keep the published shape byte-identical for the generated
     # client while the runtime type stays Optional.
     @classmethod
