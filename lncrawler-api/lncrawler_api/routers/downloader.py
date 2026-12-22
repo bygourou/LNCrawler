@@ -1,17 +1,15 @@
 """Downloader jobs (search/download lifecycle) as Django Ninja operations.
 
-Ported wholesale from DRF (``views/downloader_views.py``) so no part of
-the resource is split across frameworks. Operation ids, tags, url names,
-descriptions, response shapes and error bodies are pinned to the DRF
-originals; see ``api_project.ninja_api`` for the shared auth/error glue
-and ``lncrawler_api.pagination`` for the shared envelope.
+Operation ids, tags, url names, descriptions, response shapes and error
+bodies are the published contract; see ``api_project.ninja_api`` for the
+shared auth/error glue and ``lncrawler_api.pagination`` for the shared
+envelope.
 
-Auth: every operation is optional-auth (DRF's default ``AllowAny`` with
-the requesting user read opportunistically): anonymous proceeds, a
-present-but-invalid token still 401s, session writes still get the CSRF
-check. Status/results/cancel keep DRF's exact behaviour of not checking
-ownership beyond the job lookup -- any caller who knows a job id can
-read or cancel it.
+Auth: every operation is optional-auth (the requesting user is read when
+present): anonymous proceeds, a present-but-invalid token still 401s,
+session writes still get the CSRF check. Status/results/cancel check
+ownership only through the job lookup, as they always have -- any caller
+who knows a job id can read or cancel it.
 """
 
 from typing import Annotated, Any, cast
@@ -51,10 +49,10 @@ def _current_user(request: HttpRequest) -> CustomUser | None:
     return cast("CustomUser | None", request_user(request))
 
 
-# DRF's snapshot serializers emitted a stored None as null (their
-# to_representation skips the field's own conversion for None) and
-# coerced scalars through the field type: CharField str(),
-# IntegerField int(), BooleanField's vocabularies (then bool()).
+# A stored None is emitted as null (the field's own conversion is
+# skipped for None), and scalars are coerced through their type:
+# str() for text, int() for integers, the boolean vocabularies (then
+# bool()) for booleans.
 # (True/1 and False/0/0.0 hash alike, so one entry covers them.)
 _SNAPSHOT_TRUE_VALUES: set[Any] = {"t", "y", "yes", "true", "on", "1", 1}
 _SNAPSHOT_FALSE_VALUES: set[Any] = {"f", "n", "no", "false", "off", "0", 0}
@@ -338,7 +336,7 @@ def get_download_results(request: HttpRequest, job_id: UUID) -> dict[str, Any]:
         "output_files": data.get("output_files"),
         "selected_novel": _selected_novel(data.get("selected_novel")),
         "output_slug": data.get("output_slug"),
-        # The DRF serializer emitted this null when the service omitted it.
+        # Emitted as null when the service omits it.
         "import_message": data.get("import_message"),
     }
 

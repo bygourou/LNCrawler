@@ -1,21 +1,17 @@
 """Reviews and review reactions as Django Ninja operations.
 
-Ported wholesale from DRF (``views/reviews_views.py``) so no part of the
-resource is split across frameworks. Operation ids, tags, url names,
-descriptions, response shapes and error bodies are pinned to the DRF
-originals; see ``api_project.ninja_api`` for the shared auth/error glue
-and ``lncrawler_api.pagination`` for the shared envelope. The
+Operation ids, tags, url names, descriptions, response shapes and error
+bodies are the published contract; see ``api_project.ninja_api`` for the
+shared auth/error glue and ``lncrawler_api.pagination`` for the shared envelope. The
 transitions themselves live in ``lncrawler_api.services.reviews``; the
 home feed renders reviews through ``ReviewPayload`` (the public-profile
 tab reuses this router's mapper).
 
-Auth: listing and reacting are optional-auth operations (DRF's
-``AllowAny`` with the requesting user read opportunistically: the
-payload's ``current_user_reaction`` and the reaction identity are
-user-or-IP, a present-but-invalid token still 401s, session writes
-still get the CSRF check); adding and the detail PUT/DELETE are
-protected (the NinjaAPI default) plus the ownership check, exactly
-like DRF's ``IsAuthenticated``.
+Auth: listing and reacting are optional-auth operations (the requesting
+user is read when present: the payload's ``current_user_reaction`` and
+the reaction identity are user-or-IP, a present-but-invalid token still
+401s, session writes still get the CSRF check); adding and the detail
+PUT/DELETE are protected (the NinjaAPI default) plus the ownership check.
 
 ``page``/``page_size`` are declared as ``Query[PageQuery]`` (see
 ``paginate_items``).
@@ -73,7 +69,7 @@ def _current_user(request: HttpRequest) -> CustomUser | None:
 
 
 def _require_present_fields(payload: ReviewCreateRequest) -> None:
-    """The POST half of DRF's required-field errors (the schema is
+    """The POST half of the required-field errors (the schema is
     runtime-optional for the PUT's sake, see ``schemas.reviews``)."""
     errors = {
         field: ["This field is required."]
@@ -114,7 +110,7 @@ def _review(
 ) -> ReviewDetail:
     # Both querysets that feed this mapper prefetch the reactions, so
     # these reads are cache hits; the viewer's reaction is the same
-    # user-or-IP lookup the DRF serializer's method field did.
+    # user-or-IP lookup the reaction field uses.
     reaction_rows = list(review.reactions.all())  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
     reactions = [_reaction(row) for row in reaction_rows]
     current: Reaction | None = None
@@ -180,7 +176,7 @@ def add_review(
 ) -> tuple[int, ReviewDetail]:
     """Add a new review for a novel"""
     user = _user(request)
-    # DRF order: novel lookup, duplicate guard, then body parsing.
+    # Order: novel lookup, duplicate guard, then body parsing.
     novel = checked_novel_for_add(user, novel_slug)
     reject_non_object_body(request)
     _require_present_fields(payload)
@@ -207,7 +203,7 @@ def update_review_view(
 ) -> ReviewDetail:
     """Update or delete a specific review"""
     user = _user(request)
-    # DRF order: lookup, ownership, then body parsing; the PUT is a
+    # Order: lookup, ownership, then body parsing; the PUT is a
     # partial update (only the sent fields change).
     review = get_owned_review(user, review_id)
     reject_non_object_body(request)

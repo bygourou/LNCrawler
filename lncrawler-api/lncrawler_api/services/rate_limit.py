@@ -2,8 +2,8 @@
 
 Two flavours live here: the aligned fixed-window counter the
 /report-error/ limiter uses (``hit_fixed_window``), and
-``ScopedAnonRateThrottle``, a Ninja throttle reproducing DRF's
-``AnonRateThrottle`` semantics for the auth domain's scoped rates.
+``ScopedAnonRateThrottle``, a Ninja throttle for the auth domain's scoped
+rates (anonymous callers only).
 """
 
 import threading
@@ -55,31 +55,30 @@ def _throttle_rates() -> dict[str, Any]:
 
 
 class ScopedAnonRateThrottle(AnonRateThrottle):
-    """DRF ``AnonRateThrottle`` scoped to one ``API_THROTTLE_RATES`` key.
+    """Anonymous-only rate throttle scoped to one ``API_THROTTLE_RATES`` key.
 
-    Behaviour pinned against DRF (see ``tests/test_auth.py``): only
+    Behaviour pinned by ``tests/test_auth.py``: only
     anonymous requests are throttled (a user authenticated by token or
     session -- optional-auth included -- is let through); the history
-    is a sliding window of timestamps in the shared cache under DRF's
+    is a sliding window of timestamps in the shared cache under the
     ``throttle_<scope>_<ident>`` key, and every allowed hit is recorded
     whether or not the view later succeeds. The rate is re-read from
     ``settings.API_THROTTLE_RATES`` on every request, so tests can
-    mutate that dict in place exactly as they could under DRF (whose
-    throttle classes snapshot it at import); the env overrides
+    mutate that dict in place (it is not snapshotted at import); the env
+    overrides
     (``THROTTLE_LOGIN`` and friends) are baked into ``settings.py`` the
-    same way. ``settings.NUM_PROXIES`` is read the same way (DRF's
+    same way. ``settings.NUM_PROXIES`` is read the same way (the
     default is ``None``, i.e. the whole ``X-Forwarded-For`` value,
     whitespace removed, is the identity).
 
     Attach with Ninja's ``throttle=`` so the check runs after auth and
-    before body validation, as DRF's dispatch did. Ninja turns a
+    before body validation, as it always has. Ninja turns a
     refusal into its own ``Throttled`` exception; the handler in
     ``api_project.ninja_api`` renders it with ``api_errors.Throttled``'s body
     and ``Retry-After``.
 
     One instance per operation is shared by every request (gunicorn
-    threads included), unlike DRF which built a throttle per request,
-    so no per-request state may live on ``self``: ``allow_request``
+    threads included), so no per-request state may live on ``self``: ``allow_request``
     works on locals and parks the outcome for ``wait()`` in a
     ``threading.local``. Ninja's ``_check_throttles`` calls
     ``allow_request`` and then ``wait()`` back-to-back on the same
@@ -169,7 +168,7 @@ class ScopedAnonRateThrottle(AnonRateThrottle):
             ) from None
 
     def parse_rate(self, rate: str | None) -> tuple[int | None, int | None]:
-        # DRF's parser verbatim: the period is keyed on its first letter.
+        # Rate parsing as before: the period is keyed on its first letter.
         if rate is None:
             return (None, None)
         num, period = rate.split("/")
@@ -198,7 +197,7 @@ class ScopedAnonRateThrottle(AnonRateThrottle):
         }
 
     def allow_request(self, request: HttpRequest) -> bool:
-        # ``SimpleRateThrottle.allow_request`` rewritten on locals (same
+        # ``allow_request`` rewritten on locals (same
         # cache, same decisions): its ``self.*`` writes are what raced
         # between threads sharing this instance.
         rate = self.get_rate()
@@ -228,7 +227,7 @@ class ScopedAnonRateThrottle(AnonRateThrottle):
         return True
 
     def wait(self) -> float | None:
-        # ``SimpleRateThrottle.wait`` over this thread's parked outcome.
+        # ``wait`` over this thread's parked outcome.
         history = self.history
         num_requests = self.num_requests
         duration = self.duration

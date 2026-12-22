@@ -1,10 +1,8 @@
 """Library folders (list, create, rename, delete) as Django Ninja operations.
 
-Ported wholesale from DRF (``users_views.library_folders`` /
-``library_folder_detail``) so no part of the resource is split across
-frameworks. Operation ids, tags, url names, descriptions, response shapes
-and error bodies are pinned to the DRF originals; see
-``api_project.ninja_api`` for the shared auth/error glue.
+Operation ids, tags, url names, descriptions, response shapes and error
+bodies are the published contract; see ``api_project.ninja_api`` for the
+shared auth/error glue.
 """
 
 from typing import Any, cast
@@ -45,7 +43,7 @@ def _user(request: HttpRequest) -> CustomUser:
 def _ensure_name_available(
     user: CustomUser, name: str, *, exclude_pk: UUID | None = None
 ) -> None:
-    """The duplicate-name half of the old ``LibraryFolderInputSerializer``."""
+    """The duplicate-name check of the folder input."""
     taken = LibraryFolderModel.objects.filter(user=user, name=name)
     if exclude_pk is not None:
         taken = taken.exclude(pk=exclude_pk)

@@ -1,23 +1,21 @@
 """Novels catalogue (list, detail, rate, autocomplete, home, search).
 
-Ported wholesale from DRF (``views/novels_views.py``) so no part of
-the resource is split across frameworks. Operation ids, tags, url
-names, descriptions, response shapes and error bodies are pinned to
-the DRF originals; see ``api_project.ninja_api`` for the shared
-auth/error glue and ``lncrawler_api.pagination`` for the shared
+Operation ids, tags, url names, descriptions, response shapes and error
+bodies are the published contract; see ``api_project.ninja_api`` for the
+shared auth/error glue and ``lncrawler_api.pagination`` for the shared
 envelope. Query construction, the search ranking arithmetic and the
 home rankings live in ``lncrawler_api.services.novels``; query-string
-validation replays the old DRF input serializers there.
+validation is declared in ``schemas.novels``.
 
 The payloads are built by ``lncrawler_api.payloads.novels.NovelPayload`` (card and
 detail profiles) and carried unchanged by the pass-through stubs in
 ``schemas.novels``/``schemas.reading_lists``, exactly as the
-reading-lists port carries its item novels. Shaping runs through one
-``many=True`` call per section/page, as the DRF views did, so the
-prefetch caches and the home query count are preserved.
+reading-lists port carries its item novels. Shaping runs as one
+batched call per section/page, so the prefetch caches and the home query
+count are preserved.
 
-Auth: every operation is optional-auth (DRF's ``AllowAny`` with the
-requesting user read opportunistically for viewer fields -- bookmarks,
+Auth: every operation is optional-auth (the requesting user is read
+when present, for viewer fields -- bookmarks,
 reading history, the anonymous-IP rating, the adult default; a
 present-but-invalid token still 401s, session writes still get the
 CSRF check). The payload builders read the viewer off the context
@@ -72,12 +70,12 @@ router = Router()
 
 
 class _ViewerRequest:
-    """The real request with ``user`` swapped for the serializer viewer.
+    """The real request with ``user`` swapped for the payload viewer.
 
     The payload builders read the viewer (and the client IP) off the
     context request; under Ninja a token-authenticated user's
     ``request.user`` stays anonymous, so the viewer is the auth
-    result (or an ``AnonymousUser``, as DRF presented it).
+    result (or an ``AnonymousUser`` when anonymous).
     """
 
     def __init__(self, request: HttpRequest, user: Any) -> None:
@@ -243,7 +241,7 @@ def autocomplete_suggestion(
     Get autocomplete suggestions for tags, or authors with novel counts
     """
     # ``alias`` is only set when an alias matched, so exclude_unset
-    # omits it exactly like the DRF serializer did.
+    # keeps it absent otherwise.
     return [
         AutocompleteSuggestion(**entry)
         for entry in autocomplete_suggestions(params.type, params.query, params.limit)
@@ -283,7 +281,7 @@ def novel_detail_by_slug(
     tags=["novels"],
     auth=OptionalAuth(),
     # The runtime-optional body (for the non-object replay) would
-    # publish required:false; spectacular required the rating body.
+    # publish required:false; the published contract requires the rating body.
     openapi_extra={"requestBody": {"required": True}},
 )
 def rate_novel_view(
@@ -297,7 +295,7 @@ def rate_novel_view(
     """
     Rate a novel from 1-5 stars
     """
-    # DRF order: body validation, then slug resolution (in the service).
+    # Order: body validation, then slug resolution (in the service).
     reject_non_object_body(request)
     if "rating" not in payload.model_fields_set:
         raise ValidationError({"rating": ["This field is required."]})

@@ -1,9 +1,8 @@
 """Novels catalogue (list, detail, rate, autocomplete, home, search).
 
-Ported verbatim from ``views/novels_views``: the queryset construction,
-the search ranking/count arithmetic and the home rankings (including
-the shared card fetch and the ranking cache) keep the DRF semantics
-query for query. Query-string validation is declared as ``Query[...]`` schemas
+The queryset construction, the search ranking/count arithmetic and the
+home rankings (including the shared card fetch and the ranking cache)
+keep the existing semantics query for query. Query-string validation is declared as ``Query[...]`` schemas
 (``schemas.novels``, ``schemas.query``); this module only moves data
 and applies the defaults that depend on the viewer.
 """
@@ -191,7 +190,7 @@ def search_novels_queryset(
 ) -> tuple[QuerySet[Novel], int, int]:
     """The search queryset plus its total and hidden-adult count.
 
-    Verbatim DRF port: text ranking, tag/author/genre/status/language
+    Text ranking, tag/author/genre/status/language
     filters, projection sorts, and the hide-branch aggregate that
     counts the adult matches it drops.
     """
@@ -326,7 +325,7 @@ def search_novels_queryset(
         hidden_adult = totals["hidden"]
         novels_query = novels_query.filter(is_adult=False)
 
-    # Resolve everything the serializer needs up front, then paginate.
+    # Resolve everything the payload needs up front, then paginate.
     novels_query = novel_queryset(novels_query, viewer, languages=languages)
 
     # ``count`` is precomputed only by the hide branch above; otherwise the
@@ -435,7 +434,7 @@ class HomeSections:
 
 
 def home_sections(viewer: CustomUser | None, languages: list[str]) -> HomeSections:
-    """Every home section's rows, in section order (the DRF home page).
+    """Every home section's rows, in section order.
 
     When ``languages`` is non-empty every section is restricted to novels
     available in those content languages; the rankings merge the selected

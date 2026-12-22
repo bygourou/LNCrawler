@@ -1,10 +1,8 @@
 """Reading lists (browse, detail, items, reorder, collaborators).
 
-Ported wholesale from DRF (``views/reading_lists_views.py``) so no part
-of the resource is split across frameworks. Operation ids, tags, url
-names, descriptions, response shapes and error bodies are pinned to
-the DRF originals; see ``api_project.ninja_api`` for the shared
-auth/error glue and ``lncrawler_api.pagination`` for the shared
+Operation ids, tags, url names, descriptions, response shapes and error
+bodies are the published contract; see ``api_project.ninja_api`` for the
+shared auth/error glue and ``lncrawler_api.pagination`` for the shared
 envelope. The transitions themselves -- role-based visibility, the
 position arithmetic, the reorder permutation -- live in
 ``lncrawler_api.services.reading_lists``; the list
@@ -13,11 +11,10 @@ reuses this router's card mapper), and the novel payloads nested in items
 come from ``lncrawler_api.payloads.novels`` (card/preview), carried by the
 pass-through ``NovelCard`` stub in ``schemas.reading_lists``.
 
-Auth: browsing and the detail are optional-auth (DRF's ``AllowAny``
-with the requesting user read opportunistically for ``user_role`` and
-list visibility; an invalid token still 401s); the user-lists endpoint
-and every write are protected (the NinjaAPI default), exactly like
-DRF's ``IsAuthenticated`` plus the in-service role checks.
+Auth: browsing and the detail are optional-auth operations (the requesting
+user is read when present, for ``user_role`` and list visibility; an
+invalid token still 401s); the user-lists endpoint and every write are
+protected (the NinjaAPI default) plus the in-service role checks.
 
 ``page``/``page_size`` are declared as ``Query[PageQuery]`` (see
 ``paginate_items``); ``search`` as ``Query[ReadingListSearchQuery]``.
@@ -129,7 +126,7 @@ def _collaborator(
 def _visible_items(reading_list: ReadingListModel) -> list[ReadingListItemModel]:
     # ``visible_items`` is prefetched (adult-filtered) by the list
     # querysets; fall back to the manager for fresh instances, exactly
-    # like the DRF serializer did.
+    # as it always has.
     items = getattr(reading_list, "visible_items", None)
     if items is None:
         items = list(reading_list.items.all())  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
@@ -140,7 +137,7 @@ def _novel_card(item: ReadingListItemModel, request: HttpRequest | None) -> Nove
     """The item's novel as a card payload.
 
     ``request=None`` reproduces add/update-item responses, which the
-    DRF views serialized with no request context.
+    were always built with no request context.
     """
     context: dict[str, Any] = {"request": request} if request is not None else {}
     payload = NovelPayload(profile="card", context=context).build(item.novel)
@@ -346,7 +343,7 @@ def update_reading_list_view(
     edit metadata; only the owner can change visibility.
     """
     user = _user(request)
-    # DRF order: load + role, then body parsing; the PUT is partial.
+    # Order: load + role, then body parsing; the PUT is partial.
     reading_list, role = load_list_for_role(
         user,
         list_id,
@@ -406,8 +403,8 @@ def update_list_item_view(
     request: HttpRequest,
     list_id: UUID,
     item_id: UUID,
-    # Optional body (spectacular published no `required`): an absent
-    # body is the empty partial update, as DRF parsed it.
+    # Optional body (the published contract has no `required` here): an
+    # absent body is the empty partial update, as it always was.
     payload: Annotated[
         UpdateListItemInputRequest,
         Body(default_factory=UpdateListItemInputRequest),  # ty: ignore[not-callable] -- Ninja Body() is a FieldInfo factory; ty resolves ninja.Body to a generic alias (mypy accepts)
@@ -448,7 +445,7 @@ def remove_novel_from_list_view(
     url_name="reorder_list_items",
     tags=["reading-lists"],
     # The validated empty default above would publish required:false;
-    # spectacular required the array body.
+    # the published contract requires the array body.
     openapi_extra={"requestBody": {"required": True}},
 )
 def reorder_list_items_view(
@@ -456,8 +453,8 @@ def reorder_list_items_view(
     list_id: UUID,
     # Body(...) must stay last: Ninja only reads the param source
     # from the final Annotated member. The empty default is validated
-    # too, so a zero-byte body reaches drf_reorder_body as {} (DRF's
-    # JSON parser result) instead of a missing-field error.
+    # too, so a zero-byte body reaches drf_reorder_body as {} (the JSON
+    # parser's result) instead of a missing-field error.
     payload: Annotated[
         list[ReorderListItemsInputRequest],
         BeforeValidator(drf_reorder_body),
@@ -503,8 +500,8 @@ def list_collaborators(
 def add_collaborator_view(
     request: HttpRequest,
     list_id: UUID,
-    # Optional body (spectacular published no `required`): an absent
-    # body reaches the same object-level check as {} did under DRF.
+    # Optional body (the published contract has no `required` here): an
+    # absent body reaches the same object-level check as {} does.
     payload: Annotated[
         AddCollaboratorInputRequest,
         Body(default_factory=AddCollaboratorInputRequest),  # ty: ignore[not-callable] -- Ninja Body() is a FieldInfo factory; ty resolves ninja.Body to a generic alias (mypy accepts)

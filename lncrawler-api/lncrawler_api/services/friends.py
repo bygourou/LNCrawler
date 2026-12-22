@@ -2,8 +2,8 @@
 
 Shared by the friends router (the ``/friends/`` operations) and public
 profiles (``friend_user_queryset``). Error bodies and status codes are
-the DRF originals': ``ValidationError``/``Throttled``/``NotFound`` from
-DRF and ``ConflictError`` from the domain errors, all rendered by the
+the published contract: ``ValidationError``/``Throttled``/``NotFound`` from
+the API error module and ``ConflictError`` from the domain errors, all rendered by the
 handlers in ``api_project.ninja_api``.
 """
 

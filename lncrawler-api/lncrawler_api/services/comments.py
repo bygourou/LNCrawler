@@ -1,9 +1,8 @@
 """Comment threads: loading reply trees and casting votes.
 
-Framework-free core of the former ``views/comments_views.py``, shared by
-the Ninja comments router and the DRF profile comments tab (which reads
-reply trees through :func:`load_replies` exactly as it did through the
-view helper).
+Framework-free core of the comment threads, shared by the Ninja comments
+router and the profile comments tab (which reads reply trees through
+:func:`load_replies`).
 """
 
 from collections.abc import Iterable, Sequence
@@ -48,7 +47,7 @@ def load_replies(
     first) and the ids of every reply loaded. Each level is one query and the
     walk stops at the first empty level or after ``MAX_REPLY_DEPTH`` levels.
     ``select_related``/``prefetches`` let a caller load whatever else its
-    serializer reads off a reply (the thread views need only the author).
+    payload reads off a reply (the thread views need only the author).
     """
     children: dict[UUID | None, list[Comment]] = {}
     reply_ids: list[UUID] = []
@@ -149,7 +148,7 @@ def load_reply_parent(
     A reply takes its parent's target: on the chapter route the parent
     must also be a comment of that chapter number. A parent belonging
     elsewhere (including a deleted one, which the initial lookup already
-    misses) is a 404, exactly as the DRF view raised it.
+    misses) is a 404, as it always has been.
     """
     # The parent's chapter (and its source) is loaded with it so a chapter
     # reply can be serialized with the chapter labels, without extra queries.

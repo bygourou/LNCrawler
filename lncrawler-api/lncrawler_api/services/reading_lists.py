@@ -1,8 +1,8 @@
 """Reading-list transitions (lists, items, collaborators, reorder).
 
-Ported verbatim from the DRF ``reading_lists_views``: the role-based
-visibility checks, every 403/404 text, the add/remove position
-arithmetic and the reorder permutation rules are the DRF originals'.
+The role-based visibility checks, every 403/404 text, the add/remove
+position arithmetic and the reorder permutation rules are kept exactly as
+the API has always had them.
 The reading-list payloads (``lncrawler_api.payloads.reading_lists``) render
 lists, so ``get_reading_list_role`` lives here and the payload imports it.
 """
@@ -127,7 +127,7 @@ def create_reading_list(
     is_public: bool | None,
 ) -> ReadingList:
     """Create a list (``is_public=None`` keeps the model default) and reload
-    it through the card queryset, as the DRF response rendered it."""
+    it through the card queryset, as responses have always rendered it."""
     kwargs: dict[str, Any] = {"title": title, "description": description}
     if is_public is not None:
         kwargs["is_public"] = is_public
@@ -170,7 +170,7 @@ def _load_item_for_role(
 
 
 def _card_novel(item: ReadingListItem, user: UserLike) -> ReadingListItem:
-    """Attach the item's card-queryset novel, as the DRF responses did."""
+    """Attach the item's card-queryset novel, as responses always have."""
     item.novel = novel_queryset(Novel.objects.filter(pk=item.novel_id), user).get()
     return item
 

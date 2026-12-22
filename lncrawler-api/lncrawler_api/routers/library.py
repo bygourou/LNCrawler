@@ -1,12 +1,10 @@
 """Library, reading history and reader settings as Django Ninja operations.
 
-The twelve library/history/settings operations move wholesale from
-DRF (``views/users_views.py``) so no part of these resources is split
-across frameworks; the four library-folder operations already live
-in ``routers/library_folders.py``. Operation ids, tags, url names,
-descriptions, response shapes and error bodies are pinned to the DRF
-originals; see ``api_project.ninja_api`` for the shared auth/error
-glue and ``lncrawler_api.pagination`` for the shared envelope. The
+The twelve library/history/settings operations; the four library-folder
+operations live in ``routers/library_folders.py``. Operation ids, tags,
+url names, descriptions, response shapes and error bodies are the
+published contract; see ``api_project.ninja_api`` for the shared
+auth/error glue and ``lncrawler_api.pagination`` for the shared envelope. The
 logic lives in ``services.library`` and ``services.reading_history``;
 the novel payloads in the library and history lists come from
 ``lncrawler_api.payloads.novels`` (library/card profiles), carried by the
@@ -207,7 +205,7 @@ def _update_library_item(
     request: HttpRequest, bookmark_id: UUID, payload: Any
 ) -> NovelBookmark:
     user = _user(request)
-    # DRF order: the bookmark lookup (404) precedes body parsing.
+    # Order: the bookmark lookup (404) precedes body parsing.
     bookmark = get_owned_bookmark(user, bookmark_id)
     reject_non_object_body(request)
     fields = validate_library_item_body(_present_fields(payload, ("note", "folder")))
@@ -225,8 +223,8 @@ def _update_library_item(
 def update_library_item_view(
     request: HttpRequest,
     bookmark_id: UUID,
-    # Optional body (spectacular published no `required`): an absent
-    # body is the empty update, as DRF parsed it.
+    # Optional body (the published contract has no `required` here): an
+    # absent body is the empty update, as it always was.
     payload: Annotated[
         UpdateLibraryItemInputRequest,
         Body(default_factory=UpdateLibraryItemInputRequest),  # ty: ignore[not-callable] -- Ninja Body() is a FieldInfo factory; ty resolves ninja.Body to a generic alias (mypy accepts)
@@ -246,8 +244,8 @@ def update_library_item_view(
 def partial_update_library_item_view(
     request: HttpRequest,
     bookmark_id: UUID,
-    # Optional body (spectacular published no `required`): an absent
-    # body is the empty update, as DRF parsed it.
+    # Optional body (the published contract has no `required` here): an
+    # absent body is the empty update, as it always was.
     payload: Annotated[
         PatchedUpdateLibraryItemInputRequest,
         Body(default_factory=PatchedUpdateLibraryItemInputRequest),  # ty: ignore[not-callable] -- Ninja Body() is a FieldInfo factory; ty resolves ninja.Body to a generic alias (mypy accepts)
@@ -264,15 +262,15 @@ def partial_update_library_item_view(
     url_name="reorder_library",
     tags=["users"],
     # The validated empty default above would publish required:false;
-    # spectacular required the array body.
+    # the published contract requires the array body.
     openapi_extra={"requestBody": {"required": True}},
 )
 def reorder_library_view(
     request: HttpRequest,
     # Body(...) must stay last: Ninja only reads the param source
     # from the final Annotated member. The empty default is validated
-    # too, so a zero-byte body reaches drf_reorder_body as {} (DRF's
-    # JSON parser result) instead of a missing-field error.
+    # too, so a zero-byte body reaches drf_reorder_body as {} (the JSON
+    # parser's result) instead of a missing-field error.
     payload: Annotated[
         list[ReorderLibraryItemInputRequest],
         BeforeValidator(drf_reorder_body),
@@ -341,8 +339,8 @@ def _reader_slot(saved: ReaderSettingsSlotModel) -> ReaderSettingsSlot:
     operation_id="update_reader_settings_slot",
     url_name="reader_settings_slot",
     tags=["users"],
-    # The lenient default body would publish required:false;
-    # spectacular required it.
+    # The lenient default body would publish required:false; the
+    # published contract requires it.
     openapi_extra={"requestBody": {"required": True}},
 )
 def update_reader_settings_slot_view(
@@ -360,7 +358,7 @@ def update_reader_settings_slot_view(
     so a device can never overwrite settings it has not seen.
     """
     user = _user(request)
-    # DRF order: the unknown-device-type 404 precedes body parsing.
+    # Order: the unknown-device-type 404 precedes body parsing.
     check_reader_slot(slot)
     reject_non_object_body(request)
     data, schema_version, base_revision = validate_reader_settings_body(
@@ -425,8 +423,8 @@ def delete_reading_history_view(
     operation_id="users_reading_history_position_chapter_create",
     url_name="save_reading_position",
     tags=["users"],
-    # The runtime-optional body would publish required:false;
-    # spectacular required it.
+    # The runtime-optional body would publish required:false; the
+    # published contract requires it.
     openapi_extra={"requestBody": {"required": True}},
 )
 def save_reading_position_view(

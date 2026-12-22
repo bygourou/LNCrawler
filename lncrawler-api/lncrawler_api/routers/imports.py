@@ -1,11 +1,8 @@
 """NovelUpdates import (parse an NU export, then apply it) as Ninja.
 
-Ported wholesale from DRF (``views/import_views.py`` +
-``serializers/import_serializers.py``) so no part of the flow is split
-across frameworks. Operation ids, tags, url names, descriptions,
-response shapes and error bodies are pinned to the DRF originals.
-Both operations are protected (the NinjaAPI default), exactly like
-DRF's ``IsAuthenticated``. Parsing/matching and the apply mutation
+Operation ids, tags, url names, descriptions, response shapes and error
+bodies are the published contract. Both operations require login (the
+NinjaAPI default). Parsing/matching and the apply mutation
 live in ``lncrawler_api.services.novelupdates_import_service``.
 
 Parse takes a native Ninja ``File`` parameter for its multipart
@@ -14,17 +11,15 @@ Django's upload handlers instead of being read whole by Ninja's
 body check (which trips ``DATA_UPLOAD_MAX_MEMORY_SIZE`` over
 2.5 MB); its published request body stays the named multipart-only
 component via the ``__ninja_multipart_schema__`` marker honoured in
-``api_project.ninja_api``. DRF's other default parsers (form, JSON)
-are replayed by hand in the router. The file checks replay DRF's
-``FileField`` pipeline (missing / not-a-file / empty / oversized)
-with its exact texts before any content is read; the upload is
-only read into memory (capped at ``MAX_UPLOAD_BYTES``) for the XML
-parse, as the DRF view did.
+``api_project.ninja_api``. The form and JSON media types are replayed
+by hand in the router. The file checks run the upload pipeline
+(missing / not-a-file / empty / oversized) with its exact texts before
+any content is read; the upload is only read into memory (capped at
+``MAX_UPLOAD_BYTES``) for the XML parse.
 
-Apply is JSON-only (the form/multipart media types DRF also declared
-are dropped, as in the earlier ports). Its body schema is
-runtime-optional so the router can replay DRF's top-level messages
-for a missing ``entries`` field and for non-object bodies.
+Apply is JSON-only (the form/multipart media types are dropped). Its
+body schema is runtime-optional so the router can return the top-level
+messages for a missing ``entries`` field and for non-object bodies.
 """
 
 from typing import Annotated, Any, cast
@@ -67,7 +62,7 @@ def _user(request: HttpRequest) -> CustomUser:
 
 
 class _ViewerRequest:
-    """The real request with ``user`` swapped for the serializer viewer.
+    """The real request with ``user`` swapped for the payload viewer.
 
     ``NovelPayload`` reads its viewer from ``context["request"]``;
     under token auth ``request.user`` is still anonymous, so swap in
@@ -89,19 +84,17 @@ def _file_error(message: str) -> ValidationError:
 def _validated_upload(
     request: HttpRequest, file: UploadedFile | None, file_text: str | None
 ) -> DjangoUploadedFile[Any]:
-    """DRF ``FileField`` + ``validate_file``, with its exact messages.
+    """Validate the ``file`` upload, with its exact messages.
 
-    Multipart is the real path (the ``File`` parameter); form and
-    JSON bodies replay DRF's other default parsers: a FileField
-    under the form parser saw a urlencoded text value in the data
-    mapping but no uploaded file ("not a file", and "no file" when
-    no ``file`` field is present at all), while JSON values read
-    as "not a file" (``null`` keeps the null message). A present
-    body with no Content-Type matched no DRF parser, so it is
-    DRF's 415 for ``""``; an empty body parsed as empty data under
-    every media type ("no file"). Other media types are DRF's
-    415. Malformed JSON raises its decode error, which the shared
-    handler renders as ``parse_error``.
+    Multipart is the real path (the ``File`` parameter). Form and
+    JSON bodies are checked too: a form body with no uploaded file
+    reads as "not a file" ("no file" when no ``file`` field is
+    present at all), while JSON values read as "not a file" (``null``
+    keeps the null message). A present body with no Content-Type gets
+    a 415 (for ``""``); an empty body counts as empty data under every
+    media type ("no file"). Other media types get a 415. Malformed JSON
+    raises its decode error, which the shared handler renders as
+    ``parse_error``.
     """
     content_type = (request.content_type or "").lower()
     value: DjangoUploadedFile[Any]
@@ -124,10 +117,9 @@ def _validated_upload(
             )
         raise _file_error("No file was submitted.")
     elif content_type == "":
-        # DRF parsed an empty body as empty data whatever the media
-        # type; a present body matched no parser, so negotiation
-        # 415'd on "" without reading the body. CONTENT_LENGTH is
-        # exactly what DRF's stream check used.
+        # An empty body is empty data whatever the media type; a present
+        # body with no media type gets a 415 on "" without being read.
+        # CONTENT_LENGTH is what the stream check reads.
         try:
             content_length = int(request.META.get("CONTENT_LENGTH") or 0)
         except ValueError:
@@ -198,8 +190,8 @@ def parse_novelupdates_import(
     novels = novel_queryset(Novel.objects.filter(id__in=novel_ids), user)
     by_id = {str(novel.id): novel for novel in novels}
 
-    # A novel shared by several entries is serialized once (the
-    # ``novel_data_cache`` the DRF serializer kept in its context).
+    # A novel shared by several entries is serialized once (via the
+    # ``novel_data_cache`` kept in the payload context).
     cache: dict[str, Any] = {}
     payload_entries: list[NuImportEntryOutput] = []
     for entry in entries:

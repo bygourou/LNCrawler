@@ -1,12 +1,9 @@
 """User search as a Django Ninja operation.
 
-Ported from DRF (``views/users_views.py:search_users``) so no part of
-the resource is split across frameworks; the public-profile
-operations will join this router later. Operation id, tag, url name,
-description and response shape are pinned to the DRF original (see
-``tests/test_users_search.py`` for the characterization); the
-operation is protected (the NinjaAPI default), exactly like DRF's
-``IsAuthenticated``.
+The public-profile operations will join this router later. Operation id,
+tag, url name, description and response shape are the published contract
+(see ``tests/test_users_search.py`` for the characterization); the
+operation is protected (the NinjaAPI default).
 """
 
 from typing import cast

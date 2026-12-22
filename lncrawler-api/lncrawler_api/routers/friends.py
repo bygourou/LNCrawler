@@ -1,12 +1,10 @@
 """Friends (list, requests, send/respond/remove) as Django Ninja operations.
 
-Ported wholesale from DRF (``views/friends_views.py``) so no part of
-the resource is split across frameworks. Operation ids, tags, url
-names, descriptions, response shapes and error bodies are pinned to
-the DRF originals; see ``api_project.ninja_api`` for the shared
-auth/error glue and ``lncrawler_api.pagination`` for the shared
-envelope. All five operations are protected (the NinjaAPI default),
-exactly like DRF's ``IsAuthenticated``. The transitions themselves
+Operation ids, tags, url names, descriptions, response shapes and error
+bodies are the published contract; see ``api_project.ninja_api`` for the
+shared auth/error glue and ``lncrawler_api.pagination`` for the shared
+envelope. All five operations are protected (the NinjaAPI default). The
+transitions themselves
 live in ``lncrawler_api.services.friends``.
 
 ``page``/``page_size`` are declared as ``Query[PageQuery]`` (see

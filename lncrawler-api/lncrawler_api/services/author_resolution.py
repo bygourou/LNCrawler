@@ -42,7 +42,7 @@ def resolve_author(user: Any, author_name: Any) -> ResolvedAuthor:
     """Resolve ``author_name`` against the requesting ``user``.
 
     ``user`` is the authenticated user or ``None``/anonymous; a truthy
-    ``is_authenticated`` is what counts, mirroring the old serializer.
+    ``is_authenticated`` is what counts.
     """
     resolved_user = user if user is not None and user.is_authenticated else None
 
