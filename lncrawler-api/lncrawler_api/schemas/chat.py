@@ -31,7 +31,7 @@ __all__ = [
 ]
 
 
-def _drf_message(value: Any) -> Any:
+def _message_text(value: Any) -> Any:
     """Text field for message (trimmed; max_length checked by pydantic)."""
     if value is None:
         raise ValueError("This field may not be null.")
@@ -47,7 +47,7 @@ def _drf_message(value: Any) -> Any:
     return value
 
 
-def _drf_author_name(value: Any) -> Any:
+def _author_name_text(value: Any) -> Any:
     """Text field for author_name: nullable, blank allowed here.
 
     Blank is not an error at field level: author resolution treats it
@@ -64,13 +64,13 @@ def _drf_author_name(value: Any) -> Any:
     return value
 
 
-def _drf_bool(value: Any) -> Any:
+def _non_null_bool(value: Any) -> Any:
     if value is None:
         raise ValueError("This field may not be null.")
     return value
 
 
-def _drf_uuid(value: Any) -> Any:
+def _nullable_uuid(value: Any) -> Any:
     """UUID field: UUID, int (bool included) or hex string."""
     if value is None:
         return None
@@ -86,7 +86,7 @@ def _drf_uuid(value: Any) -> Any:
     raise ValueError("Must be a valid UUID.")
 
 
-MessageField = Annotated[str, BeforeValidator(_drf_message)]
+MessageField = Annotated[str, BeforeValidator(_message_text)]
 
 
 class AddChatMessageInputRequest(Schema):
@@ -104,11 +104,11 @@ class AddChatMessageInputRequest(Schema):
     message: MessageField = Field(..., min_length=1, max_length=MAX_MESSAGE_LENGTH)
     # default_factory keeps the JSON schema free of a "default": null
     # the published schema has no default for these nullable-optional fields.
-    author_name: Annotated[str | None, BeforeValidator(_drf_author_name)] = Field(
+    author_name: Annotated[str | None, BeforeValidator(_author_name_text)] = Field(
         default_factory=lambda: None
     )
-    contains_spoiler: Annotated[bool, BeforeValidator(_drf_bool)] = False
-    parent_id: Annotated[UUID | None, BeforeValidator(_drf_uuid)] = Field(
+    contains_spoiler: Annotated[bool, BeforeValidator(_non_null_bool)] = False
+    parent_id: Annotated[UUID | None, BeforeValidator(_nullable_uuid)] = Field(
         default_factory=lambda: None
     )
 

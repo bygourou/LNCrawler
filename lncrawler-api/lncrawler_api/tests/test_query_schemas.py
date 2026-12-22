@@ -23,8 +23,8 @@ from lncrawler_api import api_errors
 from lncrawler_api.pagination import PageQuery
 from lncrawler_api.schemas.query import (
     BLANK_IS_DEFAULT,
-    DRF_FLOAT,
-    DRF_INTEGER,
+    FLOAT_TEXT,
+    INTEGER_TEXT,
     CheckedText,
     Languages,
     TrimmedText,
@@ -37,8 +37,8 @@ class _Probe(Schema):
     languages: Languages = Field(default_factory=list)
     kind: Annotated[Literal["tag", "genre"] | None, BLANK_IS_DEFAULT] = None
     mode: Literal["asc", "desc"] = "asc"
-    limit: Annotated[Annotated[int, Field(ge=1, le=50)], DRF_INTEGER] = 10
-    min_rating: Annotated[Annotated[float, Field(ge=0, le=5)] | None, DRF_FLOAT] = None
+    limit: Annotated[Annotated[int, Field(ge=1, le=50)], INTEGER_TEXT] = 10
+    min_rating: Annotated[Annotated[float, Field(ge=0, le=5)] | None, FLOAT_TEXT] = None
 
 
 # Production class and handlers, so the loc remap and literal_error text are the real ones.
@@ -186,7 +186,7 @@ class QueryBuildingBlockTests(SimpleTestCase):
             ),
         )
 
-    def test_drf_integer_text_limits(self) -> None:
+    def test_integer_text_limits(self) -> None:
         too_long = "1" * 1001
         response = self.client.get(f"/probe/?limit={too_long}")
         self.assertEqual(

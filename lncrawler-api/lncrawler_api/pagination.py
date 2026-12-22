@@ -302,8 +302,7 @@ def page_schema(
     any view-declared envelope keys explicit in the schema (pydantic
     silently drops undeclared keys, so a plain ``Page[Item]`` response
     would lose them): pass either an extras ``Schema`` class -- its
-    fields are copied in, extras first, and its name (minus any
-    ``Serializer`` suffix) joins the component name -- or a mapping
+    fields are copied in, extras first, and its name joins the component name -- or a mapping
     of field definitions (``name -> (annotation, Field(...))``
     tuples, or a bare annotation for a required field), which joins
     no name segment, so pass ``name=`` to keep the component name
@@ -328,10 +327,10 @@ def page_schema(
         cached = _page_schema_cache.get(key)
         if cached is not None:
             return cached
-    base_name = item_schema.__name__.removesuffix("Serializer")
+    base_name = item_schema.__name__
     extra_name = ""
     if isinstance(extras, type):
-        extra_name = extras.__name__.removesuffix("Serializer")
+        extra_name = extras.__name__
     page_name = name or f"{base_name}{extra_name}Page"
     item_any: Any = item_schema
     if extras is None:

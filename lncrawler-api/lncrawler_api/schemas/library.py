@@ -30,7 +30,7 @@ Two input shapes need manual replay instead of pydantic constraints:
 - ``SaveReadingPositionInputRequest`` is runtime-optional for the
   same non-object-body reason as in ``schemas.reviews``; the router
   replays the required-field check itself.
-- The reorder body is a top-level array: ``drf_reorder_body``
+- The reorder body is a top-level array: ``validate_reorder_body``
   replays the list validation of the reorder body and raises the
   field-error ``ValidationError`` so the shared handler renders the
   exact texts. The validated ``{}`` default means an absent body reads
@@ -58,7 +58,7 @@ from pydantic_core import PydanticUseDefault
 from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.languages import SUPPORTED_LANGUAGES_SET, normalize_language
 from lncrawler_api.pagination import page_schema
-from lncrawler_api.schemas._drf_compat import DRF_INT_MAX, _without_maximum
+from lncrawler_api.schemas._int_bounds import INT4_MAX, _without_maximum
 from lncrawler_api.schemas.auth import (
     ChapterCard,
     NovelCard,
@@ -94,7 +94,7 @@ __all__ = [
     "SaveReadingPositionInputRequest",
     "SlotEnum",
     "UpdateLibraryItemInputRequest",
-    "drf_reorder_body",
+    "validate_reorder_body",
 ]
 
 
@@ -148,7 +148,7 @@ _LIBRARY_DEFS: dict[str, Any] = {
             },
             "available_chapters_count": {
                 "type": "integer",
-                "maximum": DRF_INT_MAX,
+                "maximum": INT4_MAX,
                 "minimum": 0,
             },
             "latest_available_chapter": copy.deepcopy(_REQUIRED_ONE_OF_CHAPTER),
@@ -309,7 +309,7 @@ _LIBRARY_DEFS: dict[str, Any] = {
             },
             "comment_count": {
                 "type": "integer",
-                "maximum": DRF_INT_MAX,
+                "maximum": INT4_MAX,
                 "minimum": 0,
             },
             "reading_history": {
@@ -511,22 +511,22 @@ class ReaderSettingsSlotSummary(Schema):
 
 # --- Request bodies -------------------------------------------------------
 
-_DRF_DECIMAL_RE = re.compile(r"\.0*\s*$")
+_ZERO_FRACTION_RE = re.compile(r"\.0*\s*$")
 
 
-def _drf_int(value: Any) -> Any:
+def _coerce_int(value: Any) -> Any:
     """Integer field: ``int()`` on the string with trailing ".0" stripped."""
     if value is None:
         raise ValueError("This field may not be null.")
     if isinstance(value, bool) or not isinstance(value, (int, float, str)):
         return "invalid integer"
     try:
-        return int(_DRF_DECIMAL_RE.sub("", str(value)))
+        return int(_ZERO_FRACTION_RE.sub("", str(value)))
     except ValueError, TypeError, OverflowError:
         return "invalid integer"
 
 
-def _drf_uuid(value: Any) -> Any:
+def _uuid_input(value: Any) -> Any:
     """UUID field: UUID, int (bool included) or hex string."""
     if value is None:
         raise ValueError("This field may not be null.")
@@ -542,7 +542,7 @@ def _drf_uuid(value: Any) -> Any:
     raise ValueError("Must be a valid UUID.")
 
 
-def _parse_drf_uuid(value: Any) -> UUID | None:
+def _parse_uuid(value: Any) -> UUID | None:
     """The UUID the UUID field would accept, or None when it would not."""
     if isinstance(value, UUID):
         return value
@@ -556,17 +556,17 @@ def _parse_drf_uuid(value: Any) -> UUID | None:
     return None
 
 
-def _parse_drf_int(value: Any) -> int | None:
+def _parse_int(value: Any) -> int | None:
     """The int the integer field would accept, or None when it would not."""
     if isinstance(value, bool) or not isinstance(value, (int, float, str)):
         return None
     try:
-        return int(_DRF_DECIMAL_RE.sub("", str(value)))
+        return int(_ZERO_FRACTION_RE.sub("", str(value)))
     except ValueError, TypeError, OverflowError:
         return None
 
 
-def drf_reorder_body(value: Any) -> Any:
+def validate_reorder_body(value: Any) -> Any:
     """Replay the list validation of the reorder body.
 
     Raises the ``ValidationError`` itself (non-list body, null body,
@@ -597,7 +597,7 @@ def drf_reorder_body(value: Any) -> Any:
         elif item["id"] is None:
             item_errors["id"] = ["This field may not be null."]
         else:
-            parsed_id = _parse_drf_uuid(item["id"])
+            parsed_id = _parse_uuid(item["id"])
             if parsed_id is None:
                 item_errors["id"] = ["Must be a valid UUID."]
         parsed_position: int | None = None
@@ -606,16 +606,16 @@ def drf_reorder_body(value: Any) -> Any:
         elif item["position"] is None:
             item_errors["position"] = ["This field may not be null."]
         else:
-            parsed_position = _parse_drf_int(item["position"])
+            parsed_position = _parse_int(item["position"])
             if parsed_position is None:
                 item_errors["position"] = ["A valid integer is required."]
             elif parsed_position < 0:
                 item_errors["position"] = [
                     "Ensure this value is greater than or equal to 0."
                 ]
-            elif parsed_position > DRF_INT_MAX:
+            elif parsed_position > INT4_MAX:
                 item_errors["position"] = [
-                    f"Ensure this value is less than or equal to {DRF_INT_MAX}."
+                    f"Ensure this value is less than or equal to {INT4_MAX}."
                 ]
         if item_errors:
             errors[index] = item_errors
@@ -629,8 +629,8 @@ def drf_reorder_body(value: Any) -> Any:
 class ReorderLibraryItemInputRequest(Schema):
     """One entry of the library reorder body: a bookmark id and its position."""
 
-    id: Annotated[UUID, BeforeValidator(_drf_uuid)]
-    position: Annotated[int, BeforeValidator(_drf_int)] = Field(ge=0, le=DRF_INT_MAX)
+    id: Annotated[UUID, BeforeValidator(_uuid_input)]
+    position: Annotated[int, BeforeValidator(_coerce_int)] = Field(ge=0, le=INT4_MAX)
 
     @classmethod
     def __get_pydantic_json_schema__(
@@ -720,7 +720,7 @@ class ReaderSettingsWriteRequest(Schema):
         return copy.deepcopy(_READER_SETTINGS_WRITE_DEF)
 
 
-def _drf_progress(value: Any) -> Any:
+def _progress_number(value: Any) -> Any:
     """Progress field: a JSON number strictly, and finite."""
     if value is None:
         raise ValueError("This field may not be null.")
@@ -745,7 +745,7 @@ class SaveReadingPositionInputRequest(Schema):
     # Runtime-optional (see module docstring): the router replays the
     # required-field error itself; the published schema still
     # requires progress, as the published schema always had it.
-    progress: Annotated[float | None, BeforeValidator(_drf_progress)] = Field(
+    progress: Annotated[float | None, BeforeValidator(_progress_number)] = Field(
         default_factory=lambda: None,
         ge=0,
         le=1,

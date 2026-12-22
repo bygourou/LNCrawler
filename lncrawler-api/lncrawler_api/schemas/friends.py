@@ -62,7 +62,7 @@ class ActionEnum(str, enum.Enum):
     DECLINE = "decline"
 
 
-def _drf_choice(value: Any) -> Any:
+def _choice_input(value: Any) -> Any:
     """Choice input handling for ``action``.
 
     Anything that is not one of the choices is stringified (``str(data)``)
@@ -82,7 +82,7 @@ def _drf_choice(value: Any) -> Any:
 class RespondFriendRequestInputRequest(Schema):
     """Body of a friend-request response: accept or decline it."""
 
-    action: Annotated[ActionEnum, BeforeValidator(_drf_choice)]
+    action: Annotated[ActionEnum, BeforeValidator(_choice_input)]
 
 
 class Friendship(Schema):

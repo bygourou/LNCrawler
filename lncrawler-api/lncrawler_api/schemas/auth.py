@@ -39,7 +39,7 @@ from pydantic import (
 )
 from pydantic.json_schema import JsonSchemaValue
 
-from lncrawler_api.schemas._drf_compat import DRF_INT_MAX
+from lncrawler_api.schemas._int_bounds import INT4_MAX
 from lncrawler_api.schemas.query import StrippedText, TrimmedText
 
 __all__ = [
@@ -263,7 +263,7 @@ def _coerce_char(value: Any) -> Any:
 
 # Runtime-lenient text field: the service collects the validator
 # messages (regex/max-length/unique/format) itself.
-CharField = Annotated[Any, BeforeValidator(_coerce_char)]
+TextInput = Annotated[Any, BeforeValidator(_coerce_char)]
 
 
 def _unwrap_single_allof(prop: Any) -> Any:
@@ -309,8 +309,8 @@ def _inject(
 class LoginRequest(Schema):
     __ninja_html_body__: ClassVar[bool] = True
 
-    username: CharField = Field(...)
-    password: CharField = Field(...)
+    username: TextInput = Field(...)
+    password: TextInput = Field(...)
 
     @classmethod
     def __get_pydantic_json_schema__(
@@ -332,10 +332,10 @@ class LoginRequest(Schema):
 class RegisterRequest(Schema):
     __ninja_html_body__: ClassVar[bool] = True
 
-    username: CharField = Field(...)
-    password: CharField = Field(...)
-    password2: CharField = Field(...)
-    email: CharField = Field(...)
+    username: TextInput = Field(...)
+    password: TextInput = Field(...)
+    password2: TextInput = Field(...)
+    email: TextInput = Field(...)
     profile_pic: Any = Field(default_factory=lambda: None)
 
     @classmethod
@@ -380,9 +380,9 @@ class RegisterRequest(Schema):
 class ChangePasswordRequest(Schema):
     __ninja_html_body__: ClassVar[bool] = True
 
-    old_password: CharField = Field(...)
-    new_password: CharField = Field(...)
-    new_password2: CharField = Field(...)
+    old_password: TextInput = Field(...)
+    new_password: TextInput = Field(...)
+    new_password2: TextInput = Field(...)
 
     @classmethod
     def __get_pydantic_json_schema__(
@@ -402,7 +402,7 @@ class ChangePasswordRequest(Schema):
 class ForgotPasswordRequest(Schema):
     __ninja_html_body__: ClassVar[bool] = True
 
-    email: CharField = Field(...)
+    email: TextInput = Field(...)
 
     @classmethod
     def __get_pydantic_json_schema__(
@@ -419,9 +419,9 @@ class ForgotPasswordRequest(Schema):
 class ResetPasswordRequest(Schema):
     __ninja_html_body__: ClassVar[bool] = True
 
-    token: CharField = Field(...)
-    new_password: CharField = Field(...)
-    new_password2: CharField = Field(...)
+    token: TextInput = Field(...)
+    new_password: TextInput = Field(...)
+    new_password2: TextInput = Field(...)
 
     @classmethod
     def __get_pydantic_json_schema__(
@@ -473,11 +473,11 @@ class UserMeRequest(Schema):
 
     __ninja_html_body__: ClassVar[bool] = True
 
-    username: CharField = Field(...)
-    email: CharField = Field(...)
+    username: TextInput = Field(...)
+    email: TextInput = Field(...)
     profile_pic: Any = Field(default_factory=lambda: None)
     banner: Any = Field(default_factory=lambda: None)
-    bio: CharField = Field(default_factory=lambda: None)
+    bio: TextInput = Field(default_factory=lambda: None)
     social_links: Annotated[
         SocialLinksRequest | None, BeforeValidator(_raw_wrapper(SocialLinksRequest))
     ] = Field(default_factory=lambda: None)
@@ -485,7 +485,7 @@ class UserMeRequest(Schema):
         PrivacySettingsRequest | None,
         BeforeValidator(_raw_wrapper(PrivacySettingsRequest)),
     ] = Field(default_factory=lambda: None)
-    preferred_ui_language: CharField = Field(default_factory=lambda: None)
+    preferred_ui_language: TextInput = Field(default_factory=lambda: None)
     preferred_languages: Any = Field(default_factory=lambda: None)
     language_filter_enabled: Any = Field(default_factory=lambda: None)
     discoverable: Any = Field(default_factory=lambda: None)
@@ -519,11 +519,11 @@ class PatchedUserMeRequest(Schema):
 
     __ninja_html_body__: ClassVar[bool] = True
 
-    username: CharField = Field(default_factory=lambda: None)
-    email: CharField = Field(default_factory=lambda: None)
+    username: TextInput = Field(default_factory=lambda: None)
+    email: TextInput = Field(default_factory=lambda: None)
     profile_pic: Any = Field(default_factory=lambda: None)
     banner: Any = Field(default_factory=lambda: None)
-    bio: CharField = Field(default_factory=lambda: None)
+    bio: TextInput = Field(default_factory=lambda: None)
     social_links: Annotated[
         SocialLinksRequest | None, BeforeValidator(_raw_wrapper(SocialLinksRequest))
     ] = Field(default_factory=lambda: None)
@@ -531,7 +531,7 @@ class PatchedUserMeRequest(Schema):
         PrivacySettingsRequest | None,
         BeforeValidator(_raw_wrapper(PrivacySettingsRequest)),
     ] = Field(default_factory=lambda: None)
-    preferred_ui_language: CharField = Field(default_factory=lambda: None)
+    preferred_ui_language: TextInput = Field(default_factory=lambda: None)
     preferred_languages: Any = Field(default_factory=lambda: None)
     language_filter_enabled: Any = Field(default_factory=lambda: None)
     discoverable: Any = Field(default_factory=lambda: None)
@@ -557,7 +557,7 @@ class PatchedUserMeRequest(Schema):
 # (and the components it references) is not generated by Ninja. Injecting
 # their published definitions verbatim lets the ``$ref`` resolve during
 # Ninja's generation and matches the published components exactly.
-_SPECTACULAR_NOVEL_CARD_DEFS: dict[str, Any] = {
+_NOVEL_CARD_COMPONENT_DEFS: dict[str, Any] = {
     "ChapterCard": {
         "type": "object",
         "description": "Serializes chapter information.\n"
@@ -569,7 +569,7 @@ _SPECTACULAR_NOVEL_CARD_DEFS: dict[str, Any] = {
             "id": {"type": "integer", "readOnly": True},
             "chapter_id": {
                 "type": "integer",
-                "maximum": DRF_INT_MAX,
+                "maximum": INT4_MAX,
                 "minimum": -2147483648,
             },
             "number": {
@@ -634,7 +634,7 @@ _SPECTACULAR_NOVEL_CARD_DEFS: dict[str, Any] = {
             },
             "is_adult": {"type": "boolean", "readOnly": True},
             "is_bookmarked": {"type": "boolean", "nullable": True, "readOnly": True},
-            "comment_count": {"type": "integer", "maximum": DRF_INT_MAX, "minimum": 0},
+            "comment_count": {"type": "integer", "maximum": INT4_MAX, "minimum": 0},
             "reading_history": {
                 "allOf": [{"$ref": "#/$defs/ReadingHistoryDetail"}],
                 "readOnly": True,
@@ -689,10 +689,10 @@ _SPECTACULAR_NOVEL_CARD_DEFS: dict[str, Any] = {
             "cover_min_url": {"type": "string", "nullable": True, "readOnly": True},
             "authors": {"type": "array", "items": {"type": "string"}, "readOnly": True},
             "tags": {"type": "array", "items": {"type": "string"}, "readOnly": True},
-            "chapters_count": {"type": "integer", "maximum": DRF_INT_MAX, "minimum": 0},
+            "chapters_count": {"type": "integer", "maximum": INT4_MAX, "minimum": 0},
             "available_chapters_count": {
                 "type": "integer",
-                "maximum": DRF_INT_MAX,
+                "maximum": INT4_MAX,
                 "minimum": 0,
             },
             "last_chapter_update": {
@@ -811,7 +811,7 @@ _SPECTACULAR_NOVEL_CARD_DEFS: dict[str, Any] = {
 
 
 class _NovelCardStub(BaseModel):
-    """Pass-through novel-card container (see ``_SPECTACULAR_NOVEL_CARD_DEFS``).
+    """Pass-through novel-card container (see ``_NOVEL_CARD_COMPONENT_DEFS``).
 
     Plain ``BaseModel``, not Ninja ``Schema``: Ninja's wrap validator
     routes validation through its DjangoGetter, which drops undeclared
@@ -876,7 +876,7 @@ def _rewrite_refs(node: Any, refs: dict[str, str]) -> Any:
     return node
 
 
-def _spectacular_def(name: str) -> Any:
+def _component_def(name: str) -> Any:
     def hook(
         cls: Any, core_schema: Any, handler: GetJsonSchemaHandler
     ) -> JsonSchemaValue:
@@ -889,14 +889,14 @@ def _spectacular_def(name: str) -> Any:
         refs = _registered_refs(cls, generated)
         return cast(
             "dict[str, Any]",
-            _rewrite_refs(copy.deepcopy(_SPECTACULAR_NOVEL_CARD_DEFS[name]), refs),
+            _rewrite_refs(copy.deepcopy(_NOVEL_CARD_COMPONENT_DEFS[name]), refs),
         )
 
     return classmethod(hook)
 
 
 class ChapterCard(_NovelCardStub):
-    __get_pydantic_json_schema__ = _spectacular_def("ChapterCard")
+    __get_pydantic_json_schema__ = _component_def("ChapterCard")
 
 
 class NovelSourceCard(_NovelCardStub):
@@ -918,14 +918,14 @@ class NovelSourceCard(_NovelCardStub):
     is_adult: Any
     edition: Any
 
-    __get_pydantic_json_schema__ = _spectacular_def("NovelSourceCard")
+    __get_pydantic_json_schema__ = _component_def("NovelSourceCard")
 
 
 class ReadingResume(_NovelCardStub):
     chapter: ChapterCard | None
     progress: Any
 
-    __get_pydantic_json_schema__ = _spectacular_def("ReadingResume")
+    __get_pydantic_json_schema__ = _component_def("ReadingResume")
 
 
 class ReadingHistoryDetail(_NovelCardStub):
@@ -941,7 +941,7 @@ class ReadingHistoryDetail(_NovelCardStub):
     unread_chapters: Any
     source_latest_chapter: ChapterCard | None
 
-    __get_pydantic_json_schema__ = _spectacular_def("ReadingHistoryDetail")
+    __get_pydantic_json_schema__ = _component_def("ReadingHistoryDetail")
 
 
 class NovelCard(_NovelCardStub):
@@ -962,7 +962,7 @@ class NovelCard(_NovelCardStub):
     is_dmca: Any
     created_at: Any
 
-    __get_pydantic_json_schema__ = _spectacular_def("NovelCard")
+    __get_pydantic_json_schema__ = _component_def("NovelCard")
 
 
 class UserMe(Schema):

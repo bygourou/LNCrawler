@@ -47,7 +47,7 @@ from lncrawler_api.schemas.library import (
     SaveReadingPositionInputRequest,
     SlotEnum,
     UpdateLibraryItemInputRequest,
-    drf_reorder_body,
+    validate_reorder_body,
 )
 from lncrawler_api.services.library import (
     add_bookmark,
@@ -269,11 +269,11 @@ def reorder_library_view(
     request: HttpRequest,
     # Body(...) must stay last: Ninja only reads the param source
     # from the final Annotated member. The empty default is validated
-    # too, so a zero-byte body reaches drf_reorder_body as {} (the JSON
+    # too, so a zero-byte body reaches validate_reorder_body as {} (the JSON
     # parser's result) instead of a missing-field error.
     payload: Annotated[
         list[ReorderLibraryItemInputRequest],
-        BeforeValidator(drf_reorder_body),
+        BeforeValidator(validate_reorder_body),
         Body(default_factory=dict, validate_default=True),  # ty: ignore[not-callable] -- Ninja Body() is a FieldInfo factory; ty resolves ninja.Body to a generic alias (mypy accepts)
     ],
 ) -> tuple[int, None]:

@@ -15,7 +15,7 @@ class ApiRootAuthTests(TestCase):
             username="rootowner", email="root@example.com", password="pw12345!"
         )
 
-    def test_bad_token_is_401_with_drf_bytes(self) -> None:
+    def test_bad_token_is_401_with_exact_body(self) -> None:
         response = self.client.get("/", HTTP_AUTHORIZATION="Token xxx")
 
         self.assertEqual(response.status_code, 401)

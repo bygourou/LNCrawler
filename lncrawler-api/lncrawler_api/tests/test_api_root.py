@@ -96,7 +96,7 @@ class ApiRootTests(TestCase):
             with self.subTest(method=method):
                 self.assertRoot(response, 405, METHOD_NOT_ALLOWED[method], SESSION_VARY)
 
-    def test_options_is_drf_metadata(self) -> None:
+    def test_options_returns_metadata(self) -> None:
         self.assertRoot(self.client.options("/"), 200, OPTIONS_BODY, SESSION_VARY)
 
     def test_xml_accept_is_406(self) -> None:
@@ -163,7 +163,7 @@ class ApiRootTests(TestCase):
         response = self.client.get("/", HTTP_AUTHORIZATION="Bearer x")
         self.assertRoot(response, 200, OK, SESSION_VARY)
 
-    def test_bad_token_is_401_with_drf_bytes(self) -> None:
+    def test_bad_token_is_401_with_exact_body(self) -> None:
         response = self.client.get("/", HTTP_AUTHORIZATION="Token not-a-real-token")
         self.assertRoot(
             response,

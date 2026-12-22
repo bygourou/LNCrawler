@@ -43,7 +43,7 @@ from lncrawler_api.models.users_models import (
     ReaderSettingsSlot,
     ReadingHistory,
 )
-from lncrawler_api.schemas._drf_compat import DRF_INT_MAX
+from lncrawler_api.schemas._int_bounds import INT4_MAX
 from lncrawler_api.schemas.library import LibraryQuery
 from lncrawler_api.schemas.query import char_error
 from lncrawler_api.utils import resolve_novel_slug
@@ -388,7 +388,7 @@ def get_owned_bookmark(user: CustomUser, bookmark_id: UUID) -> NovelBookmark:
     return get_object_or_404(NovelBookmark, id=bookmark_id, user=user)
 
 
-def _drf_char_value(value: Any, *, trim: bool) -> str | None:
+def _text_value(value: Any, *, trim: bool) -> str | None:
     """Text input coercion; raises ``TypeError``/``ValueError`` with its text."""
     if value is None:
         return None
@@ -422,14 +422,14 @@ def validate_library_item_body(body: dict[str, Any]) -> dict[str, Any]:
     fields: dict[str, Any] = {}
     if "note" in body:
         try:
-            note = _drf_char_value(body["note"], trim=False)
+            note = _text_value(body["note"], trim=False)
         except (TypeError, ValueError) as exc:
             errors["note"] = [str(exc)]
         else:
             fields["note"] = note or None
     if "folder" in body:
         try:
-            folder_text = _drf_char_value(body["folder"], trim=True)
+            folder_text = _text_value(body["folder"], trim=True)
         except (TypeError, ValueError) as exc:
             errors["folder"] = [str(exc)]
         else:
@@ -514,7 +514,7 @@ def list_reader_slots(user: CustomUser) -> QuerySet[ReaderSettingsSlot]:
     return ReaderSettingsSlot.objects.filter(user=user).order_by("slot")
 
 
-def _drf_int_value(value: Any) -> int | None:
+def _parse_int_value(value: Any) -> int | None:
     """The int that integer input accepts, or None when it is invalid."""
     import re
 
@@ -584,22 +584,22 @@ def validate_reader_settings_body(body: dict[str, Any]) -> tuple[Any, int, int |
     elif body["schema_version"] is None:
         errors["schema_version"] = ["This field may not be null."]
     else:
-        parsed_schema_version = _drf_int_value(body["schema_version"])
+        parsed_schema_version = _parse_int_value(body["schema_version"])
         if parsed_schema_version is None:
             errors["schema_version"] = ["A valid integer is required."]
         elif parsed_schema_version < 1:
             errors["schema_version"] = [
                 "Ensure this value is greater than or equal to 1."
             ]
-        elif parsed_schema_version > DRF_INT_MAX:
+        elif parsed_schema_version > INT4_MAX:
             errors["schema_version"] = [
-                f"Ensure this value is less than or equal to {DRF_INT_MAX}."
+                f"Ensure this value is less than or equal to {INT4_MAX}."
             ]
 
     if "base_revision" not in body:
         errors["base_revision"] = ["This field is required."]
     elif body["base_revision"] is not None:
-        parsed_base = _drf_int_value(body["base_revision"])
+        parsed_base = _parse_int_value(body["base_revision"])
         if parsed_base is None:
             errors["base_revision"] = ["A valid integer is required."]
         elif parsed_base < 1:

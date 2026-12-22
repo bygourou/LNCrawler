@@ -22,7 +22,7 @@ from pydantic import BeforeValidator, GetJsonSchemaHandler
 from pydantic.json_schema import JsonSchemaValue
 
 from lncrawler_api.pagination import page_schema
-from lncrawler_api.schemas._drf_compat import DRF_INT_MAX
+from lncrawler_api.schemas._int_bounds import INT4_MAX
 from lncrawler_api.schemas.core import UserCompact, _force_required, _wrap_ref_in_allof
 
 __all__ = [
@@ -73,10 +73,10 @@ class ReviewReactionEnum(str, enum.Enum):
 
 
 _REACTION_VALUES = {reaction.value for reaction in ReviewReactionEnum}
-_DRF_DECIMAL_RE = re.compile(r"\.0*\s*$")
+_ZERO_FRACTION_RE = re.compile(r"\.0*\s*$")
 
 
-def _drf_string(value: Any) -> Any:
+def _trimmed_nonblank_text(value: Any) -> Any:
     """Text: numbers become strings, the value is trimmed, blank fails."""
     if value is None:
         raise ValueError("This field may not be null.")
@@ -98,7 +98,7 @@ def _drf_string(value: Any) -> Any:
     return value
 
 
-def _drf_int(value: Any) -> Any:
+def _coerce_int(value: Any) -> Any:
     """``int()`` on the string, with one trailing ".0" stripped."""
     if value is None:
         raise ValueError("This field may not be null.")
@@ -106,12 +106,12 @@ def _drf_int(value: Any) -> Any:
         # A sentinel string: pydantic's int error maps to the "invalid integer" text.
         return "invalid integer"
     try:
-        return int(_DRF_DECIMAL_RE.sub("", str(value)))
+        return int(_ZERO_FRACTION_RE.sub("", str(value)))
     except ValueError, TypeError, OverflowError:
         return "invalid integer"
 
 
-def _drf_choice(value: Any) -> Any:
+def _choice_input(value: Any) -> Any:
     """Input handling for ``reaction``.
 
     Anything that is not one of the choices is stringified
@@ -136,13 +136,13 @@ def _drf_choice(value: Any) -> Any:
 class ReviewCreateRequest(Schema):
     """Input for creating and updating a review."""
 
-    title: Annotated[str | None, BeforeValidator(_drf_string)] = Field(
+    title: Annotated[str | None, BeforeValidator(_trimmed_nonblank_text)] = Field(
         default_factory=lambda: None, min_length=1, max_length=200
     )
-    content: Annotated[str | None, BeforeValidator(_drf_string)] = Field(
+    content: Annotated[str | None, BeforeValidator(_trimmed_nonblank_text)] = Field(
         default_factory=lambda: None, min_length=1
     )
-    rating: Annotated[int | None, BeforeValidator(_drf_int)] = Field(
+    rating: Annotated[int | None, BeforeValidator(_coerce_int)] = Field(
         default_factory=lambda: None, ge=1, le=5
     )
 
@@ -156,7 +156,7 @@ class ReviewCreateRequest(Schema):
 class ReactionCreateRequest(Schema):
     """Input for adding a reaction to a review."""
 
-    reaction: Annotated[ReviewReactionEnum, BeforeValidator(_drf_choice)]
+    reaction: Annotated[ReviewReactionEnum, BeforeValidator(_choice_input)]
 
 
 class Reaction(Schema):
@@ -180,7 +180,7 @@ class ReviewDetail(Schema):
     title: str = Field(..., max_length=200)
     content: str
     rating: RatingEnum = Field(
-        ..., json_schema_extra={"minimum": -2147483648, "maximum": DRF_INT_MAX}
+        ..., json_schema_extra={"minimum": -2147483648, "maximum": INT4_MAX}
     )
     created_at: datetime = Field(..., json_schema_extra={"readOnly": True})
     updated_at: datetime = Field(..., json_schema_extra={"readOnly": True})
