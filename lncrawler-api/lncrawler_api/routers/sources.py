@@ -17,10 +17,9 @@ reading position, bookmarks, ratings, the viewer's vote; a
 present-but-invalid token still 401s, session writes still get the CSRF
 check). Voting itself stays IP-keyed only, exactly as DRF had it.
 
-``page``/``page_size`` are declared as ``Query[PageQuery]`` (see
-``paginate_items``). ``search``/``around``/``languages`` are declared for the
-schema only (see the query serializers below): Ninja must not validate them,
-or pydantic would rewrite the strict 400 texts the old serializers own.
+Every query parameter is declared as a ``Query[...]`` schema (``LanguagesQuery``,
+``ChaptersQuery``, ``EpubQuery``, and ``PageQuery`` for ``paginate_items``), so
+Ninja validates it before the view runs and publishes it in the OpenAPI document.
 """
 
 import os
@@ -44,12 +43,14 @@ from lncrawler_api.pagination import Page, PageQuery, page_size_of, paginate_ite
 from lncrawler_api.payloads.chapters import ChapterPayload
 from lncrawler_api.payloads.sources import SourceDetailPayload
 from lncrawler_api.routers.downloader import _job
-from lncrawler_api.schemas.novels import NovelDetail
+from lncrawler_api.schemas.novels import LanguagesQuery, NovelDetail
 from lncrawler_api.schemas.reading_lists import ChapterCard, ReadingHistoryDetail
 from lncrawler_api.schemas.sources import (
     ChapterCardSourceChaptersExtrasPage,
     ChapterContent,
+    ChaptersQuery,
     EpubPrepare,
+    EpubQuery,
     GalleryImage,
     GalleryImageSourceGalleryExtrasPage,
     SourceDetail,
@@ -62,11 +63,6 @@ from lncrawler_api.services.epub_service import (
     cached_epub,
     enqueue_epub_job,
     has_downloadable_chapters,
-)
-from lncrawler_api.services.novels import (
-    parse_chapters_by_source_params,
-    parse_source_detail_languages,
-    parse_source_epub_volume,
 )
 from lncrawler_api.services.sources import (
     ArrayLength,
@@ -88,32 +84,6 @@ from lncrawler_api.utils.novel_resolution import (
 from lncrawler_api.utils.query_helpers import novel_queryset, sources_queryset
 
 router = Router()
-
-_LANGUAGES_PARAMETERS = {
-    "parameters": [
-        {
-            "in": "query",
-            "name": "languages",
-            "schema": {"type": "array", "items": {"type": "string"}},
-        }
-    ]
-}
-
-_CHAPTERS_PARAMETERS = {
-    "parameters": [
-        {
-            "in": "query",
-            "name": "around",
-            "schema": {
-                "type": "integer",
-                "maximum": 9223372036854775807,
-                "minimum": 1,
-                "format": "int64",
-            },
-        },
-        {"in": "query", "name": "search", "schema": {"type": "string", "default": ""}},
-    ]
-}
 
 
 class _ViewerRequest:
@@ -204,10 +174,12 @@ def _source_detail(payload: Mapping[str, Any]) -> SourceDetail:
     url_name="source_detail",
     tags=["novels"],
     auth=OptionalAuth(),
-    openapi_extra=_LANGUAGES_PARAMETERS,
 )
 def source_detail(
-    request: HttpRequest, novel_slug: str, source_slug: str
+    request: HttpRequest,
+    novel_slug: str,
+    source_slug: str,
+    params: Query[LanguagesQuery],
 ) -> SourceDetail:
     """Get details for a specific novel source"""
     viewer = _current_user(request)
@@ -222,7 +194,6 @@ def source_detail(
         source_slug=source_slug,
     )
 
-    languages = parse_source_detail_languages(request.GET)
     # Embed the novel detail so the source page renders the novel sections
     # (rating, bookmark, similar novels, reading lists, other sources) from
     # this one response instead of a second request. Nested sources use the
@@ -236,7 +207,7 @@ def source_detail(
     payload = SourceDetailPayload(
         context={
             "request": _ViewerRequest(request, viewer or AnonymousUser()),
-            "languages": languages,
+            "languages": params.languages,
             "novel": novel_detail,
         },
     ).build(source)
@@ -288,21 +259,20 @@ def vote_source(
     url_name="novel_chapters_by_source",
     tags=["novels"],
     auth=OptionalAuth(),
-    openapi_extra=_CHAPTERS_PARAMETERS,
 )
 def novel_chapters_by_source(
     request: HttpRequest,
     novel_slug: str,
     source_slug: str,
+    params: Query[ChaptersQuery],
     paging: Query[PageQuery],
 ) -> Page[ChapterCard]:
     """Get all chapters for a specific novel source using slugs with pagination"""
     novel = resolve_novel_slug(novel_slug)
     source = get_source_or_404(novel, source_slug)
 
-    query = parse_chapters_by_source_params(request.GET)
-    search = query.search
-    around = query.around
+    search = params.search
+    around = params.around
 
     chapters = source.chapters.order_by("chapter_id")  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
     if search:
@@ -513,16 +483,9 @@ def source_image_gallery(
     )
 
 
-_VOLUME_PARAMETERS = {
-    "parameters": [
-        {"in": "query", "name": "volume", "schema": {"type": "integer"}},
-    ]
-}
-
 # The 200 is the book itself, a binary body Ninja cannot derive from a return
 # type; the 202 (EpubPrepare) is the view's declared response.
-_DOWNLOAD_PARAMETERS = {
-    **_VOLUME_PARAMETERS,
+_DOWNLOAD_RESPONSES = {
     "responses": {
         200: {
             "description": "",
@@ -537,12 +500,12 @@ _DOWNLOAD_PARAMETERS = {
 
 
 def _epub_request(
-    request: HttpRequest, novel_slug: str, source_slug: str
+    novel_slug: str, source_slug: str, volume: int | None
 ) -> tuple[NovelFromSource, int | None]:
-    """Resolve the source and ``?volume=`` of an EPUB request.
+    """Resolve the source of an EPUB request and check its validated ``volume``.
 
-    DRF's order is kept: the novel and source 404s, then the DMCA 451, then the
-    query validation (400), then the volume lookup (404).
+    The query was validated before the view ran (400). Then the novel and source
+    404s, the DMCA 451, and the volume lookup (404).
     """
     novel = resolve_novel_slug(novel_slug)
     source = get_source_or_404(novel, source_slug)
@@ -552,7 +515,6 @@ def _epub_request(
             "This work is unavailable due to a DMCA takedown request."
         )
 
-    volume = parse_source_epub_volume(request.GET)
     if volume is not None and not source.volumes.filter(volume_id=volume).exists():  # ty: ignore[missing-attribute] -- reverse-FK manager provided by the related_name; ty has no Django plugin
         raise NotFound("Volume not found for this source.")
     return source, volume
@@ -578,17 +540,20 @@ def _epub_pending(
     exclude_unset=True,
     tags=["novels"],
     auth=OptionalAuth(),
-    openapi_extra=_DOWNLOAD_PARAMETERS,
+    openapi_extra=_DOWNLOAD_RESPONSES,
 )
 def download_source_epub(
-    request: HttpRequest, novel_slug: str, source_slug: str
+    request: HttpRequest,
+    novel_slug: str,
+    source_slug: str,
+    params: Query[EpubQuery],
 ) -> HttpResponseBase | tuple[int, EpubPrepare]:
     """Download the source as an EPUB. Pass ?volume=N for a single volume,
     omit it for the full novel. If the cached book is fresh it is returned
     directly; otherwise a background build is queued and 202 is returned.
     Clients should call prepare_source_epub and poll the job first.
     """
-    source, volume = _epub_request(request, novel_slug, source_slug)
+    source, volume = _epub_request(novel_slug, source_slug, params.volume)
 
     cached = cached_epub(source, volume)
     if cached is None:
@@ -612,16 +577,18 @@ def download_source_epub(
     exclude_unset=True,
     tags=["novels"],
     auth=OptionalAuth(),
-    openapi_extra=_VOLUME_PARAMETERS,
 )
 def prepare_source_epub(
-    request: HttpRequest, novel_slug: str, source_slug: str
+    request: HttpRequest,
+    novel_slug: str,
+    source_slug: str,
+    params: Query[EpubQuery],
 ) -> tuple[int, EpubPrepare]:
     """Make sure the EPUB for this source (or ?volume=N) is ready.
     200 {"state": "ready"} when the cache is fresh, otherwise
     202 {"state": "pending", "job": {...}} with a queued build job to poll.
     """
-    source, volume = _epub_request(request, novel_slug, source_slug)
+    source, volume = _epub_request(novel_slug, source_slug, params.volume)
 
     if cached_epub(source, volume) is not None:
         return 200, EpubPrepare(state="ready", job=None)
