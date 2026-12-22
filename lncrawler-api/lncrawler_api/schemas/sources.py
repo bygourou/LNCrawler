@@ -1,6 +1,6 @@
 """Pydantic schemas for the sources/chapters endpoints (Django Ninja).
 
-Plain ``Schema`` classes reproducing the drf-spectacular components
+Plain ``Schema`` classes for the published components
 ``SourceDetail``, ``VolumeSummary``, ``ChapterContent``,
 ``ChapterTopComment``, ``GalleryImage``, ``SourceVoteSummary``,
 ``VoteOnSourceInputRequest``, ``ChapterCardSourceChaptersExtrasPage`` and
@@ -15,9 +15,8 @@ order and nested dicts pass through untouched, so the JSON stays
 byte-identical.
 
 ``VoteOnSourceInputRequest`` is guarded by ``drf_vote_body_shape``
-replaying DRF's non-object-body rejection (the DRF view validated the
-body before the novel/source lookup, which Ninja's own body parsing
-still does).
+rejecting a non-object body before the novel/source lookup, as the API
+always has (Ninja's own body parsing still does the same first).
 """
 
 from datetime import datetime
@@ -130,7 +129,7 @@ class SourceDetail(Schema):
     authors: list[str] = Field(..., json_schema_extra={"readOnly": True})
     tags: list[str] = Field(..., json_schema_extra={"readOnly": True})
     genres: list[str] = Field(..., json_schema_extra={"readOnly": True})
-    # Not in spectacular's required set (the model fields carry defaults).
+    # Not required in the published schema (the model fields carry defaults).
     work_type: WorkTypeEnum = Field(default_factory=lambda: WorkTypeEnum.UNKNOWN)
     translation_type: TranslationTypeEnum = Field(
         default_factory=lambda: TranslationTypeEnum.UNKNOWN
@@ -311,13 +310,13 @@ class SourceVoteSummary(Schema):
 
 
 def drf_vote_body_shape(value: Any) -> Any:
-    """DRF's Serializer ``invalid`` error for a non-object JSON body.
+    """The ``invalid`` error for a non-object JSON body.
 
     Applied as a ``BeforeValidator`` on the vote operation's payload (the
     reorder precedent in ``schemas.reading_lists``): it receives the raw
-    JSON value and raises the DRF ``ValidationError`` itself, so the
+    JSON value and raises the ``ValidationError`` itself, so the
     shared handler renders ``non_field_errors`` flattening to the detail
-    exactly as DRF did. Anything else passes through to the model.
+    exactly as the API always has. Anything else passes through to the model.
     """
     if isinstance(value, (dict, VoteOnSourceInputRequest)):
         return value

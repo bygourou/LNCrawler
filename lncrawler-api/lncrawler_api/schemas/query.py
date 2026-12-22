@@ -1,11 +1,11 @@
 """Building blocks for the ``Query[...]`` schemas of Ninja operations.
 
 A query parameter is a field of a Schema, so pydantic validates it and Ninja
-publishes it. The validators here reproduce the texts of the DRF input
-serializers the routes used to replay by hand: a ``ValueError`` carries the
+publishes it. The validators here carry the texts the API has always
+returned for bad query values: a ``ValueError`` carries the
 exact message (pydantic prefixes it with ``Value error, ``, which
 ``api_project.ninja_api`` strips), and ``PydanticUseDefault`` makes a blank
-value take the field's default, as DRF's ``required=False`` fields did.
+value take the field's default (a blank parameter counts as absent).
 """
 
 import math
@@ -29,14 +29,14 @@ __all__ = [
     "char_error",
 ]
 
-# DRF IntegerField / FloatField MAX_STRING_LENGTH: longer text is refused before it is parsed.
+# Numeric text longer than this is refused before it is parsed.
 _MAX_NUMBER_TEXT = 1000
-# DRF IntegerField.re_decimal: one trailing ".0" (and spaces) is dropped, so "3.0" is 3.
+# One trailing ".0" (and spaces) is dropped, so "3.0" is 3.
 _DRF_DECIMAL_RE = re.compile(r"\.0*\s*$")
 
 
 def char_error(value: str) -> str | None:
-    """DRF CharField's appended validators, in order (null, then surrogates)."""
+    """Character checks, in order: null characters, then surrogates."""
     if "\x00" in value:
         return "Null characters are not allowed."
     for char in value:
@@ -63,7 +63,7 @@ def _blank_is_default(value: Any) -> Any:
 
 
 def _normalize_languages(values: list[str]) -> list[str]:
-    """Comma-split, normalized, de-duplicated, supported codes (DRF ``LanguagesField``)."""
+    """Comma-split, normalized, de-duplicated, supported codes."""
     result: list[str] = []
     for value in values:
         for part in value.split(","):
@@ -78,7 +78,7 @@ def _normalize_languages(values: list[str]) -> list[str]:
 
 
 def _drf_integer(value: Any) -> Any:
-    """DRF ``IntegerField`` over query text: blank is absent, one ``.0`` is dropped."""
+    """Integer over query text: blank is absent, one ``.0`` is dropped."""
     if not isinstance(value, str):
         return value
     if value == "":
@@ -92,7 +92,7 @@ def _drf_integer(value: Any) -> Any:
 
 
 def _drf_float(value: Any) -> Any:
-    """DRF ``FloatField`` over query text: blank is absent, non-finite is refused."""
+    """Float over query text: blank is absent, non-finite is refused."""
     if not isinstance(value, str):
         return value
     if value == "":
@@ -126,13 +126,13 @@ def _positive_int(value: Any) -> Any:
 BLANK_IS_DEFAULT = BeforeValidator(_blank_is_default)
 # Text as submitted: NUL and surrogates refused, no trimming (search terms).
 CheckedText = Annotated[str, AfterValidator(_check_chars)]
-# Text trimmed first (DRF CharField), then NUL and surrogates refused.
+# Text trimmed first, then NUL and surrogates refused.
 TrimmedText = Annotated[str, BeforeValidator(_strip), AfterValidator(_check_chars)]
 # Text trimmed only, with no character checks (user-exists).
 StrippedText = Annotated[str, BeforeValidator(_strip)]
 # A repeated parameter (or comma list): per-item errors are keyed "name.N".
 Languages = Annotated[list[TrimmedText], AfterValidator(_normalize_languages)]
-# DRF IntegerField / FloatField over text. Place inside Optional types: the
+# Integer / float over text. Place inside Optional types: the
 # Field constraints must sit inside the ``| None``, see the plan's fact 6.
 DRF_INTEGER = BeforeValidator(_drf_integer)
 DRF_FLOAT = BeforeValidator(_drf_float)

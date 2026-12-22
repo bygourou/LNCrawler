@@ -1,12 +1,12 @@
 """Pydantic schemas for the novels endpoints (Django Ninja).
 
-Plain ``Schema`` classes reproducing the drf-spectacular components
+Plain ``Schema`` classes for the published components
 ``RateNovelInputRequest``, ``RatingSummary``, ``AutocompleteSuggestion``,
 ``SearchNovelsFilters``, ``SearchNovelsExtras``, ``HomePage``,
 ``NovelCardPage`` and ``NovelCardSearchNovelsExtrasPage`` exactly
 (names, required sets, nullability, ``readOnly``), so the generated
-frontend client is unchanged. Input coercion mirrors DRF's
-``IntegerField`` including its error texts: the Ninja validation
+frontend client is unchanged. Input coercion follows the integer rules
+the API has always used, error texts included: the Ninja validation
 handler turns a ``ValueError`` raised here into the field message
 verbatim (see ``api_project.ninja_api``).
 
@@ -77,11 +77,11 @@ _DRF_DECIMAL_RE = re.compile(r"\.0*\s*$")
 
 
 def _drf_int(value: Any) -> Any:
-    """DRF ``IntegerField``: ``int()`` on the string with trailing ".0" stripped."""
+    """``int()`` on the string, with one trailing ".0" stripped."""
     if value is None:
         raise ValueError("This field may not be null.")
     if isinstance(value, bool) or not isinstance(value, (int, float, str)):
-        # A sentinel string: pydantic's int error maps to DRF's text.
+        # A sentinel string: pydantic's int error maps to the "invalid integer" text.
         return "invalid integer"
     try:
         return int(_DRF_DECIMAL_RE.sub("", str(value)))
@@ -89,8 +89,8 @@ def _drf_int(value: Any) -> Any:
         return "invalid integer"
 
 
-# The exact spectacular definitions for the profile payloads whose
-# nested shapes no ported domain has typed yet (see module docstring).
+# The published definitions for the profile payloads whose nested
+# shapes no domain schema has typed yet (see module docstring).
 # ``$ref`` targets use the ``#/$defs/`` spelling the hook below rewrites
 # to the refs pydantic registers for the stub classes.
 _SPECTACULAR_DEFS: dict[str, Any] = {
@@ -437,10 +437,10 @@ class ReviewCard(_NovelCardStub):
 
 
 class RateNovelInputRequest(Schema):
-    # Runtime-optional so the router can replay DRF's required-field
-    # and non-object-body errors itself (see ``routers.novels``); the
+    # Runtime-optional so the router can raise the required-field and
+    # non-object-body errors itself (see ``routers.novels``); the
     # published schema still marks ``rating`` required and
-    # non-nullable, exactly as spectacular did.
+    # non-nullable.
     rating: Annotated[int | None, BeforeValidator(_drf_int)] = Field(
         default_factory=lambda: None, ge=1, le=5
     )

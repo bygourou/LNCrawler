@@ -1,13 +1,12 @@
 """Pydantic schemas for the reading-lists endpoints (Django Ninja).
 
-Plain ``Schema`` classes reproducing the drf-spectacular components
+Plain ``Schema`` classes for the published components
 ``ReadingListCard``, ``ReadingListDetail``, ``ReadingListItem``,
 ``ReadingListPreviewItem``, ``ReadingListCollaborator``,
 ``ReadingListRoleEnum``, ``ReadingListCardPage`` and the ``*Request``
 inputs exactly (names, required sets, nullability, ``readOnly``), so
-the generated frontend client is unchanged. Input coercion mirrors
-DRF's ``CharField`` / ``IntegerField`` / ``ChoiceField`` /
-``UUIDField`` including its error texts: the Ninja validation handler
+the generated frontend client is unchanged. Input coercion follows
+the API's long-standing rules for text, integers, choices and UUIDs, error texts included: the Ninja validation handler
 turns a ``ValueError`` raised here into the field message verbatim
 (see ``api_project.ninja_api``).
 
@@ -18,10 +17,10 @@ Two shapes need manual replay instead of pydantic constraints:
   tells present fields from absent ones via ``model_fields_set`` and
   the create endpoints reject missing required fields themselves).
   The published schema still marks the required fields required, as
-  spectacular did.
+  the contract states.
 - The reorder body is a top-level array: ``_drf_reorder_body``
-  replays DRF's ``ListSerializer(many=True)`` validation (non-list
-  body, per-item errors keyed by index) and raises the DRF-shaped
+  checks the list the way the API always has (non-list
+  body, per-item errors keyed by index) and raises the
   ``ValidationError`` so the shared handler renders the exact texts.
 """
 
@@ -73,8 +72,7 @@ _FALSE_VALUES = {"0", "false", "f", "n", "no", "off"}
 
 
 def _check_char_validators(value: str) -> str:
-    # DRF CharField appends ProhibitNullCharactersValidator then
-    # ProhibitSurrogateCharactersValidator (in that order).
+    # Null characters are refused first, then surrogates.
     if "\x00" in value:
         raise ValueError("Null characters are not allowed.")
     for char in value:
@@ -84,15 +82,15 @@ def _check_char_validators(value: str) -> str:
 
 
 def _drf_title(value: Any) -> Any:
-    """DRF ``CharField`` (trimmed, non-blank) for the list title."""
+    """Trimmed, non-blank text for the list title."""
     if value is None:
         raise ValueError("This field may not be null.")
     if isinstance(value, bool):
-        return value  # pydantic rejects it: DRF's "Not a valid string."
+        return value  # pydantic rejects it: "Not a valid string."
     if isinstance(value, (int, float)):
         value = str(value)
     if not isinstance(value, str):
-        return value  # pydantic rejects it: DRF's "Not a valid string."
+        return value  # pydantic rejects it: "Not a valid string."
     value = value.strip()
     if not value:
         raise ValueError("This field may not be blank.")
@@ -100,39 +98,39 @@ def _drf_title(value: Any) -> Any:
 
 
 def _drf_allow_blank_nullable(value: Any) -> Any:
-    """DRF ``CharField`` (trimmed, blank/null allowed): description, note."""
+    """Trimmed text; blank and null allowed (description, note)."""
     if value is None:
         return None
     if isinstance(value, bool):
-        return value  # pydantic rejects it: DRF's "Not a valid string."
+        return value  # pydantic rejects it: "Not a valid string."
     if isinstance(value, (int, float)):
         value = str(value)
     if not isinstance(value, str):
-        return value  # pydantic rejects it: DRF's "Not a valid string."
+        return value  # pydantic rejects it: "Not a valid string."
     return _check_char_validators(value.strip())
 
 
 def _drf_username(value: Any) -> Any:
-    """DRF ``CharField`` with ``trim_whitespace=False`` for collaborator usernames."""
+    """Untrimmed text, blank refused: collaborator usernames."""
     if value is None:
         raise ValueError("This field may not be null.")
     if isinstance(value, bool):
-        return value  # pydantic rejects it: DRF's "Not a valid string."
+        return value  # pydantic rejects it: "Not a valid string."
     if isinstance(value, (int, float)):
         value = str(value)
     if not isinstance(value, str):
-        return value  # pydantic rejects it: DRF's "Not a valid string."
+        return value  # pydantic rejects it: "Not a valid string."
     if not value:
         raise ValueError("This field may not be blank.")
     return _check_char_validators(value)
 
 
 def _drf_int(value: Any) -> Any:
-    """DRF ``IntegerField``: ``int()`` on the string with trailing ".0" stripped."""
+    """``int()`` on the string, with one trailing ".0" stripped."""
     if value is None:
         raise ValueError("This field may not be null.")
     if isinstance(value, bool) or not isinstance(value, (int, float, str)):
-        # A sentinel string: pydantic's int error maps to DRF's text.
+        # A sentinel string: pydantic's int error maps to the "invalid integer" text.
         return "invalid integer"
     try:
         return int(_DRF_DECIMAL_RE.sub("", str(value)))
@@ -141,7 +139,7 @@ def _drf_int(value: Any) -> Any:
 
 
 def _drf_bool(value: Any) -> Any:
-    """DRF ``BooleanField`` string vocabularies (compared lower-cased)."""
+    """Boolean string vocabularies, compared lower-cased."""
     if value is None:
         raise ValueError("This field may not be null.")
     if isinstance(value, bool):
@@ -154,11 +152,11 @@ def _drf_bool(value: Any) -> Any:
             return False
     except TypeError:
         pass
-    return value  # pydantic rejects it: DRF's "Must be a valid boolean."
+    return value  # pydantic rejects it: "Must be a valid boolean."
 
 
 def _drf_uuid(value: Any) -> Any:
-    """DRF ``UUIDField``: UUID, int (bool included) or hex string."""
+    """UUID, int (bool included) or hex string."""
     if value is None:
         raise ValueError("This field may not be null.")
     if isinstance(value, UUID):
@@ -176,7 +174,7 @@ def _drf_uuid(value: Any) -> Any:
 class ReadingListSearchQuery(Schema):
     """The ``search`` query parameter of ``reading-lists/``, as submitted.
 
-    Not trimmed; NUL and surrogates are refused (DRF CharField). Blank means no search.
+    Not trimmed; NUL and surrogates are refused. Blank means no search.
     """
 
     search: CheckedText = ""
@@ -192,7 +190,7 @@ class ReadingListRoleEnum(str, enum.Enum):
 
 
 def _drf_role(value: Any) -> Any:
-    """DRF ``ChoiceField`` input handling for ``role``."""
+    """Input handling for ``role``."""
     if value is None:
         raise ValueError("This field may not be null.")
     if isinstance(value, ReadingListRoleEnum):
@@ -203,7 +201,7 @@ def _drf_role(value: Any) -> Any:
 
 
 def _parse_drf_uuid(value: Any) -> UUID | None:
-    """The UUID a DRF ``UUIDField`` would accept, or None when it would not."""
+    """The UUID the API accepts for this value, or None when it does not."""
     if isinstance(value, UUID):
         return value
     try:
@@ -217,7 +215,7 @@ def _parse_drf_uuid(value: Any) -> UUID | None:
 
 
 def _parse_drf_int(value: Any) -> int | None:
-    """The int a DRF ``IntegerField`` would accept, or None when it would not."""
+    """The int the API accepts for this value, or None when it does not."""
     if isinstance(value, bool) or not isinstance(value, (int, float, str)):
         return None
     try:
@@ -227,11 +225,11 @@ def _parse_drf_int(value: Any) -> int | None:
 
 
 def drf_reorder_body(value: Any) -> Any:
-    """Replay DRF's ``ListSerializer(many=True)`` validation of the reorder body.
+    """Validate the reorder body: a list, each item checked on its own.
 
-    Raises the DRF ``ValidationError`` itself (non-list body, null body,
+    Raises the ``ValidationError`` itself (non-list body, null body,
     per-item errors keyed by index) so the shared handler renders the
-    exact DRF bodies; a valid body comes back normalized to
+    exact bodies the API has always returned; a valid body comes back normalized to
     ``{"id": UUID, "position": int}`` dicts for the item schema.
     """
     if value is None:
@@ -306,7 +304,7 @@ class ReadingListCardRequest(Schema):
 
     # Runtime-optional for the partial PUT (see module docstring); the
     # published schema still requires title and keeps is_public
-    # non-nullable, exactly as spectacular emitted them.
+    # non-nullable, as the contract has always stated them.
     @classmethod
     def __get_pydantic_json_schema__(
         cls, core_schema: Any, handler: GetJsonSchemaHandler
@@ -428,9 +426,9 @@ class NovelPreview(Schema):
 class ReadingListCollaborator(Schema):
     id: UUID = Field(..., json_schema_extra={"readOnly": True})
     user: UserCompact = Field(..., json_schema_extra={"readOnly": True})
-    # Not in spectacular's required set (the model field has a
+    # Not required in the published schema (the model field has a
     # default); default_factory keeps the field out of "required"
-    # without publishing a default spectacular never emitted.
+    # without publishing a default the contract never had.
     role: ReadingListRoleEnum = Field(
         default_factory=lambda: ReadingListRoleEnum.EDITOR
     )
@@ -461,7 +459,7 @@ class ReadingListCollaborator(Schema):
 # like the ones in ``schemas.auth``, but declare every card field
 # (``Any``-typed, in the payload's order) so the JSON key order stays
 # byte-identical to the published one; the published definitions are
-# the exact spectacular ones via the auth stub hooks.
+# the same definitions via the auth stub hooks.
 class ChapterCard(_NovelCardStub):
     id: Any
     chapter_id: Any
@@ -540,7 +538,7 @@ class NovelCard(_NovelCardStub):
 class ReadingListItem(Schema):
     id: UUID = Field(..., json_schema_extra={"readOnly": True})
     novel: NovelCard = Field(..., json_schema_extra={"readOnly": True})
-    # Not in spectacular's required set: both model fields carry defaults.
+    # Not required in the published schema: both model fields carry defaults.
     note: str | None = Field(default_factory=lambda: None)
     position: int = Field(default_factory=lambda: 0, ge=0, le=DRF_INT_MAX)
     added_at: datetime = Field(..., json_schema_extra={"readOnly": True})

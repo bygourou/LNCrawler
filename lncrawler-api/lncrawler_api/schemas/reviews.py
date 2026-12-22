@@ -1,12 +1,12 @@
 """Pydantic schemas for the reviews endpoints (Django Ninja).
 
-Plain ``Schema`` classes reproducing the drf-spectacular components
+Plain ``Schema`` classes for the published components
 ``ReviewDetail``, ``ReviewCreateRequest``, ``Reaction``,
 ``ReactionCreateRequest``, ``RatingEnum``, ``ReviewReactionEnum`` and
 ``ReviewDetailPage`` exactly (names, required sets, nullability,
 ``readOnly``), so the generated frontend client is unchanged.
-Input coercion mirrors DRF's ``CharField`` /
-``IntegerField`` / ``ChoiceField`` including its error texts: the Ninja
+Input coercion follows the API's long-standing rules for text,
+integers and choices, error texts included: the Ninja
 validation handler turns a ``ValueError`` raised here into the field
 message verbatim (see ``api_project.ninja_api``).
 """
@@ -77,20 +77,19 @@ _DRF_DECIMAL_RE = re.compile(r"\.0*\s*$")
 
 
 def _drf_string(value: Any) -> Any:
-    """DRF ``CharField`` (trim_whitespace): numbers become strings, blank fails."""
+    """Text: numbers become strings, the value is trimmed, blank fails."""
     if value is None:
         raise ValueError("This field may not be null.")
     if isinstance(value, bool):
-        return value  # pydantic rejects it: DRF's "Not a valid string."
+        return value  # pydantic rejects it: "Not a valid string."
     if isinstance(value, (int, float)):
         value = str(value)
     if not isinstance(value, str):
-        return value  # pydantic rejects it: DRF's "Not a valid string."
+        return value  # pydantic rejects it: "Not a valid string."
     value = value.strip()
     if not value:
         raise ValueError("This field may not be blank.")
-    # DRF CharField appends ProhibitNullCharactersValidator then
-    # ProhibitSurrogateCharactersValidator (in that order).
+    # Null characters are refused first, then surrogates.
     if "\x00" in value:
         raise ValueError("Null characters are not allowed.")
     for char in value:
@@ -100,11 +99,11 @@ def _drf_string(value: Any) -> Any:
 
 
 def _drf_int(value: Any) -> Any:
-    """DRF ``IntegerField``: ``int()`` on the string with trailing ".0" stripped."""
+    """``int()`` on the string, with one trailing ".0" stripped."""
     if value is None:
         raise ValueError("This field may not be null.")
     if isinstance(value, bool) or not isinstance(value, (int, float, str)):
-        # A sentinel string: pydantic's int error maps to DRF's text.
+        # A sentinel string: pydantic's int error maps to the "invalid integer" text.
         return "invalid integer"
     try:
         return int(_DRF_DECIMAL_RE.sub("", str(value)))
@@ -113,10 +112,10 @@ def _drf_int(value: Any) -> Any:
 
 
 def _drf_choice(value: Any) -> Any:
-    """DRF ``ChoiceField`` input handling for ``reaction``.
+    """Input handling for ``reaction``.
 
-    Anything that is not one of the choices is stringified the way
-    DRF's ``ChoiceField`` does (``str(data)``) and rejected with its
+    Anything that is not one of the choices is stringified
+    (``str(data)``) and rejected with its
     ``"<value>" is not a valid choice.`` message; ``None`` keeps the
     field's own null message.
     """
@@ -129,12 +128,11 @@ def _drf_choice(value: Any) -> Any:
     raise ValueError(f'"{value}" is not a valid choice.')
 
 
-# Runtime-optional so the PUT endpoint can apply it partially (as DRF
-# did with ``ReviewCreateSerializer(..., partial=True)``): the router
+# Runtime-optional so the PUT endpoint can apply it partially: the router
 # tells missing fields (not in ``model_fields_set``) from present ones,
 # and the POST endpoint rejects missing fields itself. The published
-# schema still marks every field required, exactly as spectacular did
-# (it never knew about ``partial=True``).
+# schema still marks every field required, as the contract states
+# (the partial update is not part of it).
 class ReviewCreateRequest(Schema):
     """Input for creating and updating a review."""
 
@@ -192,8 +190,8 @@ class ReviewDetail(Schema):
         ..., json_schema_extra={"readOnly": True}
     )
 
-    # spectacular froze the nested references under ``allOf`` (a
-    # serializer field with readOnly), while pydantic emits a bare
+    # The published shape nests the references under ``allOf`` (a
+    # read-only field), while pydantic emits a bare
     # ``$ref`` with a ``readOnly`` sibling. Keep the published shape
     # byte-identical for the generated schema.
     @classmethod
