@@ -37,7 +37,7 @@ class ApiTokenAdoptionMigrationTests(TransactionTestCase):
         return "authtoken_token" in connection.introspection.table_names()
 
     def _insert_legacy_token(self, user_id: int) -> None:
-        # The row shape DRF's authtoken.Token wrote: key, user_id, created.
+        # The row shape the old token table wrote: key, user_id, created.
         with connection.cursor() as cursor:
             cursor.execute(
                 "INSERT INTO authtoken_token (key, user_id, created) VALUES (%s, %s, %s)",

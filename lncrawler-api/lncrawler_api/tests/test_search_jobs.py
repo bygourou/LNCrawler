@@ -316,7 +316,7 @@ class FakeApp:
 
 
 class DownloaderViewShapeTests(TestCase):
-    """The downloader endpoints return serializers, not envelopes."""
+    """The downloader endpoints return bare payloads, not envelopes."""
 
     def test_list_jobs_returns_the_paginated_envelope(self) -> None:
         job = Job.objects.create(status=Job.STATUS_CREATED, query="some query")

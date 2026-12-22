@@ -209,8 +209,8 @@ class ChatEditTests(TestCase):
         self.assertEqual(response.status_code, 404)
 
 
-# --- Characterization: exact DRF bodies, pinned before the Ninja port ------
-# Every assertion below was green against DRF first; the Ninja port must
+# --- Characterization: exact published bodies, pinned before the Ninja port ------
+# Every assertion below was green against the published API first; the Ninja port must
 # keep status + parsed body identical (accepted differences are updated
 # here with a note when they become unavoidable).
 
@@ -281,7 +281,7 @@ class ChatListCharacterizationTests(TestCase):
         page2 = self.client.get(f"{self.list_url}?q=abc&page=2&page_size=1")
         body2 = page2.json()
         self.assertIsNone(body2["next"])
-        # Page 1 links drop the page parameter entirely (DRF behaviour).
+        # Page 1 links drop the page parameter entirely (the published behaviour).
         self.assertNotIn("page=", body2["previous"])
         self.assertIn("q=abc", body2["previous"])
         self.assertEqual(body2["results"][0]["author_name"], "a")
@@ -340,7 +340,7 @@ class ChatListCharacterizationTests(TestCase):
             response.json(),
             {"detail": "Invalid token.", "code": "authentication_failed"},
         )
-        # DRF TokenAuthentication.keyword, as on every DRF 401.
+        # The published 401 names the Token keyword, as every 401 does.
         self.assertEqual(response.headers["WWW-Authenticate"], "Token")
 
     def test_valid_token_lists_messages(self) -> None:
@@ -568,7 +568,7 @@ class ChatAddCharacterizationTests(TestCase):
             self.assertEqual(response.status_code, 201)
             self.assertIsNone(response.json()["parent"])
 
-        # DRF's UUIDField accepts ints (bool included) as UUID(int=...):
+        # The published API accepts ints (bool included) as UUID(int=...):
         # those parse, then miss the parent lookup like any unknown id.
         by_int = self._post(
             {"message": "child", "author_name": "b", "parent_id": parent.id.int}
@@ -631,7 +631,7 @@ class ChatAddCharacterizationTests(TestCase):
         self.assertTrue(malformed.json()["detail"].startswith("JSON parse error -"))
 
         # Characterization (accepted, pinned; same as library folders):
-        # DRF detailed "Invalid data. Expected a dictionary, but got
+        # The published API detailed "Invalid data. Expected a dictionary, but got
         # list."; Ninja reports the missing inner field instead and
         # cannot reconstruct the received type from its errors.
         nonobject = self._post([1, 2])
@@ -647,7 +647,7 @@ class ChatAddCharacterizationTests(TestCase):
     def test_text_plain_json_is_accepted_characterization(self) -> None:
         # Characterization (accepted, pinned; same as library folders):
         # Ninja parses the body as JSON regardless of content type;
-        # DRF rejected text/plain with 415.
+        # The published API rejected text/plain with 415.
         response = self.client.post(
             self.add_url,
             data=json.dumps({"message": "hi", "author_name": "a"}),
@@ -834,7 +834,7 @@ class ChatEditCharacterizationTests(TestCase):
 
     def test_validation_precedes_ownership_and_existence_characterization(self) -> None:
         # Characterization (accepted, pinned; same as library folders):
-        # DRF checked existence/ownership before the input serializer
+        # The published API checked existence/ownership before validating the input
         # (403/404 below); Ninja validates the payload before the view
         # runs, so an invalid body is a 400 that leaks nothing.
         expected = _invalid("message", "This field is required.")

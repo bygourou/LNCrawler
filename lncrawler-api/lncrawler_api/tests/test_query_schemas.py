@@ -3,7 +3,7 @@
 The throwaway operations below run on the production exception handlers and on
 the production validation mapping (``_MultipartSchemaNinjaAPI``), mounted through
 this module's URLconf the way ``test_pagination`` does it. Error bodies are
-compared whole, byte for byte, as the DRF contract renders them.
+compared whole, byte for byte, as the published contract renders them.
 """
 
 from typing import Annotated, Any, Literal

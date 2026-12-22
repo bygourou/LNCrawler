@@ -1,13 +1,13 @@
 """Characterization tests for the downloader/jobs endpoints (10 operations).
 
-Written against DRF first, pinning exact status codes and bodies: success
+Pins exact status codes and bodies as the published API gives them: success
 shapes (including which nested snapshot keys are omitted), every validation
 error, malformed/non-object bodies, query-param and pagination edges, and
-the auth matrix (anonymous / session / token / other user's job). DRF had
-no permission classes here (AllowAny with optional user), so anonymous
+the auth matrix (anonymous / session / token / other user's job). The
+published API had no permission checks here (anonymous access allowed), so anonymous
 access and other users' jobs are part of the pinned behaviour.
 
-Literal paths are used on purpose: they survive the DRF -> Ninja port
+Literal paths are used on purpose: they survive the Ninja port
 unchanged, unlike ``reverse()`` names, which move to the ``api:``
 namespace with the migration.
 """
@@ -180,8 +180,8 @@ class JobShapeTests(TestCase):
         self.assertEqual(body["selected_novel"], {"title": "Solo", "chapters": 3})
 
     def test_get_job_snapshot_none_and_scalar_values(self) -> None:
-        # Hand-built row: DRF emitted null for a stored None (info /
-        # folder / novel_url) and str() for scalar CharField values.
+        # Hand-built row: the published API emitted null for a stored None (info /
+        # folder / novel_url) and str() for scalar text values.
         job = Job.objects.create(
             status=Job.STATUS_SEARCH_COMPLETED,
             job_type=Job.JOB_TYPE_SEARCH,
@@ -576,7 +576,7 @@ class StartSearchTests(TestCase):
 
     def test_non_object_body(self) -> None:
         # Ported characterization (accepted difference, same as chat and
-        # library folders): DRF detailed "Invalid data. Expected a
+        # library folders): the published API detailed "Invalid data. Expected a
         # dictionary, but got list." / "No data provided"; Ninja strips
         # the offending input from its errors and reports the missing
         # required field instead.
@@ -639,7 +639,7 @@ class StartDirectDownloadTests(TestCase):
     def test_non_object_body(self) -> None:
         # Characterization (accepted difference, same as start-search):
         # a required-field operation reports the missing inner field
-        # instead of DRF's "Invalid data. Expected a dictionary, ...",
+        # instead of the published "Invalid data. Expected a dictionary, ...",
         # and starts no job.
         expected = invalid("novel_url", "This field is required.")
         for raw in ("[]", '"x"', "123", "null", "true"):
@@ -682,7 +682,7 @@ class StartDownloadTests(TestCase):
         self.assertEqual(response.status_code, 201, payload(response))
 
     def test_indices_coercions(self) -> None:
-        # DRF IntegerField semantics: numeric strings, integral floats,
+        # Integer semantics as published: numeric strings, integral floats,
         # "1.0" and whitespace all parse; underscores parse via int().
         cases = [
             ({"novel_index": "1", "source_index": "0"}, "http://b.invalid/0"),
@@ -798,7 +798,7 @@ class StartDownloadTests(TestCase):
         self.assertEqual(payload(response)["code"], "parse_error")
 
     def test_non_object_body(self) -> None:
-        # DRF's Serializer invalid error, with type(data).__name__ per
+        # The published invalid error, with type(data).__name__ per
         # form; null is the shared "No data provided" (as on the other
         # routes). Validation runs before the job lookup/service call, so
         # no job is started or changed. Empty bodies keep the defaults
@@ -1217,7 +1217,7 @@ class ListJobsTests(TestCase):
 
 
 class DownloaderAuthTests(TestCase):
-    """AllowAny + optional user: no ownership checks anywhere (pinned)."""
+    """Anonymous access and an optional user: no ownership checks anywhere (pinned)."""
 
     def setUp(self) -> None:
         self.user = CustomUser.objects.create_user(
@@ -1242,7 +1242,7 @@ class DownloaderAuthTests(TestCase):
 
     def test_other_user_reads_and_cancels_any_job(self) -> None:
         # Characterization (observation): status/results/cancel never check
-        # ownership beyond the job lookup -- preserved from DRF verbatim.
+        # ownership beyond the job lookup -- kept exactly as published.
         self.client.force_login(self.other)
         self.assertEqual(
             self.client.get(f"/downloader/jobs/{self.job.id}/").status_code, 200
@@ -1319,7 +1319,7 @@ class DownloaderAuthTests(TestCase):
             "Invalid token header. No credentials provided.",
         )
 
-        # A non-Token scheme falls through to anonymous (AllowAny).
+        # A non-Token scheme falls through to anonymous.
         response = post_json(
             self.client,
             SEARCH_START,
@@ -1390,7 +1390,7 @@ class DownloaderMethodTests(TestCase):
 
 class MediaTypeTests(TestCase):
     """Ported characterization (accepted differences, same as library
-    folders and chat): DRF's parsers accepted form bodies and rejected
+    folders and chat): the published API accepted form bodies and rejected
     text/plain with 415; Ninja parses the body as JSON regardless of
     content type and has no form parser, so a form body is now a 400
     parse error and text/plain JSON is accepted. The frontend sends JSON."""

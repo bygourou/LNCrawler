@@ -269,7 +269,7 @@ class NovelUpdatesImportTests(TestCase):
         self.assertEqual(payload(response)["folders_created"], 2)
         # All import folders sit at position=0, so the library's
         # (position, created_at) listing is creation order: entry
-        # order (DRF), not alphabetical.
+        # order (what clients already get), not alphabetical.
         names = [
             folder.name
             for folder in LibraryFolder.objects.filter(user=self.user).order_by(
@@ -381,7 +381,7 @@ class NovelUpdatesImportTests(TestCase):
         self.assertIsNone(entry["novel"])
         self.assertEqual(len(entry["candidates"]), 2)
 
-    # -- Characterization of the two endpoints (pinned on DRF, kept on
+    # -- Characterization of the two endpoints (pinned on the published API, kept on
     # Ninja). Literal paths keep these valid across the port.
 
     PARSE_URL = "/imports/novelupdates/parse/"
@@ -652,7 +652,7 @@ class NovelUpdatesImportTests(TestCase):
 
     def test_media_type_differences(self) -> None:
         self.client.force_login(self.user)
-        # Parse replicates DRF's 415 for an unclaimed media type.
+        # Parse answers 415 for an unclaimed media type, as it always has.
         plain = self.client.post(
             self.PARSE_URL, data=b"hello", content_type="text/plain"
         )
@@ -664,7 +664,7 @@ class NovelUpdatesImportTests(TestCase):
                 "code": "unsupported_media_type",
             },
         )
-        # A present body with no Content-Type matched no DRF parser:
+        # A present body with no Content-Type matched no parser:
         # 415 for "". An empty body parsed as empty data ("no file").
         no_type = self.client.post(self.PARSE_URL, data=b"hello", content_type="")
         self.assertEqual(no_type.status_code, 415)
@@ -685,8 +685,8 @@ class NovelUpdatesImportTests(TestCase):
         )
         # Characterization (accepted, pinned; same as friends/chat/
         # downloader): apply is JSON-only now, so text/plain carrying
-        # JSON parses anyway (DRF 415'd) and a form body is a JSON
-        # parse error (DRF read it as form data). The frontend sends
+        # JSON parses anyway (the published API answered 415) and a form body is a JSON
+        # parse error (the published API read it as form data). The frontend sends
         # JSON, so neither is reachable from the UI.
         accepted = self.client.post(
             self.APPLY_URL,
@@ -864,7 +864,7 @@ class NovelUpdatesImportTests(TestCase):
         self.assertFalse(NovelBookmark.objects.exists())
 
     def test_apply_accepts_drf_coercions_and_extra_keys(self) -> None:
-        # DRF coerced these instead of rejecting: numeric folder, string/
+        # The published API coerced these instead of rejecting: numeric folder, string/
         # floaty integers, int novel_id, unknown keys ignored.
         response = self._apply_raw(
             json.dumps(

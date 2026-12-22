@@ -1,9 +1,9 @@
 """Review endpoints: listing pagination and the write endpoints' validation.
 
-The ``ReviewCharacterizationTests`` class pins the DRF behaviour of every
+The ``ReviewCharacterizationTests`` class pins the published behaviour of every
 reviews operation (exact status + body) so the Django Ninja port can be
 checked against it; accepted Ninja differences are pinned in place with a
-comment where the port cannot reproduce DRF.
+comment where the port cannot reproduce the published behaviour.
 """
 
 import json
@@ -155,7 +155,7 @@ NO_REACTION = {
 
 
 class ReviewCharacterizationTests(TestCase):
-    """DRF-pinned behaviour of the six reviews operations."""
+    """Published behaviour of the six reviews operations."""
 
     def setUp(self) -> None:
         self.client = Client()
@@ -379,8 +379,8 @@ class ReviewCharacterizationTests(TestCase):
         )
         # Characterization (accepted, pinned): a present-but-invalid
         # field is validated before the duplicate guard runs, where
-        # DRF reported the duplicate first. Missing fields keep the
-        # DRF order (duplicate first, as here).
+        # The published API reported the duplicate first. Missing fields keep the
+        # published order (duplicate first, as here).
         invalid = self._post(self.add_url, {"title": "T", "content": "C", "rating": 6})
         self.assertEqual(invalid.status_code, 400)
         self.assertEqual(
@@ -519,7 +519,7 @@ class ReviewCharacterizationTests(TestCase):
         self.assertEqual(empty.status_code, 400)
         # Characterization (accepted, pinned): a zero-byte body never
         # reaches the view (Ninja reports the missing payload), so the
-        # per-field required errors DRF produced for "{}" collapse to
+        # per-field required errors the published API produced for "{}" collapse to
         # the generic invalid body. Still a 400, and nothing is created.
         self.assertEqual(payload(empty), _non_field("Invalid input."))
         self.assertEqual(Review.objects.count(), 1)
@@ -556,7 +556,7 @@ class ReviewCharacterizationTests(TestCase):
         self.client.force_login(self.author)
         # Characterization (accepted, pinned; same as chat/friends):
         # Ninja parses JSON bodies only, so a form-encoded PUT (which
-        # DRF's form parser accepted) fails JSON parsing.
+        # the published API accepted) fails JSON parsing.
         form = self.client.put(self.detail_url, {"title": "Formy"})
         self.assertEqual(form.status_code, 400, payload(form))
         self.assertEqual(payload(form)["code"], "parse_error")
@@ -564,7 +564,7 @@ class ReviewCharacterizationTests(TestCase):
         self.assertEqual(self.review.title, "Great")
         # Characterization (accepted, pinned): a zero-byte PUT body
         # never reaches the view (Ninja reports the missing payload),
-        # where DRF parsed it as {} and no-oped with a 200. An "{}"
+        # where the published API parsed it as {} and no-oped with a 200. An "{}"
         # JSON body still no-ops (see the partial-update test).
         empty = self.client.put(
             self.detail_url, data=b"", content_type="application/json"
@@ -634,7 +634,7 @@ class ReviewCharacterizationTests(TestCase):
         )
         # Characterization (accepted, pinned; same as friends/chat):
         # Ninja validates the body before the view looks the review up,
-        # where DRF 404'd first. A valid body on an unknown id is a 404.
+        # where the published API 404'd first. A valid body on an unknown id is a 404.
         unknown = reverse("api:review_detail", kwargs={"review_id": uuid.uuid4()})
         response = self._put(unknown, {"rating": 6})
         self.assertEqual(response.status_code, 400, payload(response))
@@ -737,7 +737,7 @@ class ReviewCharacterizationTests(TestCase):
 
     def test_reaction_nonobject_malformed_and_unknown_review(self) -> None:
         # Characterization (accepted, pinned; same as library
-        # folders/chat/friends): DRF detailed "Invalid data. Expected a
+        # folders/chat/friends): the published API detailed "Invalid data. Expected a
         # dictionary, but got list."; Ninja reports the missing inner
         # field instead and cannot reconstruct the received type.
         nonobject = self._post(self.react_url, "[1]")
@@ -753,7 +753,7 @@ class ReviewCharacterizationTests(TestCase):
         self.assertEqual(unknown.status_code, 404)
         self.assertEqual(payload(unknown), NO_REVIEW)
         # Characterization (accepted, pinned): the body is validated
-        # before the review lookup, where DRF 404'd first.
+        # before the review lookup, where the published API 404'd first.
         invalid = self._post(unknown_url, {"reaction": "whatever"})
         self.assertEqual(invalid.status_code, 400, payload(invalid))
         self.assertEqual(
@@ -773,7 +773,7 @@ class ReviewCharacterizationTests(TestCase):
         )
         self.assertFalse(ReviewReaction.objects.exists())
         # Characterization (accepted, pinned): an invalid reaction is
-        # validated before the missing-IP guard, where DRF checked
+        # validated before the missing-IP guard, where the published API checked
         # the IP first.
         invalid = self._post(self.react_url, {"reaction": "whatever"}, REMOTE_ADDR="")
         self.assertEqual(invalid.status_code, 400, payload(invalid))

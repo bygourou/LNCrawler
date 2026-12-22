@@ -1,6 +1,6 @@
 """Characterization tests for the novels catalogue operations.
 
-Pinned against DRF first, then kept green unchanged on Ninja: exact
+Pinned against the published API, then kept green unchanged on Ninja: exact
 statuses, bodies (including key order), validation texts and viewer
 behaviour for list/detail/rate/autocomplete/home/search, probed
 anonymously and authenticated (session and token), with the exact
@@ -584,7 +584,7 @@ class AutocompleteCharacterizationTests(TestCase):
         )
 
     def test_limit_text_over_the_cap_is_refused_like_drf(self) -> None:
-        # DRF IntegerField refuses text over 1000 characters before parsing it.
+        # Integer parameters refuse text over 1000 characters before parsing it.
         response = self.client.get(
             "/novels/autocomplete/?type=tag&query=a&limit=" + "1" * 1001
         )
@@ -829,8 +829,8 @@ class SearchCharacterizationTests(NovelsCatalogueBase):
 
     def test_blank_and_repeated_values(self) -> None:
         # Blank status is the no-filter default; blank query matches all.
-        # Blank sort_by/sort_order/adult are treated as absent by DRF's
-        # required=False choice fields, so their defaults apply.
+        # Blank sort_by/sort_order/adult are treated as absent, as the published
+        # API has always done, so their defaults apply.
         for url in (
             "/novels/search/?status=",
             "/novels/search/?query=",

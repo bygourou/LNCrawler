@@ -1773,7 +1773,7 @@ class SourceProfileFieldSetTests(TestCase):
 
 
 class ReprHelperTests(TestCase):
-    """Each helper returns the value of the DRF field it replaced (pinned literally)."""
+    """Each helper returns the value the replaced field used to produce (pinned literally)."""
 
     def test_scalar_helpers(self) -> None:
         self.assertEqual(_repr.char("text"), "text")

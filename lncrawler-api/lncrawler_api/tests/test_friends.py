@@ -321,7 +321,7 @@ NOT_AUTHENTICATED = {
 class FriendsCharacterizationTests(TestCase):
     """Exact status/body contract of the five friends operations.
 
-    Written against the DRF implementation before the Ninja port; the
+    Pinned to the published API before the Ninja port; the
     literal paths (not reverse()) keep the tests valid across it.
     Every assertion stayed green across the port except the accepted
     Ninja differences pinned in place below (non-object, form and
@@ -562,7 +562,7 @@ class FriendsCharacterizationTests(TestCase):
         )
 
     def test_send_ignores_the_request_body(self) -> None:
-        # The DRF view never reads request.data, so even malformed JSON
+        # The published view never reads the body, so even malformed JSON
         # does not stop the send.
         response = self.client.post(
             "/friends/requests/bobc/send/",
@@ -658,7 +658,7 @@ class FriendsCharacterizationTests(TestCase):
 
     def test_respond_nonobject_body(self) -> None:
         # Characterization (accepted, pinned; same as library folders/chat):
-        # DRF detailed "Invalid data. Expected a dictionary, but got
+        # The published API detailed "Invalid data. Expected a dictionary, but got
         # list."; Ninja reports the missing inner field instead and
         # cannot reconstruct the received type from its errors.
         friendship = Friendship.objects.create(requester=self.bob, addressee=self.alice)
@@ -682,7 +682,7 @@ class FriendsCharacterizationTests(TestCase):
     def test_respond_text_plain_json_is_accepted_characterization(self) -> None:
         # Characterization (accepted, pinned; same as library folders/chat):
         # Ninja parses the body as JSON regardless of content type;
-        # DRF rejected text/plain with 415.
+        # The published API rejected text/plain with 415.
         friendship = Friendship.objects.create(requester=self.bob, addressee=self.alice)
         response = self.client.post(
             self._respond_url(friendship.id),
@@ -693,7 +693,7 @@ class FriendsCharacterizationTests(TestCase):
         self.assertEqual(payload(response)["status"], Friendship.ACCEPTED)
 
     def test_respond_form_encoded_body_is_rejected_characterization(self) -> None:
-        # Characterization (accepted, pinned): DRF's form parser accepted
+        # Characterization (accepted, pinned): the published API accepted
         # this body (200); Ninja only parses JSON bodies, so the form
         # payload fails JSON parsing (400 parse_error).
         friendship = Friendship.objects.create(requester=self.bob, addressee=self.alice)

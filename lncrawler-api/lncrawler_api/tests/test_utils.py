@@ -5,7 +5,7 @@ from django.test import TestCase
 
 
 class DedupHelperTests(TestCase):
-    """Guards the shared helpers extracted from duplicated view/serializer code."""
+    """Guards the shared helpers extracted from duplicated view and payload code."""
 
     def test_friend_user_queryset_returns_accepted_either_direction(self) -> None:
         from lncrawler_api.models.users_models import Friendship

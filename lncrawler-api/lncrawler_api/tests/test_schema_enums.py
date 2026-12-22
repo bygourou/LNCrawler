@@ -1,8 +1,7 @@
 """Schema enums mirror the model choices they serialise.
 
-The schemas hand-copy each choice list: drf-spectacular used to derive the
-enum names and descriptions from the model ``choices`` (its
-``ENUM_NAME_OVERRIDES`` and choice-description hooks are gone). This test
+The schemas hand-copy each choice list: the enum names and descriptions are
+not derived from the model ``choices``. This test
 fails when a choice is added to a model without the schema enum following,
 comparing the values in order and the ``* `value` - label`` bullets of the
 enum docstring, which is the description the committed ``openapi.yaml`` shows.

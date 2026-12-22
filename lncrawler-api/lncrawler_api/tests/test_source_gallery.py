@@ -98,7 +98,7 @@ class SourceGalleryTests(MergeTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(payload(response)["total_pages"], 2)
         self.assertIsNone(payload(response)["next"])
-        # DRF drops the page parameter on the link back to page 1
+        # The published API drops the page parameter on the link back to page 1
         self.assertNotIn("page=2", payload(response)["previous"])
         self.assertEqual(
             [image["image_name"] for image in payload(response)["results"]], ["c.jpg"]

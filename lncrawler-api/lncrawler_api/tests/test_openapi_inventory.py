@@ -1,8 +1,7 @@
 """Frozen OpenAPI inventory: operationIds and component names must not drift.
 
-The lists below were taken from the committed ``openapi.yaml`` at the DRF
-HEAD (95 operations, 138 components) -- the moment the Django Ninja
-migration started. The port is pinned to keep the contract identical, so
+The lists below were taken from the committed ``openapi.yaml`` in the last commit
+before the Ninja migration (95 operations, 138 components). The port is pinned to keep the contract identical, so
 any rename, addition or disappearance fails here with a readable diff,
 instead of only showing up as churn in the generated frontend client.
 Update a list only together with the committed schema regeneration, and
