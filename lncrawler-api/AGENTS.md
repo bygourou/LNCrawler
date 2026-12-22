@@ -18,18 +18,15 @@ Django + Django Ninja API. Python tooling (ruff, mypy, ty, deptry, ast-grep) run
   lncrawler-api-1 …`): at DEBUG the dev settings log every SQL statement.
 
 ## Tests
-Django test runner on Postgres, inside the running container (~1871 tests, ~85 s):
+Django test runner on Postgres. Run this checkout's code (main or worktree) with its own test DB
+(~3000 tests, 2-7 min): `scripts/run-api.sh test` (repo root); subset:
+`scripts/run-api.sh test lncrawler_api -k <substring>`. Before handing tests over, go through
+`docs/testing.md` (the checklist reviews apply).
 
-```bash
-docker exec lncrawler-api-1 python manage.py test lncrawler_api auth_app --parallel 4 --keepdb
-```
-
-- Subset: pass a dotted label, e.g. `lncrawler_api.tests.test_tags`. Slowest: `--durations 20`.
 - Queryguard fails N+1s in tests (`QUERYGUARD` in settings, default thresholds plus `small_repeat_threshold: 2`, `mode: fail`); an unused ignore rule fails only full runs (both apps or no labels) — subset runs still fail on findings, and `--queryguard-mode warn` triages them.
 - Set `API_MEM_LIMIT=2g` and `API_TEST_DEPS=true` (tblib: parallel failures get reported) in `.env`,
   then `docker compose build api`. Keep `--parallel 4`: with 8 workers some get OOM-killed and
   the run dies as `_init_worker failed` / `database test_lncrawler_9 does not exist`.
-- Concurrent runs: give each its own test DB with `-e POSTGRES_DB=lncrawler_<x>`.
 - `--keepdb` workers reuse clones whose schema is frozen. Drop the test databases after a crashed
   run, after editing/deleting/reordering a migration, or if the schema looks stale:
   `for db in $(docker exec lncrawler-db-1 psql -U postgres -d postgres -tAc "select datname from
