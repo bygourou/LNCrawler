@@ -8,7 +8,7 @@
 /**
  * The ``search`` query parameter of ``reading-lists/``, as submitted.
  *
- * Not trimmed; NUL and surrogates are refused (DRF CharField). Blank means no search.
+ * Not trimmed; NUL and surrogates are refused. Blank means no search.
  */
 export interface ReadingListSearchQuery {
   search?: string;
