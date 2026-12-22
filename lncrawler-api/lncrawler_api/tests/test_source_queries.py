@@ -7,7 +7,7 @@ spied on as Ninja hands them to the view. The novel of these requests does not e
 answers 404 and reads no file on disk.
 """
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any
 from unittest import mock
@@ -219,7 +219,7 @@ EPUB_CASES: list[tuple[Pairs, Outcome]] = [
 
 
 @contextmanager
-def _captured_params() -> Iterator[dict[str, Any]]:
+def _captured_params() -> Generator[dict[str, Any]]:
     """The validated ``Query[...]`` values a route's view receives.
 
     Ninja resolves every parameter in ``Operation._get_values`` before the view runs (and before the
