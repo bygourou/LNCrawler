@@ -10,6 +10,9 @@ merge or reorganize existing ones.
 - Applying an approved plan: delegate to the `implementer` subagent (Haiku).
 - Reviewing the implementer's changes: delegate to the `reviewer` subagent (Haiku) first.
 - Planning, design decisions, and the final call on the reviewer's findings: do these yourself (Opus).
+- Parallel work: one worktree per branch, always off `dev`: `scripts/worktree.sh new <branch>` (venv,
+  node_modules, git identity, hook ready). Merge with `scripts/merge-branch.sh <branch> --remove`
+  (rebase, regenerate the client, every check; dev stays untouched if anything fails).
 
 ## Local stack
 - Everything runs in docker behind nginx: the site at `http://lncrawler.test:8181`, the API at

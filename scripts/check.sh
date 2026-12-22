@@ -12,7 +12,7 @@
 #   mypy             mypy (strict, django-stubs)    (api + lncrawl + sources)
 #   ty               ty check                       (api + lncrawl + sources)
 #   deptry           deptry . ../lncrawler-crawler  (from lncrawler-api/)
-#   django           docker exec: manage.py check, check --deploy,
+#   django           scripts/run-api.sh: manage.py check, check --deploy,
 #                    makemigrations --check --dry-run
 #   openapi          npm run api:check (host only, no Docker): export_openapi
 #                    (Ninja routes), then committed openapi.yaml +
@@ -23,7 +23,8 @@
 #                    then size-limit gzip budgets; dist/ untouched; runs
 #                    under --fast, SKIP without node_modules)
 #   frontend-test    npm test            (skipped by --fast)
-#   backend-test     docker exec: manage.py test --parallel 4 --keepdb
+#   backend-test     scripts/run-api.sh test (this checkout's code, its own
+#                    test DB; --parallel 4 --keepdb)
 #                    (skipped by --fast)
 #   ast-grep         ast-grep scan + test + suppression-format grep
 #                    (api + crawler + frontend/src)
@@ -193,10 +194,10 @@ else
         if [ "$1" = "check" ] && [ "${2:-}" = "--deploy" ]; then
             extra_env=(-e "DEBUG=False")
         fi
-        echo "+ docker exec -e LOG_LEVEL=INFO ${extra_env[*]:-} $CONTAINER python manage.py $args"
+        echo "+ scripts/run-api.sh ${extra_env[*]:-} $args"
         # Intentional word splitting of $args (fixed list above).
         # shellcheck disable=SC2086
-        if ! docker exec -e LOG_LEVEL=INFO "${extra_env[@]}" "$CONTAINER" python manage.py $args; then
+        if ! "$ROOT/scripts/run-api.sh" "${extra_env[@]}" $args; then
             django_ok=0
         fi
     done
@@ -290,8 +291,8 @@ elif ! docker_running; then
 else
     echo
     echo "=== backend-test ==="
-    echo "+ docker exec -e LOG_LEVEL=INFO $CONTAINER python manage.py test lncrawler_api auth_app --parallel 4 --keepdb"
-    if docker exec -e LOG_LEVEL=INFO "$CONTAINER" python manage.py test lncrawler_api auth_app --parallel 4 --keepdb; then
+    echo "+ scripts/run-api.sh test"
+    if "$ROOT/scripts/run-api.sh" test; then
         record backend-test PASS
     else
         record backend-test FAIL
