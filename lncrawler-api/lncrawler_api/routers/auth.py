@@ -10,14 +10,11 @@ and an authenticated caller skips the anonymous throttles.
 
 from typing import Annotated, Any, cast
 
-from django.core.exceptions import ValidationError as DjangoValidationError
-from django.core.validators import validate_email
 from django.http import HttpRequest
-from ninja import Body, Router
+from ninja import Body, Query, Router
 
 from api_project.ninja_api import OptionalAuth, request_user
 from auth_app.models import CustomUser
-from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.payloads.novels import NovelPayload
 from lncrawler_api.schemas.auth import (
     AuthToken,
@@ -34,6 +31,7 @@ from lncrawler_api.schemas.auth import (
     ShowR18Enum,
     SocialLinks,
     UserExists,
+    UserExistsQuery,
     UserMe,
     UserMeRequest,
 )
@@ -76,27 +74,6 @@ def _request_body(
     if required:
         body["required"] = True
     return {"requestBody": body}
-
-
-_USER_EXISTS_PARAMETERS = {
-    "parameters": [
-        {
-            "in": "query",
-            "name": "email",
-            "schema": {
-                "oneOf": [
-                    {"type": "string", "format": "email", "default": ""},
-                    {"type": "string", "maxLength": 0},
-                ]
-            },
-        },
-        {
-            "in": "query",
-            "name": "username",
-            "schema": {"type": "string", "default": ""},
-        },
-    ]
-}
 
 
 def _user(request: HttpRequest) -> CustomUser:
@@ -348,17 +325,8 @@ def reset_password_view(
     tags=["auth"],
     auth=OptionalAuth(),
     throttle=ScopedAnonRateThrottle("user_exists"),
-    openapi_extra=_USER_EXISTS_PARAMETERS,
 )
-def user_exists_view(request: HttpRequest) -> UserExists:
-    # Mirrors ``UserExistsQuerySerializer``: trimmed strings, blank is
-    # allowed (and simply matches nothing), a non-blank email must
-    # validate. Repeated parameters: the last value wins.
-    username = request.GET.get("username", "").strip()
-    email = request.GET.get("email", "").strip()
-    if email:
-        try:
-            validate_email(email)
-        except DjangoValidationError:
-            raise ValidationError({"email": ["Enter a valid email address."]}) from None
-    return UserExists(**user_exists(username, email))
+def user_exists_view(
+    request: HttpRequest, params: Query[UserExistsQuery]
+) -> UserExists:
+    return UserExists(**user_exists(params.username, params.email))

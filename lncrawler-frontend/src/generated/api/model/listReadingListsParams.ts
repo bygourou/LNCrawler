@@ -6,6 +6,7 @@
  */
 
 export type ListReadingListsParams = {
+  search?: string;
   /**
    * 1-based page number.
    * @minimum 1
@@ -16,5 +17,4 @@ export type ListReadingListsParams = {
    * @minimum 1
    */
   page_size?: number;
-  search?: string;
 };

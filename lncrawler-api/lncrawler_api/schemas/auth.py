@@ -27,11 +27,20 @@ import enum
 from datetime import datetime
 from typing import Annotated, Any, ClassVar, cast
 
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import validate_email
 from ninja import Field, Schema
-from pydantic import BaseModel, BeforeValidator, ConfigDict, GetJsonSchemaHandler
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    GetJsonSchemaHandler,
+)
 from pydantic.json_schema import JsonSchemaValue
 
 from lncrawler_api.schemas._drf_compat import DRF_INT_MAX
+from lncrawler_api.schemas.query import StrippedText, TrimmedText
 
 __all__ = [
     "AuthToken",
@@ -47,6 +56,7 @@ __all__ = [
     "ShowR18Enum",
     "SocialLinks",
     "UserExists",
+    "UserExistsQuery",
     "UserMe",
     "UserMeRequest",
 ]
@@ -1047,3 +1057,25 @@ class AuthTokenUser(Schema):
 class UserExists(Schema):
     username_exists: bool = Field(..., json_schema_extra={"readOnly": True})
     email_exists: bool = Field(..., json_schema_extra={"readOnly": True})
+
+
+def _valid_email_or_blank(value: str) -> str:
+    if value:
+        try:
+            validate_email(value)
+        except DjangoValidationError:
+            raise ValueError("Enter a valid email address.") from None
+    return value
+
+
+class UserExistsQuery(Schema):
+    """The ``username`` and ``email`` query parameters of ``auth/user-exists/``.
+
+    Trimmed; both may be blank (they then match nothing). A non-blank email must validate.
+    Repeated parameters: the last value wins.
+    """
+
+    username: TrimmedText = ""
+    email: Annotated[StrippedText, AfterValidator(_valid_email_or_blank)] = Field(
+        "", json_schema_extra={"format": "email"}
+    )

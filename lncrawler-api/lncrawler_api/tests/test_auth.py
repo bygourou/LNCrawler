@@ -1978,6 +1978,32 @@ class UserExistsTests(TestCase):
             },
         )
 
+    def test_nul_username_is_400(self) -> None:
+        response = self.client.get(url("user_exists") + "?username=a%00")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            body(response),
+            {
+                "detail": "Null characters are not allowed.",
+                "code": "invalid",
+                "errors": {"username": ["Null characters are not allowed."]},
+            },
+        )
+        # Trimming and blank handling are unchanged by the NUL check.
+        cases = [
+            (" contractuser ", True),
+            ("", False),
+            ("contractuser", True),
+        ]
+        for value, exists in cases:
+            with self.subTest(username=value):
+                response = self.client.get(url("user_exists"), {"username": value})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(
+                    body(response),
+                    {"username_exists": exists, "email_exists": False},
+                )
+
     def test_bad_token_header_401_valid_token_ok(self) -> None:
         response = self.client.get(
             url("user_exists"),

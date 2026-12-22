@@ -218,18 +218,15 @@ paths:
       operationId: auth_user_exists_retrieve
       parameters:
       - in: query
-        name: email
-        schema:
-          oneOf:
-          - type: string
-            format: email
-            default: ''
-          - type: string
-            maxLength: 0
-      - in: query
         name: username
         schema:
           type: string
+          default: ''
+      - in: query
+        name: email
+        schema:
+          type: string
+          format: email
           default: ''
       tags:
       - auth
@@ -495,6 +492,20 @@ paths:
         to only get downloads.
       parameters:
       - in: query
+        name: job_type
+        schema:
+          type: string
+          enum:
+          - search
+          - download
+          - epub
+          - verify
+      - in: query
+        name: active
+        schema:
+          type: boolean
+          default: false
+      - in: query
         name: page
         schema:
           type: integer
@@ -506,26 +517,6 @@ paths:
           type: integer
           minimum: 1
         description: Items per page (endpoint max).
-      - in: query
-        name: active
-        schema:
-          type: boolean
-          default: false
-      - in: query
-        name: job_type
-        schema:
-          type: string
-          enum:
-          - search
-          - download
-          - epub
-          - verify
-          minLength: 1
-        description: |-
-          * `search` - Search
-          * `download` - Download
-          * `epub` - EPUB
-          * `verify` - Verify
       tags:
       - downloader
       security:
@@ -708,6 +699,14 @@ paths:
         (default) or outgoing.'
       parameters:
       - in: query
+        name: type
+        schema:
+          type: string
+          enum:
+          - incoming
+          - outgoing
+          default: incoming
+      - in: query
         name: page
         schema:
           type: integer
@@ -719,18 +718,6 @@ paths:
           type: integer
           minimum: 1
         description: Items per page (endpoint max).
-      - in: query
-        name: type
-        schema:
-          type: string
-          enum:
-          - incoming
-          - outgoing
-          minLength: 1
-          default: incoming
-        description: |-
-          * `incoming` - incoming
-          * `outgoing` - outgoing
       tags:
       - friends
       security:
@@ -1656,6 +1643,11 @@ paths:
         search.
       parameters:
       - in: query
+        name: search
+        schema:
+          type: string
+          default: ''
+      - in: query
         name: page
         schema:
           type: integer
@@ -1667,11 +1659,6 @@ paths:
           type: integer
           minimum: 1
         description: Items per page (endpoint max).
-      - in: query
-        name: search
-        schema:
-          type: string
-          default: ''
       tags:
       - reading-lists
       security:
@@ -3900,6 +3887,19 @@ components:
           minLength: 1
       required:
       - email
+    FriendRequestsQuery:
+      type: object
+      description: |-
+        The ``type`` query parameter of ``friends/requests/``.
+
+        ``incoming`` (default) or ``outgoing``; a blank value is the default.
+      properties:
+        type:
+          type: string
+          enum:
+          - incoming
+          - outgoing
+          default: incoming
     Friendship:
       type: object
       properties:
@@ -4166,6 +4166,23 @@ components:
       - status_display
       - total_items
       - updated_at
+    JobListQuery:
+      type: object
+      description: |-
+        The ``job_type`` and ``active`` query parameters of ``downloader/jobs/``.
+
+        A blank ``job_type`` means no type filter; a blank ``active`` is false.
+      properties:
+        job_type:
+          type: string
+          enum:
+          - search
+          - download
+          - epub
+          - verify
+        active:
+          type: boolean
+          default: false
     JobPage:
       type: object
       description: |-
@@ -6009,6 +6026,16 @@ components:
       enum:
       - editor
       - reader
+    ReadingListSearchQuery:
+      type: object
+      description: |-
+        The ``search`` query parameter of ``reading-lists/``, as submitted.
+
+        Not trimmed and not character-checked; blank means no search.
+      properties:
+        search:
+          type: string
+          default: ''
     ReadingResume:
       type: object
       description: 'What Continue opens: the chapter card and how far through it (0..1).'
@@ -6999,6 +7026,21 @@ components:
       required:
       - email_exists
       - username_exists
+    UserExistsQuery:
+      type: object
+      description: |-
+        The ``username`` and ``email`` query parameters of ``auth/user-exists/``.
+
+        Trimmed; both may be blank (they then match nothing). A non-blank email must validate.
+        Repeated parameters: the last value wins.
+      properties:
+        username:
+          type: string
+          default: ''
+        email:
+          type: string
+          format: email
+          default: ''
     UserMe:
       type: object
       description: |-
@@ -7234,6 +7276,17 @@ components:
       - top_genres
       - username
       - visibility
+    UserSearchQuery:
+      type: object
+      description: |-
+        The ``q`` query parameter of ``users/search/``.
+
+        Trimmed, NUL-free, and at least two characters when given (blank
+        matches nothing, the router returns an empty list).
+      properties:
+        q:
+          type: string
+          default: ''
     VolumeSummary:
       type: object
       description: One volume row of a source's volume listing (id, title, chapter

@@ -1091,6 +1091,12 @@ class ListJobsTests(TestCase):
         response = self.client.get("/downloader/jobs/", {"job_type": "download"})
         self.assertEqual(self._types(response), [("download", "downloading")])
 
+        # epub is a valid choice, but epub jobs are excluded from the list: empty.
+        response = self.client.get("/downloader/jobs/", {"job_type": "epub"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(payload(response)["count"], 0)
+        self.assertEqual(payload(response)["results"], [])
+
         response = self.client.get("/downloader/jobs/?job_type=banana")
         self.assertEqual(response.status_code, 400)
         self.assertEqual(
@@ -1129,6 +1135,21 @@ class ListJobsTests(TestCase):
             },
         )
 
+    def test_bad_filter_and_bad_page_report_both_keys(self) -> None:
+        response = self.client.get("/downloader/jobs/?job_type=banana&page=abc")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            payload(response),
+            {
+                "detail": '"banana" is not a valid choice.',
+                "code": "invalid",
+                "errors": {
+                    "job_type": ['"banana" is not a valid choice.'],
+                    "page": ["Must be a positive integer."],
+                },
+            },
+        )
+
     def test_active_filter_values(self) -> None:
         active = [("download", "downloading"), ("search", "created")]
         everything = [
@@ -1136,7 +1157,7 @@ class ListJobsTests(TestCase):
             ("download", "downloading"),
             ("search", "created"),
         ]
-        for value in ("1", "true", "True", "TRUE", "yes", "on", "t", "y"):
+        for value in ("1", "true", "True", "TRUE", "yes", "YES", "on", "t", "y"):
             with self.subTest(active=value):
                 response = self.client.get("/downloader/jobs/", {"active": value})
                 self.assertEqual(response.status_code, 200)

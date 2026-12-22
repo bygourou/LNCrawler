@@ -13,7 +13,7 @@ message verbatim (see ``api_project.ninja_api``).
 """
 
 import re
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from ninja import Field, Schema
 from pydantic import BeforeValidator, GetJsonSchemaHandler
@@ -27,10 +27,12 @@ from lncrawler_api.schemas.core import (
     SelectedNovel,
     _wrap_ref_in_allof,
 )
+from lncrawler_api.schemas.query import BLANK_IS_DEFAULT
 
 __all__ = [
     "DownloadResults",
     "DownloadStatus",
+    "JobListQuery",
     "JobPage",
     "SearchResults",
     "SearchStatus",
@@ -97,6 +99,18 @@ def _drf_int(value: Any) -> Any:
         return int(_DRF_DECIMAL_RE.sub("", str(value)))
     except ValueError, TypeError, OverflowError:
         return "invalid integer"
+
+
+class JobListQuery(Schema):
+    """The ``job_type`` and ``active`` query parameters of ``downloader/jobs/``.
+
+    A blank ``job_type`` means no type filter; a blank ``active`` is false.
+    """
+
+    job_type: Annotated[
+        Literal["search", "download", "epub", "verify"] | None, BLANK_IS_DEFAULT
+    ] = None
+    active: Annotated[bool, BLANK_IS_DEFAULT] = False
 
 
 class StartSearchInputRequest(Schema):

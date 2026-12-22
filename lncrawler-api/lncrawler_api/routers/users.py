@@ -12,13 +12,12 @@ operation is protected (the NinjaAPI default), exactly like DRF's
 from typing import cast
 
 from django.http import HttpRequest
-from ninja import Router
+from ninja import Query, Router
 
 from api_project.ninja_api import request_user
 from auth_app.models import CustomUser
-from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.schemas.core import UserCompact
-from lncrawler_api.schemas.users import SEARCH_USERS_PARAMETERS
+from lncrawler_api.schemas.users import UserSearchQuery
 from lncrawler_api.utils.media_utils import absolute_media_url
 
 router = Router()
@@ -39,34 +38,18 @@ def _user_compact(user: CustomUser, request: HttpRequest) -> UserCompact:
     )
 
 
-def _search_query(request: HttpRequest) -> str:
-    """The ``q`` query param as ``SearchUsersQuerySerializer`` read it.
-
-    ``QueryDict.get`` (the last of repeated values wins) with the
-    ``""`` default for a missing parameter; DRF's ``CharField`` then
-    trims whitespace, allows blank, and rejects NUL characters, and
-    the serializer's ``validate_q`` requires at least two characters
-    on a non-blank value.
-    """
-    value = request.GET.get("q", "").strip()
-    if "\x00" in value:
-        raise ValidationError({"q": ["Null characters are not allowed."]})
-    if value and len(value) < 2:
-        raise ValidationError({"q": ["q must be at least 2 characters."]})
-    return value
-
-
 @router.get(
     "users/search/",
     response=list[UserCompact],
     operation_id="users_search_list",
     url_name="search_users",
     tags=["users"],
-    openapi_extra=SEARCH_USERS_PARAMETERS,
 )
-def search_users(request: HttpRequest) -> list[UserCompact]:
+def search_users(
+    request: HttpRequest, params: Query[UserSearchQuery]
+) -> list[UserCompact]:
     """Search users by username (case-insensitive), for adding list collaborators."""
-    query = _search_query(request)
+    query = params.q
     if len(query) < 2:
         return []
     users = (

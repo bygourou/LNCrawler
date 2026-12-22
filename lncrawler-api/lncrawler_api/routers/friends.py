@@ -10,9 +10,7 @@ exactly like DRF's ``IsAuthenticated``. The transitions themselves
 live in ``lncrawler_api.services.friends``.
 
 ``page``/``page_size`` are declared as ``Query[PageQuery]`` (see
-``paginate_items``). ``type`` is declared for the schema only: Ninja must not
-validate it, or pydantic would rewrite the 400 text the old
-``ListFriendRequestsQuerySerializer`` ChoiceField owns.
+``paginate_items``); ``type`` as ``Query[FriendRequestsQuery]``.
 """
 
 from typing import cast
@@ -24,11 +22,11 @@ from ninja import Query, Router
 
 from api_project.ninja_api import request_user
 from auth_app.models import CustomUser
-from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.models.users_models import Friendship as FriendshipModel
 from lncrawler_api.pagination import Page, PageQuery, paginate_items
 from lncrawler_api.schemas.core import UserCompact
 from lncrawler_api.schemas.friends import (
+    FriendRequestsQuery,
     Friendship,
     FriendshipPage,
     FriendshipStatusEnum,
@@ -45,22 +43,6 @@ from lncrawler_api.services.friends import (
 from lncrawler_api.utils.media_utils import absolute_media_url
 
 router = Router()
-
-_REQUESTS_PARAMETERS = {
-    "parameters": [
-        {
-            "in": "query",
-            "name": "type",
-            "schema": {
-                "enum": ["incoming", "outgoing"],
-                "type": "string",
-                "default": "incoming",
-                "minLength": 1,
-            },
-            "description": "* `incoming` - incoming\n* `outgoing` - outgoing",
-        },
-    ]
-}
 
 
 def _user(request: HttpRequest) -> CustomUser:
@@ -88,22 +70,6 @@ def _friendship(friendship: FriendshipModel, request: HttpRequest) -> Friendship
     )
 
 
-def _request_direction(request: HttpRequest) -> str:
-    """The ``type`` query param: incoming (default) or outgoing.
-
-    Mirrors the old ``ListFriendRequestsQuerySerializer`` ChoiceField:
-    a missing or blank value falls back to the default, the last of
-    repeated values wins (``QueryDict.get``), anything else is the
-    ChoiceField's invalid-choice 400.
-    """
-    raw = request.GET.get("type")
-    if raw is None or raw == "":
-        return "incoming"
-    if raw not in ("incoming", "outgoing"):
-        raise ValidationError({"type": [f'"{raw}" is not a valid choice.']})
-    return raw
-
-
 @router.get(
     "friends/",
     response=UserCompactPage,
@@ -129,14 +95,13 @@ def list_friends(request: HttpRequest, paging: Query[PageQuery]) -> Page[UserCom
     operation_id="friends_requests_retrieve",
     url_name="list_friend_requests",
     tags=["friends"],
-    openapi_extra=_REQUESTS_PARAMETERS,
 )
 def list_friend_requests(
-    request: HttpRequest, paging: Query[PageQuery]
+    request: HttpRequest, params: Query[FriendRequestsQuery], paging: Query[PageQuery]
 ) -> Page[Friendship]:
     """List the authenticated user's friend requests: ?type=incoming (default) or outgoing."""
     friendships: QuerySet[FriendshipModel] = friend_requests_queryset(
-        _user(request), _request_direction(request)
+        _user(request), params.type
     )
     page = paginate_items(
         request, friendships, paging=paging, page_size=20, max_page_size=100

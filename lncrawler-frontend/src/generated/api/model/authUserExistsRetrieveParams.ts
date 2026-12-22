@@ -6,6 +6,6 @@
  */
 
 export type AuthUserExistsRetrieveParams = {
-  email?: string;
   username?: string;
+  email?: string;
 };

@@ -1,23 +1,33 @@
-"""Schemas and published parameter shapes for the users endpoints.
+"""Schemas and query parameters for the users endpoints.
 
 The user-search operation returns the shared ``UserCompact`` from
 ``schemas.core``; the public-profile payloads will join this module
 when their operations move to ``routers/users.py``. What lives here
-today is the OpenAPI declaration of the search query parameter,
-in the form the published schema has always carried (``q``: string,
-default ``''``); the router parses the value itself so the DRF error texts
-stay intact
-(the ``auth/user-exists/`` pattern).
+today is the ``q`` query parameter of the search, declared as a
+``Query[UserSearchQuery]`` so Ninja validates it and publishes it.
 """
 
-__all__ = ["SEARCH_USERS_PARAMETERS"]
+from typing import Annotated
 
-SEARCH_USERS_PARAMETERS = {
-    "parameters": [
-        {
-            "in": "query",
-            "name": "q",
-            "schema": {"type": "string", "default": ""},
-        },
-    ]
-}
+from ninja import Schema
+from pydantic import AfterValidator
+
+from lncrawler_api.schemas.query import TrimmedText
+
+__all__ = ["UserSearchQuery"]
+
+
+def _min_two_chars(value: str) -> str:
+    if 0 < len(value) < 2:
+        raise ValueError("q must be at least 2 characters.")
+    return value
+
+
+class UserSearchQuery(Schema):
+    """The ``q`` query parameter of ``users/search/``.
+
+    Trimmed, NUL-free, and at least two characters when given (blank
+    matches nothing, the router returns an empty list).
+    """
+
+    q: Annotated[TrimmedText, AfterValidator(_min_two_chars)] = ""

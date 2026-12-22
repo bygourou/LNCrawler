@@ -444,6 +444,32 @@ class FriendsCharacterizationTests(TestCase):
         self.assertEqual(self.client.get("/friends/?page=2&page=1").status_code, 200)
         self.assertEqual(self.client.get("/friends/?page=1&page=2").status_code, 404)
 
+    def test_list_friend_requests_page_exact_400(self) -> None:
+        response = self.client.get("/friends/requests/", {"page": "abc"})
+        self.assertEqual(response.status_code, 400, payload(response))
+        self.assertEqual(
+            payload(response),
+            {
+                "detail": "Must be a positive integer.",
+                "code": "invalid",
+                "errors": {"page": ["Must be a positive integer."]},
+            },
+        )
+        # A bad type and a bad page are both reported (query validation runs first).
+        response = self.client.get("/friends/requests/?type=bogus&page=abc")
+        self.assertEqual(response.status_code, 400, payload(response))
+        self.assertEqual(
+            payload(response),
+            {
+                "detail": '"bogus" is not a valid choice.',
+                "code": "invalid",
+                "errors": {
+                    "type": ['"bogus" is not a valid choice.'],
+                    "page": ["Must be a positive integer."],
+                },
+            },
+        )
+
     def test_list_friend_requests_type_validation(self) -> None:
         incoming = Friendship.objects.create(requester=self.bob, addressee=self.alice)
         outgoing = Friendship.objects.create(requester=self.alice, addressee=self.carol)
