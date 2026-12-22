@@ -29,7 +29,7 @@ Ninja's class-named schemes are renamed to match via
 ``SECURITY_SCHEME_RENAMES`` -- Ninja 1.8 hardcodes the scheme name to the
 auth class name and offers no setting. The composite ``OptionalAuth`` scheme
 (token or session, anonymous allowed) is expanded per operation to the
-AllowAny shape -- ``tokenAuth``, then ``cookieAuth``, then anonymous ``{}`` --
+published open-route shape -- ``tokenAuth``, then ``cookieAuth``, then anonymous ``{}`` --
 and contributes no scheme of its own, so no new security scheme ever appears
 in the document.
 """
@@ -45,7 +45,7 @@ SECURITY_SCHEME_RENAMES = {
 }
 
 # Ninja's OptionalAuth (api_project.ninja_api) is one composite scheme;
-# The committed file lists the same AllowAny operations as three requirements.
+# the published document lists each open route's security as three requirements.
 _OPTIONAL_AUTH_SCHEME = "OptionalAuth"
 
 
@@ -385,7 +385,7 @@ def _normalize_operation(operation: dict[str, Any]) -> dict[str, Any]:
                 continue
             for name, scopes in requirement.items():
                 if name == _OPTIONAL_AUTH_SCHEME:
-                    # The committed AllowAny shape, in its order.
+                    # The published open-route shape, in its order.
                     normalized_security.append({"tokenAuth": []})
                     normalized_security.append({"cookieAuth": []})
                     normalized_security.append({})
