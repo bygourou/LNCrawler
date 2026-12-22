@@ -3,15 +3,11 @@
 Ported verbatim from ``views/novels_views``: the queryset construction,
 the search ranking/count arithmetic and the home rankings (including
 the shared card fetch and the ranking cache) keep the DRF semantics
-query for query. The query-string parsers replay the old DRF input
-serializers (``SearchNovelsQuerySerializer`` and friends) field by
-field -- repeated/comma list values, blank-means-absent choice fields,
-the exact validation texts -- collecting errors across fields the way
-DRF did, in declared field order. Serializers stay in
-``routers/novels``; this module only moves data.
+query for query. Query-string validation is declared as ``Query[...]`` schemas
+(``schemas.novels``, ``schemas.query``); this module only moves data
+and applies the defaults that depend on the viewer.
 """
 
-import math
 import re
 from collections.abc import Callable, Hashable, Iterable
 from dataclasses import dataclass
@@ -38,7 +34,6 @@ from django.http import QueryDict
 from auth_app.models import CustomUser
 from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.languages import (
-    SHARED_CONSTANTS,
     SUPPORTED_LANGUAGES_SET,
     normalize_language,
 )
@@ -54,6 +49,7 @@ from lncrawler_api.models import (
     WeeklySourceView,
 )
 from lncrawler_api.models.reviews_models import Review
+from lncrawler_api.schemas.novels import SearchNovelsQuery
 from lncrawler_api.schemas.query import char_error as _char_error
 from lncrawler_api.utils import resolve_novel_slug
 from lncrawler_api.utils.query_helpers import (
@@ -78,13 +74,11 @@ __all__ = [
     "home_sections",
     "list_novels_queryset",
     "novel_detail_novel",
-    "parse_autocomplete_params",
     "parse_chapters_by_source_params",
-    "parse_languages_param",
-    "parse_search_params",
     "parse_source_detail_languages",
     "parse_source_epub_volume",
     "rate_novel",
+    "resolve_search_params",
     "search_novels_queryset",
 ]
 
@@ -170,15 +164,6 @@ def _choice_value(
         errors.setdefault(name, []).append(f'"{raw}" is not a valid choice.')
         return None
     return raw
-
-
-def parse_languages_param(params: QueryDict) -> list[str]:
-    """The ``languages`` parameter of the detail/home query serializers."""
-    errors: dict[str, list[str]] = {}
-    languages = _languages_values(params, "languages", errors)
-    if errors:
-        raise ValidationError(errors)
-    return languages
 
 
 # DRF IntegerField.MAX_STRING_LENGTH: longer text is refused before it is parsed.
@@ -288,131 +273,35 @@ class SearchParams:
     adult: str
 
 
-def parse_search_params(params: QueryDict, viewer: CustomUser | None) -> SearchParams:
-    """Replay ``SearchNovelsQuerySerializer`` (fields in declared order).
+def resolve_search_params(
+    query: SearchNovelsQuery, viewer: CustomUser | None
+) -> SearchParams:
+    """The validated search filters with their object-level defaults applied.
 
-    Errors collect across fields and raise once, as DRF's serializer
-    did; the object-level defaults (merged languages, sort order,
-    adult visibility) only apply to a clean parse, again as DRF did.
+    Legacy ``language`` codes join ``languages`` in order, without repeats; the
+    sort order follows the sort (popularity is descending); the adult filter
+    follows the viewer's setting.
     """
-    errors: dict[str, list[str]] = {}
-
-    raw_query = params.get("query") or ""
-    query = raw_query.strip()
-    message = _char_error(query)
-    if message is not None:
-        errors.setdefault("query", []).append(message)
-
-    tags = _repeated_values(params, "tag", errors, trim=False)
-    exclude_tags = _repeated_values(params, "exclude_tag", errors, trim=False)
-    authors = _repeated_values(params, "author", errors, trim=False)
-    genres = _repeated_values(params, "genre", errors, trim=False)
-
-    status = (
-        _choice_value(
-            params,
-            "status",
-            [value for value, _label in NovelFromSource.STATUS_CHOICES],
-            errors,
-            allow_blank=True,
-        )
-        or ""
-    )
-
-    languages = _languages_values(params, "languages", errors)
-    for code in _languages_values(params, "language", errors):
+    languages = list(query.languages)
+    for code in query.language:
         if code not in languages:
             languages.append(code)
-
-    min_rating: float | None = None
-    raw_min = params.get("min_rating")
-    if raw_min:  # blank reads as absent (required=False)
-        try:
-            parsed = float(raw_min)
-        except TypeError, ValueError:
-            parsed = None
-        if parsed is None or not math.isfinite(parsed):
-            errors.setdefault("min_rating", []).append("A valid number is required.")
-        elif parsed > 5:
-            errors.setdefault("min_rating", []).append(
-                "Ensure this value is less than or equal to 5."
-            )
-        elif parsed < 0:
-            errors.setdefault("min_rating", []).append(
-                "Ensure this value is greater than or equal to 0."
-            )
-        else:
-            min_rating = parsed
-
-    sort_by = (
-        _choice_value(params, "sort_by", SHARED_CONSTANTS["novel_sorts"], errors)
-        or "popularity"
-    )
-    sort_order = _choice_value(params, "sort_order", ["asc", "desc"], errors)
-    if sort_order is None:
-        sort_order = "desc" if sort_by == "popularity" else "asc"
-    adult = _choice_value(params, "adult", ["hide", "show", "only"], errors)
-    if adult is None:
-        adult = "show" if adult_allowed(viewer) else "hide"
-
-    if errors:
-        raise ValidationError(errors)
+    sort_by = query.sort_by
+    sort_order = query.sort_order or ("desc" if sort_by == "popularity" else "asc")
+    adult = query.adult or ("show" if adult_allowed(viewer) else "hide")
     return SearchParams(
-        query=query,
-        tags=tags,
-        exclude_tags=exclude_tags,
-        authors=authors,
-        genres=genres,
-        status=status,
+        query=query.query,
+        tags=query.tag,
+        exclude_tags=query.exclude_tag,
+        authors=query.author,
+        genres=query.genre,
+        status=query.status,
         languages=languages,
-        min_rating=min_rating,
+        min_rating=query.min_rating,
         sort_by=sort_by,
         sort_order=sort_order,
         adult=adult,
     )
-
-
-@dataclass(frozen=True)
-class AutocompleteParams:
-    search_type: str
-    query: str
-    limit: int
-
-
-def parse_autocomplete_params(params: QueryDict) -> AutocompleteParams:
-    """Replay ``AutocompleteSuggestionQuerySerializer`` (type, query, limit)."""
-    errors: dict[str, list[str]] = {}
-    search_type = _choice_value(
-        params, "type", ["tag", "genre", "author"], errors, required=True
-    )
-    query = (params.get("query") or "").strip()
-    message = _char_error(query)
-    if message is not None:
-        errors.setdefault("query", []).append(message)
-    limit = 10
-    raw_limit = params.get("limit")
-    if raw_limit is not None and raw_limit != "":
-        try:
-            parsed_limit = int(_DRF_DECIMAL_RE.sub("", str(raw_limit)))
-        except TypeError, ValueError, OverflowError:
-            errors.setdefault("limit", []).append("A valid integer is required.")
-        else:
-            if parsed_limit < 1:
-                errors.setdefault("limit", []).append(
-                    "Ensure this value is greater than or equal to 1."
-                )
-            elif parsed_limit > 50:
-                errors.setdefault("limit", []).append(
-                    "Ensure this value is less than or equal to 50."
-                )
-            else:
-                limit = parsed_limit
-    elif raw_limit == "":
-        # DRF IntegerField with required=False: blank reads as absent.
-        pass
-    if errors:
-        raise ValidationError(errors)
-    return AutocompleteParams(search_type=search_type or "", query=query, limit=limit)
 
 
 def list_novels_queryset(

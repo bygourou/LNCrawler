@@ -3227,7 +3227,7 @@ export type novelsSearchRetrieveResponse = ResponseOf<{ 200: NovelCardSearchNove
 export const getNovelsSearchRetrieveUrl = (params?: NovelsSearchRetrieveParams,) => {
 
 
-  const stringifiedParams = serializeQuery(params, { explode: ["author","exclude_tag","genre","language","languages","tag"] });
+  const stringifiedParams = serializeQuery(params, { explode: ["tag","exclude_tag","author","genre","languages","language"] });
 
   return stringifiedParams.length > 0 ? `/novels/search/?${stringifiedParams}` : `/novels/search/`
 }

@@ -24,20 +24,18 @@ CSRF check). The payload builders read the viewer off the context
 request, so they get a shim whose ``user`` is the Ninja auth result
 (token users included), never ``request.user`` alone.
 
-``page``/``page_size`` are declared as ``Query[PageQuery]`` (see
-``paginate_items``). The other query parameters are declared for the
-schema only (see ``services.novels``): Ninja must not validate them, or
-pydantic would rewrite the 400 texts the old query serializers own.
+Every query parameter is declared as a ``Query[...]`` schema (see
+``schemas.novels`` and ``paginate_items`` for ``PageQuery``), so Ninja
+validates it before the view runs.
 """
 
-import json
 from typing import Annotated, Any, cast
 
 from django.contrib.auth.models import AnonymousUser
 from django.http import HttpRequest
 from ninja import Body, Query, Router
 
-from api_project.ninja_api import OptionalAuth, request_user
+from api_project.ninja_api import OptionalAuth, reject_non_object_body, request_user
 from auth_app.models import CustomUser
 from lncrawler_api.api_errors import ValidationError
 from lncrawler_api.pagination import Page, PageQuery, paginate_items
@@ -45,8 +43,10 @@ from lncrawler_api.payloads.novels import NovelPayload
 from lncrawler_api.payloads.reviews import ReviewPayload
 from lncrawler_api.payloads.sources import NovelSourcePayload
 from lncrawler_api.schemas.novels import (
+    AutocompleteQuery,
     AutocompleteSuggestion,
     HomePage,
+    LanguagesQuery,
     NovelCardPage,
     NovelCardSearchNovelsExtrasPage,
     NovelDetail,
@@ -54,6 +54,7 @@ from lncrawler_api.schemas.novels import (
     RatingSummary,
     ReviewCard,
     SearchNovelsFilters,
+    SearchNovelsQuery,
 )
 from lncrawler_api.schemas.reading_lists import NovelCard, NovelSourceCard
 from lncrawler_api.services.novels import (
@@ -61,161 +62,13 @@ from lncrawler_api.services.novels import (
     home_sections,
     list_novels_queryset,
     novel_detail_novel,
-    parse_autocomplete_params,
-    parse_languages_param,
-    parse_search_params,
     rate_novel,
+    resolve_search_params,
     search_novels_queryset,
 )
 from lncrawler_api.utils.ip_utils import get_client_ip
 
 router = Router()
-
-_LANGUAGES_PARAMETERS = {
-    "parameters": [
-        {
-            "in": "query",
-            "name": "languages",
-            "schema": {"items": {"type": "string"}, "type": "array"},
-        }
-    ]
-}
-
-_SEARCH_PARAMETERS = {
-    "parameters": [
-        {
-            "in": "query",
-            "name": "adult",
-            "schema": {
-                "enum": ["hide", "show", "only"],
-                "minLength": 1,
-                "type": "string",
-            },
-            "description": "* `hide` - hide\n* `show` - show\n* `only` - only",
-        },
-        {
-            "in": "query",
-            "name": "author",
-            "schema": {"items": {"type": "string"}, "type": "array"},
-        },
-        {
-            "in": "query",
-            "name": "exclude_tag",
-            "schema": {"items": {"type": "string"}, "type": "array"},
-        },
-        {
-            "in": "query",
-            "name": "genre",
-            "schema": {"items": {"type": "string"}, "type": "array"},
-        },
-        {
-            "in": "query",
-            "name": "language",
-            "schema": {"items": {"type": "string"}, "type": "array"},
-        },
-        {
-            "in": "query",
-            "name": "languages",
-            "schema": {"items": {"type": "string"}, "type": "array"},
-        },
-        {
-            "in": "query",
-            "name": "min_rating",
-            "schema": {
-                "format": "double",
-                "maximum": 5,
-                "minimum": 0,
-                "type": "number",
-            },
-        },
-        {
-            "in": "query",
-            "name": "query",
-            "schema": {"default": "", "type": "string"},
-        },
-        {
-            "in": "query",
-            "name": "sort_by",
-            "schema": {
-                "default": "popularity",
-                "enum": [
-                    "title",
-                    "rating",
-                    "date_added",
-                    "popularity",
-                    "trending",
-                    "last_updated",
-                ],
-                "minLength": 1,
-                "type": "string",
-            },
-            "description": "* `title` - title\n"
-            "* `rating` - rating\n"
-            "* `date_added` - date_added\n"
-            "* `popularity` - popularity\n"
-            "* `trending` - trending\n"
-            "* `last_updated` - last_updated",
-        },
-        {
-            "in": "query",
-            "name": "sort_order",
-            "schema": {"enum": ["asc", "desc"], "minLength": 1, "type": "string"},
-            "description": "* `asc` - asc\n* `desc` - desc",
-        },
-        {
-            "in": "query",
-            "name": "status",
-            "schema": {
-                "default": "",
-                "enum": [
-                    "Ongoing",
-                    "Completed",
-                    "Unknown",
-                    "On Hiatus",
-                    "Cancelled",
-                    "",
-                ],
-                "type": "string",
-            },
-            "description": "* `Ongoing` - Ongoing\n"
-            "* `Completed` - Completed\n"
-            "* `Unknown` - Unknown\n"
-            "* `On Hiatus` - On Hiatus\n"
-            "* `Cancelled` - Cancelled",
-        },
-        {
-            "in": "query",
-            "name": "tag",
-            "schema": {"items": {"type": "string"}, "type": "array"},
-        },
-    ]
-}
-
-_AUTOCOMPLETE_PARAMETERS = {
-    "parameters": [
-        {
-            "in": "query",
-            "name": "limit",
-            "schema": {"default": 10, "maximum": 50, "minimum": 1, "type": "integer"},
-        },
-        {
-            "in": "query",
-            "name": "query",
-            "schema": {"default": "", "type": "string"},
-        },
-        {
-            "in": "query",
-            "name": "type",
-            "schema": {
-                "enum": ["tag", "genre", "author"],
-                "minLength": 1,
-                "type": "string",
-            },
-            "description": "* `tag` - tag\n* `genre` - genre\n* `author` - author",
-            "required": True,
-        },
-    ]
-}
 
 
 class _ViewerRequest:
@@ -261,34 +114,6 @@ def _novel_cards(novels: Any, context: dict[str, Any]) -> list[NovelCard]:
     ]
 
 
-def _reject_non_object_body(request: HttpRequest) -> None:
-    """DRF's Serializer ``invalid`` error for a non-object JSON body.
-
-    ``RateNovelInputRequest`` is runtime-optional, so Ninja silently
-    falls back to the defaults for ``[]``/``"x"``/``123``/``true``;
-    DRF rejected them before saving. A blank body keeps the defaults
-    (DRF parsed it as ``{}``). Malformed JSON never reaches here
-    (Ninja parses it up front), and ``null`` is DRF's separate
-    "No data provided" message.
-    """
-    raw = request.body or b""
-    if not raw.strip():
-        return
-    try:
-        parsed = json.loads(raw)
-    except ValueError:
-        return
-    if isinstance(parsed, dict):
-        return
-    if parsed is None:
-        message = "No data provided"
-    else:
-        message = (
-            f"Invalid data. Expected a dictionary, but got {type(parsed).__name__}."
-        )
-    raise ValidationError({"non_field_errors": [message]}, code="invalid")
-
-
 @router.get(
     "novels/",
     response=NovelCardPage,
@@ -322,9 +147,8 @@ def list_novels(request: HttpRequest, paging: Query[PageQuery]) -> Page[NovelCar
     url_name="home_page",
     tags=["novels"],
     auth=OptionalAuth(),
-    openapi_extra=_LANGUAGES_PARAMETERS,
 )
-def home_page(request: HttpRequest) -> HomePage:
+def home_page(request: HttpRequest, params: Query[LanguagesQuery]) -> HomePage:
     """
     Get all data needed for the home page in a single request.
 
@@ -334,7 +158,7 @@ def home_page(request: HttpRequest) -> HomePage:
     parameter when the user disabled language segregation.
     """
     # Selected content languages (empty list = no segregation)
-    languages = parse_languages_param(request.GET)
+    languages = params.languages
     sections = home_sections(_current_user(request), languages)
     context = _context(request, languages)
     return HomePage(
@@ -365,15 +189,18 @@ def home_page(request: HttpRequest) -> HomePage:
     url_name="search_novels",
     tags=["novels"],
     auth=OptionalAuth(),
-    openapi_extra=_SEARCH_PARAMETERS,
 )
-def search_novels(request: HttpRequest, paging: Query[PageQuery]) -> Page[NovelCard]:
+def search_novels(
+    request: HttpRequest,
+    params: Query[SearchNovelsQuery],
+    paging: Query[PageQuery],
+) -> Page[NovelCard]:
     """
     Search novels with various filters
     """
     viewer = _current_user(request)
-    params = parse_search_params(request.GET, viewer)
-    novels, total_count, hidden_adult = search_novels_queryset(params, viewer)
+    search = resolve_search_params(params, viewer)
+    novels, total_count, hidden_adult = search_novels_queryset(search, viewer)
     page = paginate_items(
         request,
         novels,
@@ -384,7 +211,7 @@ def search_novels(request: HttpRequest, paging: Query[PageQuery]) -> Page[NovelC
     )
     return page.to_page(
         NovelCardSearchNovelsExtrasPage,
-        results=_novel_cards(page.items, _context(request, params.languages)),
+        results=_novel_cards(page.items, _context(request, search.languages)),
         extras={
             "hidden_adult": hidden_adult,
             "filters": SearchNovelsFilters(
@@ -408,20 +235,18 @@ def search_novels(request: HttpRequest, paging: Query[PageQuery]) -> Page[NovelC
     tags=["novels"],
     auth=OptionalAuth(),
     exclude_unset=True,
-    openapi_extra=_AUTOCOMPLETE_PARAMETERS,
 )
-def autocomplete_suggestion(request: HttpRequest) -> list[AutocompleteSuggestion]:
+def autocomplete_suggestion(
+    request: HttpRequest, params: Query[AutocompleteQuery]
+) -> list[AutocompleteSuggestion]:
     """
     Get autocomplete suggestions for tags, or authors with novel counts
     """
-    params = parse_autocomplete_params(request.GET)
     # ``alias`` is only set when an alias matched, so exclude_unset
     # omits it exactly like the DRF serializer did.
     return [
         AutocompleteSuggestion(**entry)
-        for entry in autocomplete_suggestions(
-            params.search_type, params.query, params.limit
-        )
+        for entry in autocomplete_suggestions(params.type, params.query, params.limit)
     ]
 
 
@@ -432,13 +257,14 @@ def autocomplete_suggestion(request: HttpRequest) -> list[AutocompleteSuggestion
     url_name="novel_detail_by_slug",
     tags=["novels"],
     auth=OptionalAuth(),
-    openapi_extra=_LANGUAGES_PARAMETERS,
 )
-def novel_detail_by_slug(request: HttpRequest, novel_slug: str) -> NovelDetail:
+def novel_detail_by_slug(
+    request: HttpRequest, novel_slug: str, params: Query[LanguagesQuery]
+) -> NovelDetail:
     """
     Get details for a specific novel using its slug
     """
-    languages = parse_languages_param(request.GET)
+    languages = params.languages
     novel = novel_detail_novel(
         novel_slug, _current_user(request), get_client_ip(request)
     )
@@ -472,7 +298,7 @@ def rate_novel_view(
     Rate a novel from 1-5 stars
     """
     # DRF order: body validation, then slug resolution (in the service).
-    _reject_non_object_body(request)
+    reject_non_object_body(request)
     if "rating" not in payload.model_fields_set:
         raise ValidationError({"rating": ["This field is required."]})
     summary = rate_novel(

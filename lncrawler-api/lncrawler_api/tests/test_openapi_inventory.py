@@ -131,6 +131,7 @@ EXPECTED_COMPONENT_NAMES = {
     "ApplyNovelUpdatesImportInputRequest",
     "AuthToken",
     "AuthTokenUser",
+    "AutocompleteQuery",
     "AutocompleteSuggestion",
     "ChangePasswordRequest",
     "ChapterCard",
@@ -166,6 +167,7 @@ EXPECTED_COMPONENT_NAMES = {
     "JobSearchResults",
     "JobStatusEnum",
     "JobTypeEnum",
+    "LanguagesQuery",
     "LibraryFolder",
     "LibraryFolderInputRequest",
     "LibraryQuery",
@@ -232,6 +234,7 @@ EXPECTED_COMPONENT_NAMES = {
     "ReviewReactionEnum",
     "SaveReadingPositionInputRequest",
     "SearchNovelsFilters",
+    "SearchNovelsQuery",
     "SearchResultGroup",
     "SearchResults",
     "SearchSource",
@@ -269,6 +272,7 @@ EXPECTED_COMPONENT_NAMES = {
 
 
 class OpenApiInventoryTests(SimpleTestCase):
+    doc: dict[str, Any]
     operation_ids: set[str]
     component_names: set[str]
 
@@ -277,6 +281,7 @@ class OpenApiInventoryTests(SimpleTestCase):
         super().setUpClass()
         with open(OPENAPI_YAML, encoding="utf-8") as handle:
             doc: dict[str, Any] = yaml.safe_load(handle)
+        cls.doc = doc
         cls.operation_ids = {
             operation["operationId"]
             for path_item in (doc.get("paths") or {}).values()
@@ -293,6 +298,11 @@ class OpenApiInventoryTests(SimpleTestCase):
 
     def test_component_names_match_the_frozen_inventory(self) -> None:
         self.assertEqual(self.component_names, EXPECTED_COMPONENT_NAMES)
+
+    def test_search_sort_by_publishes_the_popularity_default(self) -> None:
+        parameters = self.doc["paths"]["/novels/search/"]["get"]["parameters"]
+        sort_by = next(p for p in parameters if p["name"] == "sort_by")
+        self.assertEqual(sort_by["schema"]["default"], "popularity")
 
 
 class RouterDiscoveryTests(SimpleTestCase):

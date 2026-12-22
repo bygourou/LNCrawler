@@ -1426,18 +1426,6 @@ paths:
       description: Get autocomplete suggestions for tags, or authors with novel counts
       parameters:
       - in: query
-        name: limit
-        schema:
-          type: integer
-          minimum: 1
-          maximum: 50
-          default: 10
-      - in: query
-        name: query
-        schema:
-          type: string
-          default: ''
-      - in: query
         name: type
         schema:
           type: string
@@ -1445,12 +1433,19 @@ paths:
           - tag
           - genre
           - author
-          minLength: 1
-        description: |-
-          * `tag` - tag
-          * `genre` - genre
-          * `author` - author
         required: true
+      - in: query
+        name: query
+        schema:
+          type: string
+          default: ''
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 10
       tags:
       - novels
       security:
@@ -1502,32 +1497,12 @@ paths:
       description: Search novels with various filters
       parameters:
       - in: query
-        name: page
-        schema:
-          type: integer
-          minimum: 1
-        description: 1-based page number.
-      - in: query
-        name: page_size
-        schema:
-          type: integer
-          minimum: 1
-        description: Items per page (endpoint max).
-      - in: query
-        name: adult
+        name: query
         schema:
           type: string
-          enum:
-          - hide
-          - show
-          - only
-          minLength: 1
-        description: |-
-          * `hide` - hide
-          * `show` - show
-          * `only` - only
+          default: ''
       - in: query
-        name: author
+        name: tag
         schema:
           type: array
           items:
@@ -1539,66 +1514,17 @@ paths:
           items:
             type: string
       - in: query
+        name: author
+        schema:
+          type: array
+          items:
+            type: string
+      - in: query
         name: genre
         schema:
           type: array
           items:
             type: string
-      - in: query
-        name: language
-        schema:
-          type: array
-          items:
-            type: string
-      - in: query
-        name: languages
-        schema:
-          type: array
-          items:
-            type: string
-      - in: query
-        name: min_rating
-        schema:
-          type: number
-          format: double
-          minimum: 0
-          maximum: 5
-      - in: query
-        name: query
-        schema:
-          type: string
-          default: ''
-      - in: query
-        name: sort_by
-        schema:
-          type: string
-          enum:
-          - title
-          - rating
-          - date_added
-          - popularity
-          - trending
-          - last_updated
-          minLength: 1
-          default: popularity
-        description: |-
-          * `title` - title
-          * `rating` - rating
-          * `date_added` - date_added
-          * `popularity` - popularity
-          * `trending` - trending
-          * `last_updated` - last_updated
-      - in: query
-        name: sort_order
-        schema:
-          type: string
-          enum:
-          - asc
-          - desc
-          minLength: 1
-        description: |-
-          * `asc` - asc
-          * `desc` - desc
       - in: query
         name: status
         schema:
@@ -1611,18 +1537,63 @@ paths:
           - Cancelled
           - ''
           default: ''
-        description: |-
-          * `Ongoing` - Ongoing
-          * `Completed` - Completed
-          * `Unknown` - Unknown
-          * `On Hiatus` - On Hiatus
-          * `Cancelled` - Cancelled
       - in: query
-        name: tag
+        name: languages
         schema:
           type: array
           items:
             type: string
+      - in: query
+        name: language
+        schema:
+          type: array
+          items:
+            type: string
+      - in: query
+        name: min_rating
+        schema:
+          type: number
+          minimum: 0
+          maximum: 5
+      - in: query
+        name: sort_by
+        schema:
+          type: string
+          enum:
+          - title
+          - rating
+          - date_added
+          - popularity
+          - trending
+          - last_updated
+          default: popularity
+      - in: query
+        name: sort_order
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+      - in: query
+        name: adult
+        schema:
+          type: string
+          enum:
+          - hide
+          - show
+          - only
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+        description: 1-based page number.
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          minimum: 1
+        description: Items per page (endpoint max).
       tags:
       - novels
       security:
@@ -3051,6 +3022,26 @@ components:
       required:
       - token
       - user
+    AutocompleteQuery:
+      type: object
+      description: The parameters of ``novels/autocomplete/``.
+      properties:
+        type:
+          type: string
+          enum:
+          - tag
+          - genre
+          - author
+        query:
+          type: string
+          default: ''
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 10
+      required:
+      - type
     AutocompleteSuggestion:
       type: object
       description: One autocomplete entry; ``alias`` is the matched name when it is
@@ -4273,6 +4264,14 @@ components:
       - download
       - epub
       - verify
+    LanguagesQuery:
+      type: object
+      description: The ``languages`` filter of the home and novel detail pages.
+      properties:
+        languages:
+          type: array
+          items:
+            type: string
     LibraryFolder:
       type: object
       description: A library folder with its bookmark count, as ``_folder_count_annotation``
@@ -6368,6 +6367,77 @@ components:
             type: string
       required:
       - statuses
+    SearchNovelsQuery:
+      type: object
+      description: |-
+        The filters of ``novels/search/``, validated in field order.
+
+        ``sort_by`` defaults to popularity (blank too). ``sort_order`` and ``adult``
+        are None when absent or blank; the service derives them
+        (``services.novels.resolve_search_params``).
+      properties:
+        query:
+          type: string
+          default: ''
+        tag:
+          type: array
+          items:
+            type: string
+        exclude_tag:
+          type: array
+          items:
+            type: string
+        author:
+          type: array
+          items:
+            type: string
+        genre:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum:
+          - Ongoing
+          - Completed
+          - Unknown
+          - On Hiatus
+          - Cancelled
+          - ''
+          default: ''
+        languages:
+          type: array
+          items:
+            type: string
+        language:
+          type: array
+          items:
+            type: string
+        min_rating:
+          type: number
+          minimum: 0
+          maximum: 5
+        sort_by:
+          type: string
+          enum:
+          - title
+          - rating
+          - date_added
+          - popularity
+          - trending
+          - last_updated
+          default: popularity
+        sort_order:
+          type: string
+          enum:
+          - asc
+          - desc
+        adult:
+          type: string
+          enum:
+          - hide
+          - show
+          - only
     SearchResultGroup:
       type: object
       description: One novel group of a search job's results, with its source entries.
