@@ -75,7 +75,7 @@ else
     scripts/check.sh --only frontend-test >"$logs/frontend-test.log" 2>&1 || abort "frontend tests failed"
 fi
 
-git commit -q --no-edit || abort "commit failed (hook?)"
+git commit -q --no-edit >"$logs/commit.log" 2>&1 || abort "commit failed (hook output in $logs/commit.log)"
 echo "== merged: $(git log --oneline -1)"
 if [ "$remove" = --remove ]; then
     scripts/worktree.sh remove "$branch"
