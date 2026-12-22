@@ -48,7 +48,7 @@ class CommentQuerySet(QuerySet["Comment"]):
 
 
 class CommentManager(models.Manager["Comment"]):
-    """Manager exposing the CommentQuerySet lookups for chaining from serializers/views."""
+    """Manager exposing the CommentQuerySet lookups for chaining from payloads/views."""
 
     def get_queryset(self) -> CommentQuerySet:
         return CommentQuerySet(self.model, using=self._db)

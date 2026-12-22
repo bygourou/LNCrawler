@@ -1,12 +1,9 @@
-"""In-house API exceptions, rendered exactly like DRF's ``APIException`` family.
+"""In-house API exceptions, rendered in the API's error format.
 
-Step E1 of the DRF removal. The classes here take DRF's names, default texts,
-default codes and status codes (``rest_framework.exceptions``), so a raise
-site can switch from DRF without any frontend-visible change. The Ninja
-handlers in ``api_project.ninja_api`` render them with the body, status and
-headers DRF's exceptions produce.
-
-This module must stay free of any DRF import: it is what survives E2.
+Each class carries the default text, code and status code the API has always
+returned, so a raise site needs only the exception. The Ninja handlers in
+``api_project.ninja_api`` render them with the body, status and headers
+defined here.
 """
 
 import math
@@ -41,7 +38,7 @@ class ErrorDetail(str):
         return self
 
     def __eq__(self, other: object) -> bool:
-        # Mirrors DRF: two details are equal only if their codes match too; a plain
+        # Two details are equal only if their codes match too; a plain
         # str (no ``code``) compares on its text alone.
         result = super().__eq__(other)
         if result is NotImplemented:
@@ -65,7 +62,7 @@ class ErrorDetail(str):
 
 
 def _error_details(data: object, code: str) -> Any:
-    """DRF's ``_get_error_details``: every leaf becomes an ``ErrorDetail``."""
+    """Every leaf of ``data`` becomes an ``ErrorDetail``."""
     if isinstance(data, (list, tuple)):
         return [_error_details(item, code) for item in data]
     if isinstance(data, dict):
@@ -74,7 +71,7 @@ def _error_details(data: object, code: str) -> Any:
 
 
 def _codes(detail: object) -> Any:
-    """DRF's ``get_codes``: the code of each leaf, same shape as the detail."""
+    """The code of each leaf, same shape as the detail."""
     if isinstance(detail, list):
         return [_codes(item) for item in detail]
     if isinstance(detail, dict):
@@ -83,7 +80,7 @@ def _codes(detail: object) -> Any:
 
 
 def _first_code(codes: object) -> str | None:
-    # Mirrors DRF's ``_first_code``: dict codes are not searched, so a dict
+    # Dict codes are not searched, so a dict
     # detail falls back to the exception's default code.
     if isinstance(codes, str):
         return codes or None
@@ -164,7 +161,7 @@ class ApiError(Exception):
         return {}
 
     def error_body(self) -> ApiErrorBody:
-        """The JSON body DRF's generic handler renders for this exception."""
+        """The JSON body rendered for this exception."""
         return {
             "detail": str(self.detail),
             "code": _first_code(_codes(self.detail)) or str(self.default_code),
@@ -253,8 +250,8 @@ class Throttled(ApiError):
         self.wait: int | None = None
         if wait is not None:
             self.wait = math.ceil(wait)
-            # Translate the template before formatting it (Django idiom). DRF formats
-            # first; the two only differ under a non-en locale.
+            # Translate the template before formatting it (Django idiom); the
+            # two orders differ only under a non-en locale.
             text = ngettext(
                 str(self.extra_detail_singular),
                 str(self.extra_detail_plural),
@@ -264,7 +261,7 @@ class Throttled(ApiError):
         super().__init__(detail, code)
 
     def headers(self) -> dict[str, str]:
-        # DRF sends Retry-After only for a truthy wait: a zero wait has none.
+        # Retry-After is sent only for a truthy wait: a zero wait has none.
         return {"Retry-After": str(self.wait)} if self.wait else {}
 
 

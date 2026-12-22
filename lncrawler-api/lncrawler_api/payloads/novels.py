@@ -1,10 +1,10 @@
 """Novel payloads: the novel card and its detail, library and preview profiles.
 
-``NovelPayload`` replaces ``NovelSerializer``; ``SimilarNovelPayload`` adds the similarity score a
+``NovelPayload`` is the novel payload; ``SimilarNovelPayload`` adds the similarity score a
 recommendation carries; ``ReadingHistoryListItemPayload`` is one row of the reading-history list (the
 card plus ``kind`` and ``at``). The aggregates every novel payload reads (the card counters, the suggested
 and reading source, the viewer's progress) live in ``NovelAggregatesPayload``, the base of all three.
-Each field keeps the value and Python type its DRF field produced: the parity tests pin each field's key
+Each field keeps the value and Python type the API has always sent: the tests pin each field's key
 order, leaf type and nullability, the list lengths and the query count, and literal values for the
 fields that carry logic.
 """

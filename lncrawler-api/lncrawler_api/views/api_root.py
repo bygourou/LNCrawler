@@ -1,13 +1,13 @@
-"""The API root, ``GET /``, as DRF's ``DefaultRouter`` served it: a plain Django view.
+"""The API root, ``GET /``: a plain Django view.
 
-No DRF import. The responses are DRF's, byte for byte, for every case pinned in
-``lncrawler_api/tests/test_api_root.py``. DRF's order is kept: content
+The responses are fixed byte for byte by the cases pinned in
+``lncrawler_api/tests/test_api_root.py``. The order is kept: content
 negotiation (the ``.json`` suffix or ``?format=``, then ``Accept``), then
 authentication (the Ninja ``DrfTokenAuth`` and ``DrfSessionAuth`` callbacks: the
 same lookups, messages and CSRF check as the Ninja operations), then the method.
 
-Not reproduced: DRF's browsable HTML page. ``Accept: text/html`` and the ``.api``
-suffix are negotiated the way DRF negotiates them (accepted, no 406), but the
+Not reproduced: the browsable HTML page. ``Accept: text/html`` and the ``.api``
+suffix are negotiated like any other format (accepted, no 406), but the
 body is the JSON of ``Accept: application/json``.
 """
 
@@ -24,11 +24,11 @@ from lncrawler_api import api_errors
 
 ALLOW = "GET, HEAD, OPTIONS"
 
-# DRF's renderers in DRF's order: (main type, sub type, format name). The
+# Renderers in negotiation order: (main type, sub type, format name). The
 # browsable page is listed for negotiation only (see the module docstring).
 _RENDERERS = (("application", "json", "json"), ("text", "html", "api"))
 
-# DRF's OPTIONS metadata (SimpleMetadata): same keys, same order.
+# OPTIONS metadata: same keys, same order as the API has always sent.
 _METADATA: dict[str, Any] = {
     "name": "Api Root",
     "description": "The default basic root view for DefaultRouter",
@@ -40,7 +40,7 @@ _METADATA: dict[str, Any] = {
     ],
 }
 
-# DRF's limits on the Accept header (DefaultContentNegotiation).
+# Limits on the Accept header.
 _MAX_ACCEPT_LENGTH = 8192
 _MAX_ACCEPT_TOKENS = 64
 _MAX_MEDIA_TYPE_LENGTH = 256
@@ -57,7 +57,7 @@ class _Media:
 
     @property
     def precedence(self) -> int:
-        # DRF's _MediaType.precedence: wildcards rank lowest, params highest.
+        # Wildcards rank lowest, params highest.
         if self.main == "*":
             return 0
         if self.sub == "*":
@@ -70,14 +70,14 @@ class _Media:
 def _parse_media(token: str) -> _Media:
     try:
         full_type, params = parse_header_parameters(token)
-    except ValueError:  # DRF: an over-long token matches nothing
+    except ValueError:  # an over-long token matches nothing
         full_type, params = "", {}
     main, _, sub = full_type.partition("/")
     return _Media(main, sub, params)
 
 
 def _accept_tokens(header: str) -> list[str]:
-    """DRF's ``get_accept_list``: truncated, empty and over-long tokens skipped."""
+    """Split the Accept header: truncated, empty and over-long tokens skipped."""
     if len(header) > _MAX_ACCEPT_LENGTH:
         cut = header.rfind(",", 0, _MAX_ACCEPT_LENGTH)
         header = header[: cut + 1] if cut != -1 else ""
@@ -93,7 +93,7 @@ def _accept_tokens(header: str) -> list[str]:
 
 
 def _indent(accepted: _Media) -> int | None:
-    """DRF's ``get_indent``: ``indent=N`` pretty-prints, clamped to 0..8; 0 is compact."""
+    """``indent=N`` pretty-prints, clamped to 0..8; 0 is compact."""
     try:
         value = max(min(int(accepted.params["indent"]), 8), 0)
     except KeyError, ValueError, TypeError:
@@ -102,8 +102,8 @@ def _indent(accepted: _Media) -> int | None:
 
 
 def _negotiate(request: HttpRequest, url_format: str | None) -> int | None:
-    """DRF's ``select_renderer``: the indent to render with, or NotFound / NotAcceptable."""
-    # ast-grep-ignore: no-manual-request-parsing -- DRF's ?format= override (URL_FORMAT_OVERRIDE), negotiation rather than app input
+    """The indent to render with, or NotFound / NotAcceptable."""
+    # ast-grep-ignore: no-manual-request-parsing -- the ?format= override, negotiation rather than app input
     fmt = url_format or request.GET.get("format")
     renderers = [r for r in _RENDERERS if not fmt or r[2] == fmt]
     if fmt and not renderers:
@@ -111,7 +111,7 @@ def _negotiate(request: HttpRequest, url_format: str | None) -> int | None:
     accepts = [
         _parse_media(t) for t in _accept_tokens(request.headers.get("accept", "*/*"))
     ]
-    # DRF tries the most specific media types first, renderer by renderer.
+    # Most specific media types first, renderer by renderer.
     for precedence in (3, 2, 1, 0):
         for main, sub, name in renderers:
             for accepted in accepts:
@@ -123,7 +123,7 @@ def _negotiate(request: HttpRequest, url_format: str | None) -> int | None:
 
 
 def _dumps(data: object, indent: int | None) -> bytes:
-    # DRF's JSONRenderer: compact, unless the Accept header asked for indentation.
+    # Compact, unless the Accept header asked for indentation.
     separators = (",", ":") if indent is None else (",", ": ")
     return json.dumps(
         data, indent=indent, ensure_ascii=False, separators=separators
@@ -134,7 +134,7 @@ def _respond(
     body: bytes, status: int, headers: dict[str, str] | None = None
 ) -> HttpResponse:
     response = HttpResponse(body, status=status, content_type="application/json")
-    # DRF sends these on every response of the view, errors included.
+    # Sent on every response of the view, errors included.
     response["Allow"] = ALLOW
     response["Vary"] = "Accept"
     for name, value in (headers or {}).items():
@@ -148,11 +148,11 @@ def _error(exc: api_errors.ApiError, indent: int | None) -> HttpResponse:
 
 @csrf_exempt
 def api_root(request: HttpRequest, format: str | None = None) -> HttpResponse:
-    """``GET /`` (and ``/.json``, ``?format=json``), DRF's ``APIRootView`` behaviour."""
+    """``GET /`` (and ``/.json``, ``?format=json``)."""
     indent: int | None = None
     try:
         indent = _negotiate(request, format)
-        # DRF's authenticators in order: a Token header (invalid -> 401), else the session.
+        # Authenticators in order: a Token header (invalid -> 401), else the session.
         if (
             _token_auth.authenticate(request, request.headers.get("Authorization"))
             is None

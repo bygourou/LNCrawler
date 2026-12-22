@@ -387,10 +387,10 @@ def novel_queryset(
     """The novels ``NovelPayload(profile=...)`` renders, with everything the profile reads resolved up front:
     the card counters as SQL annotations, and the relations of
     ``NOVEL_PREFETCH_PROFILES[profile]`` prefetched. Pass the request user so bookmark and progress lookups are
-    one query each, and ``languages`` (the same ones the serializer context carries) to scope the view counters.
+    one query each, and ``languages`` (the same ones the payload context carries) to scope the view counters.
 
     Each aggregate is its own correlated subquery, so joining the ratings and sources does not multiply rows.
-    The ``card_*`` prefix keeps the serializer off the ordering-only ``avg_rating``/``total_views`` annotations,
+    The ``card_*`` prefix keeps the payload off the ordering-only ``avg_rating``/``total_views`` annotations,
     which mean something else.
     """
     flags = NOVEL_PREFETCH_PROFILES[profile]
@@ -443,7 +443,7 @@ def reading_lists_queryset(
     ``full=False`` to get the 'preview' profile (sources only).
 
     Items are prefetched into ``visible_items`` with adult novels dropped when
-    the viewer may not see them, so the serializer renders only visible items
+    the viewer may not see them, so the payload renders only visible items
     (counts, first_item, names) consistently.
     """
     items_qs = ReadingListItem.objects.all()

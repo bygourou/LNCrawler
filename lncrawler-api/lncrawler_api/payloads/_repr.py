@@ -1,8 +1,8 @@
-"""DRF ``to_representation`` equivalents, one helper per model field type.
+"""Model value to JSON value helpers, one per model field type.
 
-Each helper returns what the DRF field it replaces returns for the same value. ``None`` stays
-``None``, as ``Serializer.to_representation`` does for every field. ``ReprHelperTests`` pins each
-helper's output literally (value and Python type).
+Each helper returns the value the API has always sent for that field type. ``None`` stays
+``None`` for every field. ``ReprHelperTests`` pins each helper's output literally (value and
+Python type).
 """
 
 import datetime
@@ -15,32 +15,32 @@ from django.utils import timezone
 
 
 def char(value: Any) -> str | None:
-    """CharField, URLField."""
+    """Text and URL fields: the value as a str."""
     return None if value is None else str(value)
 
 
 def integer(value: Any) -> int | None:
-    """IntegerField, BigIntegerField."""
+    """Integer and big integer fields: the value as an int."""
     return None if value is None else int(value)
 
 
 def floating(value: Any) -> float | None:
-    """FloatField."""
+    """Float field: the value as a float."""
     return None if value is None else float(value)
 
 
 def boolean(value: Any) -> bool | None:
-    """BooleanField."""
+    """Boolean field: the value as a bool."""
     return None if value is None else bool(value)
 
 
 def uuid_str(value: UUID | None) -> str | None:
-    """UUIDField with its default ``hex_verbose`` format."""
+    """UUID field: the hyphenated string form."""
     return None if value is None else str(value)
 
 
 def datetime_iso(value: datetime.datetime | None) -> str | None:
-    """DateTimeField in ISO 8601: converted to the current time zone, ``+00:00`` written as ``Z``."""
+    """Datetime in ISO 8601: converted to the current time zone, ``+00:00`` written as ``Z``."""
     if not value:
         return None
     if settings.USE_TZ:
@@ -57,24 +57,24 @@ def datetime_iso(value: datetime.datetime | None) -> str | None:
 
 
 def fk_pk(related: Any) -> Any:
-    """PrimaryKeyRelatedField: the related object's primary key."""
+    """Foreign key: the related object's primary key."""
     return None if related is None else related.pk
 
 
 def decimal_value(value: Any) -> Decimal | None:
-    """DecimalField with ``coerce_to_string`` off and no ``decimal_places``: stays a Decimal."""
+    """Decimal: kept as a Decimal, not quantized or stringified."""
     if value is None:
         return None
     return value if isinstance(value, Decimal) else Decimal(str(value).strip())
 
 
 def choice(value: Any) -> Any:
-    """ChoiceField: a stored choice value is its own representation."""
+    """Choice: a stored choice value is its own representation."""
     return value
 
 
 def image_url(file: Any, request: Any | None = None) -> str | None:
-    """ImageField with ``use_url``: the file's URL, absolute when a request is at hand."""
+    """Image file: its URL, absolute when a request is at hand."""
     if not file:
         return None
     try:

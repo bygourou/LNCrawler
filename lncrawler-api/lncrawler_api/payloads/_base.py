@@ -1,8 +1,8 @@
-"""Base of the payload classes: a plain-dict builder that replaces a DRF serializer's ``.data``.
+"""Base of the payload classes: a plain-dict builder.
 
 A payload class has one ``get_<field>`` method per field it can emit and a ``profiles`` mapping of
 the ordered fields each profile sends. ``build`` emits exactly the fields of the chosen profile, in
-that order, so the output keeps the key order and the value types the serializer produced.
+that order, so the output keeps the key order and the value types the API has always sent.
 """
 
 from collections.abc import Iterable

@@ -4,7 +4,7 @@ Raise a ``DomainError`` (or a subclass) when a business rule rejects a
 request in a way the client must see: the API exception handler turns it
 into ``{"detail": ..., "code": ...}`` (plus ``context`` when given) at the
 subclass's ``status_code``. This module stays free of any web-framework
-import so services never depend on DRF.
+import so services never depend on the web layer.
 """
 
 from collections.abc import Mapping

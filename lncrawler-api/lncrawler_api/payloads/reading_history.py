@@ -26,9 +26,8 @@ class ReadingResumePayload(ProfiledPayload[ResumePoint]):
         return self.child(ChapterPayload).build(obj.chapter)
 
     def get_progress(self, obj: ResumePoint) -> float:
-        # Passed through as stored, so a finished chapter's resume stays the literal int 0. DRF served
-        # that int too: SerializerMethodField returns get_resume's dict unchanged, and the
-        # ReadingResumeSerializer's FloatField never coerces it. No served difference.
+        # Passed through as stored, so a finished chapter's resume stays the literal int 0. The API has
+        # always sent that int too: the value is not coerced to a float. No served difference.
         return obj.progress
 
 
