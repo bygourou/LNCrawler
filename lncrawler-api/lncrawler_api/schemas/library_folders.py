@@ -3,8 +3,7 @@
 Plain ``Schema`` classes with explicit fields and constraints (no
 ModelSchema): ``count`` is a queryset annotation, not a model field.
 ``readOnly`` goes through ``json_schema_extra`` so the generated OpenAPI
-components keep the shapes drf-spectacular produced for the DRF
-serializers they replaced.
+components keep the shapes the API has always published.
 """
 
 from typing import Annotated, Any
@@ -15,16 +14,16 @@ from pydantic import BeforeValidator
 
 
 def _drf_char_field(value: Any) -> Any:
-    """DRF ``CharField`` input handling: numeric -> str, strings trimmed.
+    """Text input handling: numeric -> str, strings trimmed.
 
-    ``None`` becomes the serializer's custom null message (the Ninja
+    ``None`` becomes the field's custom null message (the Ninja
     exception handler turns the resulting ``value_error`` into the errors
     dict).
     """
     if value is None:
         raise ValueError("Folder name is required.")
     if isinstance(value, bool):
-        return value  # pydantic rejects it: DRF's "Not a valid string."
+        return value  # pydantic rejects it with the "Not a valid string." text.
     if isinstance(value, (int, float)):
         return str(value)
     if isinstance(value, str):

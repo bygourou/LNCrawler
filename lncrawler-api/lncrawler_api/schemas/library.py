@@ -1,6 +1,6 @@
 """Pydantic schemas for the library endpoints (Django Ninja).
 
-Plain ``Schema`` classes reproducing the drf-spectacular components
+Plain ``Schema`` classes publishing the components
 ``NovelBookmark``, ``NovelLibrary``, ``NovelLibraryLibraryExtrasPage``,
 ``LibraryExtras`` (as envelope extras), ``ReaderSettingsSlot``,
 ``ReaderSettingsSlotSummary``, ``ReaderSettingsWriteRequest``,
@@ -14,8 +14,8 @@ generated frontend client is unchanged.
 The novel payloads come from ``NovelPayload`` (library/card profiles,
 which the catalogue and profile domains share): ``NovelLibrary`` and
 ``ReadingHistoryListItemCard`` are pass-through stubs in the ``schemas.auth``
-style, carrying the payload dicts unchanged with the exact spectacular
-definitions injected. ``NovelSourceLibrary``/``ReadingHistoryLibrary`` did not
+style, carrying the payload dicts unchanged with the exact definitions
+injected. ``NovelSourceLibrary``/``ReadingHistoryLibrary`` did not
 exist as stubs yet, so their definitions are injected here the same
 way; the ``ChapterCard``/``NovelCard``/``ReadingHistoryDetail`` pieces
 are reused from ``schemas.auth``.
@@ -31,11 +31,10 @@ Two input shapes need manual replay instead of pydantic constraints:
   same non-object-body reason as in ``schemas.reviews``; the router
   replays the required-field check itself.
 - The reorder body is a top-level array: ``drf_reorder_body``
-  replays DRF's ``ListSerializer(many=True)`` validation and raises
-  the DRF-shaped ``ValidationError`` so the shared handler renders
-  the exact texts. The validated ``{}`` default means an absent
-  body reads as ``{}`` (DRF's JSON parser result), as in
-  ``schemas.reading_lists``.
+  replays the list validation of the reorder body and raises the
+  field-error ``ValidationError`` so the shared handler renders the
+  exact texts. The validated ``{}`` default means an absent body reads
+  as ``{}`` (the JSON parser's result), as in ``schemas.reading_lists``.
 """
 
 import copy
@@ -99,7 +98,7 @@ __all__ = [
 ]
 
 
-# --- Injected spectacular definitions for the pass-through stubs ------
+# --- Injected definitions for the pass-through stubs ------
 
 _NOVEL_LIBRARY_DESCRIPTION = (
     "Serializes a novel through one of three profiles.\n"
@@ -354,7 +353,7 @@ _LIBRARY_DEFS: dict[str, Any] = {
 
 
 def _library_def(name: str) -> Any:
-    """Inject the exact spectacular definition for a pass-through stub."""
+    """Inject the exact published definition for a pass-through stub."""
 
     def hook(
         cls: Any, core_schema: Any, handler: GetJsonSchemaHandler
@@ -370,7 +369,7 @@ def _library_def(name: str) -> Any:
 
 
 class NovelSourceLibrary(_NovelCardStub):
-    # Every library-profile field in DRF order: pydantic emits declared
+    # Every library-profile field in published order: pydantic emits declared
     # fields first, so declaring only the nested ones put
     # ``latest_available_chapter`` ahead of ``title`` in the JSON.
     title: Any
@@ -386,7 +385,7 @@ class NovelSourceLibrary(_NovelCardStub):
 
 
 class ReadingHistoryLibrary(_NovelCardStub):
-    # Every library-profile field, in DRF order (see NovelSourceLibrary).
+    # Every library-profile field, in published order (see NovelSourceLibrary).
     source_slug: Any
     source_name: Any
     current_chapter: ChapterCard | None
@@ -516,7 +515,7 @@ _DRF_DECIMAL_RE = re.compile(r"\.0*\s*$")
 
 
 def _drf_int(value: Any) -> Any:
-    """DRF ``IntegerField``: ``int()`` on the string with trailing ".0" stripped."""
+    """Integer field: ``int()`` on the string with trailing ".0" stripped."""
     if value is None:
         raise ValueError("This field may not be null.")
     if isinstance(value, bool) or not isinstance(value, (int, float, str)):
@@ -528,7 +527,7 @@ def _drf_int(value: Any) -> Any:
 
 
 def _drf_uuid(value: Any) -> Any:
-    """DRF ``UUIDField``: UUID, int (bool included) or hex string."""
+    """UUID field: UUID, int (bool included) or hex string."""
     if value is None:
         raise ValueError("This field may not be null.")
     if isinstance(value, UUID):
@@ -544,7 +543,7 @@ def _drf_uuid(value: Any) -> Any:
 
 
 def _parse_drf_uuid(value: Any) -> UUID | None:
-    """The UUID a DRF ``UUIDField`` would accept, or None when it would not."""
+    """The UUID the UUID field would accept, or None when it would not."""
     if isinstance(value, UUID):
         return value
     try:
@@ -558,7 +557,7 @@ def _parse_drf_uuid(value: Any) -> UUID | None:
 
 
 def _parse_drf_int(value: Any) -> int | None:
-    """The int a DRF ``IntegerField`` would accept, or None when it would not."""
+    """The int the integer field would accept, or None when it would not."""
     if isinstance(value, bool) or not isinstance(value, (int, float, str)):
         return None
     try:
@@ -568,11 +567,11 @@ def _parse_drf_int(value: Any) -> int | None:
 
 
 def drf_reorder_body(value: Any) -> Any:
-    """Replay DRF's ``ListSerializer(many=True)`` validation of the reorder body.
+    """Replay the list validation of the reorder body.
 
-    Raises the DRF ``ValidationError`` itself (non-list body, null body,
+    Raises the ``ValidationError`` itself (non-list body, null body,
     per-item errors keyed by index) so the shared handler renders the
-    exact DRF bodies; a valid body comes back normalized to
+    exact bodies; a valid body comes back normalized to
     ``{"id": UUID, "position": int}`` dicts for the item schema.
     """
     if value is None:
@@ -664,8 +663,8 @@ class UpdateLibraryItemInputRequest(Schema):
     ``folder`` validates to ``UUID | None``.
 
     Runtime-lenient (``Any`` fields): the router loads the bookmark
-    first (404 wins over a bad body, as under DRF), then the service
-    replays this serializer's exact validation.
+    first (404 wins over a bad body), then the service
+    replays this schema's exact validation.
     """
 
     note: Any = Field(default_factory=lambda: None)
@@ -706,8 +705,8 @@ class ReaderSettingsWriteRequest(Schema):
     started from, or null when it has never seen a copy. The keys inside `data` are not checked:
     the client cleans them on load.
 
-    Runtime-lenient: the unknown-slot 404 precedes body validation
-    under DRF, so the service replays this serializer after it.
+    Runtime-lenient: the unknown-slot 404 precedes body validation,
+    so the service replays this schema after it.
     """
 
     data: Any = Field(default_factory=lambda: None)
@@ -722,17 +721,17 @@ class ReaderSettingsWriteRequest(Schema):
 
 
 def _drf_progress(value: Any) -> Any:
-    """DRF ``_ProgressField``: a JSON number strictly, and finite."""
+    """Progress field: a JSON number strictly, and finite."""
     if value is None:
         raise ValueError("This field may not be null.")
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        # A sentinel string: pydantic's float error maps to DRF's text.
+        # A sentinel string: pydantic's float error maps to the API's text.
         return "invalid number"
     number = float(value)
     if not math.isfinite(number):
         raise ValueError("A valid number is required.")
     # In the validator (not Field(ge/le), whose "1.0" rendering would
-    # leak into the message) so the texts stay DRF's.
+    # leak into the message) so the texts stay the API's.
     if number < 0:
         raise ValueError("Ensure this value is greater than or equal to 0.")
     if number > 1:
@@ -745,7 +744,7 @@ class SaveReadingPositionInputRequest(Schema):
 
     # Runtime-optional (see module docstring): the router replays the
     # required-field error itself; the published schema still
-    # requires progress, as spectacular emitted it.
+    # requires progress, as the published schema always had it.
     progress: Annotated[float | None, BeforeValidator(_drf_progress)] = Field(
         default_factory=lambda: None,
         ge=0,
