@@ -276,9 +276,8 @@ class LibraryQueryContractTests(LibraryContractBase):
         self.assertEqual(past.status_code, 404)
         self.assertEqual(payload(past)["detail"], "Invalid page.")
 
-    # Pins {"page"} only until step R2 (LibraryQuery as a schema) makes it
-    # {"sort", "page"}: the service still parses ``sort`` after Ninja has
-    # rejected ``page``, so ``sort`` stays out of the errors until R2 lands.
+    # LibraryQuery and PageQuery are validated together, so both keys are
+    # reported; ``detail`` is the first field's message.
     def test_query_validation_precedes_pagination(self) -> None:
         response = self.client.get(LIBRARY_URL + "?sort=bogus&page=abc")
         self.assertEqual(
