@@ -1,9 +1,8 @@
 """Auth operations (register, login, profile, password flows) as Ninja.
 
-Ported from ``auth_app.views``; operation ids, tags, url names,
-status codes and error bodies are pinned to the DRF originals (see
-``tests/test_auth.py``). Public operations use ``OptionalAuth`` --
-DRF's ``AllowAny`` still ran the token/session authenticators, so a
+Operation ids, tags, url names, status codes and error bodies are the
+published contract (see ``tests/test_auth.py``). Public operations use
+``OptionalAuth`` -- the token/session authenticators still run, so a
 present-but-invalid token 401s, a session POST without CSRF 403s,
 and an authenticated caller skips the anonymous throttles.
 """
@@ -54,9 +53,8 @@ from lncrawler_api.utils.social_links import SOCIAL_LINK_KEYS
 router = Router()
 
 
-# DRF accepted JSON, form and multipart bodies on every auth post
-# (its default parsers); the parser in ``api_project.ninja_api``
-# keeps the form/multipart half working for these schemas, so the
+# Every auth post accepts JSON, form and multipart bodies; the parser in
+# ``api_project.ninja_api`` keeps the form/multipart half working for these schemas, so the
 # published request bodies keep all three media types.
 def _request_body(
     component: str, *, required: bool = True, json_allof: bool = False
@@ -89,7 +87,7 @@ def _is_html(request: HttpRequest) -> bool:
 
 
 class _ViewerRequest:
-    """The real request with ``user`` swapped for the serializer viewer."""
+    """The real request with ``user`` swapped for the payload viewer."""
 
     def __init__(self, request: HttpRequest, user: Any) -> None:
         self._request = request
@@ -106,7 +104,7 @@ def _me(
     viewer: Any,
     with_request: bool,
 ) -> UserMe:
-    # Login serialized the user with no serializer context at all:
+    # Login builds the user payload with no request context at all:
     # media URLs fall back to SITE_API_URL and pinned novels see an
     # anonymous viewer. Every other operation passed the request.
     context: dict[str, Any] | None = (

@@ -1,10 +1,9 @@
 """Public-profile domain logic shared by the Ninja profiles router.
 
-Everything the former DRF ``views/profile_views.py`` and the public
-profile of the former ``UserSerializer`` computed --
+Everything the public profile computes --
 the header's friendship state, visibility map, stats, top genres and
 recent reads, the per-tab querysets and the pin limit -- lives here
-framework-free, with the DRF originals' exact queries and texts. The
+framework-free, with the exact queries and texts the API has always used. The
 library tab's data comes from ``services.library.library_page_data``
 (the same call the owner's library makes); friends from
 ``services.friends.friend_user_queryset``; reply trees and votes from
@@ -130,7 +129,7 @@ def visibility_map(viewer: Any, owner: CustomUser) -> dict[str, str]:
 
 
 def social_links(owner: CustomUser) -> dict[str, Any] | None:
-    """Known handles only, in serializer field order; unset links absent."""
+    """Known handles only, in a fixed field order; unset links absent."""
     if not isinstance(owner.social_links, dict):
         return None
     return {

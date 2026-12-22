@@ -1,19 +1,17 @@
 """Browser error reporting (POST /report-error/) as a Django Ninja operation.
 
-Ported from DRF (``views/errors_views.report_error``): the GitHub token
-never reaches the browser, the frontend POSTs here and the backend
-raises the issue through the shared logging handler. The operation is
-fully public (``auth=None``, no CSRF) so the reporter works before
-login, exactly as the DRF view's ``authentication_classes([])`` did.
+The GitHub token never reaches the browser: the frontend POSTs here and
+the backend raises the issue through the shared logging handler. The
+operation is fully public (``auth=None``, no CSRF) so the reporter works
+before login; it checks no authentication at all.
 
-The view function deliberately has no docstring: the DRF original had
-none, so spectacular emitted no ``description`` for the operation and
-adding one would churn the generated client. ``openapi_extra``
-likewise restores spectacular's ``security: [{}]`` for an
+The view function deliberately has no docstring: the published contract
+has no ``description`` for this operation, and adding one would churn the
+generated client. ``openapi_extra`` keeps ``security: [{}]`` on this
 unauthenticated operation, which Ninja omits for ``auth=None``. The
 payload is optional (``Body(default_factory=...)``) so an empty body
-still files the generic report, as it did under DRF, and the
-operation keeps a not-required request body.
+still files the generic report, and the operation keeps a not-required
+request body.
 """
 
 import logging

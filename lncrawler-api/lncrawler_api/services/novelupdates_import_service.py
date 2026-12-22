@@ -309,7 +309,7 @@ def apply_novelupdates_import(
         # First-appearance entry order, not sorted: every import
         # folder lands at position=0 and the library lists by
         # (position, created_at), so creation order is listing order
-        # (DRF created folders as it walked the entries).
+        # (folders were created as the entries were walked).
         wanted_folders = list(
             dict.fromkeys(
                 item["folder"].strip()

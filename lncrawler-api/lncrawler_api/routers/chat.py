@@ -1,16 +1,14 @@
 """Chat messages (list, post, edit) as Django Ninja operations.
 
-Ported wholesale from DRF (``views/chat_views.py``) so no part of the
-resource is split across frameworks. Operation ids, tags, url names,
-descriptions, response shapes and error bodies are pinned to the DRF
-originals; see ``api_project.ninja_api`` for the shared auth/error glue
-and ``lncrawler_api.pagination`` for the shared envelope.
+Operation ids, tags, url names, descriptions, response shapes and error
+bodies are the published contract; see ``api_project.ninja_api`` for the
+shared auth/error glue and ``lncrawler_api.pagination`` for the shared
+envelope.
 
 Auth: listing and posting are optional-auth operations (anonymous
 proceeds, a present-but-invalid token still 401s, session writes still
-get the CSRF check -- exactly DRF's AllowAny-with-authenticators
-behaviour); editing is protected (the NinjaAPI default) plus the
-ownership check in the view, as DRF's ``IsAuthenticated`` was.
+get the CSRF check); editing is protected (the NinjaAPI default) plus the
+ownership check in the view.
 """
 
 from typing import cast

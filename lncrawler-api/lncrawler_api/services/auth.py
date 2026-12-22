@@ -1,12 +1,11 @@
-"""Account flows behind the auth operations (ported from ``auth_app``).
+"""Account flows behind the auth operations.
 
-The validation helpers replay the DRF serializers' pipeline -- field
-coercion, blank/null checks, validators (regex, max-length, format,
-unique) collected per field, ``validate_<field>`` hooks, then
-object-level password validation -- raising DRF ``ValidationError``
-bodies the shared Ninja handler renders exactly as DRF did. ``html``
-marks form/multipart input, whose field access differs from JSON in
-exactly the places DRF's HTML-input handling did (dotted nested keys,
+The validation helpers run the field pipeline -- coercion, blank/null
+checks, validators (regex, max-length, format, unique) collected per
+field, ``validate_<field>`` hooks, then object-level password validation
+-- raising ``ValidationError`` bodies the shared Ninja handler renders as
+they always have. ``html`` marks form/multipart input, whose field access
+differs from JSON in exactly the places the HTML-input rules apply (dotted nested keys,
 checkbox booleans on full updates, empty file fields clearing images);
 the parser in ``api_project.ninja_api`` rebuilds that shape before the
 payload reaches the schemas.
@@ -74,9 +73,9 @@ _NOT_A_FILE = "The submitted data was not a file. Check the encoding type on the
 _TRUE_VALUES = {True, "t", "true", "yes", "y", "on", "1"}
 _FALSE_VALUES = {False, "f", "false", "no", "n", "off", "0"}
 
-# DRF's ImageField defers to Django's forms ImageField with its own
+# The image field defers to Django's forms ImageField with its own
 # ``invalid_image`` translation; mirror that so dimension and
-# extension failures carry DRF's texts.
+# extension failures carry the same texts.
 _django_image_field = DjangoImageField()
 _django_image_field.error_messages = {
     "invalid_image": (
@@ -93,12 +92,11 @@ def _char(
     allow_null: bool = False,
     invalid_message: str = "Not a valid string.",
 ) -> tuple[Any, list[str]]:
-    """DRF ``CharField`` empty checks, coercion and prohibit validators.
+    """Text empty checks, coercion and prohibit validators.
 
-    Every DRF ``CharField`` carries ``ProhibitNullCharactersValidator``
-    and ``ProhibitSurrogateCharactersValidator`` after its other
-    validators; callers merge those messages after their own field
-    validators (max-length, format, ...) the way DRF collected them.
+    Every text field carries the null-character and surrogate-character
+    prohibits after its other validators; callers merge those messages
+    after their own field validators (max-length, format, ...), in that order.
     ``EmailField`` overrides the invalid-type message, hence
     ``invalid_message``.
     """
@@ -115,7 +113,7 @@ def _char(
 
 
 def _prohibit_errors(text: str) -> list[str]:
-    """DRF's null-character and surrogate-character validators, in order."""
+    """The null-character and surrogate-character validators, in order."""
     errors: list[str] = []
     if "\x00" in text:
         errors.append("Null characters are not allowed.")
@@ -129,8 +127,8 @@ def _prohibit_errors(text: str) -> list[str]:
 def _unique_lookup_safe(value: str) -> bool:
     # Postgres text cannot store (or be queried with) NUL bytes or lone
     # surrogates, so such a value cannot belong to an existing row:
-    # uniqueness passes without querying (DRF's validator query would
-    # itself blow up on the database driver).
+    # uniqueness passes without querying (a lookup would itself blow up
+    # on the database driver).
     return not _prohibit_errors(value)
 
 
@@ -236,8 +234,8 @@ def _dict_expected(value: Any) -> dict[str, list[str]]:
 def _social_links(value: Any, *, html: bool) -> tuple[Any, Any]:
     """Returns ``(cleaned, errors)``; errors is a list or nested dict."""
     if html and not isinstance(value, dict):
-        # HTML input only reaches a nested serializer through dotted
-        # keys; a plain field (even a JSON string) is ignored by DRF.
+        # HTML input only reaches a nested object through dotted keys; a
+        # plain field (even a JSON string) is ignored.
         return _SKIP, []
     if value is None:
         return {}, []
@@ -251,8 +249,8 @@ def _social_links(value: Any, *, html: bool) -> tuple[Any, Any]:
     for key, item in value.items():
         text, errors = _char(item, allow_blank=True, allow_null=True)
         if text is not None and len(text) > 100:
-            # DRF's CharField validators run max-length before the
-            # prohibit-null/surrogate ones ``_char`` collected.
+            # Max-length runs before the prohibit-null/surrogate checks
+            # ``_char`` collects.
             errors = ["Ensure this field has no more than 100 characters."] + errors
         if errors:
             nested_errors[key] = errors
@@ -275,8 +273,8 @@ def _privacy_settings(value: Any, *, html: bool) -> tuple[Any, Any]:
         if key not in PRIVACY_SECTIONS:
             return None, [f"Unknown privacy section '{key}'."]
     if html:
-        # DRF's HTML ``get_value`` turns a blank choice field into the
-        # empty sentinel, so the subfield is skipped, not invalid.
+        # HTML input turns a blank choice field into the empty sentinel, so
+        # the subfield is skipped, not invalid.
         value = {key: item for key, item in value.items() if item != ""}
     cleaned: dict[str, Any] = {}
     nested_errors: dict[str, list[str]] = {}
@@ -326,7 +324,7 @@ _SKIP = _SkipType()
 
 
 def register_user(payload: RegisterRequest, *, html: bool) -> tuple[CustomUser, str]:
-    """Create the account and its token (DRF ``RegisterSerializer``)."""
+    """Create the account and its token."""
     errors: dict[str, Any] = {}
     cleaned: dict[str, Any] = {}
 
@@ -378,7 +376,7 @@ def register_user(payload: RegisterRequest, *, html: bool) -> tuple[CustomUser, 
 
 
 def login_user(payload: LoginRequest) -> tuple[CustomUser, str]:
-    """Authenticate and return the user's token (DRF ``LoginView``)."""
+    """Authenticate and return the user's token."""
     errors: dict[str, Any] = {}
     cleaned: dict[str, Any] = {}
     for field in ("username", "password"):
@@ -404,7 +402,7 @@ def logout_user(user: CustomUser) -> None:
 
 
 def change_password(user: CustomUser, payload: ChangePasswordRequest) -> str:
-    """Rotate the password and every token (DRF ``ChangePasswordView``)."""
+    """Rotate the password and every token."""
     errors: dict[str, Any] = {}
     cleaned: dict[str, Any] = {}
 
@@ -566,7 +564,7 @@ def update_profile(
     partial: bool,
     html: bool,
 ) -> CustomUser:
-    """Apply a ``me`` profile update (DRF ``UserSerializer`` checks)."""
+    """Apply a ``me`` profile update."""
     errors: dict[str, Any] = {}
     cleaned: dict[str, Any] = {}
     present = payload.model_fields_set
@@ -619,10 +617,10 @@ def update_profile(
     if "preferred_ui_language" in present:
         text, errs = _char(payload.preferred_ui_language, allow_blank=True)
         if text is not None:
-            # Max-length ran before the prohibit validators in DRF.
+            # Max-length runs before the prohibit validators.
             errs = _max_length(text, 10) + errs
         if not errs and text != "":
-            # Blank means "follow the browser" (DRF's
+            # Blank means "follow the browser" (the
             # ``validate_preferred_ui_language`` returns "" for it);
             # only non-blank codes are normalized and checked. Null
             # never reaches here: the field has no ``allow_null``.
@@ -641,7 +639,7 @@ def update_profile(
         if field in present:
             raw_bool = getattr(payload, field)
             if html and raw_bool == "":
-                # DRF's HTML ``get_value``: a blank boolean is the
+                # HTML input: a blank boolean is the
                 # empty sentinel, so the field is skipped (retained)
                 # -- unlike an absent boolean on a full HTML update,
                 # which reads as False below.
@@ -650,14 +648,14 @@ def update_profile(
             apply(field, value, errs)
         elif html and not partial:
             # HTML checkboxes cannot represent "absent" on a full
-            # update: DRF reads a missing boolean as False there.
+            # update: a missing boolean reads as False there.
             cleaned[field] = False
 
     if "show_r18" in present:
-        # The schema validator already applied DRF's ChoiceField and
+        # The schema validator already applied the choice check and
         # handed back the enum member; anything else is rechecked here.
         if html and payload.show_r18 == "":
-            # HTML blank choice: DRF's ``get_value`` skips the field
+            # HTML blank choice: the field is skipped
             # (retained), while JSON "" is an invalid choice below.
             pass
         elif isinstance(payload.show_r18, ShowR18Enum):
@@ -686,8 +684,8 @@ def _available_chapters_of(novel_ids: Any) -> int:
 def chapters_counts(user: CustomUser) -> tuple[int, int]:
     """(read, not-read-yet) chapter counts for the ``me`` payload.
 
-    Same arithmetic as the former ``UserSerializer.get_chapters_read_count`` /
-    ``get_chapters_not_read_yet_count`` but aggregated in two queries
+    Same arithmetic as the former per-user counts, but aggregated in two
+    queries
     instead of one count per reading history.
     """
     bookmarked = NovelBookmark.objects.filter(user=user).values("novel")
@@ -718,7 +716,7 @@ def chapters_counts(user: CustomUser) -> tuple[int, int]:
 
 
 def pinned_novel_list(user: CustomUser, viewer: Any) -> list[Any]:
-    """The user's pinned novels, card-ready (DRF ``get_pinned_novels``)."""
+    """The user's pinned novels, card-ready."""
     pinned = ProfilePinnedNovel.objects.filter(user=user)
     pinned = exclude_adult(pinned, viewer, "novel__")
     pinned = pinned.prefetch_related(

@@ -1,23 +1,19 @@
 """Comments (threaded lists, add, vote, edit) as Django Ninja operations.
 
-Ported wholesale from DRF (``views/comments_views.py``) so no part of
-the resource is split across frameworks. Operation ids, tags, url
-names, descriptions, response shapes and error bodies are pinned to
-the DRF originals; see ``api_project.ninja_api`` for the shared
-auth/error glue and ``lncrawler_api.pagination`` for the shared
+Operation ids, tags, url names, descriptions, response shapes and error
+bodies are the published contract; see ``api_project.ninja_api`` for the
+shared auth/error glue and ``lncrawler_api.pagination`` for the shared
 envelope. The reply-tree loading and the vote transaction live in
 ``lncrawler_api.services.comments`` (the profile comments tab reads
 the same loaders); the routers only shape payloads.
 
 Auth: the lists, adds and votes are optional-auth operations
 (anonymous proceeds, a present-but-invalid token still 401s, session
-writes still get the CSRF check -- exactly DRF's AllowAny-with-
-authenticators behaviour); adding resolves the author against the
+writes still get the CSRF check); adding resolves the author against the
 optional user (anonymous must give a name and may not impersonate a
 registered username, authenticated comments are attributed to the
 account), voting is keyed by user or client IP, and editing is
-protected (the NinjaAPI default) plus the ownership check below, as
-DRF's ``IsAuthenticated`` was.
+protected (the NinjaAPI default) plus the ownership check below.
 """
 
 from typing import Any, cast
@@ -134,7 +130,7 @@ def _single_comment(
 
     A new (or edited) comment carries no replies in the response and
     never reports a vote: the thread maps are empty, exactly as the
-    DRF view serialized it, so its ``user_vote`` is always null here.
+    view has always serialized it, so its ``user_vote`` is always null here.
     """
     user = comment.user
     common: dict[str, Any] = {
@@ -407,7 +403,7 @@ def edit_comment(
     comment.edited = True
     comment.save()
 
-    # Return the updated comment using the appropriate serializer. The thread
+    # Return the updated comment in its single-comment shape. The thread
     # maps are empty so the subtree is not walked; the frontend keeps its
     # cached replies.
     return _polymorphic(_single_comment(comment, request))

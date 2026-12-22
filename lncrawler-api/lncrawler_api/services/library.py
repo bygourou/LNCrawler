@@ -1,12 +1,12 @@
 """Library domain logic shared by the Ninja library and profile routers.
 
-Everything the old ``views/users_views.py`` library endpoints did --
+Everything the library endpoints do --
 the bookmark list query (filters, ordering, extras), bookmark
 add/remove, item updates, the custom reorder, reader-settings saves --
 lives here framework-free; ``routers/library.py`` and the public
 profile library tab in ``routers/profiles.py`` shape payloads over
-:func:`library_page_data`. Validation replays the DRF input
-serializers' exact texts (the request-shape half lives in
+:func:`library_page_data`. Validation keeps the exact texts the API
+has always returned (the request-shape half lives in
 ``schemas.library`` where pydantic can carry it).
 """
 
@@ -315,7 +315,7 @@ def library_page_data(
     folder_qs = folder_qs.annotate(count=folder_count_annotation(allow_adult))
     folders = list(folder_qs)
 
-    # Resolve the viewer's own bookmark status up front so the serializer's
+    # Resolve the viewer's own bookmark status up front so the payload's
     # `is_bookmarked` never runs a query per row. The private list skips it: every item is bookmarked.
     viewer_bookmarked_ids: set[UUID] = set()
     if not with_progress and getattr(viewer, "is_authenticated", False):
@@ -389,7 +389,7 @@ def get_owned_bookmark(user: CustomUser, bookmark_id: UUID) -> NovelBookmark:
 
 
 def _drf_char_value(value: Any, *, trim: bool) -> str | None:
-    """DRF ``CharField`` input coercion; raises ``TypeError``/``ValueError`` with its text."""
+    """Text input coercion; raises ``TypeError``/``ValueError`` with its text."""
     if value is None:
         return None
     if isinstance(value, bool):
@@ -412,7 +412,7 @@ def _drf_char_value(value: Any, *, trim: bool) -> str | None:
 
 
 def validate_library_item_body(body: dict[str, Any]) -> dict[str, Any]:
-    """Replay ``UpdateLibraryItemInputSerializer`` on a dict body.
+    """Validate a dict body for a library item update.
 
     Returns only the fields the client sent, validated: ``note`` as
     the string to store (blank becomes None, whitespace kept) and
@@ -515,7 +515,7 @@ def list_reader_slots(user: CustomUser) -> QuerySet[ReaderSettingsSlot]:
 
 
 def _drf_int_value(value: Any) -> int | None:
-    """The int DRF's ``IntegerField`` accepts, or None (its "invalid" case)."""
+    """The int that integer input accepts, or None when it is invalid."""
     import re
 
     if isinstance(value, bool) or not isinstance(value, (int, float, str)):
@@ -529,9 +529,9 @@ def _drf_int_value(value: Any) -> int | None:
 def _reader_data_error(data: Any) -> str | None:
     """The first reason ``data`` cannot be stored in Postgres, or None.
 
-    Walks nested keys/values in document order: strings go through the
-    DRF CharField validators (NUL, then surrogates), and non-finite
-    floats are rejected -- DRF's JSONField would pass them through
+    Walks nested keys/values in document order: strings are checked for NUL, then
+    surrogates, and non-finite floats are rejected -- a JSON field would
+    pass them through
     (``json.dumps`` allows NaN/Infinity) straight into a DataError, so
     their text is our own: "Invalid JSON number.".
     """
@@ -556,10 +556,10 @@ def _reader_data_error(data: Any) -> str | None:
 
 
 def validate_reader_settings_body(body: dict[str, Any]) -> tuple[Any, int, int | None]:
-    """Replay ``ReaderSettingsWriteSerializer`` on a dict body.
+    """Validate a dict body for reader settings.
 
     Returns ``(data, schema_version, base_revision)``; every field
-    error is collected with the serializer's texts.
+    error is collected with the same texts.
     """
     errors: dict[str, list[str]] = {}
     data: Any = None

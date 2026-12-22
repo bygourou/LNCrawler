@@ -1,11 +1,9 @@
 """Public profiles as Django Ninja operations.
 
-Ported wholesale from DRF (``views/profile_views.py`` plus the public
-profile of ``UserSerializer``) so no part of these resources is split
-across frameworks. Operation ids, tags, url names, descriptions,
-response shapes and error bodies are pinned to the DRF originals; see
-``api_project.ninja_api`` for the shared auth/error glue and
-``lncrawler_api.pagination`` for the shared envelope. The logic lives
+Operation ids, tags, url names, descriptions, response shapes and error
+bodies are the published contract; see ``api_project.ninja_api`` for the
+shared auth/error glue and ``lncrawler_api.pagination`` for the shared
+envelope. The logic lives
 in ``lncrawler_api.services.profiles``; the embedded domains are reused
 as-is: the library spans ``services.library.library_page_data`` (the
 owner's list and its public mirror build the identical payload, the
@@ -15,12 +13,10 @@ through ``services.comments`` like the thread views, and pinned/recent
 novels come from ``NovelPayload`` (card profile),
 carried by the pass-through stub in ``schemas.auth``.
 
-Auth: the GETs are optional-auth operations (DRF's ``AllowAny`` with
-the requesting user read opportunistically for the privacy checks, a
-present-but-invalid token still 401s); each tab then applies
-``privacy.can_view`` by hand with the DRF 403 texts, exactly as the DRF
-views did. Pinning is protected (the NinjaAPI default), exactly like
-DRF's ``IsAuthenticated``.
+Auth: the GETs are optional-auth operations (the requesting user is read
+when present, for the privacy checks; a present-but-invalid token still
+401s); each tab then applies ``privacy.can_view`` by hand with the same
+403 texts. Pinning is protected (the NinjaAPI default).
 
 Query parameters are Ninja ``Query[...]`` schemas: ``LibraryQuery`` for the
 library filters and ``PageQuery`` (see ``paginate_items``) for the page.
@@ -101,7 +97,7 @@ class _ViewerRequest:
     ``NovelPayload`` reads its viewer off the context
     request's ``user``; Ninja's ``request.user`` only knows the session,
     so token viewers are swapped in the same way ``routers.auth`` does.
-    Anonymous becomes ``AnonymousUser``, as DRF handed serializers.
+    Anonymous becomes ``AnonymousUser``.
     """
 
     def __init__(self, request: HttpRequest, user: Any) -> None:
@@ -306,7 +302,7 @@ def user_reviews(
 def _target_fields(
     comment: CommentModel,
 ) -> tuple[str | None, str | None, str | None, str | None, str | None, int | None]:
-    """The profile target labels of a comment, mirroring the DRF serializer."""
+    """The profile target labels of a comment."""
     if comment.novel_id and comment.novel is not None:
         novel = comment.novel
         histories = getattr(novel, "viewer_histories", None)

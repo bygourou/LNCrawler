@@ -1,21 +1,19 @@
 """Sources and chapters (detail, chapter content, chapter list, gallery, vote).
 
-Ported from DRF (``views/sources_views.py``, now deleted) so no part of the
-resource is split across frameworks, EPUB download/prepare included. Operation
-ids, tags, url names, descriptions,
-response shapes and error bodies are pinned to the DRF originals; see
-``api_project.ninja_api`` for the shared auth/error glue and
+EPUB download/prepare included. Operation ids, tags, url names,
+descriptions, response shapes and error bodies are the published contract;
+see ``api_project.ninja_api`` for the shared auth/error glue and
 ``lncrawler_api.pagination`` for the shared envelope. The vote transaction,
 the lazy gallery list and the volume flag live in
 ``lncrawler_api.services.sources``; the source/chapter payloads come from
 ``lncrawler_api.payloads.sources`` and ``payloads.chapters``, carried by the
 schemas in ``schemas.sources``.
 
-Auth: every operation is optional-auth (DRF's ``AllowAny`` with the
-requesting user read opportunistically for the viewer-aware fields --
+Auth: every operation is optional-auth (the requesting user is read when
+present, for the viewer-aware fields --
 reading position, bookmarks, ratings, the viewer's vote; a
 present-but-invalid token still 401s, session writes still get the CSRF
-check). Voting itself stays IP-keyed only, exactly as DRF had it.
+check). Voting itself stays IP-keyed only, as it always has.
 
 Every query parameter is declared as a ``Query[...]`` schema (``LanguagesQuery``,
 ``ChaptersQuery``, ``EpubQuery``, and ``PageQuery`` for ``paginate_items``), so
@@ -87,7 +85,7 @@ router = Router()
 
 
 class _ViewerRequest:
-    """The real request with ``user`` swapped for the serializer viewer.
+    """The real request with ``user`` swapped for the payload viewer.
 
     ``NovelPayload`` reads its viewer from ``context["request"]``;
     under token auth ``request.user`` is still anonymous, so swap in
@@ -114,7 +112,7 @@ def _chapter_card(chapter: Any) -> ChapterCard:
 
 
 def _source_detail(payload: Mapping[str, Any]) -> SourceDetail:
-    """Shape the DRF detail payload into the Ninja schema, key order kept."""
+    """Shape the source detail payload into the Ninja schema, key order kept."""
     latest = payload["latest_available_chapter"]
     first = payload["first_available_chapter"]
     history = payload["reading_history"]
@@ -184,7 +182,7 @@ def source_detail(
     """Get details for a specific novel source"""
     viewer = _current_user(request)
     novel = resolve_novel_slug(novel_slug)
-    # Resolve every field the serializer reads (chapters, volumes, viewer vote
+    # Resolve every field the payload reads (chapters, volumes, viewer vote
     # and reading history) in the initial queryset instead of one fallback
     # query per field.
     source = get_object_or_404(
@@ -232,7 +230,7 @@ def vote_source(
     ],
 ) -> SourceVoteSummary:
     """Upvote or downvote a specific novel source"""
-    # DRF order: body validation first (Ninja parses the payload before
+    # Order: body validation first (Ninja parses the payload before
     # this view runs), then the novel/source lookup.
     vote_type = payload.vote_type.value
 
@@ -536,7 +534,7 @@ def _epub_pending(
     response={202: EpubPrepare},
     operation_id="download_source_epub",
     url_name="download_source_epub",
-    # Empty crawler snapshots render as {} (as DRF did), not as all-null objects.
+    # Empty crawler snapshots render as {}, not as all-null objects.
     exclude_unset=True,
     tags=["novels"],
     auth=OptionalAuth(),

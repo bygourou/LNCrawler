@@ -3,9 +3,9 @@
 Shared by the reviews router (``/novels/<slug>/reviews/`` and
 ``/reviews/...``) and the public-profile reviews tab; the home feed
 renders reviews through ``lncrawler_api.payloads.reviews.ReviewPayload``.
-Error bodies and status codes are the DRF originals': the duplicate
-guard and the missing-IP guard are DRF validation errors and the
-ownership guard is DRF ``PermissionDenied``, all rendered by the
+Error bodies and status codes are the published contract: the duplicate
+guard and the missing-IP guard are validation errors and the
+ownership guard is ``PermissionDenied``, all rendered by the
 handlers in ``api_project.ninja_api``.
 """
 
@@ -61,7 +61,7 @@ def _load(review_id: UUID) -> Review:
 def checked_novel_for_add(user: CustomUser, novel_slug: str) -> Novel:
     """Resolve the novel and apply the one-review-per-user guard.
 
-    Kept as its own step (before body validation, as in the DRF view) so
+    Kept as its own step (before body validation) so
     the router can slot the non-object/missing-field checks between the
     guard and the actual creation.
     """
@@ -82,7 +82,7 @@ def create_review(
 
 
 def get_owned_review(user: CustomUser, review_id: UUID) -> Review:
-    """The review, once the caller is known to own it (404 then 403, as DRF)."""
+    """The review, once the caller is known to own it (404 then 403)."""
     review = get_object_or_404(Review, id=review_id)
     if review.user_id != user.pk:
         raise PermissionDenied(_OWNERSHIP_MESSAGE)
@@ -90,7 +90,7 @@ def get_owned_review(user: CustomUser, review_id: UUID) -> Review:
 
 
 def update_review(review: Review, fields: Mapping[str, Any]) -> Review:
-    """Apply the present fields (possibly none) and save, as the DRF PUT did."""
+    """Apply the present fields (possibly none) and save."""
     for name, value in fields.items():
         setattr(review, name, value)
     review.save()
