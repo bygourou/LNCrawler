@@ -1,25 +1,31 @@
 id: no-manual-request-parsing
 valid:
   - |
-    serializer = RatingInputSerializer(data=request.data)
-  - |
-    query = SearchQuerySerializer(data=request.query_params)
-  - |
-    serializer = self.get_serializer(data=self.request.data)
+    def search(request, params: Query[SearchQuery]):
+        return params.query
   - |
     user = request.user
+  - |
+    ip = request.META.get("REMOTE_ADDR")
+  - |
+    media = request.content_type
+  - |
+    url = request.build_absolute_uri()
 invalid:
-  - |
-    rating = request.data.get("rating")
-  - |
-    data = cast(dict[str, Any], request.data)
   - |
     search = request.GET.get("search", "")
   - |
+    tags = request.GET.getlist("tag")
+  - |
+    if "file" in request.POST:
+        pass
+  - |
+    upload = request.FILES["file"]
+  - |
+    payload = json.loads(request.body)
+  - |
+    token = request.COOKIES.get("t")
+  - |
+    rating = request.data.get("rating")
+  - |
     q = self.request.query_params.get("q")
-  - |
-    if "is_public" in request.data:
-        pass
-  - |
-    for item in request.data:
-        pass
